@@ -1,0 +1,120 @@
+// How the router sends files: a file route's and an artifact route's answers and the page's own files, each file's bytes under its media type and
+// its headers, never JSON.
+import { createHash } from 'node:crypto';
+import { closeSync, createReadStream } from 'node:fs';
+import type { FileHandle } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { pipeline } from 'node:stream';
+import type { FileRoute } from '@switchboard/shared/routes/route';
+import { openFileSync } from '../files/openFile.js';
+import type { OpenedFd } from '../files/openFile.js';
+import { ARTIFACT_CSP } from '../files/artifactFiles.js';
+import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
+import { PAGE_CSP } from '../access/pageAccess.js';
+import { json, takesGzip } from './jsonReplies.js';
+import { NO_ARTIFACT } from './commandResult.js';
+
+/** A file a file route answers with: its bytes, or a file opened for it, streamed from its start and no further than `size`. */
+export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handle: FileHandle; size: number };
+
+/**
+ * An artifact's file, or a file an artifact uses, as the server found it: its real path, its media type and whether it goes out under the sandbox,
+ * and with `fd` the file opened, to be read no further than its checked `size`; without, the router opens `path` while it still names that file.
+ */
+export interface ArtifactFile {
+  path: string;
+  mime: string;
+  sandboxed: boolean;
+  fd?: number;
+  size?: number;
+}
+
+/** An opened file's descriptor and size, as a route streams it. */
+function openedSize(opened: OpenedFd | null): { fd: number; size: number } | null {
+  return opened === null ? null : { fd: opened.fd, size: Number(opened.info.size) };
+}
+
+/**
+ * A file route's answer, under its media type, inline, never cached, and under the artifacts' sandbox when its route sandboxes every file or it
+ * is an SVG, so an SVG's scripts run with an opaque origin. A file opened for it is read from that handle, no further than its checked size.
+ */
+export function sendFile(response: ServerResponse, route: FileRoute<unknown>, file: ServedFile): void {
+  const size = 'bytes' in file ? file.bytes.length : file.size;
+  const sandboxed = route.sandbox === 'every file' || file.mime === 'image/svg+xml';
+
+  response.writeHead(200, { 'Content-Type': file.mime, 'Content-Length': size, 'Cache-Control': 'no-store', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', ...(sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
+
+  if ('bytes' in file) {
+    response.end(file.bytes);
+  } else {
+    pipeline(file.handle.createReadStream({ start: 0, end: Math.max(0, size - 1) }), response, () => {});
+  }
+}
+
+/**
+ * An artifact route's answer, under its media type and, for an HTML page, an SVG or an unknown type, the artifacts' sandbox; `NO_ARTIFACT` for
+ * none. An external artifact's file comes open, checked as the file listed; a folder's is opened here only while its checked real path still
+ * names it. Either is read from that handle, at most its checked size.
+ */
+export function sendArtifact(response: ServerResponse, file: ArtifactFile | null): void {
+  const opened = file === null ? null : file.fd !== undefined ? { fd: file.fd, size: file.size! } : openedSize(openFileSync(file.path));
+
+  if (file === null || opened === null) {
+    response.writeHead(NO_ARTIFACT.status, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(NO_ARTIFACT.body));
+    return;
+  }
+
+  response.writeHead(200, { 'Content-Type': file.mime, 'Cache-Control': 'no-cache', ...(file.sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
+
+  if (!(opened.size > 0)) {
+    closeSync(opened.fd);
+    response.end();
+    return;
+  }
+
+  pipeline(createReadStream('', { fd: opened.fd, start: 0, end: opened.size - 1 }), response, () => {});
+}
+
+/** A file of the web page itself, as `PageRoutes.asset` finds it. */
+export interface PageAsset {
+  mime: string;
+  body: Buffer | string;
+  /** Never changes under its name, as the diff viewer's under its build, so the browser keeps it. */
+  immutable?: boolean;
+  gzip?: Buffer;
+}
+
+/**
+ * Sends a file of the page under the page's own headers: 404 for none. `index.html` carries the server's build, so the page can tell when a
+ * restarted server serves another page, and an `ETag` the browser asks with; `framed` lets the browser extension frame the page (PRD R125).
+ */
+export function sendPageAsset(request: IncomingMessage, response: ServerResponse, name: string, asset: PageAsset | null, build: string, framed: boolean): void {
+  if (asset === null) {
+    json(response, 404, { error: 'not found' });
+    return;
+  }
+
+  const gzip = asset.gzip !== undefined && takesGzip(request.headers['accept-encoding']);
+  const body = name === 'index.html' ? String(asset.body).replaceAll('{{build}}', build) : asset.body;
+  const csp = framed ? PAGE_CSP.replace("frame-ancestors 'none'", `frame-ancestors chrome-extension://${BROWSER_EXTENSION_ID}`) : PAGE_CSP;
+  // A 304 keeps the browser's cached CSP, so the validator must change with the framing policy too.
+  const etag = name === 'index.html' ? { ETag: `"${createHash('sha256').update(body).update(csp).digest('base64url').slice(0, 22)}"` } : {};
+
+  if (etag.ETag !== undefined && request.headers['if-none-match'] === etag.ETag) {
+    response.writeHead(304, { ...etag, 'Cache-Control': 'no-cache' });
+    response.end();
+    return;
+  }
+
+  response.writeHead(200, {
+    'Content-Type': asset.mime,
+    'Cache-Control': asset.immutable === true ? 'private, max-age=31536000, immutable' : 'no-cache',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': csp,
+    ...(asset.gzip === undefined ? {} : { Vary: 'Accept-Encoding' }),
+    ...(gzip ? { 'Content-Encoding': 'gzip' } : {}),
+    ...etag,
+  });
+  response.end(gzip ? asset.gzip : body);
+}

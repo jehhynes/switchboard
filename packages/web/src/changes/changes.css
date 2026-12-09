@@ -1,0 +1,296 @@
+/* The Changes tab (architecture.md § Web page): its tab first in the strip after Chat, its bar above the diffs, and its Go to menu under the bar, as
+   wide as a path needs up to the pane's width. Status letters and counts take the git colours (theme.css). */
+/* The bar above the diffs, on the pane's surface: Files, the note, then the toggles. */
+/* A size container, for its Files label; a stacking context too, raised so its menu lies over the diffs. */
+.changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; min-height: 32px; padding: var(--sb-space-2) var(--sb-space-6); border-bottom: 1px solid var(--sb-border); color: var(--sb-muted); font-size: var(--sb-text-13);
+  @media (hover: none), (pointer: coarse) {
+    /* On a touch screen every icon button in Changes' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
+    & :is(button.icon, a.icon, button.actions) { min-width: var(--sb-target); min-height: var(--sb-target); align-items: center; justify-content: center;
+      & > .codicon { font-size: var(--sb-text-20); line-height: 1; }
+    }
+  }
+  & > [data-menu] { display: contents; }
+  @media (hover: none), (pointer: coarse) {
+    @container (max-width: 479px) { & button[data-action="changes-wrap"] { order: 1; } }
+  }
+  & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--sb-target, 24px); height: var(--sb-target, 24px); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); cursor: pointer;
+    &:hover { background: var(--sb-toolbar-hover); }
+    &:disabled { cursor: default; opacity: 0.6; }
+    &[aria-pressed="true"] { background: var(--sb-toolbar-active); }
+  }
+  @media (hover: none), (pointer: coarse) {
+    @container (max-width: 479px) {
+      /* A phone's bar keeps Files, the range and the note; Hide viewed, Collapse all, Expand all, Wrap and Refresh move into ⋯. */
+      & > button[data-action="changes-hide-viewed"], & > button[data-action="changes-collapse-all"], & > button[data-action="changes-expand-all"], & > button[data-action="changes-wrap"], & > button[data-action="changes-refresh"] { display: none; }
+    }
+  }
+  @container (max-width: 439px) {
+    /* A bar under 440 px, as in the side column, has no room for the toggles beside Files, the range and ⋯, so they move into ⋯ there too. */
+    & > button[data-action="changes-hide-viewed"], & > button[data-action="changes-collapse-all"], & > button[data-action="changes-expand-all"], & > button[data-action="changes-wrap"], & > button[data-action="changes-refresh"] { display: none; }
+  }
+}
+.changes-goto { flex: none; display: inline-flex; align-items: center; gap: var(--sb-space-4); height: var(--sb-target, 24px); padding: 0 var(--sb-space-6); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); font: inherit; cursor: pointer;
+  &:hover, &.open { background: var(--sb-toolbar-hover); }
+  & .codicon { font-size: var(--sb-text-14); }
+  & .codicon-chevron-down { font-size: var(--sb-text-12); }
+}
+.changes-menu { position: absolute; z-index: var(--sb-z-changes-menu); top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: var(--sb-space-4); border-radius: var(--sb-radius-8); font-size: var(--sb-text-13); }
+.changes-spacer { flex: 1; }
+.changes-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  &.error { color: var(--sb-error); }
+}
+/* After Files, the way back (a file shown, then a range other than every change), then what the diffs compare, cut to its share of the bar. */
+.changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--sb-target, 24px); height: var(--sb-target, 24px); padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); cursor: pointer;
+  &:hover { background: var(--sb-toolbar-hover); }
+}
+.changes-range { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: var(--sb-space-4); height: var(--sb-target, 24px); padding: 0 var(--sb-space-2) 0 var(--sb-space-6); color: var(--sb-foreground);
+  & .codicon { flex: none; font-size: var(--sb-text-14); }
+}
+.changes-range-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-option { flex: none; display: flex; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; width: 100%; min-height: var(--sb-target, 26px); padding: var(--sb-space-2) var(--sb-space-8) var(--sb-space-2) var(--sb-space-4); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer;
+  &:hover, &:focus-visible { background: var(--sb-hover); outline: none; }
+  & .codicon { flex: none; font-size: var(--sb-text-14); }
+}
+.menu-option-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-heading { flex: none; margin-top: var(--sb-space-4); padding: var(--sb-space-6) var(--sb-space-8) var(--sb-space-2) var(--sb-space-24); border-top: 1px solid var(--sb-border); color: var(--sb-muted); font-size: var(--sb-text-11); font-weight: 600; text-transform: uppercase; }
+/* On a touch screen, whose 44 px buttons leave a bar under 480 px no room for the note, as on a phone, the note takes a row of its own under
+   Files and the buttons, so it is not cut where no tooltip shows it whole; Wrap ends that row, leaving the range's name its room above. */
+@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 var(--sb-space-6); } } }
+.changes-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 0 var(--sb-end); list-style: none;
+  & button.change-row { width: 100%; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    &:hover, &:focus-visible { background: var(--sb-hover); outline: none; }
+  }
+}
+.change-row { display: flex; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; height: var(--sb-target, 22px); padding: 0 var(--sb-space-6) 0 var(--sb-space-8); border-radius: var(--sb-radius-4); white-space: nowrap;
+  & > .codicon { flex: none; font-size: var(--sb-text-14); }
+}
+.change-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis;
+  &.deleted { text-decoration: line-through; }
+}
+.change-dir { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.92em; color: var(--sb-muted); }
+.change-counts { flex: none; display: inline-flex; gap: var(--sb-space-4); font-size: 0.92em; color: var(--sb-muted); font-variant-numeric: tabular-nums;
+  & .added { color: var(--sb-git-added); }
+  & .deleted { color: var(--sb-git-deleted); }
+}
+.change-status { flex: none; width: 14px; text-align: center; font-weight: 600; }
+.status-A .change-status, .status-A .change-name { color: var(--sb-git-added); }
+.status-M .change-status, .status-M .change-name { color: var(--sb-git-modified); }
+.status-D .change-status, .status-D .change-name { color: var(--sb-git-deleted); }
+.status-R .change-status, .status-R .change-name { color: var(--sb-git-renamed); }
+.status-U .change-status, .status-U .change-name { color: var(--sb-git-untracked); }
+.status-C .change-status, .status-C .change-name { color: var(--sb-git-conflict); }
+.changes-empty { margin: 0; padding: var(--sb-space-8); color: var(--sb-muted); white-space: normal;
+  &.error { color: var(--sb-error); }
+}
+@media (hover: none), (pointer: coarse) { .changes-goto { padding: 0 var(--sb-space-10); } }
+
+/* A file tab, drawn as an artifact's tab: its icon, its name and a close mark. */
+.tab.diff-tab { box-sizing: border-box;
+  & .tab-label { overflow: hidden; text-overflow: ellipsis; }
+}
+/* The Changes tab's pane: the diff viewer alone, which scrolls itself, in VS Code's editor font and diff editor colours; each file's own header
+   names it and holds the page's controls for it (.diff-slot). A file view lies over the diffs, so they keep their place for Back. */
+.diff-pane { padding: 0 !important; overflow: hidden !important; }
+.diff-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
+  &:focus { outline: none; }
+  &:focus-visible { outline: none; }
+  & :is(.changes-bar button, .tree-link, .tree-options-button, .tree-toggle button, .tree-menu button):focus-visible { background: var(--sb-toolbar-hover); }
+}
+.file-overlay { position: absolute; inset: 0; z-index: var(--sb-z-changes-file); display: flex; flex-direction: column; background: var(--sb-content); }
+.diff-slot { display: inline-flex; align-items: center; gap: var(--sb-space-6); font-family: var(--sb-font); }
+.diff-from { color: var(--sb-muted); }
+.diff-at { font-family: var(--diffs-font-family); }
+.diff-back { display: inline-flex; align-items: center; justify-content: center; width: var(--sb-target, 24px); height: var(--sb-target, 24px); margin-right: var(--sb-space-2); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); cursor: pointer; vertical-align: middle;
+  &:hover { background: var(--sb-toolbar-hover); }
+}
+/* Wrap at the end of the file view's header, which covers the bar's. */
+.diff-wrap { display: inline-flex; align-items: center; justify-content: center; width: var(--sb-target, 24px); height: var(--sb-target, 24px); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); cursor: pointer; vertical-align: middle;
+  &:hover { background: var(--sb-toolbar-hover); }
+  &[aria-pressed="true"] { background: var(--sb-toolbar-active); }
+}
+.diff-host { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; container-type: inline-size; padding-bottom: var(--sb-end); --diffs-font-family: var(--sb-code-font); --diffs-header-font-family: var(--sb-font); --diffs-font-size: 14px; --diffs-line-height: 19px; --diffs-bg-addition-emphasis-override: var(--sb-diff-added-word); --diffs-bg-deletion-emphasis-override: var(--sb-diff-deleted-word); --diffs-bg-separator-override: var(--sb-chrome);
+  /* The changed lines' tints are set in the viewer (BACKGROUND_CSS); a changed word's is VS Code's diffEditor.insertedTextBackground or removedTextBackground, drawn over its line's. */
+  & > .empty { padding: var(--sb-space-12); color: var(--sb-muted);
+    & .diff-back { margin-right: var(--sb-space-6); }
+  }
+  @media (max-width: 599px) { --diffs-font-size: 12px; --diffs-line-height: 17px; }
+}
+/* A row's Viewed tick, after its status letter; a viewed row's name dims, as on a pull request. */
+.change-item { display: flex; align-items: center;
+  & > .change-row { flex: 1 1 auto; min-width: 0; }
+  &.viewed .change-name, &.viewed .change-dir { opacity: 0.6; }
+}
+.change-viewed { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--sb-target, 28px); cursor: pointer; height: var(--sb-target, auto); }
+.change-viewed input, .diff-viewed input { margin: 0; accent-color: var(--sb-focus); cursor: pointer; }
+/* Pierre stops pointer events on its headers while the view scrolls; the tick takes them still, so a tap just after a fling lands. */
+.diff-viewed { display: inline-flex; align-items: center; gap: var(--sb-space-4); cursor: pointer; pointer-events: auto; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
+/* In a pane under 600 px, as on a phone or in the side column, a file's Viewed tick is its box alone, so its name keeps the header's room. */
+@container (max-width: 599px) { .diff-viewed-label { display: none; } }
+/* A placeholder's counts and state after its name give way first, so the name keeps the header's room. */
+.sb-loading { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A file's collapse chevron, before its name; a collapsed file's header expands it too. */
+.diff-chevron { display: inline-flex; align-items: center; justify-content: center; width: var(--sb-target, 20px); height: var(--sb-target, 20px); margin-right: var(--sb-space-2); padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); cursor: pointer; pointer-events: auto;
+  &:hover { background: var(--sb-toolbar-hover); }
+}
+@media (hover: none), (pointer: coarse) { .change-viewed input, .diff-viewed input { width: 20px; height: 20px; } .diff-viewed { justify-content: center; } }
+/* The tree beside the diffs (changesTree.tsx): pinned in a column of its own the splitter sizes, or a flyout over the diffs from the bar's
+   tree button. Rows are VS Code's Source Control rows: 22 px, a twisty, a label, a dim description, then links that are targets of their own. */
+.diff-view > .changes-tree { display: none; flex-direction: column; min-height: 0; overflow: hidden; box-sizing: border-box; background: var(--sb-content); color: var(--sb-foreground); font-size: var(--sb-text-13); }
+.diff-view > .tree-splitter { display: none; }
+.diff-view.tree-pinned { display: grid; grid-template-columns: var(--tree-width, 300px) 4px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  & > .changes-tree { display: flex; grid-column: 1; grid-row: 1 / 3; border-right: 1px solid var(--sb-border); }
+  & > .tree-splitter { display: block; grid-column: 2; grid-row: 1 / 3; cursor: col-resize; touch-action: none;
+    &:hover { background: var(--sb-focus); }
+  }
+  & > .changes-bar { grid-column: 3; grid-row: 1; }
+  & > .diff-host { grid-column: 3; grid-row: 2; }
+  & > .file-overlay { left: calc(var(--tree-width, 300px) + 4px); }
+}
+.diff-view.tree-open > .changes-tree { display: flex; position: absolute; z-index: var(--sb-z-changes-tree); top: 33px; left: 0; bottom: 0; width: min(330px, 92%); border-right: 1px solid var(--sb-border); box-shadow: 0 4px 16px var(--sb-flyout-shadow);
+  @media (hover: none), (pointer: coarse) { width: min(360px, 100%); }
+}
+.changes-tree-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  & > .tree-head, & > .tree-search { flex: none; }
+}
+.tree-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--sb-end, var(--sb-space-8)); }
+.changes-tree-button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
+  &:hover, &.open { background: var(--sb-toolbar-hover); }
+}
+.tree-head { display: flex; align-items: flex-start; gap: var(--sb-space-4); padding: var(--sb-space-6) var(--sb-space-4) var(--sb-space-2) var(--sb-space-10); }
+.tree-names { flex: 1; min-width: 0; }
+.tree-repo, .tree-worktree { display: flex; align-items: baseline; gap: var(--sb-space-8); min-width: 0; white-space: nowrap; overflow: hidden; }
+.tree-repo-name { font-weight: 700; }
+.tree-worktree { margin-bottom: var(--sb-space-4); }
+.tree-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-muted); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
+  &[aria-pressed="true"] { background: var(--sb-selection); color: var(--sb-selection-foreground); }
+}
+.tree-search { display: flex; align-items: center; gap: var(--sb-space-4); margin: var(--sb-space-2) var(--sb-space-8) var(--sb-space-6); padding: var(--sb-space-2) var(--sb-space-4) var(--sb-space-2) var(--sb-space-6); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-4); background: var(--sb-input);
+  &:focus-within { border-color: var(--sb-focus); }
+  & input { flex: 1; min-width: 0; height: var(--sb-target, 22px); border: none; outline: none; background: transparent; color: var(--sb-foreground); font: inherit; }
+}
+/* The search's options button at the box's right end, one fixed width whatever is on: its badge counts the options on over its corner. Its
+   menu lines up with the box's right edge, inside the tree, and lies over the rows under the box. */
+.tree-search { position: relative; z-index: 2; }
+.tree-options { flex: none;
+  & > .menu { left: auto; right: 0; min-width: 0; }
+}
+.tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: var(--sb-radius-3); background: transparent; color: var(--sb-muted); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
+  &:hover, &[aria-expanded="true"] { background: var(--sb-toolbar-hover); }
+  &.active { border-color: var(--sb-border); background: var(--sb-toggle-active, transparent); color: var(--sb-foreground); }
+}
+.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--sb-space-4); border-radius: var(--sb-radius-8); font-size: var(--sb-text-10); line-height: 14px; text-align: center; color: var(--sb-badge-foreground); background: var(--sb-badge); }
+.tree-item { position: relative; display: flex; align-items: center; gap: var(--sb-space-6); min-height: 22px; padding: 0 var(--sb-space-8) 0 calc(var(--sb-space-8) + var(--depth, 0) * var(--sb-space-14));
+  &:hover { background: var(--sb-hover); }
+  &.selected { background: var(--sb-selection-inactive); }
+  /* No focus outline: a row reached by the keyboard shows as hovered instead. */
+  &:has(:focus-visible) { background: var(--sb-hover); }
+  &.commit .tree-label { flex: 1 1 auto; }
+  &.commit .tree-sub { flex: none; }
+  &.status-D .tree-label { text-decoration: line-through; }
+  &.viewed .tree-label { opacity: 0.6; }
+  &.section .tree-label { font-size: var(--sb-text-11); font-weight: 700; letter-spacing: 0.05em; }
+  /* Each level is indented by its depth alone, so a nested chevron always sits further in than its parent's. */
+  &.branch { margin: var(--sb-space-4) var(--sb-space-4) 0 0; background: var(--sb-raised, transparent);
+    &.current .tree-label { font-weight: 600; }
+    &.base, &.default-branch { border-top: 1px dashed var(--sb-border); }
+    &.above { opacity: 0.85; }
+  }
+  &:not(:hover):not(:focus-within) .tree-link.icon { visibility: hidden;
+    @media (hover: none), (pointer: coarse) { visibility: visible; }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    /* A row keeps one height whether its controls or its age show. */
+    & { height: 22px;
+      /* A commit's age sits at the row's end, and its diff icon and menu take its place on hover, so the subject keeps the room. */
+      &.commit:not(:hover):not(:focus-within) > .tree-link.icon, &.commit:not(:hover):not(:focus-within) > .tree-more:not(:has(.tree-menu)) { display: none; }
+      &.commit:is(:hover, :focus-within) .tree-sub, &.commit:has(.tree-menu) .tree-sub { display: none; }
+    }
+  }
+  &.match .tree-label { font-family: var(--sb-code-font); font-size: var(--sb-text-12); }
+}
+.tree-row { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--sb-space-6); min-height: var(--sb-target-small, 22px); padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none; }
+.tree-twisty { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; font-size: var(--sb-text-14); color: var(--sb-muted);
+  &:has(> *) { color: var(--sb-foreground); }
+}
+.tree-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sb-text-11); color: var(--sb-muted); }
+.tree-status { flex: none; width: 14px; text-align: center; font-size: var(--sb-text-12); font-weight: 600; }
+.tree-item.status-A .tree-label, .tree-status.status-A { color: var(--sb-git-added); }
+.tree-item.status-M .tree-label, .tree-status.status-M { color: var(--sb-git-modified); }
+.tree-item.status-D .tree-label, .tree-status.status-D { color: var(--sb-git-deleted); }
+.tree-item.status-R .tree-label, .tree-status.status-R { color: var(--sb-git-renamed); }
+.tree-item.status-U .tree-label, .tree-status.status-U { color: var(--sb-git-untracked); }
+.tree-item.status-C .tree-label, .tree-status.status-C { color: var(--sb-git-conflict); }
+/* What git ignores, in VS Code's gitDecoration.ignoredResourceForeground. */
+.tree-item.ignored .tree-label { color: var(--sb-git-ignored); }
+.tree-section-head { margin-top: var(--sb-space-4); border-top: 1px solid var(--sb-border); }
+.tree-branch-icon { flex: none; font-size: var(--sb-text-14); }
+.tree-link { flex: none; padding: var(--sb-space-2) 0 var(--sb-space-2) var(--sb-space-6); border: none; background: transparent; color: var(--sb-link); font: inherit; font-size: var(--sb-text-12); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap;
+  &:disabled { color: var(--sb-disabled); text-decoration: none; cursor: default; }
+  &.icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 22px; height: 20px; padding: 0; border-radius: var(--sb-radius-4); text-decoration: none; color: var(--sb-muted);
+    &:hover { background: var(--sb-toolbar-hover); color: var(--sb-foreground); }
+  }
+}
+.tree-more { position: relative; flex: none; display: inline-flex; align-items: center; }
+.tree-menu { position: absolute; z-index: var(--sb-z-changes-menu); right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: var(--sb-space-4); border-radius: var(--sb-radius-6);
+  & button { min-height: var(--sb-target, 26px); padding: var(--sb-space-2) var(--sb-space-10); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer;
+    &:hover, &:focus-visible { background: var(--sb-hover); outline: none; }
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+}
+.tree-toggle { flex: none; display: inline-flex; margin-left: var(--sb-space-6); border: 1px solid var(--sb-border); border-radius: var(--sb-radius-4); overflow: hidden; font-size: var(--sb-text-11); }
+.tree-toggle button, .file-toggle button { border: none; padding: var(--sb-space-1) var(--sb-space-8); background: transparent; color: var(--sb-muted); font: inherit; cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
+.tree-toggle button[aria-pressed="true"], .file-toggle button[aria-pressed="true"] { background: var(--sb-button); color: var(--sb-button-foreground); }
+.tree-viewed { flex: none; display: inline-flex; align-items: center; cursor: pointer;
+  & input { margin: 0; accent-color: var(--sb-focus); cursor: pointer;
+    @media (hover: none), (pointer: coarse) { width: 20px; height: 20px; }
+  }
+}
+.tree-note { margin: 0; padding: var(--sb-space-4) var(--sb-space-10) var(--sb-space-4) calc(var(--sb-space-10) + var(--depth, 0) * var(--sb-space-14)); color: var(--sb-muted); font-size: var(--sb-text-12); white-space: normal;
+  &.error { color: var(--sb-error); }
+}
+.compare-menu { gap: var(--sb-space-4); }
+.compare-head { flex: none; padding: var(--sb-space-4) var(--sb-space-8) 0; color: var(--sb-foreground); }
+.compare-filter { flex: none; box-sizing: border-box; width: 100%; height: var(--sb-target, 26px); padding: var(--sb-space-2) var(--sb-space-8); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-4); background: var(--sb-input); color: var(--sb-foreground); font: inherit;
+  &:focus { outline: none; }
+}
+.compare-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  & .menu-option:disabled { opacity: 0.5; cursor: default; }
+}
+.compare-sub { flex: none; color: var(--sb-muted); font-size: var(--sb-text-11); }
+/* On a phone held sideways its rows pass its height, so it scrolls. */
+.changes-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px)); overflow-y: auto; overscroll-behavior: contain;
+  & .more-phone { display: none;
+    @media (hover: none), (pointer: coarse) {
+      @container (max-width: 479px) { display: flex; }
+    }
+    @container (max-width: 439px) { display: flex; }
+  }
+}
+.file-toggle { display: inline-flex; border: 1px solid var(--sb-border); border-radius: var(--sb-radius-4); overflow: hidden; font-size: var(--sb-text-11); vertical-align: middle; }
+/* The file's own view scrolls (a Markdown preview), or fits (a picture or a PDF). */
+.file-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
+  & > .artifact-doc, & > .artifact-frame { flex: 1 1 auto; min-height: 0; }
+  & > .media { flex: 1 1 auto; min-height: 0; object-fit: contain; }
+}
+/* The file shown, in the bar after the way back: the file viewer's head (files.css), at least 120 px, so on a narrow bar its tools wrap to a line
+   of their own rather than hide the name. */
+.changes-file-head { flex: 1 1 0; min-width: min(120px, 100%); display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-6); padding-left: var(--sb-space-4); color: var(--sb-foreground);
+  & > .file-name { min-width: min(120px, 100%); }
+}
+.body a.path-link.denied, .artifact-doc a.path-link.denied { color: var(--sb-muted); text-decoration: none; cursor: not-allowed; }
+/* A touch screen's targets are 44 px, each control a target of its own. The tree's rows are the exception (operator decision 2026-11-26):
+   32 px, so more of the tree shows, and a control in a row is 32 px each way, the box it shows being its whole target. The FILES and
+   COMMITS heads, with the Files shown toggle, stay 44 px, as the tree's other header controls do. */
+@media (hover: none), (pointer: coarse) {
+  .tree-item.section, .tree-item.section > .tree-row { min-height: var(--sb-target); }
+  .tree-item:not(.section) { height: var(--sb-target-small); }
+  .tree-item.section .tree-link { min-width: var(--sb-target); min-height: var(--sb-target); }
+  /* The options' count sits inside its button's corner, so no part of the button takes a press outside the box it shows. */
+  .tree-options-count { top: 3px; right: 3px; }
+  .tree-item:not(.section) :is(.tree-link, .tree-viewed) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: var(--sb-target-small); height: var(--sb-target-small); }
+  /* The search field itself is 44 px tall, as the list's is. */
+  .tree-search { padding-top: 0; padding-bottom: 0; }
+}
+/* The Changes tab draws no blue focus outline: a control reached by the keyboard shows its hover background instead. */
+.diff-view :is(button, a):focus-visible { outline: none; }

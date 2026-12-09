@@ -1,4 +1,4 @@
-import { releaseTag, releasedVersions, signingRefusal } from './firefox.mjs';
+import { signingRefusal } from './version.mjs';
 
 /**
  * @typedef {{ version: string, commit: string }} Signed
@@ -141,4 +141,25 @@ export function release(steps) {
   }
 
   return `Signed version ${signed.version}: ${steps.signedFile}, released as ${tag}.`;
+}
+
+/** The GitHub release tag of a signed version. */
+const RELEASE_TAG = /^firefox-v(\d+(?:\.\d+)*)$/;
+
+/**
+ * The GitHub release tag of a signed version.
+ * @param {string} version
+ * @returns {string}
+ */
+export function releaseTag(version) {
+  return `firefox-v${version}`;
+}
+
+/**
+ * The signed versions among GitHub release tags; other tags are ignored.
+ * @param {string[]} tags
+ * @returns {string[]}
+ */
+export function releasedVersions(tags) {
+  return tags.flatMap((tag) => RELEASE_TAG.exec(tag)?.slice(1) ?? []);
 }

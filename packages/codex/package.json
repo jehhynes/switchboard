@@ -4,11 +4,12 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Codex runner: background exec sessions, run records, hooks and hook trust. Must not import vscode.",
+  "description": "Codex runner and classifier: app-server threads, run records, the conversation adapter, the Console terminal, hooks, hook trust and one-shot triage.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -21,7 +22,10 @@
   },
   "dependencies": {
     "@switchboard/core": "*",
-    "smol-toml": "1.9.0",
+    "@switchboard/domain": "*",
+    "@switchboard/holder": "*",
+    "@switchboard/shared": "*",
+    "smol-toml": "1.9.1",
     "ws": "^8.23.0"
   },
   "devDependencies": {

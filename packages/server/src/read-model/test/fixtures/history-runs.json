@@ -1,0 +1,3375 @@
+{
+  "work": [
+    {
+      "key": "gh 77",
+      "title": "Inbox badge",
+      "url": "https://example.com/acme/app/issues/77",
+      "repo": null,
+      "status": "Marked done",
+      "tone": "success",
+      "playbook": "dev:question",
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 14m",
+        "1 work item, 1 session, 12m"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/77",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/77"
+          }
+        },
+        {
+          "label": "badge",
+          "icon": "repo",
+          "title": "D:/git/app.worktrees/badge",
+          "open": {
+            "type": "openFolder",
+            "path": "D:/git/app.worktrees/badge"
+          }
+        },
+        {
+          "label": "PR 12",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/pull/12",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/pull/12"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w1",
+          "workItemId": 1,
+          "title": "dev:question",
+          "status": "Marked done",
+          "tone": "success",
+          "facts": [
+            "Created 9:00 AM",
+            "Done 9:20 AM",
+            "1 session, 12m",
+            "Waited on you 14m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:1",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "2:1",
+              "at": 1791378060000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:question (URGENT · HIGH)",
+              "lines": [
+                "Status: Triaging → Unstarted"
+              ],
+              "detail": "Model: claude-sonnet-5",
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "8:1",
+              "at": 1791378480000,
+              "category": "you",
+              "icon": "comment",
+              "text": "You commented",
+              "lines": [],
+              "detail": "Waiting on Ada.\nAsk again Monday.",
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "9:1",
+              "at": 1791378540000,
+              "category": "you",
+              "icon": "comment",
+              "text": "You commented",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": "The comment is empty.",
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "10:1",
+              "at": 1791378600000,
+              "category": "you",
+              "icon": "play",
+              "text": "You started it",
+              "lines": [
+                "Status: Unstarted → Queued",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "11:1",
+              "at": 1791378660000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session abc12345 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session abc12345",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s1",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s1",
+                    "workItemId": 1
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "12:1",
+              "at": 1791378720000,
+              "category": "state",
+              "icon": "pulse",
+              "text": "researching",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": "stage-s1-1791378720000",
+              "body": null,
+              "stage": true
+            },
+            {
+              "key": "13:1",
+              "at": 1791378780000,
+              "category": "report",
+              "icon": "repo",
+              "text": "Reported the worktree D:/git/app.worktrees/badge",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [
+                {
+                  "label": "Open",
+                  "icon": "folder-opened",
+                  "title": "D:/git/app.worktrees/badge",
+                  "open": {
+                    "type": "openFolder",
+                    "path": "D:/git/app.worktrees/badge"
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "14:1",
+              "at": 1791378840000,
+              "category": "report",
+              "icon": "link",
+              "text": "Linked PR 12",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [
+                {
+                  "label": "PR 12",
+                  "icon": "link-external",
+                  "title": "https://example.com/acme/app/pull/12",
+                  "open": {
+                    "type": "openUrl",
+                    "url": "https://example.com/acme/app/pull/12"
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "15:1",
+              "at": 1791378900000,
+              "category": "report",
+              "icon": "verified",
+              "text": "Asked for approval: Post the answer",
+              "lines": [
+                "Status: Running → Awaiting approval"
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [
+                {
+                  "label": "Draft",
+                  "icon": "file",
+                  "title": "D:/drafts/reply-2.md",
+                  "open": {
+                    "type": "openUrl",
+                    "url": "D:/drafts/reply-2.md"
+                  }
+                }
+              ],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "16:1",
+              "at": 1791378960000,
+              "category": "you",
+              "icon": "list-ordered",
+              "text": "You moved it in Ready for review",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "17:1",
+              "at": 1791379020000,
+              "category": "you",
+              "icon": "list-ordered",
+              "text": "You moved it in Ready for review",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": "A work item cannot move after itself.",
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "18:1",
+              "at": 1791379080000,
+              "category": "you",
+              "icon": "list-ordered",
+              "text": "You reset its place in Ready for review",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "19:1",
+              "at": 1791379200000,
+              "category": "you",
+              "icon": "pass",
+              "text": "You marked it done",
+              "lines": [
+                "Done: marked done"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "20:1",
+              "at": 1791379260000,
+              "category": "state",
+              "icon": "pulse",
+              "text": "late",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": true
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "3:t",
+              "at": 1791378120000,
+              "category": "you",
+              "icon": "bell-slash",
+              "text": "You snoozed it until 9:07 AM",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "4:t",
+              "at": 1791378180000,
+              "category": "you",
+              "icon": "bell-slash",
+              "text": "You snoozed it until 9:02 AM",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": "The snooze time has passed.",
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "5:t",
+              "at": 1791378240000,
+              "category": "you",
+              "icon": "bell",
+              "text": "You unsnoozed it",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "6:t",
+              "at": 1791378300000,
+              "category": "you",
+              "icon": "bell-slash",
+              "text": "You snoozed it indefinitely",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "7:t",
+              "at": 1791378360000,
+              "category": "you",
+              "icon": "bell",
+              "text": "You unsnoozed it",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "approval": [
+    {
+      "key": "gh 1",
+      "title": "Issue 1",
+      "url": "https://example.com/acme/app/issues/1",
+      "repo": null,
+      "status": "Finished by the session",
+      "tone": "success",
+      "playbook": "dev:question",
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 7m",
+        "1 work item, 2 sessions, 19m"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/1",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/1"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w1",
+          "workItemId": 1,
+          "title": "dev:question",
+          "status": "Finished by the session",
+          "tone": "success",
+          "facts": [
+            "Created 9:00 AM",
+            "Done 9:16 AM",
+            "2 sessions, 19m",
+            "Waited on you 7m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:1",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "2:1",
+              "at": 1791378060000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:question",
+              "lines": [
+                "Status: Triaging → Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "4:1",
+              "at": 1791378180000,
+              "category": "you",
+              "icon": "play",
+              "text": "You started it",
+              "lines": [
+                "Status: Unstarted → Queued",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "5:1",
+              "at": 1791378240000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session abc12345 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session abc12345",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s1",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s1",
+                    "workItemId": 1
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "6:1",
+              "at": 1791378300000,
+              "category": "report",
+              "icon": "verified",
+              "text": "Asked for approval: Post the answer",
+              "lines": [
+                "Status: Running → Awaiting approval"
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [
+                {
+                  "label": "Draft",
+                  "icon": "file",
+                  "title": "D:/drafts/reply.md",
+                  "open": {
+                    "type": "openUrl",
+                    "url": "D:/drafts/reply.md"
+                  }
+                }
+              ],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "7:1",
+              "at": 1791378360000,
+              "category": "session",
+              "icon": "debug-pause",
+              "text": "Session abc12345 finished its turn",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": true,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "8:1",
+              "at": 1791378480000,
+              "category": "session",
+              "icon": "play-circle",
+              "text": "Session abc12345 is working",
+              "lines": [
+                "Status: Awaiting approval → Running"
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "9:1",
+              "at": 1791378540000,
+              "category": "you",
+              "icon": "check",
+              "text": "You approved it",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": "The work item is not awaiting approval.",
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "10:1",
+              "at": 1791378600000,
+              "category": "session",
+              "icon": "debug-pause",
+              "text": "Session abc12345 finished its turn",
+              "lines": [
+                "Status: Running → Awaiting approval"
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "11:1",
+              "at": 1791378660000,
+              "category": "session",
+              "icon": "play-circle",
+              "text": "Session abc12345 is working",
+              "lines": [
+                "Status: Awaiting approval → Running"
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "12:1",
+              "at": 1791378720000,
+              "category": "you",
+              "icon": "debug-stop",
+              "text": "You asked to stop the session",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "13:1",
+              "at": 1791378780000,
+              "category": "session",
+              "icon": "debug-stop",
+              "text": "Session abc12345 stopped",
+              "lines": [
+                "Outcome: stopped, Stopped by you.",
+                "Status: Running → Awaiting approval",
+                "Error: Stopped by you."
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "14:1",
+              "at": 1791378840000,
+              "category": "you",
+              "icon": "check",
+              "text": "You approved it",
+              "lines": [
+                "Status: Awaiting approval → Queued",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "def67890",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "15:1",
+              "at": 1791378900000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session def67890 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "def67890",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session def67890",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s2",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s2",
+                    "workItemId": 1
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "16:1",
+              "at": 1791378960000,
+              "category": "report",
+              "icon": "pass-filled",
+              "text": "Reported done",
+              "lines": [
+                "Done: finished by the session"
+              ],
+              "detail": null,
+              "shortId": "def67890",
+              "links": [],
+              "tone": "success",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 2",
+      "title": "Issue 2",
+      "url": "https://example.com/acme/app/issues/2",
+      "repo": null,
+      "status": "Awaiting approval",
+      "tone": "accent",
+      "playbook": "dev:question",
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 18m",
+        "1 work item, 1 session, 6m"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/2",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/2"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w2",
+          "workItemId": 2,
+          "title": "dev:question",
+          "status": "Awaiting approval",
+          "tone": "accent",
+          "facts": [
+            "Created 9:00 AM",
+            "1 session, 6m",
+            "Waited on you 18m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:2",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "3:2",
+              "at": 1791378120000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:question",
+              "lines": [
+                "Status: Triaging → Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "17:2",
+              "at": 1791379020000,
+              "category": "you",
+              "icon": "play",
+              "text": "You started it",
+              "lines": [
+                "Status: Unstarted → Queued",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "aaa11111",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "18:2",
+              "at": 1791379080000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session aaa11111 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "aaa11111",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session aaa11111",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s3",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s3",
+                    "workItemId": 2
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "19:2",
+              "at": 1791379140000,
+              "category": "report",
+              "icon": "verified",
+              "text": "Asked for approval",
+              "lines": [
+                "Status: Running → Awaiting approval"
+              ],
+              "detail": null,
+              "shortId": "aaa11111",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "20:2",
+              "at": 1791379200000,
+              "category": "session",
+              "icon": "debug-pause",
+              "text": "Session aaa11111 finished its turn",
+              "lines": [],
+              "detail": null,
+              "shortId": "aaa11111",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": true,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "21:2",
+              "at": 1791379260000,
+              "category": "you",
+              "icon": "pass",
+              "text": "You marked it done",
+              "lines": [
+                "Done: marked done"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "22:2",
+              "at": 1791379320000,
+              "category": "you",
+              "icon": "issue-reopened",
+              "text": "You reopened it",
+              "lines": [
+                "Status: Done → Awaiting approval"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "handoff": [
+    {
+      "key": "gh 77",
+      "title": "Inbox badge",
+      "url": "https://example.com/acme/app/issues/77",
+      "repo": null,
+      "status": "Running",
+      "tone": null,
+      "playbook": "dev:fix",
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 1m",
+        "1 work item, 1 session, 9m"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/77",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/77"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w1",
+          "workItemId": 1,
+          "title": "dev:fix",
+          "status": "Running",
+          "tone": null,
+          "facts": [
+            "Created 9:00 AM",
+            "1 session, 9m",
+            "Waited on you 1m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:1",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "2:1",
+              "at": 1791378060000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:handoff",
+              "lines": [
+                "Status: Triaging → Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "3:1",
+              "at": 1791378120000,
+              "category": "you",
+              "icon": "play",
+              "text": "You started it",
+              "lines": [
+                "Status: Unstarted → Queued",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "4:1",
+              "at": 1791378180000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session abc12345 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session abc12345",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s1",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s1",
+                    "workItemId": 1
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "5:1",
+              "at": 1791378240000,
+              "category": "report",
+              "icon": "arrow-right",
+              "text": "Handed the work to triage:github",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "error",
+              "refused": "triage:github is not a task playbook in the dev namespace.",
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "6:1",
+              "at": 1791378300000,
+              "category": "report",
+              "icon": "arrow-right",
+              "text": "Handed the work to dev:fix",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "7:1",
+              "at": 1791378360000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "Queued a follow-up: Fix the flaky test",
+              "lines": [],
+              "detail": "Ad-hoc #1",
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "8:1",
+              "at": 1791378420000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "Queued a follow-up",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "9:1",
+              "at": 1791378480000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "Queued a follow-up",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "error",
+              "refused": "D:/elsewhere is not a configured repo root. Repo roots: D:/git/app.",
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "10:1",
+              "at": 1791378540000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "Queued a follow-up: Docs",
+              "lines": [],
+              "detail": "Ad-hoc #2",
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "11:1",
+              "at": 1791378600000,
+              "category": "report",
+              "icon": "question",
+              "text": "Asked: Which branch?",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "app 1",
+      "title": "Fix the flaky test",
+      "url": "",
+      "repo": "app",
+      "status": "Unstarted",
+      "tone": "accent",
+      "playbook": null,
+      "facts": [
+        "Yours since 9:06 AM",
+        "Waited on you 5m",
+        "1 work item, 0 sessions"
+      ],
+      "links": [],
+      "sections": [
+        {
+          "key": "w2",
+          "workItemId": 2,
+          "title": "Ad-hoc prompt",
+          "status": "Unstarted",
+          "tone": "accent",
+          "facts": [
+            "Created 9:06 AM",
+            "Waited on you 5m (logged)"
+          ],
+          "prompt": "Fix the flaky test\nIn store.test.ts",
+          "entries": [
+            {
+              "key": "7:2",
+              "at": 1791378360000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "A session queued this follow-up",
+              "lines": [
+                "Work item created: Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "7:t",
+              "at": 1791378360000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "A session queued this follow-up",
+              "lines": [
+                "Switchboard first saw the ticket, assigned to you"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "app 2",
+      "title": "Docs",
+      "url": "",
+      "repo": "app",
+      "status": "Unstarted",
+      "tone": "accent",
+      "playbook": null,
+      "facts": [
+        "Yours since 9:09 AM",
+        "Waited on you 2m",
+        "1 work item, 0 sessions"
+      ],
+      "links": [],
+      "sections": [
+        {
+          "key": "w3",
+          "workItemId": 3,
+          "title": "Ad-hoc prompt",
+          "status": "Unstarted",
+          "tone": "accent",
+          "facts": [
+            "Created 9:09 AM",
+            "Waited on you 2m (logged)"
+          ],
+          "prompt": "Tidy the docs",
+          "entries": [
+            {
+              "key": "10:3",
+              "at": 1791378540000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "A session queued this follow-up",
+              "lines": [
+                "Work item created: Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "10:t",
+              "at": 1791378540000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "A session queued this follow-up",
+              "lines": [
+                "Switchboard first saw the ticket, assigned to you"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "triage": [
+    {
+      "key": "gh 1",
+      "title": "Issue 1",
+      "url": "https://example.com/acme/app/issues/1",
+      "repo": null,
+      "status": "Failed",
+      "tone": "error",
+      "playbook": null,
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 6m",
+        "1 work item, 0 sessions"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/1",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/1"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w1",
+          "workItemId": 1,
+          "title": "No playbook yet",
+          "status": "Failed",
+          "tone": "error",
+          "facts": [
+            "Created 9:00 AM",
+            "Waited on you 6m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:1",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "2:1",
+              "at": 1791378060000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:gone",
+              "lines": [
+                "Triage error: Triage chose an unknown playbook: dev:gone.",
+                "Status: Triaging → Failed",
+                "Error: Triage chose an unknown playbook: dev:gone."
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 2",
+      "title": "Issue 2",
+      "url": "https://example.com/acme/app/issues/2",
+      "repo": null,
+      "status": "Failed",
+      "tone": "error",
+      "playbook": null,
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 5m",
+        "1 work item, 0 sessions"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/2",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/2"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w2",
+          "workItemId": 2,
+          "title": "No playbook yet",
+          "status": "Failed",
+          "tone": "error",
+          "facts": [
+            "Created 9:00 AM",
+            "Waited on you 5m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:2",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "3:2",
+              "at": 1791378120000,
+              "category": "triage",
+              "icon": "error",
+              "text": "Triage failed",
+              "lines": [
+                "Status: Triaging → Failed"
+              ],
+              "detail": "Timed out\nafter 60s.",
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 3",
+      "title": "Issue 3",
+      "url": "https://example.com/acme/app/issues/3",
+      "repo": null,
+      "status": "Triaging",
+      "tone": null,
+      "playbook": null,
+      "facts": [
+        "Yours since 9:00 AM",
+        "1 work item, 0 sessions"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/3",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/3"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w3",
+          "workItemId": 3,
+          "title": "No playbook yet",
+          "status": "Triaging",
+          "tone": null,
+          "facts": [
+            "Created 9:00 AM"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:3",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "4:3",
+              "at": 1791378180000,
+              "category": "triage",
+              "icon": "circle-slash",
+              "text": "Triage cancelled because the server stopped",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 4",
+      "title": "Issue 4",
+      "url": "https://example.com/acme/app/issues/4",
+      "repo": null,
+      "status": "Unstarted",
+      "tone": "accent",
+      "playbook": "dev:fix",
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 3m",
+        "1 work item, 0 sessions"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/4",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/4"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w4",
+          "workItemId": 4,
+          "title": "dev:fix",
+          "status": "Unstarted",
+          "tone": "accent",
+          "facts": [
+            "Created 9:00 AM",
+            "Waited on you 3m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:4",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "5:4",
+              "at": 1791378240000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:fix (NON-BLOCKING); it waits for Start, because nothing is newer than the earlier work item",
+              "lines": [
+                "Status: Triaging → Unstarted"
+              ],
+              "detail": "Model: claude-haiku-5",
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "pool": [
+    {
+      "key": "gh 10",
+      "title": "Issue 10",
+      "url": "https://example.com/acme/app/issues/10",
+      "repo": null,
+      "status": "Running",
+      "tone": null,
+      "playbook": "dev:fix",
+      "facts": [
+        "Yours since 9:00 AM",
+        "1 work item, 1 session, 10m"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/10",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/10"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w1",
+          "workItemId": 1,
+          "title": "dev:fix",
+          "status": "Running",
+          "tone": null,
+          "facts": [
+            "Created 9:04 AM",
+            "1 session, 10m"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "5:1",
+              "at": 1791378240000,
+              "category": "you",
+              "icon": "pin",
+              "text": "You picked it from the pool as dev:fix with guidance",
+              "lines": [
+                "Work item created: Queued, dev:fix",
+                "Pool triage attached to the work item",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": "Start with the inbox.",
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, in the pool",
+              "lines": [
+                "Pool triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "2:t",
+              "at": 1791378060000,
+              "category": "you",
+              "icon": "pin",
+              "text": "You picked it from the pool as dev:fix",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": "The ticket has no triage result yet.",
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "3:t",
+              "at": 1791378120000,
+              "category": "you",
+              "icon": "filter",
+              "text": "You asked to triage the pool ticket again",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": "Triage is already running.",
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "4:t",
+              "at": 1791378180000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:question",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "6:t",
+              "at": 1791378300000,
+              "category": "you",
+              "icon": "pin",
+              "text": "You picked it from the pool",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": "The ticket already has a work item.",
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "12:t",
+              "at": 1791378720000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Left the pool",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 11",
+      "title": "Issue 11",
+      "url": "https://example.com/acme/app/issues/11",
+      "repo": null,
+      "status": "Running",
+      "tone": null,
+      "playbook": "dev:fix",
+      "facts": [
+        "In the pool since 9:00 AM",
+        "1 work item, 1 session, 3m"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/11",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/11"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w2",
+          "workItemId": 2,
+          "title": "dev:fix",
+          "status": "Running",
+          "tone": null,
+          "facts": [
+            "Created 9:11 AM",
+            "1 session, 3m"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "11:2",
+              "at": 1791378660000,
+              "category": "you",
+              "icon": "pin",
+              "text": "You picked it from the pool",
+              "lines": [
+                "Work item created: Queued, dev:fix",
+                "Pool triage attached to the work item",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, in the pool",
+              "lines": [
+                "Pool triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "8:t",
+              "at": 1791378420000,
+              "category": "triage",
+              "icon": "error",
+              "text": "Triage failed",
+              "lines": [],
+              "detail": "No answer.",
+              "shortId": null,
+              "links": [],
+              "tone": "error",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "9:t",
+              "at": 1791378480000,
+              "category": "you",
+              "icon": "filter",
+              "text": "You asked to triage the pool ticket again",
+              "lines": [
+                "Pool triage discarded",
+                "Pool triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "10:t",
+              "at": 1791378600000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:fix (LOW)",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 12",
+      "title": "Issue 12",
+      "url": "https://example.com/acme/app/issues/12",
+      "repo": null,
+      "status": "In the pool",
+      "tone": null,
+      "playbook": null,
+      "facts": [
+        "In the pool since 9:00 AM",
+        "0 work items, 0 sessions"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/12",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/12"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, in the pool",
+              "lines": [
+                "Pool triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "7:t",
+              "at": 1791378360000,
+              "category": "triage",
+              "icon": "circle-slash",
+              "text": "Triage cancelled because the server stopped",
+              "lines": [
+                "Pool triage discarded",
+                "Pool triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 13",
+      "title": "Issue 13",
+      "url": "https://example.com/acme/app/issues/13",
+      "repo": null,
+      "status": "No work item",
+      "tone": null,
+      "playbook": null,
+      "facts": [
+        "Yours since 9:00 AM",
+        "0 work items, 0 sessions"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/13",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/13"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, in the pool",
+              "lines": [
+                "Pool triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "12:t",
+              "at": 1791378720000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Left the pool",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "13:t",
+              "at": 1791378780000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:fix",
+              "lines": [
+                "Pool triage discarded"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "claim": [
+    {
+      "key": "app 1",
+      "title": "Prepare fix",
+      "url": "",
+      "repo": "app",
+      "status": "Running",
+      "tone": null,
+      "playbook": "dev:fix",
+      "facts": [
+        "Yours since 9:00 AM",
+        "1 work item, 1 session, 5m"
+      ],
+      "links": [],
+      "sections": [
+        {
+          "key": "w1",
+          "workItemId": 1,
+          "title": "dev:fix",
+          "status": "Running",
+          "tone": null,
+          "facts": [
+            "Created 9:00 AM",
+            "1 session, 5m"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:1",
+              "at": 1791378000000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Work item created: Running",
+              "lines": [
+                "Title from: — → the first message",
+                "Task session starting in D:/git/app"
+              ],
+              "detail": null,
+              "shortId": "native",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "2:1",
+              "at": 1791378060000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session native started",
+              "lines": [],
+              "detail": null,
+              "shortId": "native",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session native",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s1",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s1",
+                    "workItemId": 1
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 77",
+      "title": "Fix",
+      "url": "https://example.com/acme/app/issues/77",
+      "repo": null,
+      "status": "No work item",
+      "tone": null,
+      "playbook": null,
+      "facts": [
+        "0 work items, 0 sessions"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/77",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/77"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "3:t",
+              "at": 1791378120000,
+              "category": "report",
+              "icon": "issues",
+              "text": "Claimed the assignment",
+              "lines": [
+                "Switchboard first saw the ticket",
+                "Assignment claimed by another session"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "5:t",
+              "at": 1791378240000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Claim released: unassigned",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 78",
+      "title": "Other",
+      "url": "https://example.com/acme/app/issues/78",
+      "repo": null,
+      "status": "No work item",
+      "tone": null,
+      "playbook": null,
+      "facts": [
+        "0 work items, 0 sessions"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/78",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/78"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "4:t",
+              "at": 1791378180000,
+              "category": "report",
+              "icon": "issues",
+              "text": "Claimed the assignment",
+              "lines": [
+                "Switchboard first saw the ticket",
+                "Assignment claimed by another session"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "5:t",
+              "at": 1791378240000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Claim released: assigned again",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "doneCheck": [
+    {
+      "key": "gh 1",
+      "title": "Issue 1",
+      "url": "https://example.com/acme/app/issues/1",
+      "repo": null,
+      "status": "Blocked",
+      "tone": "warning",
+      "playbook": "dev:close",
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 13m",
+        "1 work item, 1 session, 14m"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/1",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/1"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w1",
+          "workItemId": 1,
+          "title": "dev:close",
+          "status": "Blocked",
+          "tone": "warning",
+          "facts": [
+            "Created 9:00 AM",
+            "1 session, 14m",
+            "Waited on you 13m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:1",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "2:1",
+              "at": 1791378060000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:close",
+              "lines": [
+                "Status: Triaging → Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "5:1",
+              "at": 1791378240000,
+              "category": "you",
+              "icon": "play",
+              "text": "You started it",
+              "lines": [
+                "Status: Unstarted → Queued",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "6:1",
+              "at": 1791378300000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session abc12345 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session abc12345",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s1",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s1",
+                    "workItemId": 1
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "7:1",
+              "at": 1791378360000,
+              "category": "report",
+              "icon": "warning",
+              "text": "Reported done, but the ticket is still assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "warning",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "8:1",
+              "at": 1791378480000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Status: Running → Blocked",
+              "lines": [
+                "Error: The session reported done, but the ticket is still assigned to you."
+              ],
+              "detail": null,
+              "shortId": "abc12345",
+              "links": [],
+              "tone": "warning",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 2",
+      "title": "Issue 2",
+      "url": "https://example.com/acme/app/issues/2",
+      "repo": null,
+      "status": "Awaiting approval",
+      "tone": "accent",
+      "playbook": "dev:close",
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 13m",
+        "1 work item, 1 session, 9m"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/2",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/2"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w2",
+          "workItemId": 2,
+          "title": "dev:close",
+          "status": "Awaiting approval",
+          "tone": "accent",
+          "facts": [
+            "Created 9:00 AM",
+            "1 session, 9m",
+            "Waited on you 13m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:2",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "3:2",
+              "at": 1791378120000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:close",
+              "lines": [
+                "Status: Triaging → Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "9:2",
+              "at": 1791378540000,
+              "category": "you",
+              "icon": "play",
+              "text": "You started it",
+              "lines": [
+                "Status: Unstarted → Queued",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "def67890",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "10:2",
+              "at": 1791378600000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session def67890 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "def67890",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session def67890",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s2",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s2",
+                    "workItemId": 2
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "11:2",
+              "at": 1791378660000,
+              "category": "report",
+              "icon": "warning",
+              "text": "Reported done, but the ticket is still assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": "def67890",
+              "links": [],
+              "tone": "warning",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "12:2",
+              "at": 1791378720000,
+              "category": "report",
+              "icon": "verified",
+              "text": "Asked for approval: Close the issue",
+              "lines": [
+                "Status: Running → Awaiting approval"
+              ],
+              "detail": null,
+              "shortId": "def67890",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 3",
+      "title": "Issue 3",
+      "url": "https://example.com/acme/app/issues/3",
+      "repo": null,
+      "status": "Finished by the session",
+      "tone": "success",
+      "playbook": "dev:close",
+      "facts": [
+        "Yours since 9:00 AM",
+        "Waited on you 11m",
+        "1 work item, 1 session, 4m"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/3",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/3"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w3",
+          "workItemId": 3,
+          "title": "dev:close",
+          "status": "Finished by the session",
+          "tone": "success",
+          "facts": [
+            "Created 9:00 AM",
+            "Done 9:17 AM",
+            "1 session, 4m",
+            "Waited on you 11m (logged)"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:3",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Work item created: Triaging",
+              "lines": [
+                "Triage started"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "4:3",
+              "at": 1791378180000,
+              "category": "triage",
+              "icon": "filter",
+              "text": "Triage chose dev:close",
+              "lines": [
+                "Status: Triaging → Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "13:3",
+              "at": 1791378840000,
+              "category": "you",
+              "icon": "play",
+              "text": "You started it",
+              "lines": [
+                "Status: Unstarted → Queued",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "aaa11111",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "14:3",
+              "at": 1791378900000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session aaa11111 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "aaa11111",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session aaa11111",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s3",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s3",
+                    "workItemId": 3
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "15:3",
+              "at": 1791378960000,
+              "category": "report",
+              "icon": "warning",
+              "text": "Reported done, but the ticket is still assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": "aaa11111",
+              "links": [],
+              "tone": "warning",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "16:3",
+              "at": 1791379020000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Done: finished by the session",
+              "lines": [],
+              "detail": null,
+              "shortId": "aaa11111",
+              "links": [],
+              "tone": "success",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,219 @@
+/* The page's shell (architecture.md § Web page): the frame every feature sits in and the pieces several features share, on the theme's
+   variables (theme.css). The build puts this file first. */
+/* The page never scrolls or bounces as a whole: its panes scroll themselves, and nothing is wider than the screen. Nothing outside them moves
+   either: each pane, popup and dialog that scrolls sets overscroll-behavior: contain, so no drag reaches the page at its end or with nothing to
+   scroll, the composer's box never bounces, and a pan that starts outside every scroller does nothing, though a pinch still zooms (each scroller
+   sets its own touch-action, and auto or scroll overflow starts it afresh), since iOS can still pan a page with overflow: hidden by a few pixels
+   where its visual viewport is shorter than its layout viewport. A scroller inside a pane, such as a code block or a table that scrolls
+   sideways, and every box that clips its text, leaves overscroll-behavior at auto: Chrome and Edge give a pan to the innermost scroll container
+   with contain even where it cannot scroll that way, so a contained table, code block or ellipsis box would keep a vertical pan from its pane. */
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+/* iOS enlarges the text of long blocks when the phone turns to landscape (text autosizing), so a long reply would draw bigger than a short
+   one; every text keeps its set size. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { touch-action: pinch-zoom; }
+textarea { overscroll-behavior: none; }
+/* The page's surfaces (operator decision 2026-11-25): content, the right column's views, the work item list and the Changes tree, takes the
+   editor's colour (--sb-content), the deepest of the scheme as in VS Code's 2026 themes; the conversation and the bars take the side bar's
+   (--sb-chrome), a step more moderate. */
+:root { --sb-chat-background: var(--sb-chrome); --sb-bar-background: var(--sb-chrome); }
+body { color: var(--sb-foreground); background: var(--sb-content); font-family: var(--sb-font); font-size: var(--sb-font-size); line-height: 1.5;
+  @media (display-mode: standalone) {
+    /* The installed app's title bar takes the page's colour, so a line along the band's bottom edge marks where the title bar ends. */
+    &::before { content: ''; position: fixed; inset: var(--sb-top) 0 auto 0; z-index: var(--sb-z-top-line); height: 1px; background: var(--sb-raised-border); pointer-events: none; }
+  }
+}
+/* The band at the page's top (#safe-top, below): the status bar's inset, 0 under an iPhone's opaque status bar. Everything at the top starts
+   below it. */
+:root { --sb-top: env(safe-area-inset-top); }
+/* Each view's top bar is the page's top edge on an iPhone, with no band above it: sticky at the top of a page that never scrolls, opaque in the
+   bars' colour and the screen's width in portrait, so WebKit finds it (it hit-tests 4 px down at the top's middle, takes a fixed or sticky box
+   at least 90% of the width and reads the colour of one over 10 px tall), paints the status bar in its colour and drops the blur it draws over
+   the page's top otherwise. Sticky makes each a stacking context, at --sb-z-bar (below). */
+.header, .list-header, .settings-head { position: sticky; top: 0; z-index: var(--sb-z-bar); }
+/* The list's and the conversation's top bars each sit alone in a .bar-frame, as tall as the bar, so their sticky position has no room to move.
+   Taps on an iPhone reached the content a line or two below a bar while a notice, the search box or the tabs shared its box, the suspected
+   cause (mechanics.md M176): the page cannot scroll, but iOS can pan its visual viewport inside the layout viewport. */
+.bar-frame { flex: none; }
+/*
+ * The page's layers, lowest first; a layer's own parts (a list's pinned group headings, a menu inside its bar) stack inside it.
+ * - bar: the top bars, the tab strips' menus and the composer's menu, over the conversation, the list and the tabs (3).
+ * - sash: every sash, the whole height of the page, over the bars, so a drag can start beside a bar too.
+ * - bar-menu: a bar or tab strip while one of its menus is open, so the menu lies over the sashes.
+ * - sliver, drawer-backdrop, drawer: the unpinned list's sliver, the backdrop under the drawer opened by its button, and the drawer, over every
+ *   bar, sash and menu of the page; its own sash and menus stack inside it.
+ * - maximized: the History and Artifacts column maximized over the whole page, its menus inside it.
+ * - dialog, settings, settings-dialog: the dialogs over the dimmed page, each over the ones it can open from.
+ * - update, toast: Update ready and the toast, over every dialog, so their buttons still take a press while one is open.
+ * - top-line, top-band: the installed app's title bar line and the status bar's band, over everything.
+ */
+:root { --sb-z-bar: 10; --sb-z-sash: 15; --sb-z-bar-menu: 20; --sb-z-sliver: 30; --sb-z-drawer-backdrop: 35; --sb-z-drawer: 40; --sb-z-maximized: 45; --sb-z-dialog: 50; --sb-z-settings: 60; --sb-z-settings-dialog: 70; --sb-z-update: 72; --sb-z-toast: 75; --sb-z-top-line: 1000; --sb-z-top-band: 1001; }
+/* Layers inside a part's own stacking context, over the part's other boxes, which take 1 to 3:
+ * - menu: a menu over the rest of its bar or the composer.
+ * - changes-file, changes-tree, changes-menu: in Changes, a file shown over the diffs, the tree's flyout over both, and Changes' menus over all of them.
+ * - terminal-ring, terminal-card: in the console, its focus border over xterm.js's positioned layers, and the Ended card over that.
+ */
+:root { --sb-z-menu: 20; --sb-z-changes-file: 4; --sb-z-changes-tree: 6; --sb-z-changes-menu: 30; --sb-z-terminal-ring: 50; --sb-z-terminal-card: 60; }
+/*
+ * The size scales: spacing (margin, padding and gap), corner radius and font size. Every stylesheet but theme.css takes those properties'
+ * lengths only from these variables (Stylelint, packages/web/.stylelintrc.json), so a size off the scale shows. They are here, not in theme.css,
+ * so the page keeps its layout when theme.css fails to load.
+ */
+:root {
+  --sb-space-2: 2px; --sb-space-4: 4px; --sb-space-6: 6px; --sb-space-8: 8px; --sb-space-10: 10px; --sb-space-12: 12px; --sb-space-14: 14px; --sb-space-16: 16px; --sb-space-20: 20px; --sb-space-24: 24px; --sb-space-32: 32px; --sb-space-48: 48px;
+  --sb-radius-2: 2px; --sb-radius-3: 3px; --sb-radius-4: 4px; --sb-radius-6: 6px; --sb-radius-8: 8px; --sb-radius-10: 10px; --sb-radius-12: 12px; --sb-radius-14: 14px; --sb-radius-22: 22px;
+  --sb-text-10: 10px; --sb-text-11: 11px; --sb-text-12: 12px; --sb-text-13: 13px; --sb-text-14: 14px; --sb-text-16: 16px; --sb-text-20: 20px; --sb-text-24: 24px;
+}
+/* A hairline: the 1 px of a thin border, for a length that matches or makes up for one (a tab's overlap of the strip's bottom border, the
+   padding beside a row's top border or a thicker border, an inner corner). It is not spacing. */
+:root { --sb-hairline: 1px; }
+/* Sizes off the scales, kept on purpose: the one list of them.
+ * - space-1: the 1 px vertical padding of Changes' tree and file toggles, Earlier items, History's key and chips and inline code, the gap in an
+ *   answer's quote, and the strip above the column's tabs. No border pairs with it, and 0 or 2 px would change those boxes' heights.
+ */
+:root {
+  --sb-space-1: 1px;
+}
+/*
+ * The least size of a control a finger presses (WCAG 2.5.5's 44 px), and of a link, a chip or a control in a dense row or table, which keeps
+ * 32 px with at least 4 px between two of them (the operator's decisions 2026-11-26 and 2026-11-27). They are set only on a touch screen; with a
+ * mouse each control keeps its own size, the fallback where it uses them: var(--sb-target, 26px).
+ */
+@media (hover: none), (pointer: coarse) {
+  :root { --sb-target: 44px; --sb-target-small: 32px; }
+}
+:is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--sb-z-bar-menu); }
+/* Safe areas (viewport-fit=cover): on a phone the page keeps out of the notch, the rounded corners and the home indicator. The bars' colour
+   fills any band under the status bar: #safe-top is a full-width fixed element as tall as the top inset, 0 under an opaque status bar, where
+   the top bars themselves are the page's top edge (above), and the side bands are #root's own. Each column pads its bottom, so its own colour runs under the home
+   indicator. Every inset is 0 on a desktop and under an opaque status bar. */
+#safe-top { position: fixed; inset: 0 0 auto 0; z-index: var(--sb-z-top-band); height: var(--sb-top); background: var(--sb-bar-background); pointer-events: none; }
+#root { box-sizing: border-box; display: flex; height: 100%; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--sb-bar-background);
+  /*
+   * Phone first: in the phone's layout (html.phone, set by pageLayout.ts from `isPhone` in layout.ts: under 768 px wide, or a phone's screen in
+   * either orientation) the list and the conversation are each a full-width view, the list until a work item is opened, the conversation with a
+   * Back button at the start of its header; touch targets are at least 44 px tall. Outside it the list is the side column while pinned at its
+   * header's pin, and unpinned (pageLayout.ts, which sets #root.drawers) a drawer over the conversation's left edge (list.css), shown by the header's
+   * Work items button in Back's place. With no work item open it is the side column either way, and the pin is left out. Every other switch is by the page's width and the kept widths alone, so a desktop window narrowed to a phone's width gets the
+   * phone's layout.
+   */
+  &.listing > .main, &:not(.listing) > .side { display: none; }
+  /* Where the tabs fold into the conversation's, as on a phone, the other tabs get the whole height while dictation is off: the composer and the
+     ended session's note above it show only on the Chat tab (#root.off-conversation, set by pageTree.tsx), hidden rather than removed so the
+     draft, attachments and live words stay. While dictation is on pageTree.tsx leaves the class off, so the composer shows
+     under every tab, which ends above it, as dictation's sign. A wide layout always shows the conversation here. */
+  &.off-conversation #note, &.off-conversation #composer { display: none; }
+}
+/* The bottom: every scroller runs to the screen's bottom edge, under the home indicator, as a native list does, and pads the end of its content
+   by --sb-end, the home indicator's inset, so its last item still scrolls clear of it. Under a shown composer the inset is 0: the composer
+   is the bottom (its footer's buttons move in from the rounded corners instead, below). */
+:root { --sb-end: env(safe-area-inset-bottom); }
+.main:has(#composer:not([hidden])) { --sb-end: 0px; }
+.codicon { font: normal normal normal var(--sb-text-14)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
+/* The texts of a row of an icon and its label (menu rows, the conversation picker, tabs, group heads, pills, Changes' file rows and Files
+   button, the list's title, the New session form's provider switch, the Opening… note, the state's head, History's filter chips): each text's box runs from its cap height to its baseline (text-box), so a row that centres its items centres
+   the capitals on the icon, as on every text beside it. A line box centres the font's ascent and descent instead, which in Segoe UI sit
+   0.06 em above its capitals, so text drew about 1 px low beside every icon. Padding above and below makes the box its line's height again,
+   so descenders and accents stay inside a text that clips its overflow and the row lays out as before, at the same pixel positions, which
+   keeps Chrome's text snapping at 125% scale from undoing the shift. A browser without text-box draws the texts as before. */
+@supports (text-box: trim-both cap alphabetic) { :where(.menu-row, button.picker, button.picker > .picker-text, .tab, .tab-open, .group-head, .row .pill, .change-row, .changes-goto, .list-header .list-title, .tab-menu .title, .provider-option, .opening-note, .hist-now-head, .hist-chip) > :where(:not(.codicon, .file-icon, .menu-gutter, .unread-dot, .count, .group-count, .picker-text, .tab-open, .tab-close, .provider, .provider-option-mark, .source-logo, .change-counts, svg, img)), :where(.change-counts) > * { text-box: trim-both cap alphabetic; padding-block: calc((1lh - 1cap) / 2); } }
+/* A spinner (a codicon-modifier-spin codicon or the mic's starting ring): its box stands still and clips its paint, and only its ::before turns,
+   smoothly, on its own compositor layer. Chrome takes a turning layer to overlap everything painted after it up to its nearest clip, and moves
+   that content onto layers of its own, where text loses its subpixel antialiasing and may shift as the layers change (mechanics.md M141);
+   the box's clip ends the overlap at the box, 1 px out, so a turning glyph's antialiased corners are not cut. The turning ::before is a whole 1em square with the glyph centred, so it turns about the glyph's
+   centre, and paint containment, not layout containment, keeps the box's baseline.
+   A spinner spins under reduced motion too: a still loading glyph reads as a half circle, not as work in progress (the operator's decision). */
+.codicon.codicon-modifier-spin, .mic-ring { animation: none; contain: paint; overflow-clip-margin: 1px; }
+:is(.codicon-modifier-spin, .mic-ring)::before { display: block; width: 1em; height: 1em; line-height: 1; text-align: center; transform-origin: 50% 50%; will-change: transform; backface-visibility: hidden; animation: codicon-spin 1s linear infinite; }
+@keyframes codicon-spin { 100% { transform: rotate(360deg); } }
+/* Native scrollbars on every scroller, thin and in the theme's slider colours over a clear track, so dragging, track clicks and keys stay the
+   browser's own. Chromium draws the ::-webkit-scrollbar parts, which have hover and active colours; a browser without them gets the standard
+   properties, which Chromium would let override those parts. */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--sb-radius-4); background: var(--sb-scrollbar) padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--sb-scrollbar-hover); }
+::-webkit-scrollbar-thumb:active { background-color: var(--sb-scrollbar-active); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--sb-scrollbar) transparent; }
+}
+button { font: inherit; }
+button:focus-visible, a:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
+.empty, .notice { margin: var(--sb-space-8) 0; color: var(--sb-muted); }
+.live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+:where(html.phone) #root.swiping { user-select: none; -webkit-user-select: none;
+  /* Swipe right to go back (swipeBack.ts): while the conversation is dragged right, the list shows under it across the screen, shaded and moved
+     left until the conversation leaves, as iOS's navigation shows the view below. swipeBack.ts sets the transforms and the shade's opacity. */
+  &:not(.listing) > .side { box-sizing: border-box; display: flex; position: fixed; inset: 0; z-index: 1; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); will-change: transform; }
+  & > .main { position: relative; z-index: 3; will-change: transform; box-shadow: 0 0 12px var(--sb-swipe-shadow); }
+}
+.swipe-shade { position: fixed; inset: 0; z-index: 2; background: var(--sb-shade); opacity: 0; pointer-events: none; }
+/* A sash resizes the pane before it (resizer in sashes.ts, which keeps the width in --side-width or --chat-width), drawn as VS Code's:
+   invisible until hovered, dragged or focused, then a 4 px line in the sash colour over the edge, taking no width of its own, the page's
+   whole height and over the top bars. The work items' sash shows where the list is a column, the conversation's only beside the History and
+   Artifacts column. */
+.sash { display: none; flex: none; position: relative; z-index: var(--sb-z-sash); width: 4px; margin: 0 calc(-1 * var(--sb-space-2)); cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s;
+  &:hover, &.dragging, &:focus-visible { background: var(--sb-focus); outline: none; }
+  &.dragging { transition: none; }
+}
+#root.resizing { cursor: col-resize; user-select: none;
+  & iframe { pointer-events: none; }
+}
+:where(html:not(.phone)) .side-sash { display: block; }
+:where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
+button.icon:hover, a.icon:hover { background: var(--sb-toolbar-hover); }
+button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--sb-muted); padding: var(--sb-space-4); border-radius: var(--sb-radius-4); cursor: pointer; }
+/* Floating layers that overlap content (menus, the @ and / lists, the New messages pill) share one glass, as VS Code's own context menu: the
+   menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
+/* The questions-waiting chip shares the glass without its class, since an open .glass layer hides embedded website frames. */
+.glass, .question-waiting { --glass-fill: var(--sb-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--sb-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--sb-menu-border); box-shadow: 0 2px 8px var(--sb-shadow); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting { background: var(--glass-fill); } }
+/* --sb-update-space: room for the Update ready card (connectionDraw.ts), so it covers nothing at a pane's end. */
+/* --sb-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */
+.scroll { --sb-scroll-pad: 20px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-20) var(--sb-scroll-pad) calc(var(--sb-space-16) + var(--sb-end) + var(--sb-update-space, 0px)); touch-action: pan-y pinch-zoom;
+  /* Chrome and Edge move a touch that starts near a box with a :hover or :active style, such as a tab strip, onto that box (touch adjustment),
+     so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
+     everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. */
+  & :hover { --sb-touch-target: 1; }
+  @media (max-width: 600px) {
+    /* A narrow screen gives the conversation its width: less padding round the panes' content. */
+    --sb-scroll-pad: 12px; padding: var(--sb-space-12) var(--sb-scroll-pad) calc(var(--sb-space-12) + var(--sb-end) + var(--sb-update-space, 0px));
+  }
+}
+/* What a pane host shows, in a box of its own that moves with it between hosts (panes.tsx); the box itself takes no part in the layout. */
+.pane-box { display: contents; }
+/* iOS zooms the page into a text field under 16 px when it takes the focus, so on a touch screen every field types at 16 px. */
+@media (hover: none), (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: var(--sb-text-16) !important; }
+}
+/* Where the composer hides off the Chat tab (below), the other tabs' scrollers keep the home indicator's inset. */
+#root.off-conversation > .main { --sb-end: env(safe-area-inset-bottom); }
+/* Where the conversation and the column both fit (#root.wide, set by fitLayout in layout.ts), History and Artifacts leave the tabs for a column
+   beside the conversation, with its own History and Artifacts switch; narrower screens keep the tabs. The composer stays with the conversation.
+   The conversation's pane keeps the width set on its sash, 940 px by default, its timeline and composer as wide as with the column hidden, and
+   the column, at least 360 px (DETAIL_MIN), takes the rest of the width, so a wide screen gives the status and artifacts the room. */
+.detail { display: none; }
+:where(html:not(.phone)) #root.wide > .main { flex: 0 1 var(--chat-width, 940px); }
+:where(html:not(.phone)) #root.wide > .chat-sash { display: block; }
+:where(html:not(.phone)) #root.wide > .detail { display: flex; flex: 1 1 360px; flex-direction: column; min-width: 360px; background: var(--sb-content); border-left: 1px solid var(--sb-border); }
+/* Maximized (pageLayout.ts), the column covers the whole page, the list and the conversation too, which keep their places under it; its strip's last
+   button restores it. */
+:where(html:not(.phone)) #root.wide.maximized > .detail { position: fixed; inset: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); z-index: var(--sb-z-maximized); min-width: 0; border-left: none; }
+/* While dictation is on (#root.dictating), the maximized column ends above the conversation's composer, its height measured by pageTree.tsx, so the
+   composer shows below whatever tab the column shows. */
+:where(html:not(.phone)) #root.wide.maximized.dictating > .detail { bottom: var(--sb-composer-height, 0px); border-bottom: 1px solid var(--sb-border); }
+/* The column's tab strip starts at the column's top, with no band above, and its tabs keep their own height. One pixel of the strip above
+   them keeps the chosen tab's top edge off the window's top edge, which the window's frame can cover. */
+:where(html:not(.phone)) .detail-head { flex: none; display: flex; align-items: flex-start; padding-top: var(--sb-space-1); border-bottom: 1px solid var(--sb-border); }
+:where(html:not(.phone)) .detail-head { background: var(--sb-tab-strip);
+  & .tabs { flex: 1; min-width: 0; border-bottom: none; }
+}
+/* The unread mark's 7 px dot (architecture.md § Unread): on a conversation the operator is not looking at and on the button while any has one,
+   and on a tab or status while it is unread. In forced colours it takes the system's text colour, which the browser keeps there. */
+.unread-dot { --sb-unread-dot: 7px; flex: none; display: inline-block; width: var(--sb-unread-dot); height: var(--sb-unread-dot); border-radius: 50%; background: var(--sb-badge);
+  @media (forced-colors: active) { background: CanvasText; }
+}
+/* A file's type icon (fileIcons.tsx): its Seti character at 150% of the text, centred in a 16-pixel box, as VS Code's Explorer and tabs draw it. */
+.file-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
+  &::before { font-family: seti; font-size: 150%; font-style: normal; font-weight: normal; line-height: 1; -webkit-font-smoothing: antialiased; }
+}

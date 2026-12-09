@@ -1,0 +1,25 @@
+/* The toast (toast.tsx): one message at a time near the page's bottom, above the composer and Update ready, clear of the first messages and the tabs, in
+   neutral colours, or in the warning colours for a refusal or failure; above every dialog and Settings, so a failure shows whatever is open.
+   Its icon, size, coloured left edge and shadow make it stand out on a wide desktop page; it fades in without moving, since the website frame's
+   holes follow its box. */
+#toast { position: fixed; bottom: calc(max(var(--sb-composer-height, 0px), env(safe-area-inset-bottom)) + 12px + var(--sb-update-space, 0px)); left: 50%; z-index: var(--sb-z-toast); width: max-content; max-width: min(560px, calc(100vw - 24px)); transform: translateX(-50%);
+  &:empty { display: none; }
+  @media (hover: none), (pointer: coarse) {
+    /* A touch screen's bars are 44 px tall. */
+    top: calc(var(--sb-top) + 96px);
+  }
+}
+.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: var(--sb-space-10); min-width: min(300px, calc(100vw - 24px)); padding: var(--sb-space-8) var(--sb-space-6) var(--sb-space-8) var(--sb-space-12); border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: var(--sb-radius-8); background: var(--sb-raised); color: var(--sb-foreground); font-size: var(--sb-text-14); line-height: 1.45; box-shadow: 0 6px 20px var(--sb-shadow); animation: sb-toast-in 0.15s ease-out;
+  &.warning { border-color: var(--sb-warning); background: color-mix(in srgb, var(--sb-warning) 14%, var(--sb-raised));
+    & .codicon.toast-icon { color: var(--sb-warning); }
+  }
+  & .codicon.toast-icon { flex: none; align-self: center; font-size: var(--sb-text-20); color: var(--sb-focus); }
+  /* Width and height, not their least values, so the least values, --sb-target's 44 px, win on a touch screen. */
+  & .dismiss { flex: none; align-self: center; justify-content: center; width: 28px; height: 28px; color: inherit; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+.toast-text { flex: 1; min-width: 0; align-self: center; padding: var(--sb-space-4) 0; overflow-wrap: anywhere; }
+button.toast-open { border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: var(--sb-target, auto);
+  &:hover { color: var(--sb-link-hover); text-decoration: underline; }
+}
+@keyframes sb-toast-in { from { opacity: 0; } }

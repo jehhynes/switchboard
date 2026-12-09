@@ -1,0 +1,3147 @@
+{
+  "claude held running": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "running",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude held starting": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "starting",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude held start prompt": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Waiting since 2026-11-19 12:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "question",
+          "glyph": "",
+          "title": "Answer a question"
+        },
+        "details": [
+          {
+            "text": "Waits for you in its terminal before starting",
+            "title": "Claude asks before the Code Mode session starts, such as to trust the folder. Answer it on the page or in its Console tab.",
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "waiting",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude held without Code Mode permission": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Waiting since 2026-11-19 12:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "permission",
+          "glyph": "",
+          "title": "Approve a permission"
+        },
+        "details": [
+          {
+            "text": "Waits for your permission in its terminal",
+            "title": "Claude asks to approve a tool call. Answer it on the page or in its Console tab; stopping the session would drop the prompt.",
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "waiting",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude held permission": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Waiting since 2026-11-19 12:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "permission",
+          "glyph": "",
+          "title": "Approve a permission"
+        },
+        "details": [
+          {
+            "text": "Waits for your permission in its terminal",
+            "title": "Claude asks to approve a tool call in the Code Mode session. Answer it on the page or in its Console tab; stopping the session would drop the prompt.",
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "waiting",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude held question": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Waiting since 2026-11-19 12:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "question",
+          "glyph": "",
+          "title": "Answer a question"
+        },
+        "details": [
+          {
+            "text": "Answer a question",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "waiting",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude held released": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "idle",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude held limit": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "limited",
+          "glyph": "",
+          "title": "Usage limit"
+        },
+        "details": [
+          {
+            "text": "Usage limit · resumes 8:00 AM",
+            "title": "The session stopped at a usage limit.\nClaude Code continues on its own after the reset; Switchboard continues it at 8:00 AM if it has not.",
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "failed",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude held ended": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Blocked since 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "blocked",
+          "glyph": "",
+          "title": "Blocked"
+        },
+        "details": [
+          {
+            "text": "Blocked",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "ended",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude background running": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "running",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude background ended": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Blocked since 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "blocked",
+          "glyph": "",
+          "title": "Blocked"
+        },
+        "details": [
+          {
+            "text": "Blocked",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "ended",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "claude background ended at a limit": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Blocked since 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "blocked",
+          "glyph": "",
+          "title": "Blocked"
+        },
+        "details": [
+          {
+            "text": "Blocked",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "aaaa1111-native",
+        "cwd": "D:/git/app",
+        "state": "ended",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex thread running": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "state": "running",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex thread starting": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "state": "starting",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex no thread starting": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "-",
+        "cwd": "D:/git/app",
+        "state": "starting",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex thread permission": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Waiting since 2026-11-19 12:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "permission",
+          "glyph": "",
+          "title": "Approve a permission"
+        },
+        "details": [
+          {
+            "text": "Approve a permission",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "state": "waiting",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex thread question": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "0m",
+          "title": "Waiting since 2026-11-19 12:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "question",
+          "glyph": "",
+          "title": "Answer a question"
+        },
+        "details": [
+          {
+            "text": "Answer a question",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "state": "waiting",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex thread released": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "state": "idle",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex thread limit": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "limited",
+          "glyph": "",
+          "title": "Usage limit"
+        },
+        "details": [
+          {
+            "text": "Usage limit · resumes 8:00 AM",
+            "title": "The session stopped at a usage limit.\nSwitchboard continues it at Thu, Nov 19, 8:00 AM.",
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "state": "failed",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex thread ended": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Blocked since 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "blocked",
+          "glyph": "",
+          "title": "Blocked"
+        },
+        "details": [
+          {
+            "text": "Blocked",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "state": "ended",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex no thread ended": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Blocked since 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "blocked",
+          "glyph": "",
+          "title": "Blocked"
+        },
+        "details": [
+          {
+            "text": "Blocked",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "-",
+        "cwd": "D:/git/app",
+        "state": "ended",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex exec running": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Started working 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "running",
+          "glyph": "",
+          "title": "Working"
+        },
+        "details": [
+          {
+            "text": "Working",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": null,
+        "dim": false,
+        "actions": [
+          {
+            "id": "stop",
+            "label": "Stop session",
+            "icon": "debug-stop",
+            "group": "work",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "danger": true,
+              "fields": [],
+              "question": "Stop the session for gh 7?",
+              "action": "Stop session"
+            }
+          },
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · In progress",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "state": "running",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  },
+  "codex exec ended": {
+    "rows": [
+      {
+        "workItemId": 1,
+        "ticketId": null,
+        "title": "Inbox badge",
+        "priority": null,
+        "time": {
+          "text": "2968w",
+          "title": "Blocked since 1970-01-01 00:00 UTC"
+        },
+        "ticket": "gh 7",
+        "ticketNumber": "7",
+        "sourceKind": "github",
+        "url": "https://example.com/acme/app/issues/7",
+        "playbook": "dev:fix",
+        "links": [],
+        "returned": 0,
+        "comment": null,
+        "mark": {
+          "kind": "blocked",
+          "glyph": "",
+          "title": "Blocked"
+        },
+        "details": [
+          {
+            "text": "Blocked",
+            "title": null,
+            "tone": null
+          }
+        ],
+        "stripe": "warning",
+        "dim": false,
+        "actions": [
+          {
+            "id": "mark-done",
+            "label": "Mark done",
+            "icon": "pass",
+            "group": "state",
+            "form": null
+          },
+          {
+            "id": "snooze",
+            "label": "Snooze…",
+            "icon": "clockface",
+            "group": "state",
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "wake",
+                  "key": "until",
+                  "label": "Wake on"
+                }
+              ],
+              "question": "Snooze",
+              "action": "Snooze"
+            }
+          },
+          {
+            "id": "comment",
+            "label": "Add comment…",
+            "icon": "comment",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown on the work item only; it is not sent to the ticket.",
+              "danger": false,
+              "fields": [
+                {
+                  "kind": "text",
+                  "key": "text",
+                  "text": null
+                }
+              ],
+              "question": "Add comment",
+              "action": "Add"
+            }
+          },
+          {
+            "id": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "group": "asking",
+            "form": {
+              "subtitle": null,
+              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "danger": true,
+              "fields": [],
+              "question": "Delete gh 7?",
+              "action": "Delete"
+            }
+          }
+        ],
+        "main": null,
+        "opens": [
+          {
+            "label": "Open in VS Code",
+            "icon": "vscode"
+          }
+        ],
+        "search": "Inbox badge · gh 7 · dev:fix · Blocked on you",
+        "band": null,
+        "questions": 0,
+        "history": {
+          "ticketId": 1,
+          "key": "gh 7"
+        }
+      }
+    ],
+    "held": [
+      {
+        "session": "s1",
+        "item": "gh 7 · Inbox badge",
+        "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "state": "ended",
+        "idle": "0m",
+        "memory": "-",
+        "clients": 0,
+        "orphan": false,
+        "exited": false
+      }
+    ]
+  }
+}

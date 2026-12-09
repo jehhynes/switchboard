@@ -1,0 +1,34 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": ["src/**/test/**"],
+  "references": [{ "path": "../domain" }, { "path": "../shared" }, 
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../github"
+    },
+    {
+      "path": "../claude"
+    },
+    {
+      "path": "../codex"
+    },
+    {
+      "path": "../zoho"
+    },
+    {
+      "path": "../holder"
+    }
+  ]
+}

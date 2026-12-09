@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
-import type { ExecResult } from '@switchboard/core';
-import { executableDirOnPath } from '@switchboard/core';
+import type { ExecResult } from '@switchboard/domain/contract/provider';
+import { executableDirOnPath } from '@switchboard/core/exec';
 
-export { cliEnvironment, spawnExec } from '@switchboard/core';
-export type { Exec, ExecOptions, ExecResult } from '@switchboard/core';
+export { cliEnvironment, spawnExec } from '@switchboard/core/exec';
+export type { Exec, ExecOptions, ExecResult } from '@switchboard/domain/contract/provider';
 
-/** The message for a Claude Code CLI the hub could not find. */
+/** The message for a Claude Code CLI the server could not find. */
 export function claudeNotFound(claudePath: string): string {
   return `Claude Code was not found at ${claudePath}. Install it or set sessions.claudePath.`;
 }

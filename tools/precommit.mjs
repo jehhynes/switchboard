@@ -4,17 +4,20 @@
 // Builds, then typechecks and runs the unit tests of, the workspaces the staged
 // files touch and the workspaces that depend on them, or only the test files
 // `narrow` lists for a dependent; dependencies of those are built first, because
-// tests run built bundles. It waits for a machine-wide check slot first
+// typechecks read their declarations. It waits for a machine-wide check slot first
 // (tools/check-lock.mjs). A staged file outside every workspace runs `npm run
 // verify`. Markdown and text files need no checks. Integration tests and
 // coverage run in GitHub Actions, not here. Every staged file, these included,
-// fails on a name tools/blocked-names.txt lists.
+// fails on a name tools/blocked-names.txt lists. A staged workspace file first
+// checks the boundary rule (tools/boundaries.mjs), as the full verify does.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
-import { runAll, unitTests, workspaceJobs } from './run-tests.mjs';
+import { checkCoreTestDependencies } from './test-dependencies.mjs';
+import { checkBoundaries } from './boundaries.mjs';
+import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -66,11 +69,23 @@ if (full || outside.length > 0) {
   process.exit(0);
 }
 
+// The full verify above checks the boundary rule itself.
+const testDependencies = checkCoreTestDependencies(root);
+const boundaries = checkBoundaries(root);
+if (boundaries.length > 0) {
+  console.error(`pre-commit: code that breaks the boundary rule (docs/architecture.md § Boundaries, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
+  process.exit(1);
+}
+if (testDependencies.length > 0) {
+  console.error(`pre-commit: undeclared core test dependencies:\n${testDependencies.join('\n')}`);
+  process.exit(1);
+}
+
 // A dependent whose tests mostly do not use a dependency: a change to that
 // dependency runs only these test files of the dependent, and its own dependents
 // run no tests for it unless listed here too. The full verify runs the rest.
 const narrow = {
-  '@switchboard/hub': { '@switchboard/web': ['test/page.test.ts', 'test/pageAssets.test.ts'] },
+  '@switchboard/server': { '@switchboard/web': ['src/access/test/page.test.ts', 'src/install/test/pageAssets.test.ts', 'src/routes/test/http.page.test.ts'] },
 };
 
 const { affected, partial, checked, toBuild } = checkPlan(workspaces, touched, narrow);
@@ -82,11 +97,11 @@ takeSlot();
 
 const byName = new Map(workspaces.map((w) => [w.name, w]));
 console.log(`pre-commit: checking ${[...affected].join(', ')}${partial.size > 0 ? `; for them, ${[...partial].map(([name, files]) => `${name} ${files.join(' ')}`).join('; ')}` : ''}`);
-const build = workspaces.filter((w) => toBuild.has(w.name) && w.scripts.build).flatMap((w) => ['--workspace', w.name]);
-if (build.length > 0) run(['run', 'build', ...build]);
+const build = workspaces.filter((w) => toBuild.has(w.name) && w.scripts.build).map((w) => w.name);
+if (build.length > 0) run(['run', 'build', '--', ...build]);
 
 // Typechecks and unit tests at once, the tests in one vitest run without coverage
-// or integration tests (tools/run-tests.mjs); the full suite runs in GitHub Actions.
+// or integration tests (tools/run-checks.mjs); the full suite runs in GitHub Actions.
 const jobs = workspaceJobs('typecheck', workspaces.filter((w) => checked.has(w.name)), root);
 const testing = workspaces.filter((w) => affected.has(w.name) && w.scripts.test).map((w) => w.name);
 if (testing.length > 0) jobs.push(unitTests({ projects: testing }));
@@ -94,7 +109,7 @@ for (const [name, files] of partial) {
   if (byName.get(name).scripts.test) jobs.push(unitTests({ projects: [name], files: files.map((f) => `${byName.get(name).dir}/${f}`), label: `${name} unit tests ${files.join(' ')}` }));
 }
 if (jobs.length > 0) {
-  const failed = await runAll(jobs, { cwd: root, env: cleanGitEnv() });
+  const failed = await runChecks(jobs, { cwd: root, env: cleanGitEnv() });
   const changed = guard.check();
   if (changed) {
     console.error('');

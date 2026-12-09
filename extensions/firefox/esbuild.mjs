@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
 import { bundle, writeCopied } from './build.mjs';
 
-writeCopied();
+await writeCopied();
 await build(bundle);

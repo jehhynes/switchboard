@@ -1,0 +1,33 @@
+{
+  "name": "@switchboard/server-app",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "The server entry point, and the standalone build that npm run install-local installs (dist/install). The tsc build in dist serves spawn tests.",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -b && node build.cjs",
+    "watch": "tsc -b -w",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@switchboard/claude": "*",
+    "@switchboard/codex": "*",
+    "@switchboard/core": "*",
+    "@switchboard/domain": "*",
+    "@switchboard/github": "*",
+    "@switchboard/holder": "*",
+    "@switchboard/server": "*",
+    "@switchboard/shared": "*"
+  },
+  "devDependencies": {
+    "@switchboard/chrome": "*",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "mermaid": "^12.3.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

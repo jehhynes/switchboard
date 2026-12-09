@@ -1,0 +1,51 @@
+import type { HistoryLine } from './historyLine.js';
+
+// The facts the operator's commands that the flow still handles record, and their History entries, kept apart from the flow so History's
+// formatters import no settings or flow code.
+
+/** What an operator command records in History (PRD R59). */
+export type CommandFact =
+  /** `playbook`: the operator's choice in place of triage's (PRD R35); `guidance` and `prompt`: what the operator added or edited (PRD R77). */
+  | { type: 'started'; playbook: string | null; guidance: string | null; prompt: string | null }
+  | { type: 'retried' }
+  | { type: 'marked-done' }
+  | { type: 'reopened' }
+  | { type: 'stop-asked' }
+  | { type: 'deleted' }
+  | { type: 'adhoc-created' }
+  | { type: 'schedule-run' }
+  /** A refused New session in this work item…; an accepted one is worded by the session it started. */
+  | { type: 'item-session-asked' };
+
+/** A command fact's History entry. */
+export function commandLine(fact: CommandFact): HistoryLine {
+  const you = { category: 'you', tone: 'accent' } as const;
+
+  switch (fact.type) {
+    case 'started': {
+      const text = `You started it${fact.playbook === null ? '' : ` as ${fact.playbook}`}`;
+
+      return fact.guidance !== null
+        ? { ...you, icon: 'play', text: `${text} with guidance`, detail: fact.guidance }
+        : fact.prompt !== null
+          ? { ...you, icon: 'play', text: `${text} with an edited prompt`, detail: fact.prompt }
+          : { ...you, icon: 'play', text };
+    }
+    case 'retried':
+      return { ...you, icon: 'refresh', text: 'You retried it' };
+    case 'marked-done':
+      return { ...you, icon: 'pass', text: 'You marked it done' };
+    case 'reopened':
+      return { ...you, icon: 'issue-reopened', text: 'You reopened it' };
+    case 'stop-asked':
+      return { ...you, icon: 'debug-stop', text: 'You asked to stop the session' };
+    case 'deleted':
+      return { ...you, icon: 'trash', text: 'You deleted a work item' };
+    case 'adhoc-created':
+      return { ...you, icon: 'add', text: 'You created a new session' };
+    case 'schedule-run':
+      return { ...you, icon: 'play', text: 'You ran the schedule now' };
+    case 'item-session-asked':
+      return { ...you, icon: 'add', text: 'You asked for a new session in this work item' };
+  }
+}

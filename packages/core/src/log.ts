@@ -1,11 +1,6 @@
 import { appendFileSync, renameSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
-
-/**
- * Log levels (architecture.md § Hub log): error, something failed and needs the operator; warn, something degraded or was skipped but
- * Switchboard carried on; info, an event worth seeing; debug, timing and internals, hidden on the page by default.
- */
-export type LogLevel = 'error' | 'warn' | 'info' | 'debug';
+import type { LogLevel, RepeatedWarnings } from '@switchboard/domain/contract/log';
 
 export const LOG_LEVELS: readonly LogLevel[] = ['error', 'warn', 'info', 'debug'];
 
@@ -13,10 +8,10 @@ export const LOG_LEVELS: readonly LogLevel[] = ['error', 'warn', 'info', 'debug'
 export type Log = (line: string, level?: LogLevel) => void;
 
 /**
- * Repeated warnings (architecture.md § Hub log): the first is logged in full; repeats are counted, and at most one line an hour says how many
+ * Repeated warnings (architecture.md § Server log): the first is logged in full; repeats are counted, and at most one line an hour says how many
  * came since; `recovered` logs one info line once the warning stops.
  */
-export class RepeatedLog {
+export class RepeatedLog implements RepeatedWarnings {
   readonly #seen = new Map<string, { count: number; loggedAt: number }>();
 
   constructor(
@@ -57,7 +52,7 @@ export const LOG_ROTATE_BYTES = 10 * 1024 * 1024;
 
 /**
  * Renames a log at or over `maxBytes` to `<path>.1`, replacing the previous one, before a process that appends to it starts (architecture.md
- * § Hub log). A process still writing to it, such as the hub handing over, goes on writing to `<path>.1`. A failed rename is appended to the
+ * § Server log). A process still writing to it, such as the server handing over, goes on writing to `<path>.1`. A failed rename is appended to the
  * log as a warning and tried again at the next start.
  */
 export function rotateLog(path: string, maxBytes = LOG_ROTATE_BYTES, at = new Date()): 'rotated' | 'kept' | 'failed' {
@@ -78,7 +73,7 @@ export function rotateLog(path: string, maxBytes = LOG_ROTATE_BYTES, at = new Da
     return 'rotated';
   } catch (error) {
     try {
-      appendFileSync(path, logLine(at, 'warn', `hub: ${basename(path)} is over ${Math.round(maxBytes / 1024 / 1024)} MB but could not be renamed to ${basename(path)}.1: ${plainError(error)}; trying again at the next start`));
+      appendFileSync(path, logLine(at, 'warn', `server: ${basename(path)} is over ${Math.round(maxBytes / 1024 / 1024)} MB but could not be renamed to ${basename(path)}.1: ${plainError(error)}; trying again at the next start`));
     } catch {
       // A log that cannot be written must not stop a start.
     }

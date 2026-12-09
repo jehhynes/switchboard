@@ -4,11 +4,12 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Zoho Desk source: reads the Open tickets in scope and builds triage context through the Desk API, read-only. Must not import vscode.",
+  "description": "Zoho Desk source: reads the Open tickets in scope and builds triage context through the Desk API, read-only.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -20,9 +21,11 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/core": "*"
+    "@switchboard/domain": "*",
+    "@switchboard/shared": "*"
   },
   "devDependencies": {
+    "@switchboard/github": "*",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "^3.2.0",
     "typescript": "^5.9.0",

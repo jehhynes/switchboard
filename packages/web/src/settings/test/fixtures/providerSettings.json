@@ -1,0 +1,97 @@
+{
+  "claude": {
+    "fields": [
+      {
+        "key": "model",
+        "label": "Model",
+        "type": "text",
+        "default": "",
+        "hint": "Claude's default"
+      },
+      {
+        "key": "permissionMode",
+        "label": "Permission mode",
+        "type": "select",
+        "default": "auto",
+        "options": [
+          "acceptEdits",
+          "auto",
+          "bypassPermissions",
+          "manual",
+          "dontAsk",
+          "plan"
+        ]
+      },
+      {
+        "key": "claudePath",
+        "label": "Claude Code path",
+        "type": "path",
+        "help": "Its full path, when Switchboard’s PATH does not include it.",
+        "default": "claude",
+        "advanced": true
+      },
+      {
+        "key": "codeMode",
+        "label": "Code Mode",
+        "type": "boolean",
+        "help": "New Claude sessions use Claude Code’s Code Mode, with your subscription sign-in rather than your Claude settings’ gateway. Sessions already started keep their mode.",
+        "default": false,
+        "advanced": true
+      }
+    ],
+    "permissionModes": [
+      "acceptEdits",
+      "auto",
+      "bypassPermissions",
+      "manual",
+      "dontAsk",
+      "plan"
+    ],
+    "launch": {
+      "permissionMode": "permissionMode",
+      "model": "model"
+    }
+  },
+  "codex": {
+    "fields": [
+      {
+        "key": "codexPath",
+        "label": "Codex path",
+        "type": "path",
+        "help": "Its full path, when Switchboard’s PATH does not include it, as for a Codex installed through nvm.",
+        "default": "codex",
+        "advanced": true
+      },
+      {
+        "key": "codex.model",
+        "label": "Model",
+        "type": "text",
+        "default": "",
+        "hint": "Codex's default"
+      },
+      {
+        "key": "codex.permissionMode",
+        "label": "Permission mode",
+        "type": "select",
+        "help": "On Windows, commands in Codex’s sandbox cannot read your stored sign-ins: gh needs GH_TOKEN passed through Codex’s shell environment, and git needs OpenSSL with gh as its credential helper. Use bypassPermissions for a skill that needs more.",
+        "default": "auto",
+        "options": [
+          "auto",
+          "plan",
+          "dontAsk",
+          "bypassPermissions"
+        ]
+      }
+    ],
+    "permissionModes": [
+      "auto",
+      "plan",
+      "dontAsk",
+      "bypassPermissions"
+    ],
+    "launch": {
+      "permissionMode": "codex.permissionMode",
+      "model": "codex.model"
+    }
+  }
+}

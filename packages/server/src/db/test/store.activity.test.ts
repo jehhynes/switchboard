@@ -1,0 +1,292 @@
+import { describe, expect, it } from 'vitest';
+import { recordRefusal } from '../../flow/eventLog.js';
+import type { HistoryEvent } from '../store.js';
+import { Harness, MINUTE, T0, issue, settings } from '../../flow/test/flowHarness.js';
+
+/** The ticket's logged events as `type/actor`. */
+function types(events: HistoryEvent[]): string[] {
+  return events.map((event) => `${event.type}/${event.actor}`);
+}
+
+/** The types of the changes an event recorded, in the order its writes made them. */
+function changes(event: HistoryEvent): string[] {
+  return event.changes.flat().map((change) => change.type);
+}
+
+function history(h: Harness, ticketId = 1) {
+  return h.store.ticketHistory(ticketId)!;
+}
+
+/** A started dev:question task session for ticket 1, which awaits approval. */
+function running(h: Harness): string {
+  const [triage] = h.poll(issue('1'));
+  h.triaged(triage, 'dev:question');
+  h.now += MINUTE;
+
+  return h.started(h.act({ type: 'start', workItemId: 1 })[0]);
+}
+
+describe('activity log', () => {
+  it('logs each step of a run with its actor, and the rows each step changed', () => {
+    const h = new Harness();
+    const sessionId = running(h);
+
+    h.now += MINUTE;
+    h.report(sessionId, { kind: 'stage', stage: 'researching' });
+    h.report(sessionId, { kind: 'stage', stage: 'researching' });
+    h.act({ type: 'state-observed', sessionId, state: 'waiting', detail: 'Which branch?' });
+    h.act({ type: 'state-observed', sessionId, state: 'running', detail: null });
+    h.report(sessionId, { kind: 'approval', prompt: 'Publish it', summary: 'Post the answer', report: 'D:/draft.md' });
+    h.now += MINUTE;
+    h.act({ type: 'approve', workItemId: 1 });
+
+    const { events } = history(h);
+
+    expect(types(events)).toEqual([
+      'poll/source',
+      'triage-succeeded/triage',
+      'start/operator',
+      'session-started/server',
+      'report/session',
+      // A repeated stage changes no row, but the report is still logged.
+      'report/session',
+      'state-observed/server',
+      'state-observed/server',
+      'report/session',
+      'approve/operator',
+    ]);
+    expect(changes(events[0]!)).toEqual(['ticket-added', 'work-item-added', 'triage-added']);
+    // A triage's fact holds what History shows.
+    expect(events[1]).toMatchObject({ workItemId: 1, fact: { type: 'triaged', playbook: 'dev:question', model: 'claude-sonnet-5' } });
+    // The triage context and task prompt are recorded as changed, not by their text.
+    expect(JSON.stringify(events[1]!.changes)).not.toContain('"context"');
+    expect(events[2]).toMatchObject({ at: T0 + MINUTE, ticketId: 1, workItemId: 1 });
+    expect(events[2]!.changes.map((write) => write.map((change) => change.type))).toEqual([['status'], ['task-prompt'], ['session-added'], ['status']]);
+    expect(events[2]!.changes.flat().find((change) => change.type === 'task-prompt')).toMatchObject({ workItemId: 1, written: true });
+    // A stage sets a state, which the activity log leaves to the report itself.
+    expect(events[4]).toMatchObject({ fact: { type: 'report', report: { kind: 'stage', stage: 'researching' } }, changes: [] });
+    expect(events[5]).toMatchObject({ fact: { type: 'report', report: { kind: 'stage', stage: 'researching' } }, changes: [] });
+    expect(events[6]!.changes).toEqual([[{ type: 'session-state', ticketId: 1, workItemId: 1, sessionId, state: ['running', 'waiting'], detail: [null, 'Which branch?'] }]]);
+    // The approval is a record outside the log; the report's fact keeps its summary and draft but not its prompt, and the log the status it set.
+    expect(events[8]!.fact).toEqual({ type: 'report', report: { kind: 'approval', summary: 'Post the answer', report: 'D:/draft.md' } });
+    expect(events[8]!.changes).toEqual([[{ type: 'status', ticketId: 1, workItemId: 1, sessionId: null, from: 'running', to: 'awaiting-approval', doneReason: null }]]);
+  });
+
+  it('logs nothing for a poll or roster read that changes no logged field', () => {
+    const h = new Harness();
+    const sessionId = running(h);
+    const before = history(h).revision;
+
+    h.now += MINUTE;
+    h.poll(issue('1'));
+    h.act({ type: 'roster', sessions: [{ sessionId, state: 'running', detail: null }] });
+    h.act({ type: 'tick' });
+
+    expect(history(h).revision).toBe(before);
+  });
+
+  it('logs a poll that changes the title, and a snooze that wakes, as their own events', () => {
+    const h = new Harness();
+    h.poll(issue('1'));
+    h.act({ type: 'snooze', ticketId: 1, until: T0 + 10 * MINUTE });
+    h.now += 20 * MINUTE;
+    h.poll({ ...issue('1'), title: 'Renamed' });
+
+    const events = history(h).events.slice(-3);
+
+    expect(types(events)).toEqual(['snooze/operator', 'wake/server', 'poll/source']);
+    expect(events[0]).toMatchObject({ fact: { type: 'snoozed', until: T0 + 10 * MINUTE } });
+    expect(events[1]!.changes).toEqual([[{ type: 'snoozed', ticketId: 1, workItemId: null, sessionId: null, snoozed: false, until: null }]]);
+    expect(events[2]!.changes).toEqual([[{ type: 'title', ticketId: 1, workItemId: null, sessionId: null, from: 'Issue 1', to: 'Renamed' }]]);
+    // The poll's changes are its record; its fact names the poll and its source.
+    expect(events[2]!.fact).toEqual({ type: 'polled', source: 'github' });
+  });
+
+  it('logs a refused operator action with its reason, and stores no refusal that names no ticket', () => {
+    const h = new Harness();
+    h.poll(issue('1'));
+
+    expect(h.send({ type: 'approve', workItemId: 1 }).refused).toBe('The work item is not awaiting approval.');
+    expect(h.send({ type: 'approve', workItemId: 99 }).refused).toBe('Unknown work item 99.');
+
+    const events = history(h).events;
+
+    expect(events.at(-1)).toMatchObject({ type: 'approve', actor: 'operator', workItemId: 1, refused: 'The work item is not awaiting approval.', changes: [] });
+    expect(events.filter((event) => event.refused !== null)).toHaveLength(1);
+  });
+
+  it('logs a refusal the server made before the flow saw the event', () => {
+    const h = new Harness();
+    const sessionId = running(h);
+
+    h.store.transaction(() => recordRefusal(h.store, { type: 'report', sessionId, report: { kind: 'worktree', path: 'D:/nope', branch: null } }, T0 + HOUR_LATER, 'D:/nope is not a git worktree.'));
+
+    expect(history(h).events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId, at: T0 + HOUR_LATER, fact: { type: 'report', report: { kind: 'worktree', path: 'D:/nope' } }, refused: 'D:/nope is not a git worktree.' });
+  });
+
+  it('logs a link reported again as an update only when a value changed', () => {
+    const h = new Harness();
+    const sessionId = running(h);
+
+    h.report(sessionId, { kind: 'link', label: 'PR', target: 'https://github.com/o/r/pull/2' });
+    h.now += MINUTE;
+    h.report(sessionId, { kind: 'link', label: 'PR', target: 'https://github.com/o/r/pull/2' });
+    h.report(sessionId, { kind: 'link', label: 'Pull request', target: 'https://github.com/o/r/pull/2' });
+    h.act({ type: 'worktree-found', source: 'github', sourceKey: '1', path: 'D:/wt/1', branch: '1-fix' });
+
+    const events = history(h).events.slice(-4);
+
+    expect(events.map(changes)).toEqual([['link-added'], [], ['link-renamed'], ['worktree-added']]);
+    expect(events[2]!.changes[0]![0]).toMatchObject({ from: 'PR', to: 'Pull request' });
+    expect(events[3]).toMatchObject({ type: 'worktree-found', actor: 'server', ticketId: 1, fact: { type: 'worktree-found', path: 'D:/wt/1', branch: '1-fix' } });
+  });
+
+  it('removes the activity of a work item deleted when its ticket leaves, including its pool triage, and changes the revision (PRD R10)', () => {
+    // No session slot, so the picked work item stays queued without a session.
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 0 } }) });
+    h.poll({ ...issue('1', false), pool: true });
+    const [triage] = h.store.work.runningTriages();
+    h.act({ type: 'triage-succeeded', triageId: triage!.id, context: 'c', playbook: 'dev:question', immediacy: null, severity: null, model: null });
+    h.act({ type: 'pick', ticketId: 1 });
+    // The claim makes the ticket assigned; it then leaves before a session starts.
+    h.poll(issue('1'));
+    const before = history(h).revision;
+
+    h.poll();
+
+    const after = history(h);
+
+    expect(after.revision).not.toBe(before);
+    expect(after.workItems).toEqual([]);
+    expect(after.events.flatMap(changes)).toEqual(['ticket-added', 'assigned', 'pool', 'assigned']);
+    // The pick names only the ticket, so the operator's request stays though the work item it made is gone.
+    expect(types(after.events)).toEqual(['poll/source', 'pick/operator', 'poll/source', 'poll/source']);
+  });
+
+  it('advances the revision when a work item whose ticket left during triage is deleted after it, though no event is added for the ticket', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+    h.poll();
+    const before = history(h).revision;
+
+    h.triaged(triage, 'dev:question');
+
+    expect(h.store.work.workItem(1)).toBeNull();
+    expect(history(h).revision).not.toBe(before);
+    expect(history(h).events.flatMap(changes)).toEqual(['ticket-added', 'assigned']);
+  });
+
+  it("records a dropped triage result's own fact when the queue it frees writes in the same event", () => {
+    const h = new Harness({ settings: settings({ triage: { concurrency: 1 } }) });
+    const [first] = h.poll(issue('1'));
+
+    h.act({ type: 'triage-failed', triageId: 1, error: 'Timed out.', context: null });
+    // With no slot, ticket 2 waits for triage until the late duplicate of the first result.
+    h.settings = settings({ triage: { concurrency: 0 } });
+    h.poll(issue('1'), issue('2'));
+    h.settings = settings({ triage: { concurrency: 1 } });
+    h.act({ type: 'triage-failed', triageId: 1, error: 'Timed out.', context: null });
+
+    expect(first).toMatchObject({ type: 'triage', triageId: 1 });
+    expect(history(h, 2).events.map((event) => [event.type, event.fact?.type, changes(event)])).toEqual([
+      ['poll', 'polled', ['ticket-added', 'work-item-added']],
+      ['triage-failed', 'triage-dropped', ['triage-added']],
+    ]);
+  });
+
+});
+
+const HOUR_LATER = 60 * MINUTE;
+
+describe('History facts', () => {
+  const record = { at: T0, type: 'move', actor: 'operator', ticketId: 1, workItemId: null, sessionId: null, triageId: null } as const;
+
+  it("stores the fact a transition returns with its event, and the request's fact with its refusal", () => {
+    const h = new Harness();
+
+    h.poll(issue('1'));
+    h.act({ type: 'snooze', ticketId: 1, until: null });
+    h.send({ type: 'snooze', ticketId: 1, until: T0 - MINUTE });
+
+    expect(history(h).events.slice(-2).map((event) => [event.type, event.fact, event.refused])).toEqual([
+      ['snooze', { type: 'snoozed', until: null }, null],
+      ['snooze', { type: 'snoozed', until: T0 - MINUTE }, 'The snooze time has passed.'],
+    ]);
+  });
+
+  it("stores the fact of a command or a session's start or stop the flow handles, and adds no event for a fact whose event changed nothing", () => {
+    const h = new Harness();
+    const sessionId = running(h);
+
+    h.act({ type: 'stop', workItemId: 1 });
+    // The result for an ID the held process left changes nothing (mechanics M73), so it has no event; the next one ends the session.
+    h.act({ type: 'stop-succeeded', sessionId, reason: 'operator', shortId: 'retired' });
+    h.act({ type: 'stop-succeeded', sessionId, reason: 'operator' });
+    h.send({ type: 'retry', workItemId: 1 });
+
+    expect(history(h).events.slice(-5).map((event) => [event.type, event.fact, event.refused])).toEqual([
+      ['start', { type: 'started', playbook: null, guidance: null, prompt: null }, null],
+      ['session-started', { type: 'session-started' }, null],
+      ['stop', { type: 'stop-asked' }, null],
+      ['stop-succeeded', { type: 'stopped', reason: 'operator' }, null],
+      ['retry', { type: 'retried' }, 'The work item has not failed.'],
+    ]);
+  });
+
+  it('stores the result of a stop that ended a resume, which may change no row of a session a stop settled before', () => {
+    const h = new Harness();
+    const sessionId = running(h);
+
+    h.act({ type: 'stop', workItemId: 1 });
+    h.act({ type: 'stop-succeeded', sessionId, reason: 'operator' });
+    // A resume leaves the outcome and the blocked status as they were, so a Stop that ends it settles nothing new; History still shows it ended.
+    h.act({ type: 'stop-succeeded', sessionId, reason: 'operator', resuming: true });
+
+    expect(history(h).events.slice(-3).map((event) => [event.type, event.fact])).toEqual([
+      ['stop', { type: 'stop-asked' }],
+      ['stop-succeeded', { type: 'stopped', reason: 'operator' }],
+      ['stop-succeeded', { type: 'stopped', reason: 'operator' }],
+    ]);
+    expect(history(h).events.at(-1)!.changes).toEqual([]);
+  });
+
+  it('stores an event for its fact alone, advances the revision for a fact added later, and refuses a second fact or one outside an event', () => {
+    const h = new Harness();
+
+    h.poll(issue('1'));
+    h.store.transaction(() => {
+      h.store.beginEvent(record);
+      h.store.recordFact({ type: 'moved' });
+      expect(() => h.store.recordFact({ type: 'position-reset' })).toThrow('The move event already has a fact.');
+      h.store.endEvent();
+    });
+
+    expect(history(h).events.at(-1)).toMatchObject({ type: 'move', fact: { type: 'moved' }, changes: [] });
+
+    const before = history(h).revision;
+
+    h.store.transaction(() => {
+      h.store.beginEvent({ ...record, type: 'reset-position' }, { logWithoutChanges: true });
+      const stored = history(h).revision;
+      h.store.recordFact({ type: 'position-reset' });
+      expect(history(h).revision).not.toBe(stored);
+      h.store.endEvent();
+    });
+
+    expect(history(h).revision).not.toBe(before);
+    expect(() => h.store.recordFact({ type: 'moved' })).toThrow('No event to record the fact with.');
+  });
+
+  it('stores an event its transition records no fact for with the fact that its changes are its record', () => {
+    const h = new Harness();
+
+    h.poll(issue('1'));
+    h.store.transaction(() => {
+      h.store.beginEvent({ ...record, type: 'tick', actor: 'server' }, { logWithoutChanges: true });
+      h.store.endEvent();
+    });
+
+    expect(history(h).events.at(-1)).toMatchObject({ type: 'tick', fact: { type: 'changed' } });
+  });
+
+});

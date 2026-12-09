@@ -1,0 +1,144 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'preact';
+import { act } from 'preact/test-utils';
+import type { PageAction, PageForm } from '@switchboard/shared/routes/workItemActionRoutes';
+import { grow } from '../grow.js';
+import { renderDialog } from '../dialog.js';
+import { formDialog } from '../dialogModel.js';
+import { mainText, pageForm, snoozeForm } from '../../test/pageFixtures.js';
+import { ModalFrame } from '../modalFrame.js';
+import { HeaderDialogs } from '../../list/headerDialogs.js';
+import { headerDialog } from '../../list/headerDialog.js';
+import type { HeaderDialogKind } from '../../list/headerDialog.js';
+import { newSession } from '../../list/newSession.js';
+import { heldSessions } from '../../console/heldSessions.js';
+import { restartHolder } from '../../list/holderRestart.js';
+import { Store } from '../../shell/store.js';
+
+describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () => {
+  let host: HTMLElement;
+  const draw = (node: Parameters<typeof render>[0]): void => {
+    act(() => render(node, host));
+  };
+  const texts = (selector: string): string[] => [...host.querySelectorAll(selector)].map((one) => one.textContent ?? '');
+
+  beforeEach(() => {
+    host = document.createElement('div');
+    document.body.replaceChildren(host);
+  });
+
+  afterEach(() => {
+    act(() => render(null, host));
+  });
+
+  it('draws a title bar, a body and a footer, with the X only where asked and no footer without buttons', () => {
+    draw(<ModalFrame title="Pair a device" titleId="t" dismiss="list-dialog-cancel" close buttons={<button class="dialog-button">New code</button>}><p>Body</p></ModalFrame>);
+    const dialog = host.querySelector('.dialog[role="dialog"][aria-modal="true"]')!;
+
+    expect([...dialog.children].map((one) => one.className)).toEqual(['dialog-head', 'dialog-body', 'dialog-foot']);
+    expect(dialog.getAttribute('aria-labelledby')).toBe('t');
+    expect(host.querySelector('#t.dialog-title')?.textContent).toBe('Pair a device');
+    const close = host.querySelector<HTMLElement>('.dialog-head > .dialog-close')!;
+    expect(close.getAttribute('aria-label')).toBe('Close');
+    expect(close.dataset['action']).toBe('list-dialog-cancel');
+    expect(close.hasAttribute('data-dismiss')).toBe(true);
+    expect(host.querySelector<HTMLElement>('.dialog-backdrop')!.dataset['action']).toBe('list-dialog-cancel');
+
+    draw(<ModalFrame title="Log" titleId="t" dismiss="list-dialog-cancel" close><p>Body</p></ModalFrame>);
+    expect(host.querySelector('.dialog-foot')).toBeNull();
+    draw(<ModalFrame title="Delete it?" titleId="t" dismiss="dialog-cancel" buttons={<button>Cancel</button>}><p>Body</p></ModalFrame>);
+    expect(host.querySelector('.dialog-close')).toBeNull();
+  });
+
+  it('dismisses through a handler from the X and a press on the backdrop, not from a press inside the sheet', () => {
+    const dismiss = vi.fn();
+
+    draw(<ModalFrame title="Save changes?" titleId="t" dismiss={dismiss} close role="alertdialog" backdrop="settings-ask"><p class="inside">Body</p></ModalFrame>);
+    expect(host.querySelector('.dialog-backdrop.settings-ask > .dialog[role="alertdialog"]')).not.toBeNull();
+    host.querySelector<HTMLElement>('.inside')!.click();
+    expect(dismiss).not.toHaveBeenCalled();
+    host.querySelector<HTMLElement>('.dialog-backdrop')!.click();
+    host.querySelector<HTMLElement>('.dialog-close')!.click();
+    expect(dismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers Snooze's wake times, then On with its date, then Never, each a label with its detail under the legend Wake on", () => {
+    // Monday 5 October 2026, 9:54.
+    const form = snoozeForm('Fix it');
+    const dialog = formDialog('item:1', { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form }, form, new Date(2026, 9, 5, 9, 54).getTime());
+
+    draw(renderDialog(dialog, false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
+    expect(host.querySelector('.dialog-title')?.textContent).toBe('Snooze');
+    expect(host.querySelector('.dialog-subtitle')?.textContent).toBe('Fix it');
+    expect(host.querySelector('legend')?.textContent).toBe('Wake on');
+    expect(texts('.dialog-card > .dialog-choice .dialog-choice-label')).toEqual(['Tomorrow', 'In 2 days', 'In 3 days', 'Next week', 'In 2 weeks', 'In 4 weeks', 'On', 'Never']);
+    expect(texts('.dialog-card > .dialog-choice')).toContain('NeverUntil you unsnooze it');
+    expect(texts('.dialog-card > .dialog-choice')[0]).toBe('TomorrowTue, Oct 6, 6:00 AM');
+    // Never sends no wake time: its radio is the choice whose until is null.
+    expect(dialog.days[Number(host.querySelector<HTMLInputElement>('.dialog-card > .dialog-choice:last-child input')!.value)]!.until).toBeNull();
+    expect(host.querySelector('.dialog-choice .dialog-date')?.closest('.dialog-choice')?.textContent).toBe('On');
+    expect(host.querySelector('.dialog-date')?.getAttribute('aria-label')).toBe('Snooze end date');
+    // The wake time is the form's one field: it has no text box.
+    expect(host.querySelector('textarea, .dialog-note, .dialog-detail')).toBeNull();
+    // A form keeps its footer Cancel as its one dismiss control.
+    expect(host.querySelector('.dialog-close')).toBeNull();
+    expect(texts('.dialog-foot [data-dismiss]')).toEqual(['Cancel']);
+    expect(host.querySelector('.dialog-foot .danger')).toBeNull();
+  });
+
+  it('draws a confirmation as its question and detail, its button in the danger colour only when its form says so, starting none with an X', () => {
+    const action = (form: PageForm): PageAction => ({ id: 'acme-purge', label: 'Purge', icon: 'trash', group: 'state', form });
+
+    for (const danger of [true, false]) {
+      const form = pageForm('Purge Fix it?', 'Purge', { detail: 'It goes for good.', danger });
+
+      draw(renderDialog(formDialog('item:1', action(form), form, 0), false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
+      expect([host.querySelector('.dialog-title')?.textContent, texts('.dialog-detail'), texts('[data-action="dialog-go"]'), host.querySelector('[data-action="dialog-go"]')?.classList.contains('danger')]).toEqual(['Purge Fix it?', ['It goes for good.'], ['Purge'], danger]);
+      expect(host.querySelector('.dialog-body textarea, .dialog-body input, .dialog-body select, .dialog-close')).toBeNull();
+    }
+  });
+
+  it("gives the comment form a three-row text box named by its question, its Ctrl+Enter note and no X", () => {
+    const form = pageForm('Add a comment', 'Add comment', { detail: 'Shown in History.', fields: [mainText()] });
+
+    draw(renderDialog(formDialog('item:1', { id: 'comment', label: 'Add comment…', icon: 'comment', group: 'notes', form }, form, 0), false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
+    expect(host.querySelector('textarea.dialog-input')?.getAttribute('rows')).toBe('3');
+    expect(host.querySelector('textarea.dialog-input')?.getAttribute('aria-label')).toBe('Add a comment');
+    expect(texts('.dialog-note')).toEqual(['Ctrl+Enter to add comment.']);
+    expect(host.querySelector('.dialog-close')).toBeNull();
+  });
+
+  it('sizes a text box to its text and borders, and leaves one with no layout alone', () => {
+    const box = document.createElement('textarea');
+    let height = 0;
+
+    box.style.borderTop = '1px solid';
+    box.style.borderBottom = '2px solid';
+    Object.defineProperty(box, 'scrollHeight', { get: () => height });
+    document.body.append(box);
+    grow(box);
+    expect(box.style.height).toBe('');
+    height = 120;
+    grow(box);
+    expect(box.style.height).toBe('123px');
+    height = 40;
+    grow(box);
+    expect(box.style.height).toBe('43px');
+  });
+
+  it("closes the header's tool sheets with an X and keeps the forms' Cancel and the folder browser's Back", () => {
+    const tools: HeaderDialogKind[] = ['held', 'log', 'extension', 'shortcut', 'holder'];
+    const read = async () => new Response('');
+    const store = new Store();
+    const post = async () => ({ status: 200, body: { held: [] } });
+    const signal = new AbortController().signal;
+    const dialogs = headerDialog(store);
+    const props = { dialogs, newSession: newSession(store, post, dialogs, { get: () => ({ groups: [], header: null }) }, { select: async () => {} }, () => 0, signal), held: heldSessions(store, post, dialogs, signal), restart: restartHolder(store, post, dialogs), header: null, local: true, fetch: read };
+
+    for (const kind of tools) {
+      dialogs.open(kind);
+      draw(<HeaderDialogs {...props} />);
+      expect([kind, host.querySelector('.dialog-head .dialog-close') !== null, texts('.dialog-foot [data-dismiss]')]).toEqual([kind, true, []]);
+    }
+  });
+});

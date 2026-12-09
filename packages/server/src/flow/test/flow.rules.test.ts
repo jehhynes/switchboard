@@ -1,0 +1,593 @@
+import { describe, expect, it } from 'vitest';
+import type { PolledTicket } from '../../../../domain/src/contract/source.js';
+import { MESSAGES } from '../flow.js';
+import { Harness, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
+import { CONTRACT, only } from './flowFixtures.js';
+import { heldRecord } from '../../../../domain/src/providers/test/providers.js';
+
+describe('limits and the one-session-in-a-turn rule', () => {
+  it('ends only the sessions a roster read looked for, so a start confirmed during the read survives it', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+    const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
+
+    expect(h.act({ type: 'roster', sessions: [], checked: [] })).toEqual([]);
+    expect(h.store.sessions.session(session)!.state).toBe('running');
+
+    h.act({ type: 'roster', sessions: [], checked: [session] });
+    expect(h.store.sessions.session(session)!.state).toBe('ended');
+  });
+
+  it('queues starts beyond the concurrency limit and starts them in order as slots free', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const triages = h.poll(issue('1'), issue('2'), issue('3'));
+
+    const first = only(h.triaged(triages[0], 'support:defect'), 'start-session');
+    expect(h.triaged(triages[1], 'support:defect')).toEqual([]);
+    expect(h.triaged(triages[2], 'support:defect')).toEqual([]);
+    expect([1, 2, 3].map((id) => h.status(id))).toEqual(['running', 'queued', 'queued']);
+
+    h.started(first);
+    const next = only(h.act({ type: 'roster', sessions: [] }), 'start-session');
+
+    expect(next.workItemId).toBe(2);
+    expect(h.status(3)).toBe('queued');
+  });
+
+  it('frees the slot of a session waiting on the operator, and takes it back only for new starts once it runs again', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const triages = h.poll(issue('1'), issue('2'), issue('3'));
+    const first = h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
+    h.triaged(triages[1], 'support:defect');
+    h.triaged(triages[2], 'support:defect');
+
+    expect(h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null })).toEqual([]);
+
+    const second = only(h.act({ type: 'state-observed', sessionId: first, state: 'waiting', detail: null }), 'start-session');
+    expect(second.workItemId).toBe(2);
+    h.started(second);
+
+    expect(h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null })).toEqual([]);
+    expect(h.act({ type: 'roster', sessions: [{ sessionId: first, state: 'running', detail: null }] })).toEqual([]);
+    expect([1, 2, 3].map((id) => h.status(id))).toEqual(['running', 'blocked', 'queued']);
+
+    const third = only(h.act({ type: 'roster', sessions: [] }), 'start-session');
+    expect(third.workItemId).toBe(3);
+  });
+
+  it('frees the slot of a task session whose turn ended while the operator keeps it open, and takes it back when it runs again', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const triages = h.poll(issue('1'), issue('2'), issue('3'));
+    const first = h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
+    h.triaged(triages[1], 'support:defect');
+    h.triaged(triages[2], 'support:defect');
+
+    const interactive = [{ sessionId: first, state: 'idle' as const, detail: null }];
+    const second = only(h.act({ type: 'roster', sessions: interactive }), 'start-session');
+    expect(second.workItemId).toBe(2);
+    h.started(second);
+
+    // The operator resumes the first session, so it takes a slot again while the second session ends.
+    h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null });
+    expect(h.act({ type: 'roster', sessions: [{ sessionId: first, state: 'running', detail: null }] })).toEqual([]);
+    expect([1, 2, 3].map((id) => h.status(id))).toEqual(['running', 'blocked', 'queued']);
+
+    const third = only(h.act({ type: 'state-observed', sessionId: first, state: 'failed', detail: 'api' }), 'start-session');
+    expect(third.workItemId).toBe(3);
+  });
+
+  it('frees the slot of a live session whose work item is done or whose ticket is snoozed', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const triages = h.poll(issue('1'), issue('2'), issue('3'));
+    const first = h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
+    h.triaged(triages[1], 'support:defect');
+    h.triaged(triages[2], 'support:defect');
+
+    const second = h.started(only(h.report(first, { kind: 'done' }).actions, 'start-session'));
+    expect(h.status(1)).toBe('done');
+    expect(h.store.sessions.session(first)!.state).not.toBe('ended');
+
+    expect(only(h.act({ type: 'snooze', ticketId: 2, until: null }), 'start-session').workItemId).toBe(3);
+    expect(h.store.sessions.session(second)!.state).not.toBe('ended');
+  });
+
+  it('frees the slot when an approval report moves the work item to Ready for review while its session stays live', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const triages = h.poll(issue('1'), issue('2'));
+    h.triaged(triages[0], 'dev:question');
+    const first = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
+    h.triaged(triages[1], 'support:defect');
+
+    expect(h.status(2)).toBe('queued');
+    const report = h.send({ type: 'report', sessionId: first, report: { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null } });
+    expect(only(report.actions, 'start-session').workItemId).toBe(2);
+    expect(h.status(1)).toBe('awaiting-approval');
+  });
+
+  it('keeps the slot of a setup session whose turn ended until its task starts', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const triages = h.poll(issue('1'), issue('2'));
+    const setup = h.started(only(h.triaged(triages[0], 'dev:develop'), 'start-session'));
+    h.triaged(triages[1], 'support:defect');
+
+    h.report(setup, { kind: 'worktree', path: 'D:/wt/1', branch: null });
+    h.report(setup, { kind: 'done' });
+    const actions = h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null });
+    expect(actions).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: setup, reason: 'release' }), expect.objectContaining({ type: 'start-session', workItemId: 1, kind: 'task' })]);
+    expect(h.status(2)).toBe('queued');
+  });
+
+  it('keeps one work item when its ticket is assigned again while the work item is open', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+    const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
+
+    h.poll();
+    expect(h.item(1)).toMatchObject({ status: 'running', unassignedAt: T0 });
+
+    expect(h.poll(issue('1'))).toEqual([]);
+    expect(h.store.work.workItem(2)).toBeNull();
+    expect(h.item(1).unassignedAt).toBeNull();
+
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting done.', warning: null });
+  });
+
+  it('holds a reassigned ticket’s new work item while the done work item’s session is still in its turn', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+    const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
+
+    h.report(session, { kind: 'done' });
+    h.poll();
+    const [again] = h.poll(issue('1'));
+    expect(h.triaged(again, 'support:defect')).toEqual([]);
+    expect(h.status(2)).toBe('queued');
+
+    // The turn's end starts it, before the release stops the earlier session.
+    const actions = h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    expect(actions.find((action) => action.type === 'start-session')).toMatchObject({ workItemId: 2 });
+  });
+
+  it('finishes a deferred unassignment without a warning when the session ends its turn, fails to start, or is stopped', () => {
+    const cases: [string, (h: Harness, session: string) => void][] = [
+      ['idle', (h, s) => h.act({ type: 'state-observed', sessionId: s, state: 'idle', detail: null })],
+      ['ended', (h) => h.act({ type: 'roster', sessions: [] })],
+      ['start failed', (h, s) => h.act({ type: 'session-start-failed', sessionId: s, message: 'x' })],
+      ['stopped', (h, s) => h.act({ type: 'stop-succeeded', sessionId: s, reason: 'operator' })],
+    ];
+
+    for (const [name, end] of cases) {
+      const h = new Harness();
+      const [triage] = h.poll(issue('1'));
+      const start = only(h.triaged(triage, 'support:defect'), 'start-session');
+
+      if (name !== 'start failed') {
+        h.started(start);
+      }
+
+      h.poll();
+      end(h, start.sessionId);
+
+      expect({ name, ...h.item(1) }).toMatchObject({ name, status: 'done', doneReason: 'unassigned', warning: null });
+    }
+  });
+
+  it('finishes a deferred unassignment without a warning when a setup session ends', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+    const setup = h.started(only(h.triaged(triage, 'dev:develop'), 'start-session'));
+
+    h.report(setup, { kind: 'worktree', path: 'D:/wt/1', branch: null });
+    h.poll();
+    expect(h.act({ type: 'roster', sessions: [] })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'done', doneReason: 'unassigned', warning: null });
+  });
+});
+
+describe('operator actions', () => {
+  it('refuses Retry on a work item that has not failed', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+
+    expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
+    h.triaged(triage, 'dev:question');
+    expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
+
+    h.started(h.act({ type: 'start', workItemId: 1 })[0]);
+    expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
+    expect(h.item(1)).toMatchObject({ status: 'running' });
+  });
+
+  it('refuses Retry while a failed work item has an active session', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('15619'));
+    const setup = h.started(only(h.triaged(triage, 'dev:develop'), 'start-session'));
+
+    h.act({ type: 'roster', sessions: [] });
+    // The operator reopened the setup session in a tab, which has run no turn.
+    h.act({ type: 'roster', sessions: [{ sessionId: setup, state: 'idle', detail: null }] });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.setupWithoutWorktree });
+    expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has an active session.');
+    expect(h.status(1)).toBe('failed');
+  });
+
+  it('keeps the playbook, guidance and readiness when Retry queues a failed start', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const [first, second] = h.poll(issue('1'), issue('2'));
+    h.triaged(first, 'dev:question');
+    h.triaged(second, 'dev:question');
+    h.started(h.act({ type: 'start', workItemId: 1 })[0]);
+    h.store.work.updateWorkItem(2, { readyAt: T0 });
+    h.act({ type: 'start', workItemId: 2, guidance: 'Check the logs.' });
+    h.store.work.updateWorkItem(2, { status: 'failed', error: 'The start failed.' });
+
+    expect(h.act({ type: 'retry', workItemId: 2 })).toEqual([]);
+    expect(h.item(2)).toMatchObject({ status: 'queued', queuedAt: T0, error: null, playbook: 'dev:question', guidance: 'Check the logs.', readyAt: T0 });
+    expect(h.store.work.triagesFor(2)).toHaveLength(1);
+  });
+
+  it('refuses actions that do not apply', () => {
+    const h = new Harness();
+    h.poll(issue('1'));
+
+    expect(h.send({ type: 'approve', workItemId: 1 }).refused).toBe('The work item is not awaiting approval.');
+    expect(h.send({ type: 'start', workItemId: 1 }).refused).toBe('The work item is not unstarted.');
+    expect(h.send({ type: 'approve', workItemId: 7 }).refused).toBe('Unknown work item 7.');
+  });
+
+  it('fails a start whose playbook is no longer loaded or does not render', () => {
+    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:bad': { description: 'Bad', template: 'Use {{nope}}.' } }) });
+    const triages = h.poll(issue('1'), issue('2'));
+    h.triaged(triages[0], 'dev:question');
+    h.triaged(triages[1], 'dev:bad');
+
+    h.playbooks.delete('dev:question');
+    h.act({ type: 'start', workItemId: 1 });
+    h.act({ type: 'start', workItemId: 2 });
+
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Playbook dev:question is not loaded.' });
+    expect(h.item(2)).toMatchObject({ status: 'failed', error: 'Playbook dev:bad: Unknown template variable: nope.' });
+  });
+});
+
+describe('ad-hoc', () => {
+  it('starts the typed prompt in the chosen repo as the operator when asked to, numbering tickets locally', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const start = only(h.act({ type: 'adhoc', prompt: '  Write hello.txt\nthen report done', repoRoot: 'D:/scratch', start: true }), 'start-session');
+
+    expect(start).toEqual({
+      type: 'start-session',
+      provider: 'claude',
+      sessionId: 's1',
+      workItemId: 1,
+      kind: 'task',
+      cwd: 'D:/scratch',
+      prompt: '  Write hello.txt\nthen report done',
+      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'approval', 'link']),
+      name: 'switchboard · ad-hoc · adhoc 1',
+      permissionMode: 'auto',
+      model: null,
+      providerRecord: heldRecord(false),
+      nativeSessionId: 'uuid-1',
+      launchId: 'uuid-2',
+    });
+    expect(h.store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', title: 'Write hello.txt', repoRoot: 'D:/scratch' });
+    expect(h.item(1)).toMatchObject({ playbook: null, taskPrompt: '  Write hello.txt\nthen report done', status: 'running' });
+
+    h.act({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/scratch', start: true });
+    expect(h.store.work.ticket(2)).toMatchObject({ sourceKey: '2', ref: '#2' });
+    expect(h.status(2)).toBe('queued');
+
+    expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
+    expect(h.send({ type: 'retry', workItemId: 2 }).refused).toBe('The work item has not failed.');
+  });
+
+  it('leaves the work item unstarted until Start when not asked to start', () => {
+    const h = new Harness();
+
+    expect(h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch' })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'unstarted', queuedAt: null, runStartedAt: null, taskPrompt: 'Write hello.txt' });
+
+    const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
+
+    expect(start).toMatchObject({ workItemId: 1, kind: 'task', cwd: 'D:/scratch', prompt: 'Write hello.txt' });
+    expect(h.status(1)).toBe('running');
+  });
+
+  it('refuses an empty prompt or no repo', () => {
+    const h = new Harness();
+
+    expect(h.send({ type: 'adhoc', prompt: ' \n', repoRoot: 'D:/x' }).refused).toBe('The prompt is empty.');
+    expect(h.send({ type: 'adhoc', prompt: 'Hi', repoRoot: '' }).refused).toBe('Choose a repo for the prompt.');
+    expect(h.store.work.tickets('adhoc')).toEqual([]);
+  });
+
+  it('fails a start with no repo root configured', () => {
+    const h = new Harness();
+    h.settings.sources['github']!.repoRoot = '';
+    const [triage] = h.poll(issue('1'));
+    h.triaged(triage, 'support:defect');
+
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repoRoot is not set.' });
+  });
+});
+
+describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
+  function patterned(): Harness {
+    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
+    h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' }, identity: defaultRepositoryIdentity('acme/widgets') };
+    return h;
+  }
+
+  it("starts a Switchboard folder-repository ticket in the pattern's root and fills {{ticket.repo}} and {{ticket.number}}", () => {
+    const h = patterned();
+    const [triage] = h.poll({ ...issue('18941'), number: '18941', repo: 'acme/widgets' });
+    const [start] = h.triaged(triage, 'dev:repo');
+
+    expect(h.store.work.ticket(1)?.repo).toBe('acme/widgets');
+    expect(start).toMatchObject({ type: 'start-session', cwd: 'D:/git/widgets', prompt: expect.stringContaining('acme/widgets 18941 #18941 18941') });
+  });
+
+  it('takes the default repository for a ticket stored before the repository was recorded', () => {
+    const h = patterned();
+    const [triage] = h.poll({ ...issue('18941'), number: '18941' });
+    const [start] = h.triaged(triage, 'dev:repo');
+
+    expect(h.store.work.ticket(1)?.repo).toBe('');
+    expect(start).toMatchObject({ cwd: 'D:/git/widgets', prompt: expect.stringContaining('acme/widgets 18941 ') });
+  });
+
+  it("fails a start of another repository's ticket from a root without {name}, with the reason", () => {
+    const h = patterned();
+    h.settings.sources['github']!.repoRoot = 'D:/git/widgets';
+    const [triage] = h.poll({ ...issue('63'), repo: 'acme/widgets-dashboard' });
+    h.triaged(triage, 'dev:repo');
+    h.act({ type: 'start', workItemId: 1 });
+
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repoRoot has no {name}, so acme/widgets-dashboard has no repo root.' });
+  });
+
+  it("fails a start whose root is refused even when a worktree is linked, so the worktree cannot substitute for an unknown clone", () => {
+    const h = patterned();
+    h.settings.sources['github']!.repoRoot = 'D:/git/widgets';
+    const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), repo: 'acme/widgets-dashboard' });
+    h.act({ type: 'worktree-found', source: 'github', sourceKey: 'acme/widgets-dashboard#63', path: 'D:/git/widgets-wt/63-fix', branch: '63-fix' });
+    h.triaged(triage, 'dev:develop');
+
+    expect(h.act({ type: 'start', workItemId: 1 })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repoRoot has no {name}, so acme/widgets-dashboard has no repo root.' });
+  });
+
+  it("holds another repository's auto-start work for Start, saying why, and starts it in its own root on Start (PRD R44)", () => {
+    const h = patterned();
+    const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), ref: 'acme/widgets-dashboard#63', number: '63', repo: 'acme/widgets-dashboard', url: 'https://github.com/acme/widgets-dashboard/issues/63' });
+
+    expect(h.triaged(triage, 'dev:repo')).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'unstarted', error: 'acme/widgets-dashboard is outside the default repository acme/widgets, so it waits for Start.' });
+    expect(h.act({ type: 'start', workItemId: 1 })).toEqual([
+      expect.objectContaining({ type: 'start-session', cwd: 'D:/git/widgets-dashboard', prompt: expect.stringContaining('acme/widgets-dashboard 63 acme/widgets-dashboard#63 acme/widgets-dashboard#63') }),
+    ]);
+  });
+
+  it('fills {{ticket.number}} with the number the source gives, not a part of the ref', () => {
+    const h = patterned();
+    const [triage] = h.poll({ ...issue('18941'), ref: 'W-18941', number: '18941', repo: 'acme/widgets' });
+    const [start] = h.triaged(triage, 'dev:repo');
+
+    expect(start).toMatchObject({ prompt: expect.stringContaining('acme/widgets 18941 W-18941 18941') });
+  });
+
+  it('leaves {{ticket.number}} empty for a ticket whose source gives no number, whatever its ref', () => {
+    const h = patterned();
+    const [triage] = h.poll({ ...issue('18941'), repo: 'acme/widgets' });
+    const [start] = h.triaged(triage, 'dev:repo');
+
+    expect(start).toMatchObject({ prompt: expect.stringContaining('acme/widgets  #18941 18941') });
+  });
+
+  it('leaves {{ticket.repo}} and {{ticket.number}} empty for a ticket without a repository', () => {
+    const h = new Harness({ playbooks: playbooks(['triage:zoho'], { 'support:repo': { description: 'Name the repository', autoStart: true, template: '[{{ticket.repo}}][{{ticket.number}}]' } }) });
+    const [triage] = h.act({ type: 'poll', source: 'zoho', tickets: [{ ...issue('5'), ref: 'T5' }] });
+    const [start] = h.triaged(triage, 'support:repo');
+
+    expect(start).toMatchObject({ cwd: 'D:/git/support', prompt: expect.stringContaining('[][]') });
+  });
+
+});
+
+describe('task reports (PRD R68, withdrawn)', () => {
+  it('refuses a task report and queues no follow-up', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('18941'));
+    h.triaged(triage, 'dev:question');
+    const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
+
+    expect(h.report(session, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null }).refused).toBe("This session's report contract does not offer the task report.");
+    expect(h.store.work.tickets('adhoc')).toEqual([]);
+  });
+
+  it('refuses a task report from a session started when its contract offered one', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('18941'));
+    h.triaged(triage, 'dev:question');
+    const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
+    h.store.sessions.updateSession(session, { reports: [...h.store.sessions.session(session)!.reports, 'task'] });
+
+    expect(h.report(session, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null }).refused).toBe("This session's report contract does not offer the task report.");
+    expect(h.store.work.tickets('adhoc')).toEqual([]);
+  });
+});
+
+describe('in-queue times (PRD R27)', () => {
+  const entered = (key: string, enteredAt: number | null, assigned = true): PolledTicket => ({ ...issue(key, assigned), enteredAt });
+
+  it("takes the source's scope entry whenever it has one, even across a status outside the assigned ones", () => {
+    const h = new Harness();
+    h.poll(entered('1', T0 - 5_000), entered('2', T0 - 1_000, false));
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0 - 5_000, T0 - 1_000]);
+
+    // Out of the assigned statuses and back with the same assignment: the clock does not restart.
+    h.now = T0 + 1_000;
+    h.poll(entered('1', T0 - 5_000, false), entered('2', T0 - 1_000));
+    h.now = T0 + 2_000;
+    h.poll(entered('1', T0 - 5_000), entered('2', T0 - 1_000));
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0 - 5_000, T0 - 1_000]);
+
+    // A new assignment moves it.
+    h.now = T0 + 3_000;
+    h.poll(entered('1', T0 + 2_500), entered('2', T0 - 1_000));
+    expect(h.store.work.findTicket('github', '1')?.arrivedAt).toBe(T0 + 2_500);
+  });
+
+  it("without a source time, takes the poll's time once and keeps it, also across a status outside the assigned ones", () => {
+    const h = new Harness();
+    h.poll(entered('1', null), entered('2', null, false));
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0, null]);
+
+    h.now = T0 + 1_000;
+    h.poll(entered('1', null, false), entered('2', null));
+    h.now = T0 + 2_000;
+    h.poll(entered('1', null), entered('2', null));
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0, T0 + 1_000]);
+  });
+
+  it('keeps the scope entry on a work item when it is done, so a later return does not move it', () => {
+    const h = new Harness();
+    h.poll(entered('1', T0 - 5_000));
+    h.now = T0 + 1_000;
+    h.act({ type: 'mark-done', workItemId: 1 });
+    h.poll();
+    expect(h.item(1)).toMatchObject({ status: 'done', arrivedAt: T0 - 5_000, doneAt: T0 + 1_000 });
+
+    h.now = T0 + 2_000;
+    h.poll(entered('1', T0 + 1_500));
+    expect(h.store.work.findTicket('github', '1')?.arrivedAt).toBe(T0 + 1_500);
+    expect(h.item(1).arrivedAt).toBe(T0 - 5_000);
+
+    // A ticket with no scope entry, such as one done before migration 6 polled it, keeps the work item's creation.
+    const g = new Harness();
+    g.store.work.insertTicket({ source: 'github', sourceKey: '9', ref: '#9', repo: '', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    g.store.work.insertWorkItem({ ...h.item(1), ticketId: 1, status: 'unstarted', createdAt: T0 - 7_000, arrivedAt: null, doneAt: null, doneReason: null });
+    g.now = T0 + 9_000;
+    g.act({ type: 'mark-done', workItemId: 1 });
+    expect(g.item(1)).toMatchObject({ status: 'done', arrivedAt: T0 - 7_000 });
+  });
+
+  it('moves statusAt on each status change, and runStartedAt only when a run starts from another status', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+    expect(h.item(1)).toMatchObject({ status: 'triaging', statusAt: T0, runStartedAt: T0 });
+
+    h.now = T0 + 1_000;
+    h.triaged(triage, 'dev:question');
+    expect(h.item(1)).toMatchObject({ status: 'unstarted', statusAt: T0 + 1_000, runStartedAt: T0 });
+
+    h.now = T0 + 2_000;
+    const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
+    expect(h.item(1)).toMatchObject({ status: 'running', statusAt: T0 + 2_000, runStartedAt: T0 + 2_000 });
+
+    // A status that stays the same keeps its time.
+    h.now = T0 + 3_000;
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
+    expect(h.item(1)).toMatchObject({ statusAt: T0 + 2_000, runStartedAt: T0 + 2_000 });
+
+    h.now = T0 + 4_000;
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', statusAt: T0 + 4_000, runStartedAt: T0 + 2_000 });
+
+    h.now = T0 + 5_000;
+    h.act({ type: 'roster', sessions: [] });
+    h.store.work.updateWorkItem(1, { status: 'failed', error: 'The start failed.' });
+    h.act({ type: 'retry', workItemId: 1 });
+    expect(h.item(1)).toMatchObject({ status: 'running', statusAt: T0 + 5_000, runStartedAt: T0 + 5_000 });
+  });
+
+  it('starts the run clock when a queued work item starts, not when it was queued', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    const triages = h.poll(issue('1'), issue('2'));
+    h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
+    h.triaged(triages[1], 'support:defect');
+    expect(h.status(2)).toBe('queued');
+
+    h.now = T0 + 9_000;
+    only(h.act({ type: 'roster', sessions: [] }), 'start-session');
+    expect(h.item(2)).toMatchObject({ status: 'running', runStartedAt: T0 + 9_000 });
+  });
+});
+
+describe('agents (PRD R22)', () => {
+  it("runs a Codex playbook's sessions in Codex, with Codex's defaults and contract, and its stops name Codex", () => {
+    const h = new Harness({ settings: settings({ sessions: { codex: { permissionMode: 'dontAsk', model: 'gpt-6' } } }), playbooks: playbooks(['triage:github'], { 'dev:codex': { description: 'Build it in Codex', provider: 'codex', template: '/sb-plan {{ticket.sourceKey}}' } }) });
+    const [triage] = h.poll(issue('1'));
+
+    h.triaged(triage, 'dev:codex');
+    const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
+
+    expect(start).toMatchObject({ provider: 'codex', permissionMode: 'dontAsk', model: 'gpt-6', prompt: '/sb-plan 1' });
+    expect(start.contract).toContain('report question s1 --text <question>');
+    expect(start.contract).not.toContain('AskUserQuestion');
+    expect(h.store.sessions.session('s1')).toMatchObject({ provider: 'codex' });
+
+    h.started(start);
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'codex', shortId: 'abc12345', reason: 'operator' }]);
+  });
+
+  it("takes sessions.provider for a playbook that names none and for an ad-hoc prompt, and a playbook's own mode and model over the provider's", () => {
+    const h = new Harness({ settings: settings({ sessions: { provider: 'codex' } }), playbooks: playbooks(['triage:github', 'dev:question']) });
+
+    const adhoc = only(h.act({ type: 'adhoc', prompt: 'Fix it', repoRoot: 'D:/git/widgets', start: true }), 'start-session');
+
+    expect(adhoc).toMatchObject({ provider: 'codex', permissionMode: 'auto', model: null });
+
+    const [triage] = h.poll(issue('2'));
+
+    h.triaged(triage, 'dev:question');
+    expect(only(h.act({ type: 'start', workItemId: 2 }), 'start-session')).toMatchObject({ provider: 'codex', permissionMode: 'plan', model: 'opus' });
+  });
+
+  it("runs a Codex playbook's setup session in Codex too, and a Claude playbook stays in Claude when the default is Codex", () => {
+    const h = new Harness({
+      settings: settings({ sessions: { provider: 'codex' } }),
+      playbooks: playbooks(['triage:github'], {
+        'dev:build': { description: 'Build', provider: 'codex', autoStart: true, requiresWorktree: true, template: 'Build.' },
+        'dev:claude': { description: 'Claude work', provider: 'claude', autoStart: true, template: 'Work.' },
+      }),
+    });
+    const [first, second] = h.poll(issue('1'), issue('2'));
+
+    expect(only(h.triaged(first, 'dev:build'), 'start-session')).toMatchObject({ kind: 'setup', provider: 'codex', prompt: '/init-worktree 1' });
+    expect(only(h.triaged(second, 'dev:claude'), 'start-session')).toMatchObject({ kind: 'task', provider: 'claude', permissionMode: 'auto' });
+  });
+});
+
+describe('release in progress (PRD R39)', () => {
+  it('lets the operator stop or delete a held session whose idle end failed', () => {
+    const h = new Harness();
+    const [first, second] = h.poll(issue('1'), issue('2'));
+    const one = h.started(only(h.triaged(first, 'support:defect'), 'start-session'), 'abc00001');
+    const two = h.started(only(h.triaged(second, 'support:defect'), 'start-session'), 'abc00002');
+
+    for (const session of [one, two]) {
+      h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+      h.act({ type: 'idle-release', sessionId: session });
+      h.act({ type: 'stop-failed', sessionId: session, reason: 'release', message: 'busy' });
+      expect(h.store.sessions.session(session)).toMatchObject({ state: 'idle', released: false, releasing: false });
+    }
+
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: one, provider: 'claude', shortId: 'abc00001', reason: 'operator' }]);
+    h.act({ type: 'stop-succeeded', sessionId: one, reason: 'operator' });
+    expect(h.store.sessions.session(one)).toMatchObject({ state: 'ended', releasing: false });
+    expect(h.act({ type: 'delete', workItemId: 2 })).toEqual([{ type: 'stop-session', sessionId: two, provider: 'claude', shortId: 'abc00002', reason: 'operator' }]);
+  });
+
+  it('clears releasing when the release stop succeeds', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+    const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
+
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'ended', releasing: false });
+  });
+});

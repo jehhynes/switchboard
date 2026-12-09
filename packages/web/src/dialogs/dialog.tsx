@@ -1,0 +1,135 @@
+// The dialog over the page (architecture.md § Web page): a control's form, drawn from its fields.
+import type { ComponentChildren, VNode } from 'preact';
+import { useRef } from 'preact/hooks';
+import { GrowingText } from './grow.js';
+import type { PageForm, RowControl } from '@switchboard/shared/routes/workItemActionRoutes';
+import type { SnoozeChoice } from '@switchboard/shared/list/snooze';
+import { firstSnoozeDay, formReady, formSent, hasMainText } from './dialogModel.js';
+import type { FormDialog } from './dialogModel.js';
+import { ModalFrame } from './modalFrame.js';
+
+/** What a row dialog's controls do: Cancel, also its backdrop's, its action with what the form sends, and a field's entry. */
+export interface DialogActions {
+  /** The form as its owner holds it now, and whether its control runs: what a press goes ahead with, which may be newer than what was drawn. */
+  current(): { readonly dialog: FormDialog | null; readonly acting: boolean };
+  cancel(): void;
+  go(sent: RowControl): void;
+  /** The field at `index` holds `value`: a text, the chosen value, or a wake field's day index or `date`. */
+  enter(index: number, value: string): void;
+  /** A wake field's date picked, as `yyyy-mm-dd`, or cleared with ''. */
+  pick(index: number, day: string): void;
+}
+
+/** Every row dialog's frame; its backdrop and Escape cancel it, and Ctrl+Enter runs `submit` where given. */
+function Frame({ title, subtitle, children, buttons, cancel, submit, focus }: { title: string; subtitle?: string | undefined; children: ComponentChildren; buttons: ComponentChildren; cancel: () => void; submit?: (() => void) | undefined; focus?: string | undefined }) {
+  return (
+    <ModalFrame title={title} subtitle={subtitle} titleId="dialog-title" dismiss={cancel} escape={cancel} submit={submit} focus={focus} buttons={buttons}>
+      {children}
+    </ModalFrame>
+  );
+}
+
+/** The dialog over the page, or nothing: a form with Cancel and its action. */
+export function renderDialog(dialog: FormDialog | null, acting: boolean, actions: DialogActions): VNode | null {
+  return dialog === null ? null : <RowDialog dialog={dialog} acting={acting} actions={actions} />;
+}
+
+function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: boolean; actions: DialogActions }) {
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const { form } = dialog;
+  // A form not given yet goes back to its text; a missing or early date, to its box.
+  const go = (): void => {
+    const now = actions.current();
+
+    if (now.acting || now.dialog === null) {
+      return;
+    }
+
+    const sent = formReady(now.dialog) ? formSent(now.dialog) : null;
+
+    if (sent === null) {
+      cancelButton.current?.closest('.dialog')?.querySelector<HTMLElement>(formReady(now.dialog) ? '.dialog-date' : '.dialog-input')?.focus();
+      return;
+    }
+
+    actions.go(sent);
+  };
+  const cancel = (
+    <button type="button" ref={cancelButton} class="dialog-button secondary" data-action="dialog-cancel" data-dismiss onClick={actions.cancel}>
+      Cancel
+    </button>
+  );
+  const buttons = (label: string, disabled: boolean, danger = false) => (
+    <>
+      {cancel}
+      <button type="button" class={`dialog-button primary${danger ? ' danger' : ''}`} data-action="dialog-go" disabled={disabled} onClick={go}>
+        {label}
+      </button>
+    </>
+  );
+
+  return (
+    // Ctrl+Enter goes ahead in a form with a main text box, which takes several lines. A form starts in its main text box; a confirmation starts
+    // on Cancel, so Enter cancels it.
+    <Frame title={form.question} subtitle={form.subtitle ?? undefined} cancel={actions.cancel} submit={hasMainText(form) ? go : undefined} focus={hasMainText(form) ? '.dialog-input' : form.fields.length === 0 ? '.dialog-foot [data-dismiss]' : undefined} buttons={buttons(form.action, acting || !formReady(dialog), form.danger)}>
+      {form.detail === null ? null : <p class="dialog-detail">{form.detail}</p>}
+      {form.fields.map((field, index) => formField(dialog, field, index, actions))}
+      {hasMainText(form) ? <p class="dialog-note keys">Ctrl+Enter to {form.action.toLowerCase().replace(/…$/, '')}.</p> : null}
+    </Frame>
+  );
+}
+
+/**
+ * A form's field, each input marked with its index: a choice's list, the main text box, or a wake time's days, a picked date and the choice
+ * without one.
+ */
+function formField(dialog: FormDialog, field: PageForm['fields'][number], index: number, actions: DialogActions): VNode {
+  const value = dialog.values[index]!;
+  const at = String(index);
+
+  if (field.kind === 'choice') {
+    return (
+      <label class="dialog-field">
+        <span class="dialog-label">{field.label}</span>
+        <select class="dialog-select" data-field={at} onInput={(event) => actions.enter(index, event.currentTarget.value)}>
+          {field.values.map((one) => (
+            <option value={one} selected={one === value}>
+              {one}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
+  if (field.kind === 'text') {
+    return <GrowingText class={`dialog-input${field.text === null ? '' : ' tall'}`} data-field={at} rows={field.text === null ? 3 : 6} aria-label={dialog.form.question} value={value} onInput={(event) => actions.enter(index, event.currentTarget.value)} />;
+  }
+
+  const first = firstSnoozeDay(dialog.days) ?? undefined;
+  // The days, then a picked date, then the choice that wakes only when the operator ends it.
+  const timed = dialog.days.map((choice, day) => ({ choice, day })).filter(({ choice }) => choice.until !== null);
+  const open = dialog.days.map((choice, day) => ({ choice, day })).filter(({ choice }) => choice.until === null);
+  const row = ({ choice, day }: { choice: SnoozeChoice; day: number }) => (
+    <label class="dialog-choice">
+      <input type="radio" name={`field-${at}`} data-field={at} value={String(day)} checked={value === String(day)} onChange={() => actions.enter(index, String(day))} />
+      <span class="dialog-choice-label">{choice.label}</span>
+      {choice.description === '' ? null : <span class="dialog-choice-detail">{choice.description}</span>}
+    </label>
+  );
+
+  return (
+    <fieldset class="dialog-field">
+      <legend class="dialog-label">{field.label}</legend>
+      <div class="dialog-card">
+        {timed.map(row)}
+        <label class="dialog-choice">
+          <input type="radio" name={`field-${at}`} data-field={at} value="date" checked={value === 'date'} onChange={() => actions.enter(index, 'date')} />
+          <span class="dialog-choice-label">On</span>
+          <input type="date" class="dialog-date" data-field={at} min={first} value={dialog.day} aria-label={`${dialog.form.question} end date`} onInput={(event) => actions.pick(index, event.currentTarget.value)} />
+        </label>
+        {open.map(row)}
+      </div>
+    </fieldset>
+  );
+}

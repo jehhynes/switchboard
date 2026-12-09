@@ -1,25 +1,8 @@
 import { spawn } from 'node:child_process';
-import { posix, win32 } from 'node:path';
-
-export interface ExecResult {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-  /** The executable was not found. */
-  missing: boolean;
-  timedOut: boolean;
-}
-
-export interface ExecOptions {
-  cwd?: string;
-  stdin?: string;
-  timeoutMs: number;
-  /** Variables added to the CLI environment. */
-  env?: Record<string, string>;
-}
-
-/** Runs a CLI without a shell, so a prompt's leading slash command reaches it unchanged. */
-export type Exec = (file: string, args: string[], options: ExecOptions) => Promise<ExecResult>;
+import { constants } from 'node:fs';
+import { access, stat } from 'node:fs/promises';
+import { delimiter, isAbsolute, join, posix, win32 } from 'node:path';
+import type { Exec } from '@switchboard/domain/contract/provider';
 
 /**
  * Puts an absolute executable path's directory first on PATH, because an npm launcher runs `node` from PATH and nvm installs `node` beside it.
@@ -36,6 +19,11 @@ export function executableDirOnPath(executable: string, env: NodeJS.ProcessEnv =
   const current = env[key];
 
   return { [key]: current ? `${path.dirname(executable)}${path.delimiter}${current}` : path.dirname(executable) };
+}
+
+/** The file a pseudo-terminal runs for a CLI path: Windows looks for `<name>.exe` when the path names no extension. */
+export function executableFile(path: string, platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' && !/\.[A-Za-z0-9]+$/.test(path.split(/[\\/]/).pop() ?? '') ? `${path}.exe` : path;
 }
 
 /** Leaves out VS Code window and build variables, so the CLI and the sessions it starts do not target a VS Code window (GC M26, M49). */
@@ -76,3 +64,32 @@ export const spawnExec: Exec = (file, args, options) =>
     child.stdin.on('error', () => {});
     child.stdin.end(options.stdin ?? '');
   });
+
+/**
+ * Whether `command` names a file the server can run: a path as given, or a bare name found on `PATH`, on Windows with each `PATHEXT`
+ * extension too.
+ */
+export async function onPath(command: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): Promise<boolean> {
+  const windows = platform === 'win32';
+  const extensions = windows ? ['', ...(env['PATHEXT'] ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)] : [''];
+  const bare = !isAbsolute(command) && !/[\\/]/.test(command);
+  const dirs = bare ? (env['PATH'] ?? env['Path'] ?? '').split(delimiter).filter(Boolean) : [''];
+
+  for (const dir of dirs) {
+    for (const extension of extensions) {
+      const candidate = (dir === '' ? command : join(dir, command)) + extension;
+
+      try {
+        await access(candidate, windows ? constants.F_OK : constants.X_OK);
+
+        if ((await stat(candidate)).isFile()) {
+          return true;
+        }
+      } catch {
+        // Not here; try the next candidate.
+      }
+    }
+  }
+
+  return false;
+}

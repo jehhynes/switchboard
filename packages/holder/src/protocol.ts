@@ -1,7 +1,7 @@
 /** The terminal holder's wire protocol: JSON lines in UTF-8 over loopback TCP. */
 
 /** Bumped for any change other than an added optional field. `hello`, `welcome`, `list`, `kill` and `shutdown` keep their shape in every protocol, so any client can list and stop the sessions of a holder of another version. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 3;
 /** A longer line from a client closes the connection. */
 export const MAX_LINE_BYTES = 1024 * 1024;
 /** The longest line a client accepts from the holder it authenticated: a `list` or `screen` reply can pass `MAX_LINE_BYTES`. */
@@ -19,14 +19,29 @@ export const EXIT_RETENTION_MS = 10 * 60_000;
 export const SCROLLBACK_LINES = 10_000;
 /** The start of a session's output kept for start checks after it has scrolled away, in characters. */
 export const HEAD_CHARS = 64 * 1024;
-/** Requests added within this protocol, announced in `welcome.features`; a client sends one only to a holder that names it. */
-export const FEATURES = ['snapshot', 'write', 'view'] as const;
-export type Feature = (typeof FEATURES)[number];
+/**
+ * Whom a session's program serves, as the client that spawned it says; the holder keeps it and lists it without reading it. `role` is the
+ * program's part in that session, such as its agent or a console of it. A session may have no owner.
+ */
+export interface TerminalOwner {
+  /** The Switchboard session. */
+  session: string;
+  workItemId: number;
+  /** The work item's key, `<source> <source key>`, so a list read without the store can name it. */
+  key: string | null;
+  /** The agent's own session or thread ID, when known at the spawn. */
+  nativeSessionId: string | null;
+  role: string;
+  /** The session's launch the program runs under, so a `kill` that names another launch leaves it running. */
+  launch?: string;
+}
 
 /** One session in a `list` reply. Times are milliseconds since the epoch. */
 export interface SessionEntry {
   session: string;
+  /** Display text; `owner` holds what the session belongs to. */
   label: string;
+  owner: TerminalOwner | null;
   pid: number;
   cwd: string;
   startedAt: number;
@@ -39,11 +54,14 @@ export interface SessionEntry {
   memoryBytes: number | null;
   /** A live session's process tree as last read, with creation times, so a later check can tell a reused PID; absent before the first read. */
   tree?: Array<{ pid: number; created: string }>;
+  /** The program is starting, so `pid` is 0 and it has no output yet. */
+  starting: boolean;
 }
 
 export interface SpawnRequest {
   session: string;
   label: string;
+  owner?: TerminalOwner;
   file: string;
   args: string[];
   cwd: string;
@@ -57,11 +75,15 @@ export type ClientMessage =
   | { type: 'hello'; token: string }
   | ({ type: 'spawn'; id: number } & SpawnRequest)
   | { type: 'list'; id: number }
-  | { type: 'kill'; id: number; session: string }
+  /** `launch`: end the program only while its owner's launch is this one, so a late end of an earlier launch never ends a later one. */
+  | { type: 'kill'; id: number; session: string; launch?: string }
   | { type: 'screen'; id: number; session: string }
   | { type: 'snapshot'; id: number; session: string; scrollback: number }
-  /** `key`: the input is a key typed in a terminal, such as the web page's console, so it sets `keyAt` as an attached client's does. */
-  | { type: 'write'; id: number; session: string; data: string; key?: boolean }
+  /**
+   * `key`: the input is a key typed in a terminal, such as the web page's console, so it sets `keyAt` as an attached client's does. `ifRev`:
+   * write only while the session's revision is still this one, as a `snapshot` gave it, so the input goes to the screen the client read.
+   */
+  | { type: 'write'; id: number; session: string; data: string; key?: boolean; ifRev?: number }
   /** Resizes the session's pseudo-terminal without attaching, for a client that types through `write`. */
   | { type: 'size'; id: number; session: string; cols: number; rows: number }
   | { type: 'watch'; id: number }
@@ -73,19 +95,18 @@ export type ClientMessage =
   | { type: 'resize'; cols: number; rows: number };
 
 export type HostMessage =
-  | { type: 'welcome'; protocol: number; build: string; pid: number; features?: string[] }
-  /** `starting`: a `shutdown` was refused only because these sessions' programs are starting; it is accepted once their starts end. */
-  | { type: 'error'; message: string; re?: number; starting?: string[] }
+  | { type: 'welcome'; protocol: number; build: string; pid: number }
+  | { type: 'error'; message: string; re?: number }
   | { type: 'spawned'; re: number; session: string; pid: number }
   | { type: 'sessions'; re: number; sessions: SessionEntry[] }
   | { type: 'killed'; re: number; session: string; exitCode: number | null }
   | { type: 'screen'; re: number; session: string; head: string; text: string }
   /**
    * The screen and `scrollback` lines above it serialized with their attributes; `rev` rises on every output, resize and input. `keyAt` is when
-   * an attached client last typed, which a `write` does not change; absent from a holder from before it. For an exited session it can hold
+   * a terminal client last typed. For an exited session it can hold
    * more scrollback than asked, never less: the holder keeps only a few sizes once the program has exited.
    */
-  | { type: 'snapshot'; re: number; session: string; data: string; cols: number; rows: number; rev: number; keyAt?: number | null }
+  | { type: 'snapshot'; re: number; session: string; data: string; cols: number; rows: number; rev: number; keyAt: number | null }
   /** The input of a `write` reached the program; `rev` is the revision after it. */
   | { type: 'written'; re: number; session: string; rev: number }
   /** The pseudo-terminal has the size a `size` asked for; `rev` is the revision after it. */
@@ -196,6 +217,25 @@ const isName = (value: unknown): value is string => isText(value) && value !== '
 const isPath = (value: unknown): value is string => isText(value) && value !== '' && value.length <= 4096;
 const isLabel = (value: unknown): value is string => isText(value) && value.length <= 1000;
 
+/** The owner a `spawn` gives: undefined for none, null for one that is invalid. Fields it does not know are left out. */
+function parseOwner(value: unknown): TerminalOwner | undefined | null {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+
+  const o = value as Fields;
+  const orNull = (field: unknown) => field === null || isName(field);
+
+  // A key is as long as its source allows, so it has the label's limit.
+  return isName(o.session) && isId(o.workItemId) && (o.key === null || isLabel(o.key)) && orNull(o.nativeSessionId) && isName(o.role) && (o.launch === undefined || isName(o.launch))
+    ? { session: o.session, workItemId: o.workItemId, key: o.key as string | null, nativeSessionId: o.nativeSessionId as string | null, role: o.role, ...(o.launch === undefined ? {} : { launch: o.launch as string }) }
+    : null;
+}
+
 function isEnvironment(value: unknown): value is Record<string, string> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isText);
 }
@@ -220,15 +260,19 @@ export function parseClientMessage(line: string): ClientMessage | { error: strin
   switch (m.type) {
     case 'hello':
       return isText(m.token) ? { type: 'hello', token: m.token } : invalid;
-    case 'spawn':
-      return isId(m.id) && isName(m.session) && isLabel(m.label) && isPath(m.file) && Array.isArray(m.args) && m.args.every(isText) && isPath(m.cwd) && isEnvironment(m.env) && isSize(m.cols) && isSize(m.rows)
-        ? { type: 'spawn', id: m.id, session: m.session, label: m.label, file: m.file, args: m.args as string[], cwd: m.cwd, env: m.env, cols: m.cols, rows: m.rows }
+    case 'spawn': {
+      const owner = parseOwner(m.owner);
+
+      return isId(m.id) && isName(m.session) && isLabel(m.label) && owner !== null && isPath(m.file) && Array.isArray(m.args) && m.args.every(isText) && isPath(m.cwd) && isEnvironment(m.env) && isSize(m.cols) && isSize(m.rows)
+        ? { type: 'spawn', id: m.id, session: m.session, label: m.label, ...(owner === undefined ? {} : { owner }), file: m.file, args: m.args as string[], cwd: m.cwd, env: m.env, cols: m.cols, rows: m.rows }
         : invalid;
+    }
     case 'list':
     case 'watch':
     case 'shutdown':
       return isId(m.id) ? { type: m.type, id: m.id } : invalid;
     case 'kill':
+      return isId(m.id) && isName(m.session) && (m.launch === undefined || isName(m.launch)) ? { type: 'kill', id: m.id, session: m.session, ...(m.launch === undefined ? {} : { launch: m.launch as string }) } : invalid;
     case 'screen':
       return isId(m.id) && isName(m.session) ? { type: m.type, id: m.id, session: m.session } : invalid;
     case 'snapshot':
@@ -236,8 +280,8 @@ export function parseClientMessage(line: string): ClientMessage | { error: strin
         ? { type: 'snapshot', id: m.id, session: m.session, scrollback: m.scrollback as number }
         : invalid;
     case 'write':
-      return isId(m.id) && isName(m.session) && isText(m.data) && m.data !== '' && (m.key === undefined || typeof m.key === 'boolean')
-        ? { type: 'write', id: m.id, session: m.session, data: m.data, ...(m.key === true ? { key: true } : {}) }
+      return isId(m.id) && isName(m.session) && isText(m.data) && m.data !== '' && (m.key === undefined || typeof m.key === 'boolean') && (m.ifRev === undefined || isId(m.ifRev))
+        ? { type: 'write', id: m.id, session: m.session, data: m.data, ...(m.key === true ? { key: true } : {}), ...(m.ifRev === undefined ? {} : { ifRev: m.ifRev as number }) }
         : invalid;
     case 'size':
       return isId(m.id) && isName(m.session) && isSize(m.cols) && isSize(m.rows) ? { type: 'size', id: m.id, session: m.session, cols: m.cols, rows: m.rows } : invalid;

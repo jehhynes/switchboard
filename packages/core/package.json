@@ -4,45 +4,19 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Domain types, paths and contracts shared by the hub and the extension. Must not import vscode.",
+  "description": "The Node-side helpers the server, the providers and the holder share, the icon files the page's and the extension's builds read, and the source-plugin contract's root entry.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    "./time": {
-      "types": "./dist/time.d.ts",
-      "default": "./dist/time.js"
-    },
-    "./hubRecord": {
-      "types": "./dist/hubRecord.d.ts",
-      "default": "./dist/hubRecord.js"
-    },
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./group": {
-      "types": "./dist/group.d.ts",
-      "default": "./dist/group.js"
-    },
-    "./snooze": {
-      "types": "./dist/snooze.d.ts",
-      "default": "./dist/snooze.js"
-    },
-    "./settings": {
-      "types": "./dist/settings.d.ts",
-      "default": "./dist/settings.js"
-    },
-    "./log": {
-      "types": "./dist/log.d.ts",
-      "default": "./dist/log.js"
-    },
-    "./limit": {
-      "types": "./dist/limit.d.ts",
-      "default": "./dist/limit.js"
-    },
-    "./icons": {
-      "types": "./dist/icons.d.ts",
-      "default": "./dist/icons.js"
+    "./*": {
+      "source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
     }
   },
   "scripts": {
@@ -58,5 +32,9 @@
     "svgpath": "^2.6.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
+  },
+  "dependencies": {
+    "@switchboard/domain": "*",
+    "@switchboard/shared": "*"
   }
 }

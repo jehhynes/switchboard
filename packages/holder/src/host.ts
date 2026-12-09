@@ -6,7 +6,6 @@ import serializeAddon from '@xterm/addon-serialize';
 import {
   CLIENT_QUEUE_BYTES,
   EXIT_RETENTION_MS,
-  FEATURES,
   HEAD_CHARS,
   HELLO_DEADLINE_MS,
   CLOSE_GRACE_MS,
@@ -18,7 +17,7 @@ import {
   encode,
   parseClientMessage,
 } from './protocol.js';
-import type { ClientMessage, HostMessage, SessionEntry, SpawnRequest } from './protocol.js';
+import type { ClientMessage, HostMessage, SessionEntry, SpawnRequest, TerminalOwner } from './protocol.js';
 
 /** A listener registration that `dispose` removes, as node-pty returns. */
 export interface Disposable {
@@ -51,6 +50,15 @@ export interface HostOptions {
    * Without it, or when it fails, an end kills the process tree at once.
    */
   closePty?: (pty: Pty) => boolean;
+  /**
+   * Whether a close before the program's first output is lost, as a Windows pseudo-console's is, and one soon after it can be: the pseudo-console
+   * writes its start sequences, its first output, while the program is still connecting to it (mechanics M179, M181). An end then waits for that
+   * output, within the grace time, before it closes the pseudo-terminal. A program closed within `closeAtStartMs` of that output, with no
+   * output since, has its process tree killed if it has not exited `closeAtStartMs` after the close, not the whole grace time.
+   */
+  closeAfterOutput?: boolean;
+  /** With `closeAfterOutput`, how long after its first output a program that has shown nothing else may still be connecting. */
+  closeAtStartMs?: number;
   /** Frees what the pseudo-terminal library keeps after the program exited, such as node-pty's output thread on Windows (mechanics M168). */
   releasePty?: (pty: Pty) => void;
   /** How long a program has to exit after its pseudo-terminal closed before its process tree is killed. */
@@ -74,6 +82,7 @@ export interface HostOptions {
 interface Held {
   session: string;
   label: string;
+  owner: TerminalOwner | undefined;
   pid: number;
   cwd: string;
   startedAt: number;
@@ -81,6 +90,8 @@ interface Held {
   /** When an attached client last typed; a `write` changes `lastInputAt` only. */
   keyAt: number | null;
   lastOutputAt: number | null;
+  /** When the first output came (`performance.now()`), until more output comes. */
+  startOutputAt: number | null;
   exitedAt: number | null;
   exitCode: number | null;
   /** When the holder closed the pseudo-terminal to end the program (`performance.now()`); input and resizes stop then. */
@@ -106,6 +117,8 @@ interface Held {
   /** Rises on every output, resize and input, so a snapshot reader can tell a screen it has already read. */
   rev: number;
   exitWaiters: Set<() => void>;
+  /** Called at the program's first output, which an end waits for before it closes the pseudo-terminal. */
+  outputWaiters: Set<() => void>;
   removal: NodeJS.Timeout | null;
 }
 
@@ -137,10 +150,13 @@ function flat(text: string): string {
 }
 
 /**
- * The scrollbacks an exited session keeps a snapshot of besides all of it: the sizes the hub reads, the screen alone and the conversation's
- * 400 lines (`SNAPSHOT_SCROLLBACK` in packages/conversation). A snapshot of another size gets the next larger one kept.
+ * The scrollbacks an exited session keeps a snapshot of besides all of it: the sizes the server reads, the screen alone and the conversation's
+ * 400 lines (`SNAPSHOT_SCROLLBACK` in packages/claude/src/terminal/screen.ts). A snapshot of another size gets the next larger one kept.
  */
 const KEPT_SCROLLBACKS = [0, 400];
+
+/** How long after a Windows pseudo-console's first output its program may still be connecting to it, so that a close is lost (mechanics M181). */
+const CLOSE_AT_START_MS = 1_000;
 
 interface Connection {
   socket: Socket;
@@ -189,8 +205,8 @@ export class Host {
   readonly #options: HostOptions;
   readonly #now: () => number;
   readonly #sessions = new Map<string, Held>();
-  /** Spawns whose program has not started yet, by session; each settles once the session is held or the spawn refused. */
-  readonly #starting = new Map<string, Promise<void>>();
+  /** Spawns whose program has not started yet, by session; `settled` settles once the session is held or the spawn refused. */
+  readonly #starting = new Map<string, { request: SpawnRequest; startedAt: number; settled: Promise<void> }>();
   readonly #connections = new Set<Connection>();
   #server: Server | null = null;
   /** Set once the holder ends its sessions to exit; spawns are refused from then on. */
@@ -204,12 +220,12 @@ export class Host {
   /** Listens on 127.0.0.1 and resolves the port. */
   listen(port = 0): Promise<number> {
     return new Promise((resolve, reject) => {
-      const server = createServer((socket) => this.#accept(socket));
+      const socketServer = createServer((socket) => this.#accept(socket));
 
-      server.once('error', reject);
-      server.listen(port, '127.0.0.1', () => {
-        this.#server = server;
-        resolve((server.address() as { port: number }).port);
+      socketServer.once('error', reject);
+      socketServer.listen(port, '127.0.0.1', () => {
+        this.#server = socketServer;
+        resolve((socketServer.address() as { port: number }).port);
       });
     });
   }
@@ -242,13 +258,31 @@ export class Host {
     return [...this.#sessions.values()].filter((held) => held.exitedAt === null).length + this.#starting.size;
   }
 
+  /** The held sessions, and the spawns whose program is starting, each in place of an exited session it spawns again. */
   list(): SessionEntry[] {
-    const held = [...this.#sessions.values()];
+    const held = [...this.#sessions.values()].filter((one) => !this.#starting.has(one.session));
     const memory = this.#options.memory?.(held.filter((one) => one.exitedAt === null).map((one) => one.pid)) ?? new Map<number, number>();
+    const starting = [...this.#starting.values()].map(({ request, startedAt }): SessionEntry => ({
+      session: request.session,
+      label: request.label,
+      owner: request.owner ?? null,
+      pid: 0,
+      cwd: request.cwd,
+      startedAt,
+      lastInputAt: null,
+      lastOutputAt: null,
+      exitedAt: null,
+      exitCode: null,
+      clients: 0,
+      memoryBytes: null,
+      starting: true,
+    }));
 
-    return held.map((one) => ({
+    return [...held.map((one): SessionEntry => ({
       session: one.session,
       label: one.label,
+      owner: one.owner ?? null,
+      starting: false,
       pid: one.pid,
       cwd: one.cwd,
       startedAt: one.startedAt,
@@ -259,7 +293,7 @@ export class Host {
       clients: one.clients.size,
       memoryBytes: one.exitedAt === null ? (memory.get(one.pid) ?? null) : null,
       ...(one.exitedAt === null && this.#options.tree !== undefined ? { tree: this.#options.tree(one.pid) } : {}),
-    }));
+    })), ...starting];
   }
 
   #accept(socket: Socket): void {
@@ -356,7 +390,7 @@ export class Host {
       }
 
       connection.state = 'ready';
-      this.#send(connection, { type: 'welcome', protocol: this.#options.protocol ?? PROTOCOL, build: this.#options.build, pid: this.#options.pid ?? process.pid, features: [...FEATURES] });
+      this.#send(connection, { type: 'welcome', protocol: this.#options.protocol ?? PROTOCOL, build: this.#options.build, pid: this.#options.pid ?? process.pid });
       return;
     }
 
@@ -387,7 +421,7 @@ export class Host {
         this.#send(connection, { type: 'sessions', re: message.id, sessions: this.list() });
         return;
       case 'kill':
-        void this.#kill(connection, message.id, message.session);
+        void this.#kill(connection, message.id, message.session, message.launch);
         return;
       case 'screen':
         this.#screen(connection, message.id, message.session);
@@ -396,7 +430,7 @@ export class Host {
         this.#snapshot(connection, message.id, message.session, message.scrollback);
         return;
       case 'write':
-        this.#write(connection, message.id, message.session, message.data, message.key === true);
+        this.#write(connection, message.id, message.session, message.data, message.key === true, message.ifRev);
         return;
       case 'size':
         this.#size(connection, message.id, message.session, message.cols, message.rows);
@@ -449,9 +483,10 @@ export class Host {
     }
 
     if (started instanceof Promise) {
-      this.#starting.set(
-        request.session,
-        started.then(
+      this.#starting.set(request.session, {
+        request,
+        startedAt: this.#now(),
+        settled: started.then(
           (pty) => {
             this.#starting.delete(request.session);
             this.#hold(connection, id, request, pty);
@@ -462,7 +497,7 @@ export class Host {
             this.#options.onLiveChange?.(this.live());
           },
         ),
-      );
+      });
       this.#options.onLiveChange?.(this.live());
       return;
     }
@@ -485,12 +520,14 @@ export class Host {
     const held: Held = {
       session: request.session,
       label: request.label,
+      owner: request.owner,
       pid: pty.pid,
       cwd: request.cwd,
       startedAt: this.#now(),
       lastInputAt: null,
       keyAt: null,
       lastOutputAt: null,
+      startOutputAt: null,
       exitedAt: null,
       exitCode: null,
       closedAt: null,
@@ -508,6 +545,7 @@ export class Host {
       viewers: new Set(),
       rev: 0,
       exitWaiters: new Set(),
+      outputWaiters: new Set(),
       removal: null,
     };
 
@@ -525,8 +563,15 @@ export class Host {
       this.#feed(held, data);
     }
 
+    held.startOutputAt = held.lastOutputAt === null ? performance.now() : null;
     held.lastOutputAt = this.#now();
     held.rev++;
+
+    for (const waiter of held.outputWaiters) {
+      waiter();
+    }
+
+    held.outputWaiters.clear();
 
     if (held.head.length < HEAD_CHARS) {
       held.head += data.slice(0, HEAD_CHARS - held.head.length);
@@ -704,11 +749,25 @@ export class Host {
     return (ended.snapshots.find((kept) => kept.scrollback >= scrollback) ?? ended.snapshots.at(-1)!).data;
   }
 
-  async #kill(connection: Connection, id: number, session: string): Promise<void> {
+  /**
+   * Ends a session; one whose program is starting is ended once it has started, and one that could not start answers as ended. With `launch`, a
+   * program whose owner names another launch, or none, is not held for this kill, as a later launch's process spawned under the same ID.
+   */
+  async #kill(connection: Connection, id: number, session: string, launch: string | undefined): Promise<void> {
+    const starting = this.#starting.get(session);
+
+    // The start settles within node-pty's start timeout (`START_TIMEOUT_MS`), which the client adds to its kill deadline.
+    await starting?.settled;
+
     const held = this.#sessions.get(session);
 
+    if (held !== undefined && launch !== undefined && held.owner?.launch !== launch) {
+      this.#send(connection, { type: 'error', re: id, message: `No session ${session} is held under launch ${launch}.` });
+      return;
+    }
+
     if (held === undefined) {
-      this.#send(connection, { type: 'error', re: id, message: `No session ${session} is held.` });
+      this.#send(connection, starting === undefined ? { type: 'error', re: id, message: `No session ${session} is held.` } : { type: 'killed', re: id, session, exitCode: null });
       return;
     }
 
@@ -735,7 +794,7 @@ export class Host {
     this.#exiting = true;
 
     // A program still starting is held once it starts, and ended with the others.
-    await Promise.all(this.#starting.values());
+    await Promise.all([...this.#starting.values()].map((start) => start.settled));
 
     const deadlineMs = this.#options.killDeadlineMs ?? KILL_DEADLINE_MS;
 
@@ -753,29 +812,59 @@ export class Host {
   }
 
   /**
-   * Closes the pseudo-terminal, so the program can end its own children, and kills the process tree if the program has not exited within the
-   * grace time, or at once when the pseudo-terminal cannot be closed. One deadline covers both, so an end that hangs is answered too.
+   * Closes the pseudo-terminal, after the program's first output with `closeAfterOutput`, so the program can end its own children, and kills
+   * the process tree if the program has not exited within the grace time, or at once when the pseudo-terminal cannot be closed. One deadline
+   * covers both, so an end that hangs is answered too.
    */
   async #endProgram(held: Held, deadlineMs: number): Promise<'exited' | 'late' | { error: string }> {
     const timers: NodeJS.Timeout[] = [];
     const after = <T>(ms: number, value: T): Promise<T> => new Promise((resolve) => timers.push(setTimeout(() => resolve(value), Math.max(0, ms))));
     let waiter: (() => void) | undefined;
+    let outputWaiter: (() => void) | undefined;
     const exited = new Promise<'exited'>((resolve) => {
       waiter = () => resolve('exited');
       held.exitWaiters.add(waiter);
     });
     const deadline = after(deadlineMs, 'late' as const);
+    const graceMs = this.#options.closeGraceMs ?? CLOSE_GRACE_MS;
+    /** False once the program showed no output within the grace, whose close is not waited for. */
+    let closeGrace = true;
 
     try {
-      if (this.#close(held)) {
-        const graceMs = this.#options.closeGraceMs ?? CLOSE_GRACE_MS;
-        const first = await Promise.race([exited, deadline, after(graceMs - (performance.now() - held.closedAt!), 'grace' as const)]);
+      // A Windows pseudo-console closed before its first output leaves the program running (mechanics M179). A program that shows no output
+      // within the grace has its terminal closed and its tree killed at once.
+      if (this.#options.closeAfterOutput === true && this.#options.closePty !== undefined && held.lastOutputAt === null && held.closedAt === null) {
+        const output = new Promise<'output'>((resolve) => {
+          outputWaiter = () => resolve('output');
+          held.outputWaiters.add(outputWaiter);
+        });
+        const first = await Promise.race([exited, deadline, output, after(graceMs, 'grace' as const)]);
+
+        if (first === 'exited' || first === 'late') {
+          return first;
+        }
+
+        closeGrace = first === 'output';
+      }
+
+      if (!closeGrace) {
+        this.#close(held);
+        this.#options.log?.(`Session ${held.session} showed no output within ${graceMs / 1000} seconds; ending its process tree.`);
+      } else if (this.#close(held)) {
+        // A Windows program closed while it was still connecting to its pseudo-console runs on (mechanics M181).
+        const atStartMs = this.#options.closeAtStartMs ?? CLOSE_AT_START_MS;
+        const sinceStartMs = held.startOutputAt === null ? null : held.closedAt! - held.startOutputAt;
+        const atStart = this.#options.closeAfterOutput === true && sinceStartMs !== null && sinceStartMs >= 0 && sinceStartMs < atStartMs;
+        const waitMs = atStart ? Math.min(atStartMs, graceMs) : graceMs;
+        const first = await Promise.race([exited, deadline, after(waitMs - (performance.now() - held.closedAt!), 'grace' as const)]);
 
         if (first !== 'grace') {
           return first;
         }
 
-        this.#options.log?.(`Session ${held.session} did not exit within ${graceMs / 1000} seconds of its terminal closing; ending its process tree.`);
+        this.#options.log?.(
+          `Session ${held.session} did not exit within ${waitMs / 1000} s of its terminal closing${atStart ? ' as it started' : ''}; ending its process tree.`,
+        );
       }
 
       return await Promise.race([exited, deadline, this.#options.killTree(held.pid).then((failed) => (failed === null ? new Promise<never>(() => undefined) : failed))]);
@@ -785,6 +874,10 @@ export class Host {
       }
 
       held.exitWaiters.delete(waiter!);
+
+      if (outputWaiter !== undefined) {
+        held.outputWaiters.delete(outputWaiter);
+      }
     }
   }
 
@@ -795,6 +888,7 @@ export class Host {
     }
 
     let closed = false;
+    const closedAt = performance.now();
 
     try {
       closed = this.#options.closePty?.(held.pty) ?? false;
@@ -803,7 +897,7 @@ export class Host {
     }
 
     if (closed) {
-      held.closedAt = performance.now();
+      held.closedAt = closedAt;
     } else if (this.#options.closePty !== undefined) {
       this.#options.log?.(`The terminal of session ${held.session} cannot be closed; ending its process tree.`);
     }
@@ -841,10 +935,11 @@ export class Host {
   }
 
   /**
-   * Input from a client that is not attached, such as the hub typing a message: no resize and no `clients` count. It counts as input for
-   * `lastInputAt` and the revision, and as a key typed in a terminal (`keyAt`) only with `key`, as the web page's console sends its keys.
+   * Input from a client that is not attached, such as the server typing a message: no resize and no `clients` count. It counts as input for
+   * `lastInputAt` and the revision, and as a key typed in a terminal (`keyAt`) only with `key`, as the web page's console sends its keys. With
+   * `ifRev` it is refused once the revision has passed it, so input checked against a screen reaches only that screen.
    */
-  #write(connection: Connection, id: number, session: string, data: string, key: boolean): void {
+  #write(connection: Connection, id: number, session: string, data: string, key: boolean, ifRev: number | undefined): void {
     const held = this.#sessions.get(session);
 
     if (held === undefined) {
@@ -854,6 +949,11 @@ export class Host {
 
     if (held.exitedAt !== null || held.closedAt !== null) {
       this.#send(connection, { type: 'error', re: id, message: `Session ${session} has ended.` });
+      return;
+    }
+
+    if (ifRev !== undefined && held.rev !== ifRev) {
+      this.#send(connection, { type: 'error', re: id, message: 'The terminal changed since its screen was read.' });
       return;
     }
 
@@ -911,16 +1011,14 @@ export class Host {
 
   #shutdown(connection: Connection, id: number): void {
     const live = this.live() - this.#starting.size;
-    // `list` does not show a program that is starting, so every refusal names the starts, and the client can ask again once they end.
-    const starting = this.#starting.size > 0 ? { starting: [...this.#starting.keys()] } : {};
 
     if (live > 0) {
-      this.#send(connection, { type: 'error', re: id, message: `The terminal holder holds ${live} live session${live === 1 ? '' : 's'}.`, ...starting });
+      this.#send(connection, { type: 'error', re: id, message: `The terminal holder holds ${live} live session${live === 1 ? '' : 's'}.` });
       return;
     }
 
     if (this.#starting.size > 0) {
-      this.#send(connection, { type: 'error', re: id, message: `The terminal holder is starting ${this.#starting.size === 1 ? 'a session' : `${this.#starting.size} sessions`}.`, ...starting });
+      this.#send(connection, { type: 'error', re: id, message: `The terminal holder is starting ${this.#starting.size === 1 ? 'a session' : `${this.#starting.size} sessions`}.` });
       return;
     }
 

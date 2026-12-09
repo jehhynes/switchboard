@@ -1,0 +1,32 @@
+/* The page's menus (menuPlace.ts) and their rows. Where every menu of the web page opens (architecture.md § Conversation view, Menus): under the element that holds it, left edges
+   lined up; `placeMenus` (menuPlace.ts) adds flip-x to line it up with that element's right edge, or flip-y to open it above, when it would
+   pass the viewport's edge, and sizes it to the room on that side. */
+.menu-anchor { position: relative; display: flex; min-width: 0; }
+.menu { position: absolute; z-index: var(--sb-z-menu); top: calc(100% + 2px); left: 0; box-sizing: border-box; width: max-content; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: var(--sb-space-4); list-style: none; border-radius: var(--sb-radius-8); font-size: var(--sb-text-13); font-weight: normal; line-height: 1.4; text-transform: none;
+  &.flip-x { left: auto; right: 0; }
+  &.flip-y { top: auto; bottom: calc(100% + 2px); }
+  /* A menu taller than its room scrolls; a fade with a chevron at each edge it has rows past (`more-above`, `more-below`, set by `markScroll`)
+     shows that it does, since a touch screen shows no scroll bar. They stick to the menu's top and bottom edges, over its 4 px padding, and take no presses. */
+  &.more-above::before, &.more-below::after { position: sticky; z-index: 1; display: flex; align-items: center; justify-content: center; grid-column: 1 / -1; height: 28px; font: var(--sb-text-16)/1 codicon; color: var(--sb-muted); pointer-events: none; }
+  &.more-above::before { content: '\eab7'; top: 0; margin: calc(-1 * var(--sb-space-4)) 0 calc(-1 * var(--sb-space-24)); background: linear-gradient(to bottom, var(--glass-fill, var(--sb-raised)) 40%, transparent); }
+  &.more-below::after { content: '\eab4'; bottom: 0; margin: calc(-1 * var(--sb-space-24)) 0 calc(-1 * var(--sb-space-4)); background: linear-gradient(to top, var(--glass-fill, var(--sb-raised)) 40%, transparent); }
+}
+/* Menus (architecture.md § Conversation view), drawn as VS Code's context menus from its menu colours: a panel as wide as its content, at least
+   160 px and never wider than the view, anchored under the button that opens it and overlapping what is below; 13 px single-line rows in normal
+   weight with a gutter for a check mark, a muted note at the right, a rounded highlight inset from the edges, and separators inset from both. */
+.menu-row { display: flex; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; width: 100%; height: var(--sb-target, 28px); margin: 0; padding: 0 var(--sb-space-16) 0 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; font: inherit; font-weight: normal; text-align: left; white-space: nowrap; cursor: pointer;
+  &:hover, &:focus { outline: none; background: var(--sb-menu-selection); color: var(--sb-foreground); }
+  &:disabled { cursor: default; opacity: 0.5; }
+  &.submenu-row { padding-left: var(--sb-space-16); }
+  &:hover .menu-note, &:focus .menu-note { color: inherit; opacity: 0.8; }
+  &[aria-haspopup] > .codicon { margin-left: auto; }
+}
+.menu-gutter { display: flex; flex: none; align-items: center; justify-content: center; width: 28px;
+  & .codicon { font-size: var(--sb-text-14); }
+}
+.menu-row .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: inherit; font-weight: normal; }
+.menu-row > .codicon, .menu-row > .provider, .menu-row > .count { flex: none; }
+.menu-row .count { box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 var(--sb-space-4); border-radius: var(--sb-radius-8); text-align: center; font-size: var(--sb-text-11); line-height: 16px; color: var(--sb-badge-foreground); background: var(--sb-badge); }
+.menu-note { flex: none; margin-left: var(--sb-space-24); color: var(--sb-muted); }
+.menu-separator { height: 1px; margin: var(--sb-space-4) var(--sb-space-10); background: var(--sb-menu-separator); }
+.menu-message { max-width: 320px; padding: var(--sb-space-4) var(--sb-space-16) var(--sb-space-4) var(--sb-space-32); color: var(--sb-muted); white-space: normal; }

@@ -1,0 +1,1011 @@
+{
+  "tickets": [
+    {
+      "id": 1,
+      "source": "github",
+      "sourceKey": "50",
+      "ref": "#50",
+      "sourceId": null,
+      "adhocKey": null,
+      "repoRoot": ""
+    },
+    {
+      "id": 2,
+      "source": "adhoc",
+      "sourceKey": "1",
+      "ref": "#1",
+      "sourceId": "task",
+      "adhocKey": null,
+      "repoRoot": "D:/git/app"
+    },
+    {
+      "id": 3,
+      "source": "github",
+      "sourceKey": "77",
+      "ref": "#77",
+      "sourceId": null,
+      "adhocKey": "2",
+      "repoRoot": "D:/git/app"
+    },
+    {
+      "id": 4,
+      "source": "schedule",
+      "sourceKey": "cleanup",
+      "ref": "cleanup",
+      "sourceId": null,
+      "adhocKey": null,
+      "repoRoot": "D:/git/app"
+    },
+    {
+      "id": 5,
+      "source": "schedule",
+      "sourceKey": "review",
+      "ref": "review",
+      "sourceId": null,
+      "adhocKey": null,
+      "repoRoot": "D:/git/app"
+    },
+    {
+      "id": 6,
+      "source": "adhoc",
+      "sourceKey": "3",
+      "ref": "#3",
+      "sourceId": null,
+      "adhocKey": null,
+      "repoRoot": "D:/scratch"
+    },
+    {
+      "id": 7,
+      "source": "adhoc",
+      "sourceKey": "4",
+      "ref": "#4",
+      "sourceId": null,
+      "adhocKey": null,
+      "repoRoot": "D:/scratch"
+    },
+    {
+      "id": 8,
+      "source": "adhoc",
+      "sourceKey": "5",
+      "ref": "#5",
+      "sourceId": null,
+      "adhocKey": null,
+      "repoRoot": "D:/git/app"
+    }
+  ],
+  "repoRoots": [
+    "D:/git/app",
+    "D:/scratch"
+  ],
+  "sourceStates": [
+    {
+      "name": "github",
+      "kind": "github",
+      "label": "GitHub",
+      "enabled": true
+    }
+  ],
+  "windows": [
+    {
+      "workItemId": 9,
+      "window": null
+    },
+    {
+      "workItemId": 8,
+      "window": null
+    },
+    {
+      "workItemId": 7,
+      "window": "adhoc-3-scratch-fc84c9"
+    },
+    {
+      "workItemId": 6,
+      "window": "schedule-review-app-4beedd"
+    },
+    {
+      "workItemId": 5,
+      "window": null
+    },
+    {
+      "workItemId": 4,
+      "window": "schedule-cleanup-app-4beedd"
+    },
+    {
+      "workItemId": 3,
+      "window": "adhoc-2-app-4beedd"
+    },
+    {
+      "workItemId": 2,
+      "window": null
+    }
+  ],
+  "prompts": [
+    {
+      "workItemId": 9,
+      "taskPrompt": "Update the changelog"
+    },
+    {
+      "workItemId": 8,
+      "taskPrompt": "Tidy the docs"
+    },
+    {
+      "workItemId": 7,
+      "taskPrompt": "Explain the badge"
+    },
+    {
+      "workItemId": 6,
+      "taskPrompt": "/review schedule"
+    },
+    {
+      "workItemId": 5,
+      "taskPrompt": null
+    },
+    {
+      "workItemId": 4,
+      "taskPrompt": "/cleanup-worktrees schedule cleanup cleanup"
+    },
+    {
+      "workItemId": 3,
+      "taskPrompt": "Fix the badge\nIt counts twice."
+    },
+    {
+      "workItemId": 2,
+      "taskPrompt": "Fix the flaky test\nIn store.test.ts"
+    }
+  ],
+  "histories": [
+    {
+      "key": "gh 50",
+      "title": "Inbox badge",
+      "url": "https://example.com/acme/app/issues/50",
+      "repo": null,
+      "status": "No work item",
+      "tone": null,
+      "playbook": null,
+      "facts": [
+        "Yours since Wed, Oct 7, 9:00 AM",
+        "0 work items, 0 sessions"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/50",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/50"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "1:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "6:t",
+              "at": 1791378300000,
+              "category": "you",
+              "icon": "trash",
+              "text": "You deleted a work item",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "app 1",
+      "title": "Fix the flaky test",
+      "url": "",
+      "repo": "app",
+      "status": "Unstarted",
+      "tone": "accent",
+      "playbook": null,
+      "facts": [
+        "Yours since Wed, Oct 7, 9:04 AM",
+        "Waited on you 1d 3h",
+        "1 work item, 0 sessions"
+      ],
+      "links": [],
+      "sections": [
+        {
+          "key": "w2",
+          "workItemId": 2,
+          "title": "Ad-hoc prompt",
+          "status": "Unstarted",
+          "tone": "accent",
+          "facts": [
+            "Created Wed, Oct 7, 9:04 AM",
+            "Waited on you 1d 3h (logged)"
+          ],
+          "prompt": "Fix the flaky test\nIn store.test.ts",
+          "entries": [
+            {
+              "key": "5:2",
+              "at": 1791378240000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "A session queued this follow-up",
+              "lines": [
+                "Work item created: Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "5:t",
+              "at": 1791378240000,
+              "category": "report",
+              "icon": "tasklist",
+              "text": "A session queued this follow-up",
+              "lines": [
+                "Switchboard first saw the ticket, assigned to you"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gh 77",
+      "title": "Inbox badge counts twice",
+      "url": "https://example.com/acme/app/issues/77",
+      "repo": "app",
+      "status": "Running",
+      "tone": null,
+      "playbook": "dev:fix",
+      "facts": [
+        "Yours since Wed, Oct 7, 9:06 AM",
+        "1 work item, 1 session, 1d 3h"
+      ],
+      "links": [
+        {
+          "label": "Open ticket",
+          "icon": "link-external",
+          "title": "https://example.com/acme/app/issues/77",
+          "open": {
+            "type": "openUrl",
+            "url": "https://example.com/acme/app/issues/77"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "w3",
+          "workItemId": 3,
+          "title": "dev:fix",
+          "status": "Running",
+          "tone": null,
+          "facts": [
+            "Created Wed, Oct 7, 9:06 AM",
+            "1 session, 1d 3h"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "7:3",
+              "at": 1791378360000,
+              "category": "you",
+              "icon": "add",
+              "text": "You created a new session",
+              "lines": [
+                "Work item created: Queued",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "bbb22222",
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "8:3",
+              "at": 1791378420000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session bbb22222 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "bbb22222",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session bbb22222",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s2",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s2",
+                    "workItemId": 3
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "9:3",
+              "at": 1791378480000,
+              "category": "report",
+              "icon": "issues",
+              "text": "Moved this work from app 2 to gh 77 as dev:fix",
+              "lines": [],
+              "detail": null,
+              "shortId": "bbb22222",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "7:t",
+              "at": 1791378360000,
+              "category": "you",
+              "icon": "add",
+              "text": "You created a new session",
+              "lines": [
+                "Switchboard first saw the ticket, assigned to you"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "schedule cleanup",
+      "title": "Remove finished worktrees",
+      "url": "",
+      "repo": "app",
+      "status": "Queued",
+      "tone": null,
+      "playbook": "ops:cleanup",
+      "facts": [
+        "Yours since 12:02 PM",
+        "2 work items, 1 session, 1d 0h"
+      ],
+      "links": [],
+      "sections": [
+        {
+          "key": "w5",
+          "workItemId": 5,
+          "title": "ops:cleanup",
+          "status": "Queued",
+          "tone": null,
+          "facts": [
+            "Created 12:02 PM"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "17:5",
+              "at": 1791475320000,
+              "category": "you",
+              "icon": "play",
+              "text": "You ran the schedule now",
+              "lines": [
+                "Work item created: Queued, ops:cleanup"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "w4",
+          "workItemId": 4,
+          "title": "ops:cleanup",
+          "status": "Finished by the session",
+          "tone": "success",
+          "facts": [
+            "Created Wed, Oct 7, 12:00 PM",
+            "Done 12:01 PM",
+            "1 session, 1d 0h"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "12:4",
+              "at": 1791388800000,
+              "category": "ticket",
+              "icon": "calendar",
+              "text": "The schedule came due at Wed, Oct 7, 12:00 PM",
+              "lines": [
+                "Work item created: Queued, ops:cleanup"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "13:4",
+              "at": 1791388800000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Task prompt written",
+              "lines": [
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "ccc33333",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "14:4",
+              "at": 1791388860000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Session ccc33333 started",
+              "lines": [],
+              "detail": null,
+              "shortId": "ccc33333",
+              "links": [
+                {
+                  "label": "Show session",
+                  "icon": "terminal",
+                  "title": "Session ccc33333",
+                  "open": {
+                    "type": "open",
+                    "sessionId": "s3",
+                    "cwd": "D:/git/app",
+                    "provider": "claude",
+                    "session": "s3",
+                    "workItemId": 4
+                  }
+                }
+              ],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "16:4",
+              "at": 1791475260000,
+              "category": "report",
+              "icon": "pass-filled",
+              "text": "Reported done",
+              "lines": [
+                "Done: finished by the session"
+              ],
+              "detail": null,
+              "shortId": "ccc33333",
+              "links": [],
+              "tone": "success",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "10:t",
+              "at": 1791378480000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "15:t",
+              "at": 1791475200000,
+              "category": "ticket",
+              "icon": "calendar",
+              "text": "The schedule came due at 12:00 PM; it made no work item, because one is still open",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "warning",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "23:t",
+              "at": 1791475680000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Runs every day at 13:00",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "schedule review",
+      "title": "Review the week",
+      "url": "",
+      "repo": "app",
+      "status": "Running",
+      "tone": null,
+      "playbook": "ops:review",
+      "facts": [
+        "Yours since 12:04 PM",
+        "1 work item, 1 session, 5m"
+      ],
+      "links": [],
+      "sections": [
+        {
+          "key": "w6",
+          "workItemId": 6,
+          "title": "ops:review",
+          "status": "Running",
+          "tone": null,
+          "facts": [
+            "Created 12:04 PM",
+            "1 session, 5m"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "18:6",
+              "at": 1791475440000,
+              "category": "you",
+              "icon": "play",
+              "text": "You ran the schedule now",
+              "lines": [
+                "Work item created: Queued, ops:review",
+                "Task prompt written",
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "11:t",
+              "at": 1791378480000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
+              "key": "22:t",
+              "at": 1791475680000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "The schedule was removed from settings.json",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "scratch 3",
+      "title": "Explain the badge",
+      "url": "",
+      "repo": "scratch",
+      "status": "Running",
+      "tone": null,
+      "playbook": null,
+      "facts": [
+        "Yours since 12:05 PM",
+        "1 work item, 1 session, 4m"
+      ],
+      "links": [],
+      "sections": [
+        {
+          "key": "w7",
+          "workItemId": 7,
+          "title": "Session",
+          "status": "Running",
+          "tone": null,
+          "facts": [
+            "Created 12:05 PM",
+            "1 session, 4m"
+          ],
+          "prompt": "Explain the badge",
+          "entries": [
+            {
+              "key": "19:7",
+              "at": 1791475500000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Work item created: Running",
+              "lines": [
+                "Title from: — → the first message",
+                "Task session starting in D:/scratch"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "19:t",
+              "at": 1791475500000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "scratch 4",
+      "title": "Tidy the docs",
+      "url": "",
+      "repo": "scratch",
+      "status": "Unstarted",
+      "tone": "accent",
+      "playbook": null,
+      "facts": [
+        "Yours since 12:06 PM",
+        "Waited on you 3m",
+        "1 work item, 0 sessions"
+      ],
+      "links": [],
+      "sections": [
+        {
+          "key": "w8",
+          "workItemId": 8,
+          "title": "Ad-hoc prompt",
+          "status": "Unstarted",
+          "tone": "accent",
+          "facts": [
+            "Created 12:06 PM",
+            "Waited on you 3m (logged)"
+          ],
+          "prompt": "Tidy the docs",
+          "entries": [
+            {
+              "key": "20:8",
+              "at": 1791475560000,
+              "category": "you",
+              "icon": "add",
+              "text": "You created a new session",
+              "lines": [
+                "Work item created: Unstarted"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "20:t",
+              "at": 1791475560000,
+              "category": "you",
+              "icon": "add",
+              "text": "You created a new session",
+              "lines": [
+                "Switchboard first saw the ticket, assigned to you"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "app 5",
+      "title": "Update the changelog",
+      "url": "",
+      "repo": "app",
+      "status": "Queued",
+      "tone": null,
+      "playbook": null,
+      "facts": [
+        "Yours since 12:07 PM",
+        "1 work item, 0 sessions"
+      ],
+      "links": [],
+      "sections": [
+        {
+          "key": "w9",
+          "workItemId": 9,
+          "title": "Ad-hoc prompt",
+          "status": "Queued",
+          "tone": null,
+          "facts": [
+            "Created 12:07 PM"
+          ],
+          "prompt": "Update the changelog",
+          "entries": [
+            {
+              "key": "21:9",
+              "at": 1791475620000,
+              "category": "you",
+              "icon": "add",
+              "text": "You created a new session",
+              "lines": [
+                "Work item created: Queued"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "21:t",
+              "at": 1791475620000,
+              "category": "you",
+              "icon": "add",
+              "text": "You created a new session",
+              "lines": [
+                "Switchboard first saw the ticket, assigned to you"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

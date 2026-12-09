@@ -1,29 +1,47 @@
 #!/usr/bin/env node
-// npm run verify: build every workspace, then typecheck each and run every
-// unit test (all but *.int.test.ts) in one vitest run, at the same time, without
-// coverage. A clean checkout whose tree already passed runs nothing; one with a
-// passed ancestor checks only the workspaces changed since it and their
+// npm run verify: build every workspace and, at the same time, run every unit
+// test (all but *.int.test.ts) in one vitest run without coverage; typecheck each
+// workspace once the build is done. A clean checkout whose tree already passed
+// runs nothing; one with a passed ancestor checks only the workspaces changed since it and their
 // dependents, unless a file outside every workspace changed. `--force` checks
 // everything. `--full`, which GitHub Actions runs, builds, typechecks and runs
-// every workspace's tests, integration tests included, with coverage thresholds.
+// every workspace's tests, integration tests included, with coverage thresholds by
+// default. `--without-coverage=server|rest` selects a Windows test group without coverage.
 //
 // Checks run without the caller's GIT_* variables and fail if they changed the
 // repository's shared git config (tools/git-guard.mjs). It first fails on a name
 // tools/blocked-names.txt lists in a tracked file, unless the pre-commit hook
-// started it and searched the staged files itself. See docs/testing.md.
-import { spawnSync } from 'node:child_process';
+// started it and searched the staged files itself, then on code that breaks the boundary rule
+// (tools/boundaries.mjs). See docs/testing.md.
+import { spawn, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
+import { checkCoreTestDependencies } from './test-dependencies.mjs';
+import { checkBoundaries } from './boundaries.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
-import { runAll, unitTests, workspaceJobs } from './run-tests.mjs';
-import { cleanTree, passed, passedAncestor, recordPass, verifiedFile } from './verified.mjs';
+import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
+import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, verifyProfile } from './verified.mjs';
 
 const root = process.cwd();
 const full = process.argv.includes('--full');
 const force = process.argv.includes('--force');
-const tree = full ? null : cleanTree(root);
+const coverageOptions = process.argv.filter((arg) => arg.startsWith('--without-coverage'));
+const [withoutCoverage] = coverageOptions;
+
+if (coverageOptions.length > 1) {
+  console.error('verify: pass --without-coverage only once.');
+  process.exit(1);
+}
+
+if (withoutCoverage !== undefined && (!full || !['--without-coverage=server', '--without-coverage=rest'].includes(withoutCoverage))) {
+  console.error('verify: use --without-coverage=server or --without-coverage=rest with --full.');
+  process.exit(1);
+}
+
+const key = checkKey(verifyProfile());
+const tree = full ? null : cleanTree(root, key);
 const verified = verifiedFile(root);
 
 if (tree !== null && !force && passed(verified, tree)) {
@@ -35,6 +53,17 @@ const blocked = process.env[STAGED_ONLY] ? [] : blockedNames(root);
 
 if (blocked.length > 0) {
   console.error(`verify: tracked files hold names ${LIST} blocks; use the examples in AGENTS.md § Example data:\n${blocked.join('\n')}`);
+  process.exit(1);
+}
+
+const testDependencies = checkCoreTestDependencies(root);
+const boundaries = checkBoundaries(root);
+if (boundaries.length > 0) {
+  console.error(`verify: code that breaks the boundary rule (docs/architecture.md § Boundaries, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
+  process.exit(1);
+}
+if (testDependencies.length > 0) {
+  console.error(`verify: undeclared core test dependencies:\n${testDependencies.join('\n')}`);
   process.exit(1);
 }
 
@@ -54,15 +83,25 @@ function stop(step, failed) {
   }
 }
 
-function npm(script, ...args) {
+function npm(script, args = []) {
   const result = spawnSync('npm', ['run', script, ...args], { stdio: 'inherit', shell: process.platform === 'win32', env: cleanGitEnv() });
 
   stop(`npm run ${script}`, result.status !== 0);
 }
 
+/** `npm run build` of the workspaces `names`, its output shown as it comes; resolves to its exit code. */
+function npmBuild(names) {
+  return new Promise((resolve) => {
+    const child = spawn('npm', ['run', 'build', '--', ...names], { stdio: 'inherit', shell: process.platform === 'win32', env: cleanGitEnv() });
+
+    child.on('error', () => resolve(1));
+    child.on('close', (code) => resolve(code));
+  });
+}
+
 /** The checks for what changed since the newest passed ancestor, or null to check everything. */
 function changedPlan() {
-  const base = passedAncestor(root, verified);
+  const base = passedAncestor(root, verified, key);
 
   if (base === null) return null;
 
@@ -82,30 +121,50 @@ function changedPlan() {
 lowPriority();
 takeSlot();
 
+const workspaces = loadWorkspaces(root);
+
 if (full) {
-  for (const script of ['build', 'typecheck', 'test']) npm(script);
+  npm('build');
+  const failed = await runChecks(workspaceJobs('typecheck', workspaces, root), { cwd: root, env: cleanGitEnv() });
+  stop(failed.length > 0 ? failed.join(', ') : 'typecheck', failed.length > 0);
+  if (withoutCoverage === undefined) {
+    npm('test');
+  } else {
+    const serverOnly = withoutCoverage === '--without-coverage=server';
+    const testing = workspaces.filter((w) => w.scripts.test && (w.dir === 'packages/server') === serverOnly);
+    if (testing.length === 0) {
+      console.error(`verify: no workspace test scripts for ${withoutCoverage}.`);
+      process.exit(1);
+    }
+    npm('test', [...testing.flatMap((w) => ['--workspace', w.dir]), '--', '--coverage.enabled=false']);
+  }
   process.exit(0);
 }
 
-const workspaces = loadWorkspaces(root);
 const plan = tree !== null && !force ? changedPlan() : null;
-let jobs;
+let build;
+let typecheck;
+let tests;
 
 if (plan === null) {
-  npm('build');
-  jobs = [...workspaceJobs('typecheck', workspaces, root), unitTests()];
+  build = workspaces.filter((w) => w.scripts.build).map((w) => w.name);
+  typecheck = workspaceJobs('typecheck', workspaces, root);
+  tests = [unitTests()];
 } else {
-  const build = workspaces.filter((w) => plan.toBuild.has(w.name) && w.scripts.build).flatMap((w) => ['--workspace', w.name]);
   const testing = workspaces.filter((w) => plan.affected.has(w.name) && w.scripts.test).map((w) => w.name);
 
-  if (build.length > 0) npm('build', ...build);
-  jobs = workspaceJobs('typecheck', workspaces.filter((w) => plan.checked.has(w.name)), root);
-  if (testing.length > 0) jobs.push(unitTests({ projects: testing }));
+  build = workspaces.filter((w) => plan.toBuild.has(w.name) && w.scripts.build).map((w) => w.name);
+  typecheck = workspaceJobs('typecheck', workspaces.filter((w) => plan.checked.has(w.name)), root);
+  tests = testing.length > 0 ? [unitTests({ projects: testing })] : [];
 }
 
-const failed = await runAll(jobs, { cwd: root, env: cleanGitEnv() });
+// Unit tests read workspace source, not dist (docs/testing.md), so they start with the build; typechecks read the
+// built declarations, so they wait for it.
+const testRun = runChecks(tests, { cwd: root, env: cleanGitEnv() });
+const built = build.length === 0 || (await npmBuild(build)) === 0;
+const failed = [...(built ? await runChecks(typecheck, { cwd: root, env: cleanGitEnv() }) : ['npm run build']), ...(await testRun)];
 
-stop(failed.length > 0 ? failed.join(', ') : 'typecheck and unit tests', failed.length > 0);
+stop(failed.length > 0 ? failed.join(', ') : 'build, typecheck and unit tests', failed.length > 0);
 
 // Recorded only when the checkout had the same tree when the run ended.
-if (tree !== null && cleanTree(root) === tree) recordPass(verified, tree);
+if (tree !== null && cleanTree(root, key) === tree) recordPass(verified, tree);

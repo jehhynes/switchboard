@@ -1,0 +1,205 @@
+[data-board-column]:not([data-switchboard-shown]) [data-switchboard-snoozed],
+[data-switchboard-rows]:not([data-switchboard-shown]) > * > [data-switchboard-snoozed] {
+  display: none !important;
+}
+
+[data-board-card-id][data-switchboard-snoozed],
+[role="row"][data-switchboard-snoozed] > * > * {
+  opacity: 0.6;
+}
+
+.switchboard-snoozed-toggle {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: var(--fgColor-accent, #0969da);
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* A short table's add-item bar sits at a fixed offset after every row; a long table's is fixed at the bottom of the view. */
+#project-items-region [class*="OmnibarContainer"]:not(:has([class*="isFixed"])) {
+  translate: 0 calc(var(--switchboard-hidden-rows, 0) * var(--table-cell-height, 37px) * -1);
+}
+
+/* In a table's header row, after the group's count or the Title column's name. */
+[data-switchboard-toggle] > .switchboard-snoozed-toggle {
+  display: inline;
+  width: auto;
+  padding: 0 0 0 8px;
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.switchboard-snoozed-toggle:hover {
+  text-decoration: underline;
+}
+
+.switchboard-pill {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--borderColor-default, #d1d9e0);
+  border-radius: var(--borderRadius-full, 999px);
+  background: var(--bgColor-neutral-muted, #eff1f3);
+  color: #3d444d;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: var(--base-text-weight-semibold, 600);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* At the right of the title cell; a long title gives way, not the pill. */
+[role="rowheader"] .switchboard-pill {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* The automatic margin leaves no gap when the title fills the cell. */
+[role="rowheader"] :has(+ .switchboard-pill) {
+  margin-right: 6px;
+}
+
+/* VS Code's icon font (codicons), as the web page draws the marks; an SVG of the same paths renders thin and grainy at fractional display scales. */
+@font-face {
+  font-family: switchboard-codicon;
+  src: url('chrome-extension://__MSG_@@extension_id__/codicon.ttf') format('truetype');
+}
+
+/* Switchboard's extra icons (packages/core/icons, Fluent UI System Icons under the MIT License, switchboard-icons-LICENSE.txt), a second face of
+   the family for their code points only, so a mark's character draws from whichever face holds it. */
+@font-face {
+  font-family: switchboard-codicon;
+  src: url('chrome-extension://__MSG_@@extension_id__/switchboard-icons.ttf') format('truetype');
+  unicode-range: U+F700-F7FF;
+}
+
+.switchboard-pill .switchboard-mark {
+  display: inline-block;
+  margin-right: 4px;
+  font: normal normal 16px/1 switchboard-codicon;
+  user-select: none;
+}
+
+.switchboard-pill .switchboard-mark[data-switchboard-mark="running"],
+.switchboard-pill .switchboard-mark[data-switchboard-mark="triaging"] {
+  animation-name: switchboard-spin;
+  animation-duration: 1.5s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes switchboard-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.switchboard-pill .switchboard-namespace {
+  color: inherit;
+}
+
+/* Pale light-theme fills need neutral gray text; dark themes keep white. */
+:where([data-color-mode="light"][data-light-theme^="dark"], [data-color-mode="dark"][data-dark-theme^="dark"]) .switchboard-pill {
+  color: #fff;
+}
+
+@media (prefers-color-scheme: light) {
+  :where([data-color-mode="auto"][data-light-theme^="dark"]) .switchboard-pill {
+    color: #fff;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :where([data-color-mode="auto"][data-dark-theme^="dark"]) .switchboard-pill {
+    color: #fff;
+  }
+}
+
+/* The list row's stripe colours: a failure, a block or question, and a review or approval on the operator's turn. */
+.switchboard-pill[data-switchboard-tone="error"] {
+  border-color: color-mix(in srgb, var(--borderColor-danger-emphasis, #cf222e) 50%, var(--borderColor-default, #d1d9e0));
+  background: var(--bgColor-danger-muted, #ffebe9);
+}
+
+.switchboard-pill[data-switchboard-tone="warning"] {
+  border-color: color-mix(in srgb, var(--borderColor-attention-emphasis, #9a6700) 50%, var(--borderColor-default, #d1d9e0));
+  background: var(--bgColor-attention-muted, #fff8c5);
+}
+
+.switchboard-pill[data-switchboard-tone="turn"] {
+  border-color: color-mix(in srgb, var(--borderColor-accent-emphasis, #0969da) 50%, var(--borderColor-default, #d1d9e0));
+  background: var(--bgColor-accent-muted, #ddf4ff);
+}
+
+/* On issue and pull request pages, where layout.ts sets these attributes. GitHub's own class names end in a build hash, so they match by prefix. */
+html[data-switchboard-sidebar-hidden] [data-testid="issue-viewer-metadata-container"],
+html[data-switchboard-sidebar-hidden] [class*="prc-PageLayout-PaneWrapper-"]:has([data-testid="sticky-sidebar"]) {
+  display: none !important;
+}
+
+html[data-switchboard-full-width] :is(
+  [class^="contentContainer__"], [class*=" contentContainer__"],
+  [class^="constrainedContent__"], [class*=" constrainedContent__"],
+  [class^="constrainedHeader__"], [class*=" constrainedHeader__"],
+  [class*="prc-PageLayout-ContentWrapper-"],
+  [class*="prc-PageLayout-Content-"]
+) {
+  max-width: none !important;
+}
+
+/* In the flow of an issue header's row of actions, after New issue, or floated to the right end of a pull request's tab row. */
+.switchboard-layout-buttons {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Centred on the 40 px tabs. Above the tab list, which can span the row at z-index 11, so the buttons take clicks. */
+[class*="prc-PageHeader-Navigation-"] > .switchboard-layout-buttons {
+  position: relative;
+  z-index: 12;
+  float: right;
+  margin: 4px 0 0 8px;
+}
+
+.switchboard-layout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--button-default-borderColor-rest, var(--borderColor-default, #d1d9e0));
+  border-radius: var(--borderRadius-medium, 6px);
+  background: transparent;
+  color: var(--fgColor-muted, #59636e);
+  cursor: pointer;
+}
+
+.switchboard-layout-button[hidden] {
+  display: none;
+}
+
+.switchboard-layout-button:hover {
+  background: var(--control-transparent-bgColor-hover, rgba(129, 139, 152, 0.15));
+}
+
+.switchboard-layout-button[aria-pressed="true"] {
+  background: var(--control-transparent-bgColor-selected, rgba(129, 139, 152, 0.2));
+  color: var(--fgColor-default, #1f2328);
+}
+
+.switchboard-layout-glyph {
+  font: normal normal 16px/1 switchboard-codicon;
+  user-select: none;
+}

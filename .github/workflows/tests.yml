@@ -1,5 +1,6 @@
-# The full suite: every workspace's unit and integration tests with coverage
-# thresholds, on Linux and Windows, and the web page's browser checks on Linux.
+# Every workspace's unit and integration tests run on Linux and Windows.
+# Coverage and thresholds run on Linux only. Windows-only lines are uncounted.
+# The packaged extension check runs on Linux.
 # It never gates a commit or a push; docs/testing.md says when each check runs.
 name: Tests
 
@@ -20,32 +21,44 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            tests: all
+            command: npm run verify:full
+          - os: windows-latest
+            tests: server
+            command: npm run verify:full -- --without-coverage=server
+          - os: windows-latest
+            tests: other workspaces
+            command: npm run verify:full -- --without-coverage=rest
+    name: suite (${{ matrix.os }}, ${{ matrix.tests }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run verify:full
+      - run: ${{ matrix.command }}
 
-  browser:
+  extension:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      SWITCHBOARD_CHROME: /usr/bin/google-chrome
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm run check:console --workspace @switchboard/web
-      - run: npm run check:shell --workspace @switchboard/web
-      - run: npm run check:fade --workspace @switchboard/web
-      - run: npm run check:offline --workspace @switchboard/web
+      - name: Cache the extension check's Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: extension-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Find or install Chromium for the packaged extension
+        run: node packages/web/scripts/check-extension.mjs --find-chromium || npx --no-install playwright-core install --no-shell chromium
+      - run: npm run check:extension --workspace @switchboard/web

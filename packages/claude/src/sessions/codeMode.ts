@@ -1,0 +1,830 @@
+import { randomUUID } from 'node:crypto';
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
+import { ARTIFACTS_ENV } from '@switchboard/domain/conversation/conversationRules';
+import { artifactsDir } from '@switchboard/core/folders/paths';
+import { executableDirOnPath, executableFile } from '@switchboard/core/exec';
+import { PERMISSION_MODES } from '../settings.js';
+import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/domain/contract/provider';
+import type { PermissionMode, Session } from '@switchboard/domain/model';
+import { HolderError, killTree, processTable } from '@switchboard/holder';
+import type { HolderAccess, HolderLookup, ProcessRow, SessionEntry, TerminalOwner } from '@switchboard/holder';
+import { markerState } from '../hooks/hooks.js';
+import type { Marker } from '../hooks/hooks.js';
+import { readMarkers } from '../hooks/install.js';
+import { claudeNotFound, failureOf } from '../exec.js';
+import { conversationRules } from './conversationRules.js';
+import { START_PROMPT } from '../view.js';
+import { heldOf } from './record.js';
+
+/** The line Claude prints under its banner when Code Mode is on, the start's positive evidence (mechanics M63). */
+export const CODE_MODE_ON = 'Code Mode (experimental) is on';
+/** The start of the line Claude prints when it starts without Code Mode, followed by the reason (mechanics M64, M71). */
+export const CODE_MODE_OFF = "Code Mode (experimental) isn't available:";
+/** The direct Anthropic API, which Code Mode requires in place of a gateway (mechanics M64). */
+export const DIRECT_API = 'https://api.anthropic.com';
+/** How long a start waits for the evidence and its first marker. */
+export const CODE_MODE_START_MS = 60_000;
+/** A live process with no marker of its launch after this long waits on a prompt in its terminal (mechanics M70). */
+export const START_PROMPT_MS = 20_000;
+/** A held session with no terminal attached and no input for this long after its turn ended is ended (PRD R95); opening it resumes it at once. */
+export const CODE_MODE_IDLE_MS = 60 * 60_000;
+const POLL_MS = 1_000;
+const COLS = 120;
+const ROWS = 40;
+
+export const HOOKS_REQUIRED = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
+/** The credential variables only Code Mode must drop (mechanics M64). */
+const CREDENTIALS = /^(ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY)$/i;
+/** The variable that turns Code Mode on (mechanics M63). */
+const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
+
+/**
+ * Removed from the server's environment: VS Code's runtime, Node.js options, credentials (mechanics M64), and the markers a parent Claude session
+ * leaves, which make a child think it is a subprocess, as claude-collab's list does. Other `CLAUDE_CODE_*` settings pass through.
+ * `NO_COLOR` and `FORCE_COLOR` go too: a Claude session's Bash tool sets `NO_COLOR=1`, so a server started from one passes it on, and Claude Code
+ * without colour draws its suggested prompt as plain text, which typing then reads as a draft (mechanics M149).
+ */
+const REMOVED =
+  /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_PID|CLAUDE_AGENT_SDK_VERSION|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_SESSION|SESSION_ID|ENTRYPOINT|EXECPATH|SSE_PORT|SESSION_ATTENDED|MESSAGING_\w+|EMIT_STARTUP_TIMING|STARTUP_FAILURE_RESULTS|ENABLE_SDK_FILE_CHECKPOINTING|QUESTION_PREVIEW_FORMAT|ENABLE_TASKS|NO_FLICKER)|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY|NO_COLOR|FORCE_COLOR)$/i;
+
+/**
+ * The environment of a Code Mode session's process, from the server's: Code Mode on, the direct API, the launch, the work item's artifact folder
+ * (`CLAUDE_ARTIFACTS_DIR`), `TERM` for the holder's xterm, and an absolute `sessions.claudePath`'s folder first on PATH. `CLAUDE_CONFIG_DIR`
+ * passes through. A held session without Code Mode (`codeMode` false) gets neither Code Mode nor the direct API and keeps the credential
+ * variables, so it runs as the operator's own `claude` does (mechanics M148).
+ */
+export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, claudePath: string, artifacts: string, codeMode = true): Record<string, string> {
+  const env: Record<string, string> = {};
+
+  for (const [name, value] of Object.entries(base)) {
+    if (value !== undefined && (!REMOVED.test(name) || (!codeMode && CREDENTIALS.test(name))) && (codeMode || name.toUpperCase() !== CODE_MODE_VARIABLE)) {
+      env[name] = value;
+    }
+  }
+
+  const mode = codeMode ? { [CODE_MODE_VARIABLE]: '1', ANTHROPIC_BASE_URL: DIRECT_API } : {};
+
+  // The holder emulates an xterm; without TERM, as under VS Code on Windows, Claude Code draws its prompt as ">" and its warnings in ASCII.
+  return { ...env, ...executableDirOnPath(claudePath, env), ...mode, TERM: 'xterm-256color', SWITCHBOARD_LAUNCH: launchId, [ARTIFACTS_ENV]: artifacts };
+}
+
+/**
+ * Sections of the system prompt the VS Code extension appends to its Claude panel, copied word for word from its `extension.js`, version
+ * 2.1.327, so a Code Mode session writes as the panel does: file references as relative Markdown links, and text between tool calls kept
+ * visible in Focus view. The panel's "User Selection Context" and "Who you are writing for" sections are left out.
+ */
+export const PANEL_PROMPT = `## Code References in Text
+IMPORTANT: When referencing files or code locations, use markdown link syntax to make them clickable:
+- For files: [filename.ts](src/filename.ts)
+- For specific lines: [filename.ts:42](src/filename.ts#L42)
+- For a range of lines: [filename.ts:42-51](src/filename.ts#L42-L51)
+- For folders: [src/utils/](src/utils/)
+Unless explicitly asked for by the user, DO NOT USE backtickets \` or HTML tags like code for file references - always use markdown [text](link) format.
+The URL links should be relative paths from the root of  the user's workspace.
+
+## Focus view in this editor
+This section applies only while a section titled "Focus mode" appears earlier in this prompt; if there is none, ignore this section. That section describes the terminal's Focus view and does not apply here, and neither does guidance above that text between tool calls may not be shown to the user, or that you should close with a recap that stands on its own. In this editor's Focus view, tool calls, tool results, and thinking are collapsed into expandable summary rows, and every text message you write stays visible in order, including text between tool calls, so the user can see it. Brief updates between tool calls are fine. Do not repeat what you already said in your final message; if the tool calls since your last text message did not change what you said, a brief closing note is enough. Still end each turn with a text message, even a short one, rather than ending on a tool call. If you are running as a subagent, ignore this section. Only your final message is returned to your caller, so put everything it needs there.`;
+
+/**
+ * Switchboard's own section after the panel's: VS Code's terminal makes a relative path clickable only when it starts with "./" (mechanics
+ * M83). Its own heading keeps it out of the Focus view section, which tells the session to ignore that section outside Focus view.
+ */
+export const LINK_PROMPT = `## Links in this terminal
+Start each relative file link target with "./", as in [filename.ts:42](./src/filename.ts#L42), so VS Code's terminal makes it clickable.`;
+
+/** The panel's sections, then Switchboard's link section and the conversation rules, appended to every Code Mode start and resume. */
+export function codeModePrompt(artifacts: string): string {
+  return `${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${conversationRules(artifacts)}`;
+}
+
+/**
+ * `--settings` overrides user settings, so a gateway or credential there cannot apply; empty strings remove the credential variables, so the
+ * session uses the subscription sign-in (mechanics M64). `viewMode: "focus"` starts the terminal in Focus view and adds the CLI's "Focus mode"
+ * prompt section, which the panel's Focus view section requires. `tui: "default"` keeps the classic renderer, whose finished output scrolls into
+ * the scrollback the screen copy reads, over a user setting of `fullscreen` (architecture.md § Conversation). A held session without Code Mode
+ * keeps the operator's API settings, gateway and credentials included.
+ */
+export function codeModeSettings(codeMode = true): string {
+  const view = { viewMode: 'focus', tui: 'default' };
+
+  return JSON.stringify(codeMode ? { env: { ANTHROPIC_BASE_URL: DIRECT_API, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_CUSTOM_HEADERS: '' }, ...view } : view);
+}
+
+/**
+ * An interactive `claude` with a known session ID; the prompt is one argument and runs as the first turn (mechanics M63). An empty prompt is left
+ * out, so the session waits for the operator's first message (mechanics M87). `codeMode` false starts it without Code Mode, with the operator's
+ * own API settings (mechanics M148).
+ */
+export function codeModeStartArgs(
+  action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt' | 'cwd' | 'workItemId'>,
+  nativeSessionId: string,
+  codeMode = true,
+): string[] {
+  return [
+    '--session-id',
+    nativeSessionId,
+    '--permission-mode',
+    action.permissionMode,
+    ...(action.name === '' ? [] : ['-n', action.name]),
+    ...(action.model === null ? [] : ['--model', action.model]),
+    '--append-system-prompt',
+    `${action.contract}\n\n${codeModePrompt(artifactsDir(action.cwd, action.workItemId))}`,
+    '--settings',
+    codeModeSettings(codeMode),
+    ...(action.prompt === '' ? [] : [action.prompt]),
+  ];
+}
+
+/**
+ * A promptless resume, which reads as idle until the operator types (mechanics M68). Claude resends the start's system prompt until a
+ * compaction, which renders it again from this process's flags (mechanics M30), so the resume appends `codeModePrompt`; the contract hook
+ * restores the contract after a compaction. `codeMode` false resumes one that ran without Code Mode (mechanics M148).
+ */
+export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, model: string | null, artifacts: string, codeMode = true): string[] {
+  return [
+    '--resume',
+    nativeSessionId,
+    '--permission-mode',
+    permissionMode,
+    ...(model === null ? [] : ['--model', model]),
+    '--append-system-prompt',
+    codeModePrompt(artifacts),
+    '--settings',
+    codeModeSettings(codeMode),
+  ];
+}
+
+/**
+ * Makes a work item's artifact folder, so the Artifacts view can watch it from the start, with a `.gitignore` that ignores everything in it, so
+ * an artifact is never committed with the worktree's work. A folder that cannot be made fails nothing: the session makes it when it writes.
+ */
+export function makeArtifactsDir(dir: string): void {
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, '.gitignore'), '*\n', { flag: 'wx' });
+  } catch {
+    // Made before, or not writable.
+  }
+}
+
+/**
+ * A cursor move forward, to a column, or to a row and column (ESC[r;cH) reads as a space. Other escape sequences are removed.
+ * Runs of whitespace, including wrapped line ends, read as one space.
+ */
+export function plainText(output: string): string {
+  return output
+    .replace(/\u001b\[\d*;\d*[Hf]/g, ' ')
+    .replace(/\u001b\[(\d*)[CG]/g, (_match, count: string) => ' '.repeat(Math.min(Number(count || '1'), 200)))
+    .replace(/\u001b\][^\u0007\u001b]*(\u0007|\u001b\\)/g, '')
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
+    .replace(/\u001b[()][A-Za-z0-9]/g, '')
+    .replace(/\u001b./g, '')
+    .replace(/\s+/g, ' ');
+}
+
+/** What the start of a session's output says about Code Mode: on, off with Claude's reason, or nothing yet. */
+export function codeModeEvidence(head: string): { on: true } | { off: string } | null {
+  const text = plainText(head);
+  const off = text.indexOf(CODE_MODE_OFF);
+  const on = text.indexOf(CODE_MODE_ON);
+
+  // The first of the two is Claude's own line under the banner; a later one may be output quoting it.
+  if (off !== -1 && (on === -1 || off < on)) {
+    const rest = text.slice(off);
+    const prompt = rest.indexOf('❯');
+    if (prompt !== -1) return { off: rest.slice(0, Math.min(prompt, 400)).trim() };
+    const end = rest.indexOf('Starting with the ordinary tools.');
+
+    return { off: (end === -1 ? rest.slice(0, 400) : rest.slice(0, end + 'Starting with the ordinary tools.'.length)).trim() };
+  }
+
+  return on === -1 ? null : { on: true };
+}
+
+/** A dialog Claude shows before the session starts, such as folder trust or the first Code Mode confirmation (mechanics M70). */
+export function showsStartPrompt(screen: string): boolean {
+  return /Enter to confirm/.test(screen);
+}
+
+/** The screen's last non-empty lines, which say why a process exited. */
+function lastLines(screen: string, count = 5): string {
+  return screen
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== '')
+    .slice(-count)
+    .join('\n');
+}
+
+export interface CodeModeRunnerDeps {
+  /** Read at each use, so a change to `sessions.claudePath` applies to the next start. */
+  claudePath(): string;
+  /** The Switchboard folder, which holds the activity markers. */
+  switchboardFolder: string;
+  /** Whether hook markers are written (`sessions.installHooks`); held sessions need them (PRD R93). */
+  hooks(): boolean;
+  /** The running holder; with `start`, one is started when none runs. */
+  holder(start: boolean): Promise<HolderLookup>;
+  now(): number;
+  sleep(ms: number): Promise<void>;
+  newId?(): string;
+  /**
+   * The roster's live entries, which confirm a held process's new session ID after `/clear`, `/branch` or `/resume` (mechanics M67); without
+   * it no ID change is followed.
+   */
+  roster?(): Promise<Array<{ sessionId: string; pid?: number }> | { error: string }>;
+  /** The environment a session's is built from; the server's by default. */
+  environment?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  /** The idle limit; `CODE_MODE_IDLE_MS` by default, shorter for tests and live acceptance. */
+  idleMs?: number;
+  /** The process table, which the resume guard reads; `processTable` by default. */
+  processes?(): Promise<ProcessRow[] | { error: string }>;
+  /** Ends a process and its descendants; `killTree` by default. */
+  killTree?(pid: number): Promise<{ error: string } | null>;
+  /** Whether Claude keeps a transcript of the session, which a resume needs; a session is resumed whenever this is left out (mechanics M87). */
+  transcriptExists?(cwd: string, nativeSessionId: string): boolean;
+  /** Makes a work item's artifact folder before its session starts; `makeArtifactsDir` by default. */
+  makeArtifactsDir?(dir: string): void;
+  /** The work item's key, `<source> <source key>`, which the holder lists with the session (`TerminalOwner`); none when left out. */
+  workItemKey?(workItemId: number): string | null;
+}
+
+/** The members of a tree the table lists with the same pid and creation time, so a reused pid does not match. */
+function matching(tree: Array<{ pid: number; created: string }>, rows: ProcessRow[]): Array<{ pid: number; created: string }> {
+  return tree.filter((member) => member.created !== '' && rows.some((row) => row.pid === member.pid && row.created === member.created));
+}
+
+/** Whether a creation time is not after another; an unreadable one counts as earlier, as `treeOf` reads them. */
+function notAfter(created: string, other: string): boolean {
+  try {
+    return created === '' || other === '' || BigInt(created) <= BigInt(other);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The member to end first: one with no other running member above it, where a parent counts only when it was created before its child, since
+ * Windows keeps a dead parent's pid as the parent of its children; else the earliest created, so a round always ends one.
+ */
+function topmost(running: Array<{ pid: number; created: string }>, rows: ProcessRow[]): { pid: number; created: string } | undefined {
+  const pids = new Set(running.map((member) => member.pid));
+  const byPid = new Map(rows.map((row) => [row.pid, row]));
+  const top = running.find((member) => {
+    const seen = new Set<number>();
+
+    for (let row = byPid.get(member.pid); row !== undefined && !seen.has(row.pid); ) {
+      seen.add(row.pid);
+
+      const parent = byPid.get(row.ppid);
+
+      if (parent === undefined || parent.pid === row.pid || !notAfter(parent.created, row.created)) {
+        return true;
+      }
+
+      if (pids.has(parent.pid)) {
+        return false;
+      }
+
+      row = parent;
+    }
+
+    return true;
+  });
+
+  return top ?? [...running].sort((a, b) => (a.created === b.created ? 0 : notAfter(a.created, b.created) ? -1 : 1))[0];
+}
+
+/** Kills a session under `launch`, so a later launch is left running, returning what to add to a failure's message when that fails too, since Claude may still run. */
+async function end(holder: HolderAccess, session: string, launch: string | null | undefined): Promise<string> {
+  return holder.kill(session, launch ?? undefined).then(
+    () => '',
+    (error: Error) => ` Ending it failed too: ${error.message}`,
+  );
+}
+
+/** The session's marker: one of its current session ID and launch. */
+function ownMarker(markers: ReadonlyMap<string, Marker>, session: Pick<Session, 'nativeSessionId' | 'launchId'>): Marker | undefined {
+  const marker = session.nativeSessionId === null ? undefined : markers.get(session.nativeSessionId);
+
+  return marker !== undefined && session.launchId != null && marker.launch === session.launchId ? marker : undefined;
+}
+
+/**
+ * A marker's state for a held process. A start runs its prompt; a resume, `/clear` or `/branch` waits for input (mechanics M68, M73); a
+ * compaction says nothing, because a manual `/compact` ends with no Stop while an automatic one runs mid-turn (mechanics M65). A start with no
+ * prompt waits for input too (mechanics M87).
+ */
+export function heldState(marker: Marker, promptless = false): { state: LiveState; detail: string | null } | null {
+  if (marker.event !== 'SessionStart') {
+    return markerState(marker);
+  }
+
+  return marker.source === 'startup' ? { state: promptless ? 'idle' : 'running', detail: null } : marker.source === 'compact' ? null : { state: 'idle', detail: null };
+}
+
+/**
+ * When a held session's idle time starts (PRD R95): its start, its last input, and the time of its marker when that marker is a turn end.
+ * Output counts only without such a marker, as with hooks off or after a compaction, because an idle Claude repaints its status line on its
+ * own, such as for its update check, often enough that no observed idle session reached the limit (mechanics M161).
+ */
+export function heldIdleSince(entry: Pick<SessionEntry, 'startedAt' | 'lastInputAt' | 'lastOutputAt'>, marker: Marker | undefined, promptless = false): number {
+  const state = marker === undefined ? null : heldState(marker, promptless)?.state;
+  const since = Math.max(entry.startedAt, entry.lastInputAt ?? 0);
+
+  return (state === 'idle' || state === 'failed') && marker?.at !== undefined ? Math.max(since, marker.at) : Math.max(since, entry.lastOutputAt ?? 0);
+}
+
+/** Code Mode sessions, held in the terminal holder (architecture.md § Code Mode sessions). */
+export class CodeModeRunner implements SessionRunner {
+  constructor(private readonly deps: CodeModeRunnerDeps) {}
+
+  private newId(): string {
+    return this.deps.newId?.() ?? randomUUID();
+  }
+
+  private markerMap(): Map<string, Marker> {
+    return this.deps.hooks() ? readMarkers(this.deps.switchboardFolder) : new Map();
+  }
+
+  async start(action: StartAction): Promise<StartResult> {
+    if (!this.deps.hooks()) {
+      return { error: HOOKS_REQUIRED };
+    }
+
+    const nativeSessionId = action.nativeSessionId ?? this.newId();
+    const launchId = action.launchId ?? this.newId();
+    const codeMode = heldOf(action)?.codeMode !== false;
+    const args = codeModeStartArgs(action, nativeSessionId, codeMode);
+    const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
+    const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);
+    // The process may run, so the start stays unconfirmed until the server's next check with the holder (reconcile).
+    const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal holder did not confirm the start: ${why}` });
+
+    if ('error' in spawned) {
+      return spawned.mayRun === true ? unconfirmed(spawned.error) : { error: spawned.error };
+    }
+
+    return this.check(spawned.holder, action.sessionId, nativeSessionId, launchId, this.deps.now(), codeMode).catch((error: unknown) => unconfirmed((error as Error).message));
+  }
+
+  newLaunchId(): string {
+    return this.newId();
+  }
+
+  /**
+   * Resumes an ended session in the holder with a new launch; the session keeps the mode, model and permission mode it started with. A session
+   * started with no prompt that ended before its first message has no transcript, which `claude --resume` refuses, so with `fresh`, its contract
+   * and name, it starts again under its session ID with no prompt (mechanics M87). One whose record says it ran without Code Mode resumes
+   * without it (mechanics M148). A spawn whose answer was lost resumes
+   * `unconfirmed`, since the process may run; the next roster read finds it or ends the session.
+   */
+  async resumeHeld(
+    session: Pick<Session, 'id' | 'provider' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'providerRecord'>,
+    permissionMode: PermissionMode,
+    model: string | null,
+    label: string,
+    launch?: string,
+    fresh?: { contract: string; name: string },
+  ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
+    if (session.nativeSessionId === null) {
+      return { error: 'The session never started, so it cannot be resumed.' };
+    }
+
+    const launchId = launch ?? this.newId();
+    const artifacts = artifactsDir(session.cwd, session.workItemId);
+    const again = fresh !== undefined && this.deps.transcriptExists?.(session.cwd, session.nativeSessionId) === false;
+    const codeMode = heldOf(session)?.codeMode !== false;
+    const args = again
+      ? codeModeStartArgs({ permissionMode, name: fresh.name, model, contract: fresh.contract, prompt: '', cwd: session.cwd, workItemId: session.workItemId }, session.nativeSessionId, codeMode)
+      : codeModeResumeArgs(session.nativeSessionId, permissionMode, model, artifacts, codeMode);
+    const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
+
+    if ('error' in spawned) {
+      return spawned.mayRun === true ? { launchId, unconfirmed: spawned.error } : { error: spawned.error };
+    }
+
+    return { launchId };
+  }
+
+  private owner(session: string, workItemId: number, nativeSessionId: string): TerminalOwner {
+    return { session, workItemId, key: this.deps.workItemKey?.(workItemId) ?? null, nativeSessionId, role: 'agent' };
+  }
+
+  /** `mayRun`: the spawn failed without the holder refusing it, as when its answer was lost, so the process may run. */
+  private async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, launchId: string, artifacts: string, codeMode = true): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true }> {
+    const found = await this.deps.holder(true);
+
+    if (!('holder' in found)) {
+      return { error: 'error' in found ? found.error : 'The terminal holder did not start.' };
+    }
+
+    const claudePath = this.deps.claudePath();
+    const file = executableFile(claudePath, this.deps.platform);
+
+    if (isAbsolute(file) && !existsSync(file)) {
+      return { error: claudeNotFound(claudePath) };
+    }
+
+    (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
+
+    try {
+      await found.holder.spawn({ session: owner.session, label, owner: { ...owner, launch: launchId }, file, args, cwd, env: codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode), cols: COLS, rows: ROWS });
+    } catch (error) {
+      return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused && !error.notSent ? { mayRun: true as const } : {}) };
+    }
+
+    return found;
+  }
+
+  /**
+   * The start check (architecture.md § Code Mode sessions): Claude's refusal line, or a marker of the launch without the `is on` line, fails
+   * the start and ends the process; an exit fails it with the screen's last lines; a dialog on screen, or no marker past the start-prompt wait,
+   * starts it waiting on that prompt. A session without Code Mode (`codeMode` false) has no line to look for, so its launch's first marker
+   * starts it (mechanics M148).
+   */
+  private async check(holder: HolderAccess, sessionId: string, nativeSessionId: string, launchId: string, startedAt: number, codeMode: boolean): Promise<StartResult> {
+    let markedAt: number | null = null;
+    let unread: string | null = null;
+
+    for (;;) {
+      const verdict = await this.verdict(holder, sessionId, { nativeSessionId, launchId }, startedAt, markedAt, codeMode);
+
+      if (verdict !== null && 'marked' in verdict) {
+        markedAt ??= this.deps.now();
+      } else if (verdict !== null && 'unread' in verdict) {
+        // A holder read that failed says nothing about the session; it is tried again until the deadline, unless the connection is closed, when
+        // `start` leaves the start unconfirmed for the next check with the holder.
+        if (verdict.closed === true) {
+          throw new Error(verdict.unread);
+        }
+
+        unread = verdict.unread;
+      } else if (verdict !== null) {
+        return 'error' in verdict ? verdict : { shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, ...(verdict.startPrompt ? { startPrompt: START_PROMPT } : {}) };
+      }
+
+      if (this.deps.now() - startedAt >= CODE_MODE_START_MS) {
+        const ended = await end(holder, sessionId, launchId);
+
+        return { error: `The session did not start within ${CODE_MODE_START_MS / 1000} seconds${unread === null ? '.' : `: ${unread}`}${ended}` };
+      }
+
+      await this.deps.sleep(POLL_MS);
+    }
+  }
+
+  /** One look at a starting session; null to look again, `marked` when a marker came before the evidence, which gets one more look. */
+  private async verdict(
+    holder: HolderAccess,
+    sessionId: string,
+    session: { nativeSessionId: string; launchId: string },
+    startedAt: number,
+    markedAt: number | null,
+    codeMode: boolean,
+  ): Promise<{ error: string } | { startPrompt: boolean } | { marked: true } | { unread: string; closed?: true } | null> {
+    let screen: { head: string; text: string };
+    let entry: SessionEntry | undefined;
+
+    try {
+      entry = (await holder.list()).find((one) => one.session === sessionId);
+
+      // A program still starting has no screen yet.
+      if (entry?.starting === true) {
+        return null;
+      }
+
+      screen = entry === undefined ? { head: '', text: '' } : await holder.screen(sessionId);
+    } catch (error) {
+      // A request never sent, as on a closed connection, fails again at every look on this connection.
+      return { unread: (error as Error).message, ...(error instanceof HolderError && error.notSent ? { closed: true as const } : {}) };
+    }
+
+    const evidence = codeMode ? codeModeEvidence(screen.head) : null;
+
+    if (evidence !== null && 'off' in evidence) {
+      return { error: `${evidence.off}${await end(holder, sessionId, session.launchId)}` };
+    }
+
+    if (entry === undefined || entry.exitedAt !== null) {
+      const lines = lastLines(screen.text);
+
+      if (entry !== undefined && /execvp\(3\) failed[\s\S]*No such file or directory/.test(lines)) {
+        return { error: failureOf(this.deps.claudePath(), { code: entry.exitCode, stdout: '', stderr: lines, missing: true, timedOut: false }, 0, { cwd: entry.cwd }) };
+      }
+
+      return { error: `Claude exited with code ${String(entry?.exitCode ?? null)} before the session started${lines === '' ? '.' : `: ${lines}`}` };
+    }
+
+    const marked = ownMarker(this.markerMap(), session) !== undefined;
+
+    if (marked && (evidence !== null || !codeMode)) {
+      return { startPrompt: false };
+    }
+
+    if (marked) {
+      // The banner is drawn before the first hook runs; one more look covers output still on its way.
+      if (markedAt !== null && this.deps.now() - markedAt >= POLL_MS) {
+        return { error: `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.${await end(holder, sessionId, session.launchId)}` };
+      }
+
+      return { marked: true };
+    }
+
+    return showsStartPrompt(screen.text) || this.deps.now() - startedAt >= START_PROMPT_MS ? { startPrompt: true } : null;
+  }
+
+  /**
+   * Liveness from the holder's list, state from markers of the current launch; a session the holder no longer holds live has ended. A launch's
+   * SessionStart with source clear, fork or resume under another session ID is the held process changing its ID (mechanics M73), reported as an
+   * identity change. A Code Mode session started waiting on a prompt is checked for Code Mode when its first marker arrives.
+   */
+  async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; identities: IdentityChange[]; gone?: true; idle: string[]; idleSince?: Record<string, number> } | { error: string }> {
+    const found = await this.deps.holder(false);
+
+    if ('gone' in found) {
+      return { sessions: [], identities: [], gone: true, idle: [] };
+    }
+
+    if ('error' in found) {
+      return found;
+    }
+
+    let entries: SessionEntry[];
+
+    try {
+      entries = await found.holder.list();
+    } catch (error) {
+      return { error: (error as Error).message };
+    }
+
+    const markers = this.markerMap();
+    const observed: ObservedSession[] = [];
+    const identities: IdentityChange[] = [];
+    const idle: string[] = [];
+    const idleSinces: Record<string, number> = {};
+    const now = this.deps.now();
+
+    for (const session of sessions) {
+      const entry = entries.find((one) => one.session === session.id);
+
+      if (entry === undefined || entry.exitedAt !== null) {
+        continue;
+      }
+
+      const tree = entry.tree === undefined ? {} : { tree: entry.tree };
+
+      const marker = ownMarker(markers, session);
+      // Read with this roster's markers, so a turn that ended during the read starts its idle time now rather than from an older state.
+      const idleSince = heldIdleSince(entry, marker, session.promptless === true);
+
+      idleSinces[session.id] = idleSince;
+
+      if (entry.clients === 0 && now - idleSince >= (this.deps.idleMs ?? CODE_MODE_IDLE_MS)) {
+        idle.push(session.id);
+      }
+
+      // The old ID's marker goes with its SessionEnd; while it stays, another ID with the launch is a nested run, such as `claude -p --resume`.
+      const candidates =
+        marker === undefined
+          ? [...markers.values()].filter((other) => other.launch === session.launchId && session.launchId != null && other.sessionId !== session.nativeSessionId && ['clear', 'fork', 'resume'].includes(other.startSource ?? ''))
+          : [];
+      const moved = candidates.length === 0 ? undefined : await this.confirmed(candidates, entry);
+
+      if (moved !== undefined) {
+        identities.push({ sessionId: session.id, nativeSessionId: moved.sessionId, shortId: moved.sessionId.slice(0, 8), ...(heldState(moved, session.promptless === true) ?? { state: 'running', detail: null }) });
+      }
+
+      if (marker !== undefined && session.stateDetail === START_PROMPT && heldOf(session)?.codeMode !== false) {
+        const screen = await found.holder.screen(session.id).catch(() => null);
+        const evidence = screen === null ? null : codeModeEvidence(screen.head);
+
+        // A failed read is no evidence either way; the next observation looks again.
+        if (screen === null) {
+          observed.push({ sessionId: session.id, state: session.state === 'starting' || session.state === 'ended' ? 'waiting' : session.state, detail: session.stateDetail, ...tree });
+          continue;
+        }
+
+        if (evidence === null || 'off' in evidence) {
+          const ended = await end(found.holder, session.id, session.launchId);
+
+          observed.push({ sessionId: session.id, state: 'failed', detail: `${evidence === null ? `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.` : evidence.off}${ended}`, ...tree });
+          continue;
+        }
+      }
+
+      const state = marker === undefined ? null : heldState(marker, session.promptless === true);
+
+      observed.push({ sessionId: session.id, ...(state ?? { state: session.state === 'starting' || session.state === 'ended' ? 'running' : session.state, detail: session.stateDetail }), ...tree });
+    }
+
+    // The idle limit ends a session after its turn; with hooks off no marker says whether a turn runs, so it ends one in any state (PRD R95). The
+    // turn end must be one the flow has applied, since a limit it reads first keeps the session, and one this read moved to a new ID waits for the
+    // next read, whose state is the new ID's.
+    const tracked = this.deps.hooks();
+    const ended = (state: string | undefined) => state === 'idle' || state === 'failed';
+    const turnEnded = (sessionId: string) =>
+      ended(sessions.find((one) => one.id === sessionId)?.state) && ended(observed.find((one) => one.sessionId === sessionId)?.state) && !identities.some((change) => change.sessionId === sessionId);
+
+    return { sessions: observed, identities, idle: idle.filter((sessionId) => !tracked || turnEnded(sessionId)), idleSince: idleSinces };
+  }
+
+  /**
+   * The candidate the roster lists for the held process, which a nested run with the same launch is not (mechanics M67, M77). No roster, or one
+   * that lists none, follows no change; the next observation asks again.
+   */
+  private async confirmed(candidates: Marker[], entry: SessionEntry): Promise<Marker | undefined> {
+    const roster = await this.deps.roster?.().catch((error: Error) => ({ error: error.message }));
+
+    if (roster === undefined || !Array.isArray(roster)) {
+      return undefined;
+    }
+
+    const pids = new Set([entry.pid, ...(entry.tree ?? []).map((member) => member.pid)]);
+    const held = new Set(roster.filter((one) => one.pid !== undefined && pids.has(one.pid)).map((one) => one.sessionId));
+
+    return candidates.find((candidate) => held.has(candidate.sessionId));
+  }
+
+  markers(sessions: Session[]): Map<string, MarkerReading> {
+    const readings = new Map<string, MarkerReading>();
+    const markers = this.markerMap();
+
+    for (const session of sessions) {
+      const marker = ownMarker(markers, session);
+
+      if (marker !== undefined) {
+        readings.set(marker.sessionId, { at: marker.at ?? 0, observed: heldState(marker, session.promptless === true), ...(marker.event === 'SessionStart' && marker.source === 'compact' ? { compacted: true as const } : {}) });
+      }
+    }
+
+    return readings;
+  }
+
+  /** The terminals attached to the held session and its last input; none when the holder does not hold it live. */
+  async heldActivity(sessionId: string): Promise<{ clients: number; lastInputAt: number | null; lastOutputAt: number | null } | { error: string }> {
+    const found = await this.deps.holder(false);
+
+    if ('gone' in found) {
+      return { clients: 0, lastInputAt: null, lastOutputAt: null };
+    }
+
+    if ('error' in found) {
+      return found;
+    }
+
+    try {
+      const entry = (await found.holder.list()).find((one) => one.session === sessionId && one.exitedAt === null);
+
+      return { clients: entry?.clients ?? 0, lastInputAt: entry?.lastInputAt ?? null, lastOutputAt: entry?.lastOutputAt ?? null };
+    } catch (error) {
+      return { error: (error as Error).message };
+    }
+  }
+
+  /** The members of a session's last process tree still running: a pid listed with the same creation time, so a reused pid does not match (PRD R95). */
+  async leftovers(tree: Array<{ pid: number; created: string }>): Promise<Array<{ pid: number; created: string }> | { error: string }> {
+    if (tree.length === 0) {
+      return [];
+    }
+
+    const rows = await (this.deps.processes ?? processTable)();
+
+    if (!Array.isArray(rows)) {
+      return { error: `The process table could not be read: ${rows.error}` };
+    }
+
+    return matching(tree, rows);
+  }
+
+  /**
+   * Ends the session's process tree in the holder; a session the holder does not hold has ended already. With `launchId`, the holder ends it only
+   * while it runs under that launch, so a late stop never ends a later launch's process. A program the holder runs under another launch fails the
+   * stop, since the session must not settle as stopped while it runs; the server ignores the result of a stop that no longer holds the session's
+   * lane. With `lastTree`, ends instead each process of that tree that still runs.
+   */
+  async stop(target: SessionTarget, _reason?: StopReason): Promise<{ error: string } | null> {
+    if (target.lastTree !== undefined) {
+      return this.endLeftovers(target.lastTree);
+    }
+
+    const found = await this.deps.holder(false);
+
+    if ('gone' in found) {
+      return null;
+    }
+
+    if ('error' in found) {
+      return found;
+    }
+
+    try {
+      await found.holder.kill(target.sessionId, target.launchId ?? undefined);
+
+      return null;
+    } catch (error) {
+      const message = (error as Error).message;
+
+      if (message === `No session ${target.sessionId} is held under launch ${target.launchId}.`) {
+        return this.otherLaunch(found.holder, target);
+      }
+
+      return message === `No session ${target.sessionId} is held.` ? null : { error: message };
+    }
+  }
+
+  /** Fails a stop while the holder runs the session's program under another launch than the stop's; nothing runs once it has exited. */
+  private async otherLaunch(holder: HolderAccess, target: SessionTarget): Promise<{ error: string } | null> {
+    try {
+      const runs = (await holder.list()).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
+
+      return runs ? { error: `The terminal holder runs session ${target.sessionId} under another launch than ${target.launchId}, so it was not stopped.` } : null;
+    } catch (error) {
+      return { error: (error as Error).message };
+    }
+  }
+
+  private async endLeftovers(tree: Array<{ pid: number; created: string }>): Promise<{ error: string } | null> {
+    const failures: Array<{ pid: number; error: string }> = [];
+    const tried = new Set<number>();
+    const failed = (error: string | null): { error: string } | null => {
+      const ended = failures.length === 0 ? null : `${failures.length === 1 ? 'Process' : 'Processes'} ${failures.map((failure) => failure.pid).join(', ')} could not be ended: ${failures[0]!.error}`;
+
+      return error === null && ended === null ? null : { error: [error, ended].filter((part) => part !== null).join(' ') };
+    };
+
+    // Each round reads the table and ends one member still running, with its tree, so every kill follows a read that checked its pid; a kill
+    // can take long enough for another member to exit and its pid to be reused.
+    for (let round = 0; round <= tree.length; round++) {
+      const rows = await (this.deps.processes ?? processTable)();
+
+      if (!Array.isArray(rows)) {
+        return failed(`The process table could not be read: ${rows.error}`);
+      }
+
+      const running = matching(tree, rows).filter((member) => !tried.has(member.pid));
+      const member = topmost(running, rows);
+
+      if (member === undefined) {
+        return failed(null);
+      }
+
+      tried.add(member.pid);
+
+      const failure = await (this.deps.killTree ?? ((pid: number) => killTree(pid, this.deps.platform)))(member.pid);
+
+      if (failure !== null) {
+        failures.push({ pid: member.pid, error: failure.error });
+      }
+    }
+
+    return failed(null);
+  }
+
+  /** A session a stopped server left starting is checked once with the holder; one it no longer holds failed to start (PRD R43). */
+  async reconcile(sessions: Session[]): Promise<Reconciled[]> {
+    const found = await this.deps.holder(false);
+
+    return Promise.all(
+      sessions.map(async (session): Promise<Reconciled> => {
+        if (!('holder' in found)) {
+          return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: 'The server stopped while the session was starting.' };
+        }
+
+        const held = await found.holder.list().then((entries) => entries.some((one) => one.session === session.id), () => null);
+
+        if (held === null) {
+          return { sessionId: session.id, pending: 'The terminal holder did not answer.' };
+        }
+
+        if (!held || session.nativeSessionId === null || session.launchId == null) {
+          return { sessionId: session.id, failed: 'The server stopped while the session was starting.' };
+        }
+
+        // The banner came long before a restarted server looks, so a marker without the evidence fails at once.
+        const verdict = await this.verdict(found.holder, session.id, { nativeSessionId: session.nativeSessionId, launchId: session.launchId }, session.startedAt, session.startedAt - POLL_MS, heldOf(session)?.codeMode !== false);
+
+        if (verdict !== null && 'unread' in verdict) {
+          return { sessionId: session.id, pending: verdict.unread };
+        }
+
+        if (verdict === null || 'marked' in verdict) {
+          return { sessionId: session.id, pending: 'The session is still starting.' };
+        }
+
+        if ('error' in verdict) {
+          return { sessionId: session.id, failed: verdict.error };
+        }
+
+        return { sessionId: session.id, started: { shortId: session.nativeSessionId.slice(0, 8), nativeSessionId: session.nativeSessionId, ...(verdict.startPrompt ? { startPrompt: START_PROMPT } : {}) } };
+      }),
+    );
+  }
+
+  /** The Claude runner installs the hooks both runners read. */
+  installHooks(): Promise<string | null> {
+    return Promise.resolve(null);
+  }
+}

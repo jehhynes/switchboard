@@ -1,0 +1,1597 @@
+{
+  "claude held running": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "running",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "running",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "claude",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session aaaa1111 started in Code Mode",
+          "shortId": "aaaa1111",
+          "links": [
+            {
+              "label": "Show session",
+              "icon": "terminal",
+              "title": "Session aaaa1111 in Code Mode",
+              "open": {
+                "type": "open",
+                "sessionId": "s1",
+                "cwd": "D:/git/app",
+                "provider": "claude",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "claude held starting": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session s1",
+        "state": "starting",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session s1",
+        "state": "starting",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": null,
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "claude",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "The session started in Code Mode",
+          "shortId": null,
+          "links": []
+        }
+      ]
+    }
+  },
+  "claude held start prompt": {
+    "rows": {
+      "startPrompt": [
+        {
+          "text": "Waits for you in its terminal before starting",
+          "title": "Claude asks before the Code Mode session starts, such as to trust the folder. Answer it on the page or in its Console tab."
+        }
+      ],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "waiting",
+        "waitingFor": "start-prompt",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "waiting",
+        "waitingFor": "start-prompt",
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "claude",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session aaaa1111 started in Code Mode",
+          "shortId": "aaaa1111",
+          "links": [
+            {
+              "label": "Show session",
+              "icon": "terminal",
+              "title": "Session aaaa1111 in Code Mode",
+              "open": {
+                "type": "open",
+                "sessionId": "s1",
+                "cwd": "D:/git/app",
+                "provider": "claude",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "claude held without Code Mode permission": {
+    "rows": {
+      "startPrompt": [
+        {
+          "text": "Waits for your permission in its terminal",
+          "title": "Claude asks to approve a tool call. Answer it on the page or in its Console tab; stopping the session would drop the prompt."
+        }
+      ],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "waiting",
+        "waitingFor": "permission",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "waiting",
+        "waitingFor": "permission",
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "claude",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session aaaa1111 started",
+          "shortId": "aaaa1111",
+          "links": [
+            {
+              "label": "Show session",
+              "icon": "terminal",
+              "title": "Session aaaa1111",
+              "open": {
+                "type": "open",
+                "sessionId": "s1",
+                "cwd": "D:/git/app",
+                "provider": "claude",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "claude held permission": {
+    "rows": {
+      "startPrompt": [
+        {
+          "text": "Waits for your permission in its terminal",
+          "title": "Claude asks to approve a tool call in the Code Mode session. Answer it on the page or in its Console tab; stopping the session would drop the prompt."
+        }
+      ],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "waiting",
+        "waitingFor": "permission",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "waiting",
+        "waitingFor": "permission",
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "claude",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session aaaa1111 started in Code Mode",
+          "shortId": "aaaa1111",
+          "links": [
+            {
+              "label": "Show session",
+              "icon": "terminal",
+              "title": "Session aaaa1111 in Code Mode",
+              "open": {
+                "type": "open",
+                "sessionId": "s1",
+                "cwd": "D:/git/app",
+                "provider": "claude",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "claude held question": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "waiting",
+        "waitingFor": "question",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "waiting",
+        "waitingFor": "question",
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "claude",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session aaaa1111 started in Code Mode",
+          "shortId": "aaaa1111",
+          "links": [
+            {
+              "label": "Show session",
+              "icon": "terminal",
+              "title": "Session aaaa1111 in Code Mode",
+              "open": {
+                "type": "open",
+                "sessionId": "s1",
+                "cwd": "D:/git/app",
+                "provider": "claude",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "claude held released": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "idle",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "idle",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "turn",
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "claude",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session aaaa1111 started in Code Mode",
+          "shortId": "aaaa1111",
+          "links": [
+            {
+              "label": "Show session",
+              "icon": "terminal",
+              "title": "Session aaaa1111 in Code Mode",
+              "open": {
+                "type": "open",
+                "sessionId": "s1",
+                "cwd": "D:/git/app",
+                "provider": "claude",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "claude held limit": {
+    "rows": {
+      "startPrompt": [],
+      "limit": [
+        {
+          "text": "Usage limit · resumes 8:00 AM",
+          "title": "The session stopped at a usage limit.\nClaude Code continues on its own after the reset; Switchboard continues it at 8:00 AM if it has not."
+        }
+      ]
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "idle",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": {
+          "until": 1795093200000,
+          "retry": false
+        },
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "idle",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "limit": {
+          "until": 1795093200000,
+          "retry": false
+        },
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "turn",
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "claude",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session aaaa1111 started in Code Mode",
+          "shortId": "aaaa1111",
+          "links": [
+            {
+              "label": "Show session",
+              "icon": "terminal",
+              "title": "Session aaaa1111 in Code Mode",
+              "open": {
+                "type": "open",
+                "sessionId": "s1",
+                "cwd": "D:/git/app",
+                "provider": "claude",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "claude held ended": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "The session has ended. Resume it to send a message.",
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "read-only",
+        "reason": "The session has ended. Resume it to send a message.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "session",
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": 1795089600000
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "s1",
+        "cwd": "D:/git/app",
+        "provider": "claude",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session aaaa1111 started in Code Mode",
+          "shortId": "aaaa1111",
+          "links": [
+            {
+              "label": "Show session",
+              "icon": "terminal",
+              "title": "Session aaaa1111 in Code Mode",
+              "open": {
+                "type": "open",
+                "sessionId": "s1",
+                "cwd": "D:/git/app",
+                "provider": "claude",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "claude background running": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "running",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "running",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session aaaa1111 started",
+          "shortId": "aaaa1111",
+          "links": []
+        }
+      ]
+    }
+  },
+  "claude background ended": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "session",
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": 1795089600000
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session aaaa1111 started",
+          "shortId": "aaaa1111",
+          "links": []
+        }
+      ]
+    }
+  },
+  "claude background ended at a limit": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+    "conversation": {
+      "hooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "claude",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session aaaa1111",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "session",
+        "unread": true,
+        "shortId": "aaaa1111",
+        "endedAt": 1795089600000
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session aaaa1111 started",
+          "shortId": "aaaa1111",
+          "links": []
+        }
+      ]
+    }
+  },
+  "codex thread running": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "running",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "running",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "c5d6e7f8",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session c5d6e7f8 started",
+          "shortId": "c5d6e7f8",
+          "links": []
+        }
+      ]
+    }
+  },
+  "codex thread starting": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session s1",
+        "state": "starting",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session s1",
+        "state": "starting",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": null,
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "provider": "codex",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "The session started",
+          "shortId": null,
+          "links": []
+        }
+      ]
+    }
+  },
+  "codex no thread starting": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": "This Codex session has no thread yet, so it has no console.",
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session s1",
+        "state": "starting",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session s1",
+        "state": "starting",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": null,
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "The session started",
+          "shortId": null,
+          "links": []
+        }
+      ]
+    }
+  },
+  "codex thread permission": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "waiting",
+        "waitingFor": "permission",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "waiting",
+        "waitingFor": "permission",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "c5d6e7f8",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session c5d6e7f8 started",
+          "shortId": "c5d6e7f8",
+          "links": []
+        }
+      ]
+    }
+  },
+  "codex thread question": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "waiting",
+        "waitingFor": "question",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "waiting",
+        "waitingFor": "question",
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "c5d6e7f8",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session c5d6e7f8 started",
+          "shortId": "c5d6e7f8",
+          "links": []
+        }
+      ]
+    }
+  },
+  "codex thread released": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "idle",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "idle",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "turn",
+        "unread": true,
+        "shortId": "c5d6e7f8",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "provider": "codex",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session c5d6e7f8 started",
+          "shortId": "c5d6e7f8",
+          "links": [
+            {
+              "label": "Open in Codex",
+              "icon": "comment-discussion",
+              "title": "Open session c5d6e7f8 in Codex",
+              "open": {
+                "type": "open",
+                "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+                "cwd": "D:/git/app",
+                "provider": "codex",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "codex thread limit": {
+    "rows": {
+      "startPrompt": [],
+      "limit": [
+        {
+          "text": "Usage limit · resumes 8:00 AM",
+          "title": "The session stopped at a usage limit.\nSwitchboard continues it at Thu, Nov 19, 8:00 AM."
+        }
+      ]
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "idle",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": {
+          "until": 1795093200000,
+          "retry": false
+        },
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "idle",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": {
+          "until": 1795093200000,
+          "retry": false
+        },
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "turn",
+        "unread": true,
+        "shortId": "c5d6e7f8",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session c5d6e7f8 started",
+          "shortId": "c5d6e7f8",
+          "links": []
+        }
+      ]
+    }
+  },
+  "codex thread ended": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": null,
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "full",
+        "reason": null,
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "session",
+        "unread": true,
+        "shortId": "c5d6e7f8",
+        "endedAt": 1795089600000
+      }
+    },
+    "history": {
+      "open": {
+        "type": "open",
+        "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "cwd": "D:/git/app",
+        "provider": "codex",
+        "session": "s1",
+        "workItemId": 1
+      },
+      "entries": [
+        {
+          "text": "Session c5d6e7f8 started",
+          "shortId": "c5d6e7f8",
+          "links": [
+            {
+              "label": "Open in Codex",
+              "icon": "comment-discussion",
+              "title": "Open session c5d6e7f8 in Codex",
+              "open": {
+                "type": "open",
+                "sessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+                "cwd": "D:/git/app",
+                "provider": "codex",
+                "session": "s1",
+                "workItemId": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "codex no thread ended": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": "This Codex session has no thread yet, so it has no console.",
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session s1",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "The session never started.",
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session s1",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "The session never started.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "session",
+        "unread": true,
+        "shortId": null,
+        "endedAt": 1795089600000
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "The session started",
+          "shortId": null,
+          "links": []
+        }
+      ]
+    }
+  },
+  "codex exec running": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "running",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "running",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": null,
+        "unread": true,
+        "shortId": "c5d6e7f8",
+        "endedAt": null
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session c5d6e7f8 started",
+          "shortId": "c5d6e7f8",
+          "links": []
+        }
+      ]
+    }
+  },
+  "codex exec ended": {
+    "rows": {
+      "startPrompt": [],
+      "limit": []
+    },
+    "console": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+    "conversation": {
+      "hooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "withoutHooks": {
+        "provider": "codex",
+        "id": "s1",
+        "kind": "task",
+        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
+        "state": "ended",
+        "waitingFor": null,
+        "launch": null,
+        "current": true,
+        "conversation": "none",
+        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "limit": null,
+        "background": null
+      },
+      "state": {
+        "id": "st-1",
+        "sessionId": "s1",
+        "at": 1795089600000,
+        "headline": "Working",
+        "body": null,
+        "stale": "session",
+        "unread": true,
+        "shortId": "c5d6e7f8",
+        "endedAt": 1795089600000
+      }
+    },
+    "history": {
+      "open": null,
+      "entries": [
+        {
+          "text": "Session c5d6e7f8 started",
+          "shortId": "c5d6e7f8",
+          "links": []
+        }
+      ]
+    }
+  }
+}

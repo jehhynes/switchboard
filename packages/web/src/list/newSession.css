@@ -1,0 +1,27 @@
+/* The New session form (PRD R122): the folder combo box and its list, the provider switch, Run as and More options, and the folder browser. */
+.folder-field { position: relative; }
+.folder-combo { display: flex; align-items: stretch;
+  & .folder-input { flex: 1; min-width: 0; padding: var(--sb-space-2) var(--sb-space-6); border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  & .folder-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: var(--sb-target, 26px); border: 1px solid var(--sb-dropdown-border, transparent); border-left: none; border-radius: 0 var(--sb-radius-2) var(--sb-radius-2) 0; background: var(--sb-input); color: var(--sb-foreground); min-height: var(--sb-target, auto); }
+}
+.folder-menu { position: absolute; z-index: 1; background: var(--sb-input); border: 1px solid var(--sb-dropdown-border, transparent); box-shadow: 0 4px 12px var(--sb-shadow); top: 100%; left: 0; right: 0; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; margin: var(--sb-space-2) 0 0; padding: var(--sb-space-4) 0; list-style: none; border-radius: var(--sb-radius-6); }
+.folder-menu, .folder-browser { list-style: none; }
+.folder-group { padding: var(--sb-space-6) var(--sb-space-10) var(--sb-space-2); font-size: var(--sb-text-11); color: var(--sb-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.folder-row { display: flex; align-items: center; gap: var(--sb-space-6); width: 100%; min-height: var(--sb-target, 26px); padding: var(--sb-space-2) var(--sb-space-10); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  &:hover, &:focus-visible, &[aria-selected="true"] { background: var(--sb-hover); }
+  &.browse { border-top: 1px solid var(--sb-raised-border, transparent); color: var(--sb-link); }
+}
+.folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-browser { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; margin: 0 0 var(--sb-space-12); padding: var(--sb-space-4) 0; border: 1px solid var(--sb-raised-border, transparent); border-radius: var(--sb-radius-4); }
+.folder-empty { padding: var(--sb-space-6) var(--sb-space-10); color: var(--sb-muted); }
+.folder-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-4); margin: 0 0 var(--sb-space-8); overflow-wrap: anywhere; }
+.folder-crumb-gap { color: var(--sb-muted); }
+.provider-switch { display: inline-flex; align-self: flex-start; border: 1px solid var(--sb-raised-border, transparent); border-radius: var(--sb-radius-4); overflow: hidden; }
+.provider-option { display: inline-flex; align-items: center; gap: var(--sb-space-6); min-height: var(--sb-target, 26px); padding: 0 var(--sb-space-14); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  & + .provider-option { border-left: 1px solid var(--sb-raised-border, transparent); }
+  &[aria-pressed="true"] { background: var(--sb-button); color: var(--sb-button-foreground); }
+}
+.provider-option-mark { display: inline-flex; font-size: var(--sb-text-14); }
+.run-as .dialog-choice { min-height: var(--sb-target, 32px); padding: 0 var(--sb-space-12); }
+.more-options-toggle { display: inline-flex; align-items: center; gap: var(--sb-space-4); align-self: flex-start; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; min-height: var(--sb-target, auto); }
+.more-options .dialog-field { margin: var(--sb-space-8) 0 0; }

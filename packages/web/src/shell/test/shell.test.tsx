@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { mount } from '../island.js';
+import { drawShell } from '../shell.js';
+
+const SPANS = [{ min: 200, max: 600 }, { min: 400, max: 1200 }] as const;
+
+describe('the shell', () => {
+  it("draws the page's frame in order, the toast and Settings last, and gives each host", () => {
+    const root = document.createElement('div');
+    const frame = drawShell(root, ...SPANS);
+    const children = [...root.children].map((one) => `${one.tagName.toLowerCase()}${one.id === '' ? '' : `#${one.id}`}${one.className === '' ? '' : `.${one.className.replaceAll(' ', '.')}`}`);
+
+    expect(children).toEqual([
+      'aside.side',
+      'div.sash.side-sash',
+      'div.sliver',
+      'div.drawer-backdrop',
+      'main.main',
+      'div.sash.chat-sash',
+      'aside#detail.detail',
+      'div#list-dialog',
+      'div#dialog',
+      'div#states-dialog',
+      'div#connection',
+      'div.live',
+      'div#toast',
+      'div#settings',
+    ]);
+    expect([...frame.side.children].map((one) => one.id || one.className)).toEqual(['side-head', 'conn-banner-host', 'list', 'sash drawer-sash']);
+    expect([...frame.main.children].map((one) => one.id || one.className)).toEqual(['head', 'conn-banner-host', 'panel', 'note', 'composer']);
+    expect(frame.sideHead.parentElement).toBe(frame.side);
+    expect(frame.list.id).toBe('list');
+    expect(frame.drawerSash.getAttribute('aria-valuemin')).toBe('200');
+    expect(frame.sideSash.getAttribute('aria-valuemax')).toBe('600');
+    expect(frame.chatSash.getAttribute('aria-valuemin')).toBe('400');
+    expect(frame.chatSash.getAttribute('aria-valuemax')).toBe('1200');
+    expect(frame.composer.hidden).toBe(true);
+    expect(frame.detailHead.parentElement?.id).toBe('detail');
+    expect(frame.detailBody.className).toBe('detail-body scroll');
+    expect(frame.banners).toEqual([frame.side.children[1], frame.main.children[1]]);
+    expect([frame.sliver, frame.backdrop, frame.head, frame.panel, frame.note, frame.listDialog, frame.dialog, frame.statesDialog, frame.connection, frame.toast, frame.settings]).toEqual([
+      root.children[2],
+      root.children[3],
+      frame.main.children[0],
+      frame.main.children[2],
+      frame.main.children[3],
+      root.children[7],
+      root.children[8],
+      root.children[9],
+      root.children[10],
+      root.children[12],
+      root.children[13],
+    ]);
+  });
+
+  it('starts empty in a root that held a page', () => {
+    const root = document.createElement('div');
+    const first = drawShell(root, ...SPANS);
+
+    mount(first.list, <p>row</p>);
+    root.append(document.createElement('span'));
+
+    const second = drawShell(root, ...SPANS);
+
+    expect(root.querySelector('span')).toBeNull();
+    expect(root.querySelectorAll('#list')).toHaveLength(1);
+    expect(second.list.textContent).toBe('');
+    expect(second.list).not.toBe(first.list);
+    expect(root.contains(first.list)).toBe(false);
+  });
+});

@@ -37,14 +37,14 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 
 - **Starts work on its own, when you let it.** You choose which playbooks start right after triage. Let the ones that only read, draft or commit locally start themselves, and have the ones that push, post or comment wait for your Start, or stop for your Approve before that step.
 - **One list of what needs you.** Work items fall into Ready for review, Blocked on you, In progress, Unstarted, Snoozed and Done. A failed or blocked item says why.
-- **Real sessions, never cut off.** Each Claude Code session runs in a terminal Switchboard holds, so it survives a closed browser and a hub restart. Open its console on the page at any time. A session that hits a usage limit waits for the reset and carries on, and says so if it can't.
+- **Real sessions, never cut off.** Each Claude Code session runs in a terminal Switchboard holds, so it survives a closed browser and a server restart. Open its console on the page at any time. A session that hits a usage limit waits for the reset and carries on, and says so if it can't.
 - **Questions as cards.** A session asks numbered questions with lettered options, and you answer them one at a time. The work item shows it's waiting on your answer.
 - **Artifacts and diffs beside the conversation.** Plans, reviews, clickable HTML mockups and demo videos that a session shares as artifacts open as tabs next to the chat, with the worktree's changes in a Changes tab and the session's live terminal in a Console tab.
 - **Your phone is a remote.** After a one-time Tailscale Serve setup and pairing, open the page on your phone and answer, approve or start work from anywhere.
 - **Talk to it.** Dictate into the composer with your browser's speech recognition in Chrome, Edge or Safari, then edit and send.
 - **Start without a ticket.** Start a session from a prompt in a folder you choose, and it joins the same list.
 - **Pick from a queue.** A source can have a pool of unclaimed tickets, each triaged in advance, for you to pick from.
-- **GitHub project boards.** A browser extension marks the cards Switchboard is working on with their status and playbook, and adds Snooze and Open in Switchboard.
+- **GitHub project boards.** A browser extension marks the cards Switchboard is working on with their status and playbook, hides snoozed cards, and adds Open in Switchboard.
 - **Schedules.** Run a playbook every morning, every Monday or on demand, with no ticket at all.
 - **Claude Code and Codex.** Pick the provider per playbook.
 
@@ -59,7 +59,7 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 - **Switchboard never writes to your ticket sources** and never changes git state. The sessions it starts make every change, through the skills and prompts you give them.
 - **Your permissions, your call.** Sessions run as you, with your sign-ins. Claude Code and Codex sessions both default to their `auto` permission mode, and settings or a playbook can change that. What a session may do is what its prompt and permission mode allow, so keep the steps that publish behind an approval.
 - **Nothing hidden.** Every failure shows on its work item with its cause, and failed work is never retried behind your back.
-- **Local first.** The hub, its database and your settings live on your machine. There is no Switchboard account or hosted service; your agent providers and ticket sources keep their own accounts.
+- **Local first.** The server, its database and your settings live on your machine. There is no Switchboard account or hosted service; your agent providers and ticket sources keep their own accounts.
 
 ## Bring your own playbooks
 
@@ -135,7 +135,7 @@ A minimal setup for one GitHub project:
 }
 ```
 
-`/fix-bug` and `/plan-feature` are your own Claude Code skills, such as ones in the repository's `.claude/skills`; Switchboard only sends the command. The triage playbook picks among the task playbooks in the source's `namespace` by their descriptions, and `dev:other` catches anything unclear without starting. This source lists the open issues on project 1 that are assigned to `my-login` with status Todo or In Progress; replace the placeholders with your own checkout, login, project and status names. Edit the file by hand or in the web page's Settings; the hub reloads it either way. Sources for GitHub and Zoho Desk are built in, and a plugin module can add any other tracker.
+`/fix-bug` and `/plan-feature` are your own Claude Code skills, such as ones in the repository's `.claude/skills`; Switchboard only sends the command. The triage playbook picks among the task playbooks in the source's `namespace` by their descriptions, and `dev:other` catches anything unclear without starting. This source lists the open issues on project 1 that are assigned to `my-login` with status Todo or In Progress; replace the placeholders with your own checkout, login, project and status names. Edit the file by hand or in the web page's Settings; the server reloads it either way. Sources for GitHub and Zoho Desk are built in, and a plugin module can add any other tracker.
 
 ## Get started
 
@@ -147,12 +147,12 @@ cd switchboard
 npm ci
 npm run install-local                       # builds and installs into ~/.switchboard
 mkdir ~/switchboard-config                  # your settings.json goes here
-node ~/.switchboard/hub.js config set configDir ~/switchboard-config
-node ~/.switchboard/hub.js start
-node ~/.switchboard/hub.js web              # prints a sign-in link to the web page
+node ~/.switchboard/server.js config set configDir ~/switchboard-config
+node ~/.switchboard/server.js start
+node ~/.switchboard/server.js web              # prints a sign-in link to the web page
 ```
 
-To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. `node ~/.switchboard/hub.js autostart on` starts the hub at login and restarts it after a crash.
+To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. `node ~/.switchboard/server.js autostart on` starts the server at login and restarts it after a crash.
 
 To install the browser extension on another computer, see [docs/install-browser-extension.md](docs/install-browser-extension.md).
 
@@ -173,7 +173,7 @@ To install the browser extension on another computer, see [docs/install-browser-
 | `npm run watch` | Rebuild on change |
 | `npm run verify:staged` | Build, typecheck and test what the staged files touch; the pre-commit hook runs it |
 | `npm run verify` | Build, typecheck, tests and coverage |
-| `npm run install-local` | Rebuild and install; the running hub moves to the new build once it is quiet |
+| `npm run install-local` | Rebuild and install; the running server moves to the new build once it is quiet |
 
 [AGENTS.md](AGENTS.md) holds the workflow, wording and commit rules.
 

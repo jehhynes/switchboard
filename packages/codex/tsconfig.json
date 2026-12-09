@@ -6,5 +6,6 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../core" }]
+  "exclude": ["src/**/test/**"],
+  "references": [{ "path": "../domain" }, { "path": "../shared" }, { "path": "../core" }, { "path": "../holder" }]
 }

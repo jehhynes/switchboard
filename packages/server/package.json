@@ -1,0 +1,51 @@
+{
+  "name": "@switchboard/server",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "The server process: lifecycle, loopback server, and the client functions that find, start and stay connected to it.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./rows": {
+      "source": "./src/read-model/rows.ts",
+      "types": "./dist/read-model/rows.d.ts",
+      "default": "./dist/read-model/rows.js"
+    },
+    "./history": {
+      "source": "./src/read-model/history.ts",
+      "types": "./dist/read-model/history.d.ts",
+      "default": "./dist/read-model/history.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "watch": "tsc -b -w",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
+    "test": "vitest run --coverage",
+    "check:transcript-load": "vitest run --config vitest.check.config.ts"
+  },
+  "dependencies": {
+    "@switchboard/claude": "*",
+    "@switchboard/codex": "*",
+    "@switchboard/core": "*",
+    "@switchboard/domain": "*",
+    "@switchboard/github": "*",
+    "@switchboard/holder": "*",
+    "@switchboard/shared": "*",
+    "@switchboard/web": "*",
+    "@switchboard/zoho": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "^3.2.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

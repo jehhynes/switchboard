@@ -1,0 +1,37 @@
+import type { ViewSettings, WebSettings } from '@switchboard/domain/settings/settings';
+import { SETTINGS, SETTINGS_RELOADED } from '@switchboard/shared/routes/pageEvents';
+import type { PageHub } from '../page/pageHub.js';
+
+/** The settings the page's views read, from `web`. */
+function viewSettings(web: WebSettings): ViewSettings {
+  return { foldReplyDetails: web.foldReplyDetails, messageTimes: web.messageTimes, iframeBrowser: web.iframeBrowser };
+}
+
+/**
+ * Settings on the page's streams: the view settings in each `hello` and again as `settings` when settings.json reloads, and `settings-reloaded`,
+ * which makes a page's Settings read the file again (PRD R54).
+ */
+export class PageSettings {
+  constructor(
+    private readonly hub: Pick<PageHub, 'register' | 'pages' | 'notify'>,
+    private readonly web: () => WebSettings,
+  ) {
+    hub.register({ hello: () => ({ settings: viewSettings(this.web()) }) });
+  }
+
+  /** settings.json reloaded: every page's views read the settings again, and its Settings the file. */
+  reloaded(): void {
+    for (const key of this.hub.pages()) {
+      this.hub.notify(key, SETTINGS, { settings: viewSettings(this.web()) });
+    }
+
+    this.fileChanged();
+  }
+
+  /** settings.json or a source's state changed: every page's Settings reads the file again. */
+  fileChanged(): void {
+    for (const key of this.hub.pages()) {
+      this.hub.notify(key, SETTINGS_RELOADED, {});
+    }
+  }
+}

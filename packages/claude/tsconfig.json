@@ -10,15 +10,13 @@
   "include": [
     "src/**/*.ts"
   ],
-  "references": [
+  "exclude": ["src/**/test/**"],
+  "references": [{ "path": "../domain" }, { "path": "../shared" }, 
     {
       "path": "../core"
     },
     {
       "path": "../holder"
-    },
-    {
-      "path": "../conversation"
     }
   ]
 }

@@ -11,12 +11,12 @@ On Ubuntu 26.04 the distribution repositories provide:
 ```bash
 sudo apt update
 sudo apt install git curl ca-certificates python3 build-essential \
-  nodejs npm ptyxis
+  nodejs npm
 ```
 
 For Open in VS Code, install [VS Code for Linux](https://code.visualstudio.com/docs/setup/linux). Install and sign in to the CLI of each provider you use, such as the [Codex CLI](https://developers.openai.com/codex/cli/); Claude is not needed for a Codex-only setup, and `npm ci` installs no provider CLI. For other sources, see [Node.js downloads](https://nodejs.org/en/download).
 
-If Node.js comes from a version manager, keep that installation rather than adding a second one, and set `sessions.nodePath` to its absolute executable path when the hub started at login cannot find `node` on PATH. Check the versions your shell uses:
+If Node.js comes from a version manager, keep that installation rather than adding a second one, and set `sessions.nodePath` to its absolute executable path when the server started at login cannot find `node` on PATH. Check the versions your shell uses:
 
 ```bash
 node --version
@@ -24,12 +24,10 @@ npm --version
 codex --version
 # If using Claude:
 claude --version
-command -v node codex ptyxis
+command -v node codex
 # If using Claude:
 command -v claude
 ```
-
-`ptyxis` is the terminal Switchboard opens.
 
 ## Build and install Switchboard
 
@@ -41,13 +39,13 @@ npm run verify
 npm run install-local
 ```
 
-`npm run install-local` builds Switchboard and installs the hub, the terminal holder, the web page's assets and the browser extension into `~/.switchboard`; a running hub restarts onto the new build once it is quiet, and the command waits for that. `node ~/.switchboard/hub.js start` then starts the hub, and `node ~/.switchboard/hub.js autostart on` starts it at login.
+`npm run install-local` builds Switchboard and installs the server, the terminal holder, the web page's assets and the browser extension into `~/.switchboard`; a running server restarts onto the new build once it is quiet, and the command waits for that. `node ~/.switchboard/server.js start` then starts the server, and `node ~/.switchboard/server.js autostart on` starts it at login.
 
-To start the hub at login and from `switchboard:` links, and have it started again if it crashes, run `node ~/.switchboard/hub.js autostart on` with the Node.js the hub should use. It writes the XDG autostart entry, the link handler and the systemd user unit `switchboard-supervisor.service`, and starts the unit. `node ~/.switchboard/hub.js autostart status` shows each entry and whether the supervisor runs; `systemctl --user status switchboard-supervisor.service` and `~/.switchboard/hub.log` show what it did. `node ~/.switchboard/hub.js autostart off` removes them, leaving the hub running.
+To start the server at login and from `switchboard:` links, and have it started again if it crashes, run `node ~/.switchboard/server.js autostart on` with the Node.js the server should use. It writes the XDG autostart entry, the link handler and the systemd user unit `switchboard-supervisor.service`, and starts the unit. `node ~/.switchboard/server.js autostart status` shows each entry and whether the supervisor runs; `systemctl --user status switchboard-supervisor.service` and `~/.switchboard/server.log` show what it did. `node ~/.switchboard/server.js autostart off` removes them, leaving the server running.
 
-Run `node ~/.switchboard/hub.js web` for a sign-in link to the web page, and open it in your browser. To reinstall after a change, see [AGENTS.md § Reinstalling after a change](../AGENTS.md#reinstalling-after-a-change); for checks, see [testing.md](testing.md).
+Run `node ~/.switchboard/server.js web` for a sign-in link to the web page, and open it in your browser. To reinstall after a change, see [AGENTS.md § Reinstalling after a change](../AGENTS.md#reinstalling-after-a-change); for checks, see [testing.md](testing.md).
 
-Optional native npm dependencies must install: without `node-pty` there are no held terminals. If npm blocks an install script, read its warning and approve that package before rebuilding; do not turn off script checks globally.
+Optional native npm dependencies must install: without `node-pty` the build has no terminal holder native module, and `npm run install-local` refuses the release (exit code 3), leaving the installed Switchboard as it was. Install `node-pty` (with Python and a C++ toolchain where npm builds it from source), then run `npm run install-local` again. If npm blocks an install script, read its warning and approve that package before rebuilding; do not turn off script checks globally.
 
 For browser integration:
 

@@ -1,0 +1,36 @@
+{
+  "name": "@switchboard/domain",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Switchboard's domain: tickets, work items, sessions, transitions, playbooks, settings, report tools and the contracts implementations import. Pure: no Node, SQL or implementation names.",
+  "exports": {
+    "./*": {
+      "source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "watch": "tsc -b -w",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@switchboard/shared": "*"
+  },
+  "switchboard": {
+    "testDependencies": [
+      "@switchboard/claude",
+      "@switchboard/codex"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "^3.2.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

@@ -1,0 +1,883 @@
+[
+  {
+    "name": "not an object",
+    "value": [1, 2],
+    "issues": [{"path": "", "message": "settings.json must contain an object.", "scope": "file"}],
+    "placed": [{"message": "settings.json must contain an object.", "field": null, "page": null}]
+  },
+  {
+    "name": "unknown root key",
+    "value": {"extra": 1, "sessions": {}},
+    "issues": [{"path": "extra", "message": "settings.extra is not a setting.", "scope": "file"}],
+    "placed": [{"message": "settings.extra is not a setting.", "field": null, "page": null}]
+  },
+  {
+    "name": "sections not objects",
+    "value": {"sessions": 1, "triage": "x", "web": [], "alerts": null, "sources": 3, "schedules": "x", "playbooks": 1},
+    "issues": [
+      {"path": "playbooks", "message": "playbooks must be an object.", "scope": "file"},
+      {"path": "sessions", "message": "sessions must be an object.", "scope": "file"},
+      {"path": "triage", "message": "triage must be an object.", "scope": "file"},
+      {"path": "sources", "message": "sources must be an object.", "scope": "file"},
+      {"path": "schedules", "message": "schedules must be an object.", "scope": "file"},
+      {"path": "alerts", "message": "alerts must be an object.", "scope": "file"},
+      {"path": "web", "message": "web must be an object.", "scope": "file"}
+    ],
+    "placed": [
+      {"message": "playbooks must be an object.", "field": null, "page": null},
+      {"message": "sessions must be an object.", "field": null, "page": "sessions"},
+      {"message": "triage must be an object.", "field": null, "page": "triage"},
+      {"message": "sources must be an object.", "field": null, "page": null},
+      {"message": "schedules must be an object.", "field": null, "page": null},
+      {"message": "alerts must be an object.", "field": null, "page": "display"},
+      {"message": "web must be an object.", "field": null, "page": "advanced"}
+    ]
+  },
+  {
+    "name": "invalid triage",
+    "value": {"triage": {"model": 3, "concurrency": 0, "timeoutSeconds": "a", "speed": 1}},
+    "issues": [
+      {"path": "triage.speed", "message": "triage.speed is not a setting.", "scope": "file"},
+      {"path": "triage.model", "message": "triage.model must be a string.", "scope": "file"},
+      {"path": "triage.concurrency", "message": "triage.concurrency must be a whole number of at least 1.", "scope": "file"},
+      {"path": "triage.timeoutSeconds", "message": "triage.timeoutSeconds must be a whole number of at least 1.", "scope": "file"}
+    ],
+    "placed": [
+      {"message": "triage.speed is not a setting.", "field": null, "page": "triage"},
+      {"message": "triage.model must be a string.", "field": "triage.model", "page": "triage"},
+      {"message": "triage.concurrency must be a whole number of at least 1.", "field": "triage.concurrency", "page": "triage"},
+      {"message": "triage.timeoutSeconds must be a whole number of at least 1.", "field": "triage.timeoutSeconds", "page": "triage"}
+    ]
+  },
+  {
+    "name": "invalid web",
+    "value": {
+      "web": {
+        "port": 70000,
+        "remoteHosts": ["https://pc"],
+        "remoteLogins": ["a b"],
+        "tailscale": "yes",
+        "messageTimes": 1,
+        "iframeBrowser": "no",
+        "other": true
+      }
+    },
+    "issues": [
+      {"path": "web.other", "message": "web.other is not a setting.", "scope": "file"},
+      {"path": "web.port", "message": "web.port must be a whole number from 0 to 65535.", "scope": "file"},
+      {"path": "web.iframeBrowser", "message": "web.iframeBrowser must be true or false.", "scope": "file"},
+      {
+        "path": "web.remoteHosts",
+        "message": "web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.",
+        "scope": "file"
+      },
+      {"path": "web.remoteLogins", "message": "web.remoteLogins must be a list of logins without spaces.", "scope": "file"},
+      {"path": "web.tailscale", "message": "web.tailscale must be true or false.", "scope": "file"},
+      {"path": "web.messageTimes", "message": "web.messageTimes must be true or false.", "scope": "file"}
+    ],
+    "placed": [
+      {"message": "web.other is not a setting.", "field": null, "page": "advanced"},
+      {"message": "web.port must be a whole number from 0 to 65535.", "field": null, "page": "advanced"},
+      {"message": "web.iframeBrowser must be true or false.", "field": "web.iframeBrowser", "page": "advanced"},
+      {
+        "message": "web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.",
+        "field": "web.remoteHosts",
+        "page": "devices"
+      },
+      {"message": "web.remoteLogins must be a list of logins without spaces.", "field": "web.remoteLogins", "page": "devices"},
+      {"message": "web.tailscale must be true or false.", "field": "web.tailscale", "page": "devices"},
+      {"message": "web.messageTimes must be true or false.", "field": "web.messageTimes", "page": "display"}
+    ]
+  },
+  {
+    "name": "invalid needs-you sound and reply folding",
+    "value": {"alerts": {"needsYouSound": 2}, "web": {"foldReplyDetails": "x"}},
+    "issues": [
+      {"path": "alerts.needsYouSound", "message": "alerts.needsYouSound must be true or false.", "scope": "file"},
+      {"path": "web.foldReplyDetails", "message": "web.foldReplyDetails must be true or false.", "scope": "file"}
+    ],
+    "placed": [
+      {"message": "alerts.needsYouSound must be true or false.", "field": "alerts.needsYouSound", "page": "display"},
+      {"message": "web.foldReplyDetails must be true or false.", "field": "web.foldReplyDetails", "page": "display"}
+    ]
+  },
+  {
+    "name": "invalid alerts",
+    "value": {"alerts": {"surface": "nope", "extra": 1}},
+    "issues": [
+      {"path": "alerts.extra", "message": "alerts.extra is not a setting.", "scope": "file"},
+      {"path": "alerts.surface", "message": "alerts.surface must be one of auto, web, system.", "scope": "file"}
+    ],
+    "placed": [
+      {"message": "alerts.extra is not a setting.", "field": null, "page": "display"},
+      {"message": "alerts.surface must be one of auto, web, system.", "field": "alerts.surface", "page": "display"}
+    ]
+  },
+  {
+    "name": "invalid sessions",
+    "value": {
+      "sessions": {
+        "nodePath": "C:/Program Files/node.exe",
+        "installHooks": "y",
+        "concurrency": 11,
+        "provider": "gemini",
+        "codex": "x",
+        "codeMode": 1,
+        "claudePath": "",
+        "permissionMode": "yolo",
+        "model": 3
+      }
+    },
+    "issues": [
+      {"path": "sessions.codex", "message": "sessions.codex must be an object.", "scope": "file"},
+      {"path": "sessions.provider", "message": "sessions.provider must be one of claude, codex.", "scope": "file"},
+      {"path": "sessions.concurrency", "message": "sessions.concurrency must be a whole number from 1 to 10.", "scope": "file"},
+      {"path": "sessions.model", "message": "sessions.model must be a string.", "scope": "file"},
+      {
+        "path": "sessions.permissionMode",
+        "message": "sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "scope": "file"
+      },
+      {"path": "sessions.claudePath", "message": "sessions.claudePath must be a path.", "scope": "file"},
+      {"path": "sessions.codeMode", "message": "sessions.codeMode must be true or false.", "scope": "file"},
+      {
+        "path": "sessions.nodePath",
+        "message": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
+        "scope": "file"
+      },
+      {"path": "sessions.installHooks", "message": "sessions.installHooks must be true or false.", "scope": "file"}
+    ],
+    "placed": [
+      {"message": "sessions.codex must be an object.", "field": null, "page": "sessions"},
+      {"message": "sessions.provider must be one of claude, codex.", "field": "sessions.provider", "page": "sessions"},
+      {"message": "sessions.concurrency must be a whole number from 1 to 10.", "field": "sessions.concurrency", "page": "sessions"},
+      {"message": "sessions.model must be a string.", "field": "sessions.model", "page": "sessions"},
+      {
+        "message": "sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "field": "sessions.permissionMode",
+        "page": "sessions"
+      },
+      {"message": "sessions.claudePath must be a path.", "field": "sessions.claudePath", "page": "advanced"},
+      {"message": "sessions.codeMode must be true or false.", "field": "sessions.codeMode", "page": "advanced"},
+      {
+        "message": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
+        "field": "sessions.nodePath",
+        "page": "advanced"
+      },
+      {"message": "sessions.installHooks must be true or false.", "field": "sessions.installHooks", "page": "advanced"}
+    ]
+  },
+  {
+    "name": "invalid codex keys",
+    "value": {"sessions": {"codex": {"permissionMode": "manual", "model": 1, "sandbox": "x"}, "codexPath": ""}},
+    "issues": [
+      {"path": "sessions.codex.sandbox", "message": "sessions.codex.sandbox is not a setting.", "scope": "file"},
+      {"path": "sessions.codexPath", "message": "sessions.codexPath must be a path.", "scope": "file"},
+      {"path": "sessions.codex.model", "message": "sessions.codex.model must be a string.", "scope": "file"},
+      {
+        "path": "sessions.codex.permissionMode",
+        "message": "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "scope": "file"
+      }
+    ],
+    "placed": [
+      {"message": "sessions.codex.sandbox is not a setting.", "field": null, "page": "sessions"},
+      {"message": "sessions.codexPath must be a path.", "field": "sessions.codexPath", "page": "advanced"},
+      {"message": "sessions.codex.model must be a string.", "field": "sessions.codex.model", "page": "sessions"},
+      {
+        "message": "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "field": "sessions.codex.permissionMode",
+        "page": "sessions"
+      }
+    ]
+  },
+  {
+    "name": "node path name",
+    "value": {"sessions": {"nodePath": "C:\\tools\\bun.exe"}},
+    "issues": [
+      {
+        "path": "sessions.nodePath",
+        "message": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
+        "scope": "file"
+      }
+    ],
+    "placed": [
+      {
+        "message": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
+        "field": "sessions.nodePath",
+        "page": "advanced"
+      }
+    ]
+  },
+  {
+    "name": "invalid plugins",
+    "value": {"plugins": ["relative.js"]},
+    "issues": [{"path": "plugins", "message": "plugins must list module paths, each absolute or starting with ~.", "scope": "file"}],
+    "placed": [{"message": "plugins must list module paths, each absolute or starting with ~.", "field": null, "page": null}]
+  },
+  {
+    "name": "plugins not a list",
+    "value": {"plugins": "x"},
+    "issues": [{"path": "plugins", "message": "plugins must list module paths, each absolute or starting with ~.", "scope": "file"}],
+    "placed": [{"message": "plugins must list module paths, each absolute or starting with ~.", "field": null, "page": null}]
+  },
+  {
+    "name": "source names",
+    "value": {
+      "sources": {
+        "Bad_Name": {},
+        "schedule": {},
+        "adhoc": {"kind": "github"},
+        "gh2": {"kind": "github", "enabled": true, "repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}
+      }
+    },
+    "issues": [
+      {"path": "sources.Bad_Name", "message": "sources.Bad_Name: a source's name must be lowercase letters, digits and hyphens.", "scope": "file"},
+      {"path": "sources.schedule", "message": "sources.schedule: schedules are set under schedules.", "scope": "file"},
+      {"path": "sources.adhoc.kind", "message": "sources.adhoc.kind is not a setting; adhoc holds only the ad-hoc repo root.", "scope": "file"},
+      {
+        "path": "sources.gh2.enabled",
+        "message": "sources.gh2.enabled is not a setting; turn a source on and off in the list's header.",
+        "scope": "file"
+      }
+    ],
+    "placed": [
+      {
+        "message": "sources.Bad_Name: a source's name must be lowercase letters, digits and hyphens.",
+        "field": "sources.Bad_Name.repoRoot",
+        "page": "source:Bad_Name"
+      },
+      {"message": "sources.schedule: schedules are set under schedules.", "field": "sources.schedule.repoRoot", "page": "source:schedule"},
+      {"message": "sources.adhoc.kind is not a setting; adhoc holds only the ad-hoc repo root.", "field": null, "page": null},
+      {"message": "sources.gh2.enabled is not a setting; turn a source on and off in the list's header.", "field": null, "page": null}
+    ]
+  },
+  {
+    "name": "source not an object",
+    "value": {"sources": {"github": 3}},
+    "issues": [{"path": "sources.github", "message": "sources.github must be an object.", "scope": "file"}],
+    "placed": [{"message": "sources.github must be an object.", "field": "sources.github.repo", "page": "source:github"}]
+  },
+  {
+    "name": "source common keys",
+    "value": {
+      "sources": {
+        "github": {
+          "pollIntervalSeconds": 5,
+          "repoRoot": "D:/git/{name}/{name}",
+          "triagePlaybook": 3,
+          "setupPrompt": 4,
+          "namespace": 5,
+          "explorerFolders": ["../x"],
+          "kind": 6,
+          "repo": "acme/app",
+          "logins": ["a"],
+          "project": {"owner": "acme", "number": 1}
+        }
+      }
+    },
+    "issues": [
+      {"path": "sources.github.repoRoot", "message": "sources.github.repoRoot may hold {name} and {owner} at most once each.", "scope": "file"},
+      {"path": "sources.github.kind", "message": "sources.github.kind must be a string.", "scope": "file"},
+      {
+        "path": "sources.github.pollIntervalSeconds",
+        "message": "sources.github.pollIntervalSeconds must be a whole number of at least 10.",
+        "scope": "file"
+      },
+      {"path": "sources.github.triagePlaybook", "message": "sources.github.triagePlaybook must be a string.", "scope": "file"},
+      {"path": "sources.github.setupPrompt", "message": "sources.github.setupPrompt must be a string.", "scope": "file"},
+      {"path": "sources.github.namespace", "message": "sources.github.namespace must be a string.", "scope": "file"},
+      {
+        "path": "sources.github.explorerFolders",
+        "message": "sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
+        "scope": "file"
+      }
+    ],
+    "placed": [
+      {
+        "message": "sources.github.repoRoot may hold {name} and {owner} at most once each.",
+        "field": "sources.github.repoRoot",
+        "page": "source:github"
+      },
+      {"message": "sources.github.kind must be a string.", "field": "sources.github.kind", "page": "source:github"},
+      {
+        "message": "sources.github.pollIntervalSeconds must be a whole number of at least 10.",
+        "field": "sources.github.pollIntervalSeconds",
+        "page": "source:github"
+      },
+      {"message": "sources.github.triagePlaybook must be a string.", "field": "sources.github.triagePlaybook", "page": "source:github"},
+      {"message": "sources.github.setupPrompt must be a string.", "field": "sources.github.setupPrompt", "page": "source:github"},
+      {"message": "sources.github.namespace must be a string.", "field": "sources.github.namespace", "page": "source:github"},
+      {
+        "message": "sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
+        "field": "sources.github.explorerFolders",
+        "page": "source:github"
+      }
+    ]
+  },
+  {
+    "name": "source owner without name",
+    "value": {"sources": {"github": {"repoRoot": "D:/git/{owner}", "repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}}},
+    "issues": [{"path": "sources.github.repoRoot", "message": "sources.github.repoRoot holds {owner} without {name}.", "scope": "file"}],
+    "placed": [{"message": "sources.github.repoRoot holds {owner} without {name}.", "field": "sources.github.repoRoot", "page": "source:github"}]
+  },
+  {
+    "name": "adhoc root with pattern",
+    "value": {"sources": {"adhoc": {"repoRoot": "D:/git/{name}"}}},
+    "issues": [{"path": "sources.adhoc.repoRoot", "message": "sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.", "scope": "file"}],
+    "placed": [
+      {
+        "message": "sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.",
+        "field": "sources.adhoc.repoRoot",
+        "page": "source:adhoc"
+      }
+    ]
+  },
+  {
+    "name": "explorer folders not a list",
+    "value": {"sources": {"github": {"explorerFolders": "out", "repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}}},
+    "issues": [
+      {
+        "path": "sources.github.explorerFolders",
+        "message": "sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
+        "scope": "file"
+      }
+    ],
+    "placed": [
+      {
+        "message": "sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
+        "field": "sources.github.explorerFolders",
+        "page": "source:github"
+      }
+    ]
+  },
+  {
+    "name": "github options",
+    "value": {
+      "sources": {
+        "github": {"repo": "acme"},
+        "gh-two": {"kind": "github", "repo": "acme/app", "logins": []},
+        "gh-three": {"kind": "github", "repo": "acme/web", "logins": ["a"], "project": {"owner": "acme", "number": 1}, "maxPages": 0},
+        "gh-four": {"kind": "github", "repo": "acme/api", "logins": ["a"], "project": {"owner": "acme", "number": 2}, "nope": 1}
+      }
+    },
+    "issues": [
+      {"path": "sources.github.repo", "message": "sources.github.repo must be set to owner/name.", "scope": "source"},
+      {"path": "sources.gh-two.logins", "message": "sources.gh-two.logins must list at least one login.", "scope": "source"},
+      {"path": "sources.gh-three.maxPages", "message": "sources.gh-three.maxPages must be a whole number of at least 1.", "scope": "source"},
+      {"path": "sources.gh-four.nope", "message": "sources.gh-four.nope is not a setting.", "scope": "source"}
+    ],
+    "placed": [
+      {"message": "sources.github.repo must be set to owner/name.", "field": "sources.github.repo", "page": "source:github"},
+      {"message": "sources.gh-two.logins must list at least one login.", "field": "sources.gh-two.logins", "page": "source:gh-two"},
+      {"message": "sources.gh-three.maxPages must be a whole number of at least 1.", "field": "sources.gh-three.maxPages", "page": "source:gh-three"},
+      {"message": "sources.gh-four.nope is not a setting.", "field": null, "page": null}
+    ]
+  },
+  {
+    "name": "zoho options",
+    "value": {"sources": {"zoho": {"orgId": 1}, "desk": {"kind": "zoho", "orgId": "1", "agentId": "2", "maxPages": -1}}},
+    "issues": [
+      {"path": "sources.zoho.orgId", "message": "sources.zoho.orgId must be set to the Desk organization ID, as a string.", "scope": "source"},
+      {"path": "sources.desk.tokenCommand", "message": "sources.desk.tokenCommand must be a non-empty string.", "scope": "source"}
+    ],
+    "placed": [
+      {"message": "sources.zoho.orgId must be set to the Desk organization ID, as a string.", "field": "sources.zoho.orgId", "page": "source:zoho"},
+      {"message": "sources.desk.tokenCommand must be a non-empty string.", "field": "sources.desk.tokenCommand", "page": "source:desk"}
+    ]
+  },
+  {
+    "name": "unknown kind",
+    "value": {"sources": {"helpdesk": {"kind": "nokind"}}},
+    "issues": [{"path": "sources.helpdesk", "message": "sources.helpdesk: Switchboard has no source kind nokind.", "scope": "source"}],
+    "placed": [{"message": "sources.helpdesk: Switchboard has no source kind nokind.", "field": "sources.helpdesk.repoRoot", "page": "source:helpdesk"}]
+  },
+  {
+    "name": "forum plugin errors",
+    "value": {"sources": {"forum": {}, "boards": {"kind": "forum", "board": "x", "limit": "many"}}},
+    "plugins": "forum",
+    "issues": [
+      {"path": "sources.forum.board", "message": "sources.forum.board must be set.", "scope": "source"},
+      {"path": "sources.boards.limit", "message": "sources.boards.limit must be a number.", "scope": "source"}
+    ],
+    "placed": [
+      {"message": "sources.forum.board must be set.", "field": "sources.forum.board", "page": "source:forum"},
+      {"message": "sources.boards.limit must be a number.", "field": "sources.boards.limit", "page": "source:boards"}
+    ]
+  },
+  {
+    "name": "plugin load failure",
+    "value": {"sources": {"forum": {}}},
+    "issues": [
+      {"path": "plugins", "message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "scope": "file"},
+      {
+        "path": "sources.forum",
+        "message": "sources.forum: Switchboard has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
+        "scope": "source"
+      }
+    ],
+    "placed": [
+      {"message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "field": null, "page": null},
+      {
+        "message": "sources.forum: Switchboard has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
+        "field": "sources.forum.repoRoot",
+        "page": "source:forum"
+      }
+    ]
+  },
+  {
+    "name": "source named for another kind",
+    "value": {"sources": {"zoho": {"kind": "github", "repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}}},
+    "issues": [{"path": "sources.zoho", "message": "sources.zoho: zoho is a source kind, so a source of kind github needs another name.", "scope": "file"}],
+    "placed": [
+      {
+        "message": "sources.zoho: zoho is a source kind, so a source of kind github needs another name.",
+        "field": "sources.zoho.repo",
+        "page": "source:zoho"
+      }
+    ]
+  },
+  {
+    "name": "labels and claims",
+    "value": {
+      "sources": {
+        "github": {"repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}, "labels": {"acme/web": "github", "acme/api": "api"}},
+        "gh-two": {"kind": "github", "repo": "acme/two", "logins": ["a"], "project": {"owner": "acme", "number": 1}, "labels": {"acme/other": "api"}}
+      }
+    },
+    "issues": [
+      {"path": "sources.github.labels.acme/web", "message": "sources.github.labels.acme/web: github names a source.", "scope": "file"},
+      {"path": "sources.gh-two.labels.acme/other", "message": "sources.gh-two.labels.acme/other: api already labels acme/api.", "scope": "file"},
+      {"path": "sources.gh-two.project", "message": "sources.gh-two.project: sources.github already reads project acme/1.", "scope": "file"}
+    ],
+    "placed": [
+      {"message": "sources.github.labels.acme/web: github names a source.", "field": null, "page": null},
+      {"message": "sources.gh-two.labels.acme/other: api already labels acme/api.", "field": null, "page": null},
+      {
+        "message": "sources.gh-two.project: sources.github already reads project acme/1.",
+        "field": "sources.gh-two.project.owner",
+        "page": "source:gh-two"
+      }
+    ]
+  },
+  {
+    "name": "default repository changed",
+    "value": {"sources": {"github": {"repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}}},
+    "issues": [
+      {
+        "path": "sources.github.repo",
+        "message": "sources.github.repo cannot change from acme/old while the source has tickets; add another source for acme/app.",
+        "scope": "file"
+      }
+    ],
+    "placed": [
+      {
+        "message": "sources.github.repo cannot change from acme/old while the source has tickets; add another source for acme/app.",
+        "field": "sources.github.repo",
+        "page": "source:github"
+      }
+    ]
+  },
+  {
+    "name": "setup prompt variable",
+    "value": {"sources": {"github": {"setupPrompt": "Set up {{ticket.nope}}", "repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}}},
+    "issues": [{"path": "sources.github.setupPrompt", "message": "sources.github.setupPrompt: Unknown template variable: ticket.nope.", "scope": "source"}],
+    "placed": [
+      {
+        "message": "sources.github.setupPrompt: Unknown template variable: ticket.nope.",
+        "field": "sources.github.setupPrompt",
+        "page": "source:github"
+      }
+    ]
+  },
+  {
+    "name": "schedule names and keys",
+    "value": {
+      "schedules": {
+        "Bad": {},
+        "nightly": {"extra": 1},
+        "weekly": {"playbook": "dev:x", "repoRoot": "D:/git/{name}", "every": "week"},
+        "monthly": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "month", "day": 40, "at": "25:00"},
+        "hand": {"playbook": "dev:x", "repoRoot": "D:/git/a", "day": "mon", "at": "09:00"},
+        "often": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "hour"},
+        "entry": 3
+      },
+      "playbooks": {"dev:x": {"description": "X", "template": "Do it"}}
+    },
+    "issues": [
+      {"path": "schedules.Bad", "message": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens.", "scope": "file"},
+      {"path": "schedules.nightly.extra", "message": "schedules.nightly.extra is not a setting.", "scope": "file"},
+      {"path": "schedules.nightly.playbook", "message": "schedules.nightly.playbook must name a task playbook.", "scope": "file"},
+      {"path": "schedules.nightly.repoRoot", "message": "schedules.nightly.repoRoot must be set.", "scope": "file"},
+      {
+        "path": "schedules.weekly.repoRoot",
+        "message": "schedules.weekly.repoRoot names one folder and cannot hold {name} or {owner}.",
+        "scope": "file"
+      },
+      {"path": "schedules.weekly.day", "message": "schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun.", "scope": "file"},
+      {"path": "schedules.weekly.at", "message": "schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00.", "scope": "file"},
+      {"path": "schedules.monthly.day", "message": "schedules.monthly.day must be a whole number from 1 to 31.", "scope": "file"},
+      {"path": "schedules.monthly.at", "message": "schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00.", "scope": "file"},
+      {"path": "schedules.hand.day", "message": "schedules.hand.day applies only to a weekly or monthly schedule.", "scope": "file"},
+      {"path": "schedules.hand.at", "message": "schedules.hand.at applies only with every.", "scope": "file"},
+      {"path": "schedules.often.every", "message": "schedules.often.every must be one of day, week, month.", "scope": "file"},
+      {"path": "schedules.often.at", "message": "schedules.often.at must be a time from 00:00 to 23:59, such as 09:00.", "scope": "file"},
+      {"path": "schedules.entry", "message": "schedules.entry must be an object.", "scope": "file"},
+      {"path": "schedules.entry.playbook", "message": "schedules.entry.playbook must name a task playbook.", "scope": "file"},
+      {"path": "schedules.entry.repoRoot", "message": "schedules.entry.repoRoot must be set.", "scope": "file"}
+    ],
+    "placed": [
+      {
+        "message": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens.",
+        "field": "schedules.Bad.playbook",
+        "page": "schedule:Bad"
+      },
+      {"message": "schedules.nightly.extra is not a setting.", "field": null, "page": null},
+      {"message": "schedules.nightly.playbook must name a task playbook.", "field": "schedules.nightly.playbook", "page": "schedule:nightly"},
+      {"message": "schedules.nightly.repoRoot must be set.", "field": "schedules.nightly.repoRoot", "page": "schedule:nightly"},
+      {
+        "message": "schedules.weekly.repoRoot names one folder and cannot hold {name} or {owner}.",
+        "field": "schedules.weekly.repoRoot",
+        "page": "schedule:weekly"
+      },
+      {
+        "message": "schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun.",
+        "field": "schedules.weekly.day",
+        "page": "schedule:weekly"
+      },
+      {"message": "schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00.", "field": "schedules.weekly.at", "page": "schedule:weekly"},
+      {"message": "schedules.monthly.day must be a whole number from 1 to 31.", "field": "schedules.monthly.day", "page": "schedule:monthly"},
+      {
+        "message": "schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00.",
+        "field": "schedules.monthly.at",
+        "page": "schedule:monthly"
+      },
+      {"message": "schedules.hand.day applies only to a weekly or monthly schedule.", "field": null, "page": null},
+      {"message": "schedules.hand.at applies only with every.", "field": null, "page": null},
+      {"message": "schedules.often.every must be one of day, week, month.", "field": "schedules.often.every", "page": "schedule:often"},
+      {"message": "schedules.often.at must be a time from 00:00 to 23:59, such as 09:00.", "field": "schedules.often.at", "page": "schedule:often"},
+      {"message": "schedules.entry must be an object.", "field": "schedules.entry.playbook", "page": "schedule:entry"},
+      {"message": "schedules.entry.playbook must name a task playbook.", "field": "schedules.entry.playbook", "page": "schedule:entry"},
+      {"message": "schedules.entry.repoRoot must be set.", "field": "schedules.entry.repoRoot", "page": "schedule:entry"}
+    ],
+    "playbooks": {"dev:x": {"loose": [], "message": null, "fields": []}, "namespace:dev": [["dev:x", []]]}
+  },
+  {
+    "name": "schedule playbooks",
+    "value": {
+      "schedules": {
+        "a": {"playbook": "dev:triage", "repoRoot": "D:/git/a"},
+        "b": {"playbook": "dev:tree", "repoRoot": "D:/git/a"},
+        "c": {"playbook": "dev:gone", "repoRoot": "D:/git/a"},
+        "d": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "week", "day": "tue", "at": "09:30"}
+      },
+      "playbooks": {
+        "dev:x": {"description": "X", "template": "Do it"},
+        "dev:triage": {"description": "T", "kind": "triage", "template": "Choose"},
+        "dev:tree": {"description": "W", "template": "Do", "requiresWorktree": true}
+      }
+    },
+    "issues": [
+      {"path": "schedules.a.playbook", "message": "schedules.a.playbook names no task playbook: dev:triage.", "scope": "file"},
+      {
+        "path": "schedules.b.playbook",
+        "message": "schedules.b.playbook names dev:tree, which needs a worktree that a schedule cannot set up.",
+        "scope": "file"
+      },
+      {"path": "schedules.c.playbook", "message": "schedules.c.playbook names no task playbook: dev:gone.", "scope": "file"}
+    ],
+    "placed": [
+      {"message": "schedules.a.playbook names no task playbook: dev:triage.", "field": "schedules.a.playbook", "page": "schedule:a"},
+      {
+        "message": "schedules.b.playbook names dev:tree, which needs a worktree that a schedule cannot set up.",
+        "field": "schedules.b.playbook",
+        "page": "schedule:b"
+      },
+      {"message": "schedules.c.playbook names no task playbook: dev:gone.", "field": "schedules.c.playbook", "page": "schedule:c"}
+    ],
+    "playbooks": {
+      "dev:tree": {"loose": [], "message": null, "fields": []},
+      "dev:triage": {"loose": [], "message": null, "fields": []},
+      "dev:x": {"loose": [], "message": null, "fields": []},
+      "namespace:dev": [["dev:tree", []], ["dev:triage", []], ["dev:x", []]]
+    }
+  },
+  {
+    "name": "playbook errors",
+    "value": {
+      "playbooks": {
+        "dev:a": {"description": "A", "template": "Do {{ticket.nope}}"},
+        "dev:b": {"template": "Do"},
+        "dev:c": 3,
+        "dev:d": {"description": "D", "template": "Do", "kind": "other", "extra": 1},
+        "dev:e": {"description": "E", "kind": "triage", "template": "Choose {{ticket.title}}"},
+        "bad name": {"description": "B", "template": "Do"}
+      }
+    },
+    "issues": [
+      {"path": "playbooks.dev:a.template", "message": "playbooks.dev:a: Unknown template variable: ticket.nope.", "scope": "playbook"},
+      {"path": "playbooks.dev:b.description", "message": "playbooks.dev:b: description is required.", "scope": "playbook"},
+      {"path": "playbooks.dev:c", "message": "playbooks.dev:c: A playbook must be an object.", "scope": "playbook"},
+      {"path": "playbooks.dev:d", "message": "playbooks.dev:d: Unknown keys: extra.", "scope": "playbook"},
+      {"path": "playbooks.dev:e.template", "message": "playbooks.dev:e: Unknown template variable: ticket.title.", "scope": "playbook"},
+      {
+        "path": "playbooks.bad name",
+        "message": "playbooks.bad name: Namespace and name must be lowercase letters, digits and hyphens.",
+        "scope": "playbook"
+      }
+    ],
+    "placed": [
+      {"message": "playbooks.dev:a: Unknown template variable: ticket.nope.", "playbook": "dev:a"},
+      {"message": "playbooks.dev:b: description is required.", "playbook": "dev:b"},
+      {"message": "playbooks.dev:c: A playbook must be an object.", "playbook": "dev:c"},
+      {"message": "playbooks.dev:d: Unknown keys: extra.", "playbook": "dev:d"},
+      {"message": "playbooks.dev:e: Unknown template variable: ticket.title.", "playbook": "dev:e"},
+      {"message": "playbooks.bad name: Namespace and name must be lowercase letters, digits and hyphens.", "playbook": "bad name"}
+    ],
+    "playbooks": {
+      "bad name": {"loose": ["Namespace and name must be lowercase letters, digits and hyphens."], "message": null, "fields": []},
+      "dev:a": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: ticket.nope."]]]},
+      "dev:b": {"loose": [], "message": null, "fields": [["description", ["description is required."]]]},
+      "dev:c": {"loose": ["A playbook must be an object."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:d": {"loose": ["Unknown keys: extra."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:e": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: ticket.title."]]]},
+      "namespace:bad name": [["bad name", ["Namespace and name must be lowercase letters, digits and hyphens."]]],
+      "namespace:dev": [
+        ["dev:a", ["Unknown template variable: ticket.nope."]],
+        ["dev:b", ["description is required."]],
+        ["dev:c", ["A playbook must be an object."]],
+        ["dev:d", ["Unknown keys: extra."]],
+        ["dev:e", ["Unknown template variable: ticket.title."]]
+      ]
+    }
+  },
+  {
+    "name": "valid everything",
+    "value": {
+      "plugins": ["D:/plugins/forum.js"],
+      "sessions": {
+        "provider": "codex",
+        "concurrency": 3,
+        "model": "opus",
+        "permissionMode": "plan",
+        "codex": {"model": "gpt-5", "permissionMode": "bypassPermissions"},
+        "claudePath": "C:/bin/claude.exe",
+        "codexPath": "codex",
+        "codeMode": true,
+        "installHooks": false
+      },
+      "triage": {"model": "haiku", "concurrency": 1, "timeoutSeconds": 60},
+      "web": {
+        "port": 0,
+        "remoteHosts": ["PC.tailnet.ts.net"],
+        "remoteLogins": ["Alex@Example.com"],
+        "tailscale": true,
+        "messageTimes": true,
+        "iframeBrowser": true,
+        "foldReplyDetails": true
+      },
+      "alerts": {"surface": "system", "needsYouSound": false},
+      "sources": {
+        "github": {
+          "repo": "Acme/App",
+          "logins": ["a"],
+          "project": {"owner": "acme", "number": 1},
+          "labels": {"acme/web": "web"},
+          "pollIntervalSeconds": 60,
+          "repoRoot": "D:/git/{owner}/{name}",
+          "triagePlaybook": "dev:triage",
+          "namespace": "dev",
+          "explorerFolders": ["out/reports/", "out/reports"]
+        },
+        "zoho": {"orgId": "1", "agentId": "2"},
+        "forum": {"board": "general", "limit": 5},
+        "adhoc": {"repoRoot": "D:/git/scratch"}
+      },
+      "schedules": {
+        "daily": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "day", "at": "08:15"},
+        "monthly": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "month", "day": 31, "at": "23:59"},
+        "manual": {"playbook": "dev:x", "repoRoot": "D:/git/a"}
+      },
+      "playbooks": {"dev:x": {"description": "X", "template": "Do {{ticket.title}}"}, "dev:triage": {"description": "T", "kind": "triage", "template": "Choose"}}
+    },
+    "plugins": "forum",
+    "issues": [{"path": "sources.zoho.tokenCommand", "message": "sources.zoho.tokenCommand must be a non-empty string.", "scope": "source"}],
+    "placed": [{"message": "sources.zoho.tokenCommand must be a non-empty string.", "field": "sources.zoho.tokenCommand", "page": "source:zoho"}],
+    "playbooks": {
+      "dev:triage": {"loose": [], "message": null, "fields": []},
+      "dev:x": {"loose": [], "message": null, "fields": []},
+      "namespace:dev": [["dev:triage", []], ["dev:x", []]]
+    }
+  },
+  {
+    "name": "playbook field errors",
+    "value": {
+      "playbooks": {
+        "dev:a": {"template": "Do"},
+        "dev:b": {"description": "B", "template": "   "},
+        "dev:c": {"description": "C", "template": "Do", "kind": "other"},
+        "dev:d": {"description": "D", "template": "Do", "rates": true},
+        "dev:f": {"description": "F", "template": "Do", "reports": ["nope"]},
+        "dev:g": {"description": "G", "template": "Do", "approvalSends": true},
+        "dev:h": {"description": "H", "template": "Do", "returnOf": ["dev:h"]},
+        "dev:i": {"description": "I", "template": "Do", "focus": "nowhere"},
+        "dev:j": {"description": "J", "template": "Do", "model": 3},
+        "dev:k": {"description": "K", "template": "Do", "provider": "codex", "permissionMode": "manual"},
+        "dev:l": {"description": "L", "template": "Do", "permissionMode": "nope"},
+        "dev:m": {"description": "M", "kind": "triage", "template": "Choose {{ticket.title}}", "rates": "yes"},
+        "dev:n": {"description": "N", "template": "Do", "autoStart": "yes"},
+        "dev:o": {"description": "O", "kind": "triage", "template": "Choose", "reports": ["done"]},
+        "dev:p": {"description": "P\nQ", "template": "Do"},
+        "dev:q": {"description": "Q", "template": "Do", "returnOf": 3},
+        "dev:r": {"description": "R", "template": "Do {{nope}}"},
+        "dev:t": {"description": "T", "kind": "triage", "template": "Choose", "focus": "changes"},
+        "dev:u": {"description": "U", "kind": "triage", "template": "Choose", "returnOf": ["dev:a"]},
+        "dev:v": {"description": "V", "template": "Do", "provider": "gemini"},
+        "dev:w": {"description": "W", "template": "Do", "extra": 1}
+      }
+    },
+    "issues": [
+      {"path": "playbooks.dev:a.description", "message": "playbooks.dev:a: description is required.", "scope": "playbook"},
+      {"path": "playbooks.dev:b.template", "message": "playbooks.dev:b: The prompt template is empty.", "scope": "playbook"},
+      {"path": "playbooks.dev:c.kind", "message": "playbooks.dev:c: kind must be task or triage.", "scope": "playbook"},
+      {"path": "playbooks.dev:d.rates", "message": "playbooks.dev:d: rates applies only to a triage playbook.", "scope": "playbook"},
+      {
+        "path": "playbooks.dev:f.reports",
+        "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, not nope.",
+        "scope": "playbook"
+      },
+      {
+        "path": "playbooks.dev:g.approvalSends",
+        "message": "playbooks.dev:g: approvalSends applies only to a playbook whose reports include approval.",
+        "scope": "playbook"
+      },
+      {"path": "playbooks.dev:h.returnOf", "message": "playbooks.dev:h: returnOf must list other playbook names, not dev:h.", "scope": "playbook"},
+      {"path": "playbooks.dev:i.focus", "message": "playbooks.dev:i: focus must be one of ticket, pr.", "scope": "playbook"},
+      {"path": "playbooks.dev:j.model", "message": "playbooks.dev:j: model must be a string.", "scope": "playbook"},
+      {
+        "path": "playbooks.dev:k",
+        "message": "playbooks.dev:k: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "scope": "playbook"
+      },
+      {
+        "path": "playbooks.dev:l.permissionMode",
+        "message": "playbooks.dev:l: permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "scope": "playbook"
+      },
+      {"path": "playbooks.dev:m.rates", "message": "playbooks.dev:m: rates must be true or false.", "scope": "playbook"},
+      {"path": "playbooks.dev:m.template", "message": "playbooks.dev:m: Unknown template variable: ticket.title.", "scope": "playbook"},
+      {"path": "playbooks.dev:n.autoStart", "message": "playbooks.dev:n: autoStart must be true or false.", "scope": "playbook"},
+      {"path": "playbooks.dev:o.reports", "message": "playbooks.dev:o: reports applies only to a task playbook.", "scope": "playbook"},
+      {"path": "playbooks.dev:p.description", "message": "playbooks.dev:p: description must be one line.", "scope": "playbook"},
+      {"path": "playbooks.dev:q.returnOf", "message": "playbooks.dev:q: returnOf must be a list of strings.", "scope": "playbook"},
+      {"path": "playbooks.dev:r.template", "message": "playbooks.dev:r: Unknown template variable: nope.", "scope": "playbook"},
+      {"path": "playbooks.dev:t.focus", "message": "playbooks.dev:t: focus must be one of ticket, pr.", "scope": "playbook"},
+      {"path": "playbooks.dev:u.returnOf", "message": "playbooks.dev:u: returnOf applies only to a task playbook.", "scope": "playbook"},
+      {"path": "playbooks.dev:v.provider", "message": "playbooks.dev:v: provider must be one of claude, codex.", "scope": "playbook"},
+      {"path": "playbooks.dev:w", "message": "playbooks.dev:w: Unknown keys: extra.", "scope": "playbook"}
+    ],
+    "placed": [
+      {"message": "playbooks.dev:a: description is required.", "playbook": "dev:a"},
+      {"message": "playbooks.dev:b: The prompt template is empty.", "playbook": "dev:b"},
+      {"message": "playbooks.dev:c: kind must be task or triage.", "playbook": "dev:c"},
+      {"message": "playbooks.dev:d: rates applies only to a triage playbook.", "playbook": "dev:d"},
+      {"message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, not nope.", "playbook": "dev:f"},
+      {"message": "playbooks.dev:g: approvalSends applies only to a playbook whose reports include approval.", "playbook": "dev:g"},
+      {"message": "playbooks.dev:h: returnOf must list other playbook names, not dev:h.", "playbook": "dev:h"},
+      {"message": "playbooks.dev:i: focus must be one of ticket, pr.", "playbook": "dev:i"},
+      {"message": "playbooks.dev:j: model must be a string.", "playbook": "dev:j"},
+      {"message": "playbooks.dev:k: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.", "playbook": "dev:k"},
+      {"message": "playbooks.dev:l: permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.", "playbook": "dev:l"},
+      {"message": "playbooks.dev:m: rates must be true or false.", "playbook": "dev:m"},
+      {"message": "playbooks.dev:m: Unknown template variable: ticket.title.", "playbook": "dev:m"},
+      {"message": "playbooks.dev:n: autoStart must be true or false.", "playbook": "dev:n"},
+      {"message": "playbooks.dev:o: reports applies only to a task playbook.", "playbook": "dev:o"},
+      {"message": "playbooks.dev:p: description must be one line.", "playbook": "dev:p"},
+      {"message": "playbooks.dev:q: returnOf must be a list of strings.", "playbook": "dev:q"},
+      {"message": "playbooks.dev:r: Unknown template variable: nope.", "playbook": "dev:r"},
+      {"message": "playbooks.dev:t: focus must be one of ticket, pr.", "playbook": "dev:t"},
+      {"message": "playbooks.dev:u: returnOf applies only to a task playbook.", "playbook": "dev:u"},
+      {"message": "playbooks.dev:v: provider must be one of claude, codex.", "playbook": "dev:v"},
+      {"message": "playbooks.dev:w: Unknown keys: extra.", "playbook": "dev:w"}
+    ],
+    "playbooks": {
+      "dev:a": {"loose": [], "message": null, "fields": [["description", ["description is required."]]]},
+      "dev:b": {"loose": [], "message": null, "fields": [["template", ["The prompt template is empty."]]]},
+      "dev:c": {"loose": [], "message": null, "fields": [["kind", ["kind must be task or triage."]]]},
+      "dev:d": {"loose": ["rates applies only to a triage playbook."], "message": null, "fields": []},
+      "dev:f": {"loose": ["reports can list done, approval, worktree, playbook, not nope."], "message": null, "fields": []},
+      "dev:g": {"loose": ["approvalSends applies only to a playbook whose reports include approval."], "message": null, "fields": []},
+      "dev:h": {"loose": [], "message": null, "fields": [["returnOf", ["returnOf must list other playbook names, not dev:h."]]]},
+      "dev:i": {"loose": [], "message": null, "fields": [["focus", ["focus must be one of ticket, pr."]]]},
+      "dev:j": {"loose": ["model must be a string."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:k": {"loose": ["A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."], "message": null, "fields": []},
+      "dev:l": {
+        "loose": [],
+        "message": null,
+        "fields": [["permissionMode", ["permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan."]]]
+      },
+      "dev:m": {
+        "loose": ["rates must be true or false.", "Unknown template variable: ticket.title."],
+        "message": "Fix this entry in settings.json in an editor, or delete it.",
+        "fields": []
+      },
+      "dev:n": {"loose": ["autoStart must be true or false."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:o": {"loose": ["reports applies only to a task playbook."], "message": null, "fields": []},
+      "dev:p": {"loose": [], "message": null, "fields": [["description", ["description must be one line."]]]},
+      "dev:q": {"loose": ["returnOf must be a list of strings."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:r": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: nope."]]]},
+      "dev:t": {"loose": ["focus must be one of ticket, pr."], "message": null, "fields": []},
+      "dev:u": {"loose": ["returnOf applies only to a task playbook."], "message": null, "fields": []},
+      "dev:v": {"loose": [], "message": null, "fields": [["provider", ["provider must be one of claude, codex."]]]},
+      "dev:w": {"loose": ["Unknown keys: extra."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "namespace:dev": [
+        ["dev:a", ["description is required."]],
+        ["dev:b", ["The prompt template is empty."]],
+        ["dev:c", ["kind must be task or triage."]],
+        ["dev:d", ["rates applies only to a triage playbook."]],
+        ["dev:f", ["reports can list done, approval, worktree, playbook, not nope."]],
+        ["dev:g", ["approvalSends applies only to a playbook whose reports include approval."]],
+        ["dev:h", ["returnOf must list other playbook names, not dev:h."]],
+        ["dev:i", ["focus must be one of ticket, pr."]],
+        ["dev:j", ["model must be a string."]],
+        ["dev:k", ["A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."]],
+        ["dev:l", ["permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan."]],
+        ["dev:m", ["rates must be true or false.", "Unknown template variable: ticket.title."]],
+        ["dev:n", ["autoStart must be true or false."]],
+        ["dev:o", ["reports applies only to a task playbook."]],
+        ["dev:p", ["description must be one line."]],
+        ["dev:q", ["returnOf must be a list of strings."]],
+        ["dev:r", ["Unknown template variable: nope."]],
+        ["dev:t", ["focus must be one of ticket, pr."]],
+        ["dev:u", ["returnOf applies only to a task playbook."]],
+        ["dev:v", ["provider must be one of claude, codex."]],
+        ["dev:w", ["Unknown keys: extra."]]
+      ]
+    }
+  },
+  {
+    "name": "playbook under the default agent",
+    "value": {"sessions": {"provider": "codex"}, "playbooks": {"dev:s": {"description": "S", "template": "Do", "permissionMode": "manual"}}},
+    "issues": [
+      {
+        "path": "playbooks.dev:s",
+        "message": "playbooks.dev:s: sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "scope": "playbook"
+      }
+    ],
+    "placed": [
+      {
+        "message": "playbooks.dev:s: sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "playbook": "dev:s"
+      }
+    ],
+    "playbooks": {
+      "dev:s": {
+        "loose": ["sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."],
+        "message": null,
+        "fields": []
+      },
+      "namespace:dev": [["dev:s", ["sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."]]]
+    }
+  }
+]

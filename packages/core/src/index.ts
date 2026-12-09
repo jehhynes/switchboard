@@ -1,27 +1,7 @@
-export * from './flow.js';
-export * from './focus.js';
-export * from './group.js';
-export * from './hookHomes.js';
-export * from './hubRecord.js';
-export * from './model.js';
-export * from './paths.js';
-export * from './hubConfig.js';
-export * from './playbook.js';
-export * from './repo.js';
-export * from './settings.js';
-export * from './store.js';
-export * from './template.js';
-export * from './source.js';
-export * from './plugin.js';
-export * from './clip.js';
-export * from './snooze.js';
-export * from './schedule.js';
-export * from './githubLinks.js';
-export * from './queue.js';
-export * from './runner.js';
-export * from './exec.js';
-export * from './classifier.js';
-export * from './conversation.js';
-export * from './limit.js';
-export * from './changes.js';
-export * from './log.js';
+// The source-plugin contract, which a source plugin in another repository imports from this entry, with the model and the icon, settings
+// field and done reason types it names.
+export * from '@switchboard/domain/contract/source';
+export * from '@switchboard/domain/model';
+export type { SourceIcon, ThemeColor } from '@switchboard/shared/routes/listHeaderRoutes';
+export type { Field } from '@switchboard/shared/settings/field';
+export type { DoneReason } from '@switchboard/shared/list/marks';

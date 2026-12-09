@@ -4,27 +4,25 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "The web page the hub serves (architecture.md § Web page): its own front end for the conversation API, drawn with copies of VS Code's Dark Modern and Light Modern themes, following the operating system's setting. Its build carries the page's files as strings, which the hub serves.",
+  "description": "The web page and its assets, built for the server. Its 2026 Dark and 2026 Light themes follow the operating system's setting.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "source": "./source.mjs",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
   },
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && node scripts/check-slice-ownership.mjs && stylelint \"src/**/*.css\"",
     "test": "vitest run --coverage",
-    "check:console": "node check-console.mjs",
-    "check:shell": "node check-shell.mjs",
-    "check:offline": "node check-offline.mjs",
-    "check:fade": "node check-fade.mjs"
+    "check:extension": "node scripts/check-extension.mjs && node scripts/check-firefox-extension.mjs"
   },
   "devDependencies": {
-    "@pierre/diffs": "1.6.4",
-    "@shikijs/langs": "4.6.0",
+    "@pierre/diffs": "1.7.3",
+    "@shikijs/langs": "4.6.1",
     "@types/markdown-it": "^14.2.0",
     "@types/markdown-it-emoji": "^3.0.1",
     "@types/node": "^24.0.0",
@@ -36,15 +34,18 @@
     "markdown-it": "^14.3.3",
     "markdown-it-emoji": "^3.1.0",
     "markdown-it-footnote": "^4.0.0",
+    "playwright-core": "1.65.2",
     "preact": "^11.2.0",
     "qrcode-generator": "^2.0.4",
-    "shiki": "4.6.0",
+    "shiki": "4.6.1",
+    "stylelint": "^17.16.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.7"
   },
   "dependencies": {
-    "@switchboard/conversation": "*",
     "@switchboard/core": "*",
-    "@switchboard/protocol": "*"
+    "@switchboard/domain": "*",
+    "@switchboard/github": "*",
+    "@switchboard/shared": "*"
   }
 }

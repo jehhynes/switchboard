@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --coverage",
     "dev": "node dev.mjs",
-    "sign": "npm run build --workspace @switchboard/core && node esbuild.mjs && node sign.mjs",
+    "sign": "npm run build --workspace @switchboard/core && node esbuild.mjs && node sign-and-release.mjs",
     "lint": "web-ext lint --source-dir dist",
     "release": "node release.mjs"
   },

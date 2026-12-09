@@ -1,0 +1,108 @@
+import type { ProviderEvent, SessionRunner, StopAction, StopFailure } from '@switchboard/domain/contract/provider';
+import type { Session } from '@switchboard/domain/model';
+import { isThread } from '../view.js';
+
+/** The ports stopping and releasing Codex sessions use. */
+export interface CodexStopPorts {
+  session(id: string): Session | null;
+  /** The sessions that have not ended. */
+  activeSessions(): Session[];
+  /** The server's lanes: whether a stop or release of a session runs or waits. */
+  lanes: {
+    ending(sessionId: string): boolean;
+  };
+  /** The app-server runner, which interrupts and leaves threads. */
+  thread: Pick<SessionRunner, 'stop'>;
+  /** The sessions' Console terminals in the holder. */
+  consoles: {
+    /** Ends the session's terminal; with `launch`, only one started for it. */
+    end(sessionId: string, launch?: string | null): Promise<void>;
+    /** The sessions whose terminal an end could not end, or whose spawn answer was lost, so one may still run. */
+    unended(): readonly string[];
+  };
+  /** When a key was last typed in the session's Console terminal, from the holder's last list; undefined while it lists no live terminal of it. */
+  typedAt(sessionId: string): number | null | undefined;
+  /** Reads the holder's list again. */
+  readHolder(): Promise<void>;
+  send(event: Extract<ProviderEvent, { type: 'idle-release' }>): void;
+  /** Runs `work` as an operation the server's restart waits for, as a session's end or a holder read; its failure is logged. */
+  track(reason: 'end' | 'read', work: () => Promise<void>): void;
+  /** The idle limit after which a thread whose turn ended is released. */
+  idleMs: number;
+  now(): number;
+}
+
+/**
+ * Stops and releases Codex sessions (PRD R39, R40, R107, R120): an app-server thread, in the session's lane, which the server runs it in, with its
+ * Console terminal, and a thread idle past the limit.
+ */
+export class CodexStop {
+  constructor(private readonly ports: CodexStopPorts) {}
+
+  async stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
+    const session = this.ports.session(action.sessionId);
+
+    // A session an earlier server ran with codex exec has no process left, and its ID must not reach the daemon.
+    if (session !== null && !isThread(session)) {
+      return settle(null);
+    }
+
+    const failure = await this.ports.thread.stop({ sessionId: action.sessionId, shortId: action.shortId, ...(action.launchId == null ? {} : { launchId: action.launchId }) }, action.reason);
+
+    // A Codex terminal is a subscriber of the thread, which keeps a released thread loaded in the daemon, so it ends with the session; a cancelled
+    // release or a failed Stop leaves the session live, and its terminal with it.
+    if (failure === null || this.ports.session(action.sessionId) === null) {
+      await this.ports.consoles.end(action.sessionId, action.launchId);
+    }
+
+    await settle(failure);
+  }
+
+  /** The server's minute timer: releases threads idle past the limit, and ends again the terminals of deleted sessions whose end failed. */
+  wake(): void {
+    this.#releaseIdle();
+
+    // A terminal may keep a deleted session's thread loaded; one a release is still ending is left to it.
+    for (const sessionId of this.ports.consoles.unended()) {
+      if (this.ports.session(sessionId) === null && !this.ports.lanes.ending(sessionId)) {
+        this.ports.track('end', () => this.ports.consoles.end(sessionId));
+      }
+    }
+  }
+
+  /**
+   * Releases each app-server thread whose turn ended, and whose Console terminal was last typed in, the idle limit ago, as the holder's idle end does
+   * for a held Claude session; a message resumes it (PRD R107). The flow keeps a thread waiting on its usage limit.
+   */
+  #releaseIdle(): void {
+    const idle = (session: Session): boolean => {
+      // Keys typed in the session's Codex terminal, such as a draft or one of its commands, count as use, as for a held Claude session.
+      const typed = this.ports.typedAt(session.id) ?? 0;
+
+      return isThread(session) && (session.state === 'idle' || session.state === 'failed') && !session.released && !session.releasing && this.ports.now() - Math.max(session.stateAt, typed) >= this.ports.idleMs;
+    };
+    const due = this.ports.activeSessions().filter(idle);
+    const release = (session: Session): void => {
+      this.ports.send({ type: 'idle-release', sessionId: session.id });
+    };
+
+    due.filter((session) => this.ports.typedAt(session.id) === undefined).forEach(release);
+
+    const typedIn = due.filter((session) => this.ports.typedAt(session.id) !== undefined);
+
+    // The holder's last list can be 30 seconds old, so one with a terminal is released only once a fresh list still finds it idle.
+    if (typedIn.length > 0) {
+      this.ports.track('read', () =>
+        this.ports.readHolder().then(() => {
+          for (const session of typedIn) {
+            const now = this.ports.session(session.id);
+
+            if (now !== null && idle(now)) {
+              release(now);
+            }
+          }
+        }),
+      );
+    }
+  }
+}
