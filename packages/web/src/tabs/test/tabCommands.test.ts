@@ -229,6 +229,26 @@ describe('the tab choice commands', () => {
     expect(calls).toEqual([]);
   });
 
+  it('keeps the column of the tabs kept for the work item once a kind is ready, and shows the kind every opening shows where the column folds', () => {
+    const ready = { browser: false };
+
+    for (const wide of [false, true]) {
+      const { tabs } = setup({ wide, maximized: false });
+      const chat = kind('conversation');
+      const history = kind('history');
+      const changes = kind('changes');
+      const browser = kind('browser', { everyLayout: true, shows: () => ready.browser, opens: () => ready.browser, opensFolded: () => ready.browser });
+      const choice = tabs.register({ home: chat, kinds: [chat, changes, history, browser], fallbacks: [changes] });
+
+      ready.browser = false;
+      tabs.openTabs();
+      choice.restore({ side: 'history', tab: 'conversation' });
+      ready.browser = true;
+      tabs.ready();
+      expect(choice.kept(), wide ? 'wide' : 'narrow').toEqual({ side: 'history', tab: wide ? 'conversation' : 'browser' });
+    }
+  });
+
   it("closes the tab shown for its neighbour before it, else the column's fallback, and moves the focus to the tab shown when it showed or had the focus", () => {
     const { tabs, calls, draw, detailHead } = setup({ wide: true, maximized: false }, scope, (heads) => (heads.detailHead.innerHTML = '<div class="tabs"><button role="tab" aria-selected="true"></button></div>'));
     const open = ['docs:a', 'docs:b', 'docs:c', 'docs:d'];

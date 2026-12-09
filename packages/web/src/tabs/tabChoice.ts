@@ -15,12 +15,18 @@ export interface TabKindSet {
   readonly fallbacks: readonly TabKind[];
 }
 
+/**
+ * What chose the shown work item's tabs since it opened: the opening rules (`open`), the tabs this device kept for it or the tab its route names
+ * (`restore`, `TabKind.open`), or the operator.
+ */
+export type ChosenBy = 'rules' | 'kept' | 'operator';
+
 /** The choice of the shown work item's tabs. */
 export interface TabChoice {
   /** The kind the conversation's pane shows where no other applies. */
   readonly home: TabKind;
-  /** Whether the operator chose a tab since the opened work item's tabs were chosen on its opening (`open`). */
-  chosen: boolean;
+  /** What chose the tabs since the work item opened. */
+  by: ChosenBy;
   /**
    * The kind the conversation's pane shows: always the home kind while the column has its own place, and the home kind in place of a kind with
    * nothing to show (`TabKind.shows`), but the kind's own fallback while that has something to show (`TabKind.fallback`).
@@ -50,7 +56,7 @@ export interface TabChoice {
   fold(): void;
   /** The conversation's pane shows the home kind, as no choice of the operator's. */
   showHome(): void;
-  /** Puts back the tabs a work item showed (`TabSet`), as the operator's choice. */
+  /** Puts back the tabs a work item showed (`TabSet`). */
   restore(set: ChosenTabs): void;
   /** The tabs as chosen, by name, for a work item's kept tabs. */
   kept(): ChosenTabs;
@@ -63,11 +69,11 @@ export interface TabChoice {
   giveWay(change: () => void): void;
 }
 
-/** The tab choice's slice: the kinds chosen for the conversation's pane and for the column, by `TabKind.id`, and whether the operator chose one (`chosen`). */
+/** The tab choice's slice: the kinds chosen for the conversation's pane and for the column, by `TabKind.id`, and what chose them (`by`). */
 interface ChosenKinds {
   readonly tab: string;
   readonly side: string;
-  readonly chosen: boolean;
+  readonly by: ChosenBy;
 }
 
 /**
@@ -75,14 +81,14 @@ interface ChosenKinds {
  * beside the conversation.
  */
 export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<PageLayoutSlice, 'wide'>, store: Store): TabChoice & { subscribe: (listener: () => void) => () => void } {
-  const slice = store.own<'tabChoice', ChosenKinds>('tabChoice', { tab: home.id, side: fallbacks[0]!.id, chosen: false });
+  const slice = store.own<'tabChoice', ChosenKinds>('tabChoice', { tab: home.id, side: fallbacks[0]!.id, by: 'rules' });
   /** The kinds chosen, as kinds. */
   const chosenKinds = (): { tab: TabKind; side: TabKind } => ({ tab: kinds.find((kind) => kind.id === slice.get().tab) ?? home, side: kinds.find((kind) => kind.id === slice.get().side) ?? fallbacks[0]! });
-  const put = (next: { tab?: TabKind; side?: TabKind; chosen?: boolean }): void => {
+  const put = (next: { tab?: TabKind; side?: TabKind; by?: ChosenBy }): void => {
     const now = slice.get();
-    const changed = { ...now, ...(next.tab === undefined ? {} : { tab: next.tab.id }), ...(next.side === undefined ? {} : { side: next.side.id }), ...(next.chosen === undefined ? {} : { chosen: next.chosen }) };
+    const changed = { ...now, ...(next.tab === undefined ? {} : { tab: next.tab.id }), ...(next.side === undefined ? {} : { side: next.side.id }), ...(next.by === undefined ? {} : { by: next.by }) };
 
-    if (changed.tab !== now.tab || changed.side !== now.side || changed.chosen !== now.chosen) {
+    if (changed.tab !== now.tab || changed.side !== now.side || changed.by !== now.by) {
       slice.set(changed);
     }
   };
@@ -99,11 +105,11 @@ export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<P
 
   return {
     home,
-    get chosen(): boolean {
-      return slice.get().chosen;
+    get by(): ChosenBy {
+      return slice.get().by;
     },
-    set chosen(on: boolean) {
-      put({ chosen: on });
+    set by(by: ChosenBy) {
+      put({ by });
     },
     main,
     homeShown: () => main() === home,
@@ -119,19 +125,19 @@ export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<P
       const kept = saved == null ? undefined : kinds.find((kind) => typeof kind.saved === 'object' && kind.saved.reopen(saved));
       const first = kept === undefined ? kinds.find((kind) => kind.opens?.() === true) : undefined;
 
-      put({ side: kept ?? first ?? sideFallback(), tab: wide() ? (kept ?? first ?? home) : first !== undefined ? folded() : home });
+      put({ side: kept ?? first ?? sideFallback(), tab: wide() ? (kept ?? first ?? home) : first !== undefined ? folded() : home, by: 'rules' });
     },
     choose(next) {
       const { tab, side } = chosenKinds();
 
       if (next.everyLayout === true) {
-        put({ side: next, tab: next, chosen: true });
+        put({ side: next, tab: next, by: 'operator' });
       } else if (wide()) {
-        put({ side: next === home ? side : next, tab: tab.everyLayout === true ? home : tab, chosen: true });
+        put({ side: next === home ? side : next, tab: tab.everyLayout === true ? home : tab, by: 'operator' });
       } else {
         // A tab of the column chosen here is the column's choice too; the home kind leaves the column's choice, but a kind of both layouts gives
         // way to `sideFallback`.
-        put({ tab: next, side: next !== home ? next : side.everyLayout === true ? sideFallback() : side, chosen: true });
+        put({ tab: next, side: next !== home ? next : side.everyLayout === true ? sideFallback() : side, by: 'operator' });
       }
     },
     fold() {
@@ -150,7 +156,7 @@ export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<P
         // Where the column folds into the conversation's strip, every opening shows the home kind, or the kind that opens in its place (PRD R109);
         // the column's tab waits.
         tab: wide() && shown !== null ? shown : folded(),
-        chosen: true,
+        by: 'kept',
       });
     },
     kept: () => ({ side: slice.get().side, tab: slice.get().tab }),

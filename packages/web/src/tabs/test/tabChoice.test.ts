@@ -35,7 +35,7 @@ describe('the choice of tabs', () => {
     expect(shown(choice)).toEqual(['conversation', 'history']);
     choice.choose(changes);
     expect(shown(choice)).toEqual(['conversation', 'changes']);
-    expect(choice.chosen).toBe(true);
+    expect(choice.by).toBe('operator');
     choice.choose(chat);
     expect(shown(choice)).toEqual(['conversation', 'changes']);
     // Narrow, the conversation's pane shows Chat, the tab chosen here, and Changes chosen here is the column's choice too.
@@ -67,7 +67,7 @@ describe('the choice of tabs', () => {
     choice.choose(changes);
     choice.replaceColumn(history, changes);
     expect(told).toBe(1);
-    choice.chosen = false;
+    choice.by = 'rules';
     expect(told).toBe(2);
   });
 
@@ -113,7 +113,7 @@ describe('the choice of tabs', () => {
 
     choice.restore({ side: 'conversation', tab: 'browser' });
     expect(choice.kept()).toEqual({ side: 'history', tab: 'browser' });
-    expect(choice.chosen).toBe(true);
+    expect(choice.by).toBe('kept');
     choice.restore({ side: 'changes', tab: 'gone' });
     expect(choice.kept()).toEqual({ side: 'changes', tab: 'conversation' });
     layout.wide = false;
