@@ -6,7 +6,8 @@
 //   a module's links entry only. Nothing imports core's root entry, the source-plugin contract for other repositories.
 // - Implementation names. Production code under src/ outside the modules and the composition roots does not compare with an implementation's
 //   name or flag, declare a union or list of the names, or pass a name as a literal argument. The argument check stays because an
-//   implementation's name passed as an argument is code choosing an implementation by name.
+//   implementation's name passed as an argument is code choosing an implementation by name. The rule reads code, not operator-facing strings:
+//   a provider's name in copy or a flag's name is not caught.
 //
 // The layer edges and the names rule bind production code under each workspace's src/. Tests, and a workspace's tooling outside src/ (build
 // scripts, configuration, the extension check), are held to the module edge alone: they run in Node and are in no bundle, so the other edges, which
