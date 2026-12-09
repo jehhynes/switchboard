@@ -1,6 +1,6 @@
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationReply } from '@volant/domain/conversation/conversation';
-import type { ConversationChange, ConversationSink, SessionLog, Via } from '@volant/domain/contract/conversation';
+import type { ConversationChange, ConversationSink, ReplyCopy, SessionLog, Via } from '@volant/domain/contract/conversation';
 import type { ConversationQueries } from '../db/conversation.js';
 import { parseReply } from '@volant/shared/conversation/replyTags';
 import type { ArtifactTag, ReplyState } from '@volant/shared/conversation/replyTags';
@@ -16,41 +16,38 @@ export interface ConversationDeps {
 
 /** Shared conversation storage, reply tags, states and rewrites. Native IDs make history replay idempotent. */
 export class ConversationLog implements ConversationSink, SessionLog {
-  lastMessage: string | null;
-  answers: string | null = null;
-  transcriptUuid: string | null = null;
+  /** The session's latest message, which a reply the sink reads answers. */
+  #lastMessage: string | null;
 
   constructor(readonly sessionId: string, readonly workItemId: number | null, protected readonly deps: ConversationDeps) {
-    this.lastMessage = deps.store.latestMessageId(sessionId);
+    this.#lastMessage = deps.store.latestMessageId(sessionId);
   }
 
   message(nativeId: string, text: string, at: number, clientId: string | null): void {
     const existing = this.deps.store.messageByTranscriptUuid(this.sessionId, nativeId);
-    if (existing !== null) { this.lastMessage = existing.id; return; }
+    if (existing !== null) { this.#lastMessage = existing.id; return; }
     const sent = clientId === null ? null : this.deps.store.message(clientId);
     if (sent !== null && sent.sessionId === this.sessionId) {
       this.deps.store.updateMessage(sent.id, { at, transcriptUuid: nativeId, provisional: false, delivery: 'sent', error: null });
       this.deps.store.placeLast(sent.id);
-      this.lastMessage = sent.id;
+      this.#lastMessage = sent.id;
     } else {
-      this.lastMessage = `m-${this.deps.newId()}`;
+      this.#lastMessage = `m-${this.deps.newId()}`;
       // A read that ends after Delete removed the session stores nothing, so it shows nothing.
-      if (!this.deps.store.addMessage({ id: this.lastMessage, sessionId: this.sessionId, workItemId: this.workItemId, at, origin: 'terminal', text, transcriptUuid: nativeId, provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null })) return;
+      if (!this.deps.store.addMessage({ id: this.#lastMessage, sessionId: this.sessionId, workItemId: this.workItemId, at, origin: 'terminal', text, transcriptUuid: nativeId, provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null })) return;
     }
-    this.deps.onChange({ type: 'message', message: this.deps.store.message(this.lastMessage)! });
+    this.deps.onChange({ type: 'message', message: this.deps.store.message(this.#lastMessage)! });
   }
 
   reply(nativeId: string, text: string, at: number): void {
     const existing = this.deps.store.replyOfApiMessage(this.sessionId, nativeId);
     if (existing !== null && existing.blocks[0]?.text === text) return;
-    this.transcriptUuid = nativeId;
-    const id = this.publish(text, at, 'transcript', existing?.replyId, false);
+    const id = this.publish({ text, at, via: 'transcript', replaces: existing?.replyId, answers: this.#lastMessage, transcriptUuid: nativeId, move: false });
     this.deps.store.setApiMessage(id, nativeId, [{ uuid: nativeId, text }]);
-    this.transcriptUuid = null;
   }
 
   /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`). */
-  publish(text: string, at: number, via: Via, replaces: string | undefined, move = true): string {
+  publish({ text, at, via, replaces, answers, transcriptUuid, move = true }: ReplyCopy): string {
     const parsed = parseReply(text);
 
     // A reply that is only a state rewrites nothing: the view shows it on the History tab, not in the timeline.
@@ -64,9 +61,9 @@ export class ConversationLog implements ConversationSink, SessionLog {
         opening: parsed.opening,
         primaryResponse: parsed.primaryResponse,
         source: via,
-        transcriptUuid: this.transcriptUuid ?? existing.transcriptUuid,
+        transcriptUuid: transcriptUuid ?? existing.transcriptUuid,
         // A screen copy answered the latest message when it was seen; its transcript line says which message it answers.
-        answers: via === 'transcript' ? (this.answers ?? this.lastMessage) : existing.answers,
+        answers: via === 'transcript' ? answers : existing.answers,
       };
 
       this.deps.store.updateReply(existing.id, patch);
@@ -100,14 +97,14 @@ export class ConversationLog implements ConversationSink, SessionLog {
       workItemId: this.workItemId,
       at,
       kind: parsed.kind,
-      answers: this.answers ?? this.lastMessage,
+      answers,
       opening: parsed.opening,
       primaryResponse: parsed.primaryResponse,
       source: via,
       replaces: null,
       rewrittenBy: null,
       withdrawn: false,
-      transcriptUuid: this.transcriptUuid,
+      transcriptUuid,
     };
 
     if (!this.deps.store.addReply(reply)) {

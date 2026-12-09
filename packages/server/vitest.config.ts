@@ -14,15 +14,11 @@ export default defineConfig({
     include: ['src/**/test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      // Claude's conversation reader and adapter are tested here, composed with the server's conversation log, which claude cannot depend on;
-      // shared's route and event declarations are tested here, through the server's routes, and domain's command, fact and server history
-      // lines through the History read model; shared's report arguments and the domain modules the flow and store tests exercise, through the
-      // store.
+      // Shared's route and event declarations are tested here, through the server's routes, and domain's command, fact and server history lines
+      // through the History read model; shared's report arguments and the domain modules the flow and store tests exercise, through the store.
       allowExternal: true,
       include: [
         '**/server/src/**/*.ts',
-        '**/claude/src/conversation/conversation.ts',
-        '**/claude/src/conversation/adapter.ts',
         '**/shared/src/routes/**/*.ts',
         '**/shared/src/reports/reportArgs.ts',
         '**/domain/src/conversation/{conversation,conversationRules}.ts',

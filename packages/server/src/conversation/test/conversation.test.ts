@@ -5,7 +5,7 @@ import { backgroundDetail } from '@volant/domain/list/group';
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { sessionViewOf } from '@volant/domain/providers/provider';
 import type { Session as StoredSession } from '@volant/domain/model';
-import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, SessionConversation, heldRecord } from '@volant/claude';
+import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, heldRecord } from '@volant/claude';
 import { sessionView } from '../conversation.js';
 import { QUESTIONS_SETTLE_MS } from '../questions.js';
 import { Activity } from '../../activity.js';

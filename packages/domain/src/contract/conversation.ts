@@ -97,19 +97,29 @@ export interface ConversationSink {
   note(text: string): void;
 }
 
+/** A copy of a reply a provider read, for the server's log to publish. */
+export interface ReplyCopy {
+  text: string;
+  /** When it was written, epoch milliseconds. */
+  at: number;
+  via: Via;
+  /** The reply this later copy of it updates in place. */
+  replaces?: string | undefined;
+  /** The message the reply answers; a later screen copy keeps the answer of the reply it updates. */
+  answers: string | null;
+  /** The reply's transcript line; null when it has none, and then a later copy keeps the line of the reply it updates. */
+  transcriptUuid: string | null;
+  /** Whether a transcript copy that updates a reply moves it to the end; true when left out. */
+  move?: boolean;
+}
+
 /**
  * The server's log of one session's conversation, for a provider that reads a reply from more than one copy, such as Claude's screen and
- * transcript: it publishes and withdraws replies and keeps which message the next reply answers.
+ * transcript: it publishes and withdraws replies.
  */
 export interface SessionLog {
-  /** The session's latest message, which the reply published next answers unless `answers` names one. */
-  lastMessage: string | null;
-  /** The message the transcript says the reply published next answers; null to answer `lastMessage`. */
-  answers: string | null;
-  /** The transcript line of the reply published next; null when it has none. */
-  transcriptUuid: string | null;
-  /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`), which a transcript copy moves to the end unless `move` is false. Returns the reply's ID. */
-  publish(text: string, at: number, via: Via, replaces: string | undefined, move?: boolean): string;
+  /** Publishes a copy: a new reply, or a later copy of one in place. Returns the reply's ID. */
+  publish(copy: ReplyCopy): string;
   /** A screen copy that was never a reply; a rewrite that was not one frees the reply it replaced. */
   withdraw(id: string): void;
   /** A note of Volant Code's own, such as a change it found in the session's settings. */

@@ -110,6 +110,12 @@ export class SessionConversation {
   #file: TranscriptFile | null = null;
   #cursor: TranscriptCursor | null = null;
   #checkpoint: TranscriptCheckpoint | null = null;
+  /** The session's latest message, which the reply published next answers unless `#answers` names one. */
+  #lastMessage: string | null;
+  /** The message the transcript says the reply published next answers; null to answer `#lastMessage`. */
+  #answers: string | null = null;
+  /** The transcript line of the reply published next; null when it has none. */
+  #transcriptUuid: string | null = null;
 
   constructor(
     readonly sessionId: string,
@@ -117,11 +123,14 @@ export class SessionConversation {
     private readonly deps: SessionConversationDeps,
   ) {
     this.#log = deps.sessionLog;
-    this.#hold = new ScreenHold((text, at, _aside, via, replaces) => this.#log.publish(text, at, via, replaces), deps.hold);
+    this.#hold = new ScreenHold(
+      (text, at, _aside, via, replaces) => this.#log.publish({ text, at, via, replaces, answers: this.#answers ?? this.#lastMessage, transcriptUuid: this.#transcriptUuid }),
+      deps.hold,
+    );
     this.#reader = new ScreenReader((text, aside, replaces) => this.#hold.screen(text, aside, replaces), deps.now);
 
     // A reply read after a server restart answers the last message stored before it.
-    this.#log.lastMessage = deps.store.latestMessageId(sessionId);
+    this.#lastMessage = deps.store.latestMessageId(sessionId);
 
     let newest = true;
 
@@ -222,11 +231,11 @@ export class SessionConversation {
 
       // An entry is read once, also across a restart and a transcript replaced by a shorter copy.
       if (entry !== null && (entry.uuid === null || (!this.#seen.has(entry.uuid) && !this.deps.store.hasTranscriptEntry(this.sessionId, entry.uuid)))) {
-        this.#log.answers = entry.kind === 'reply' ? this.#answered(parent) : null;
+        this.#answers = entry.kind === 'reply' ? this.#answered(parent) : null;
         try {
           this.#entry(entry);
         } finally {
-          this.#log.answers = null;
+          this.#answers = null;
         }
 
         // Seen once stored, so an entry a failed store write left out is read again.
@@ -563,7 +572,7 @@ export class SessionConversation {
 
         const last = typed.at(-1)!;
 
-        this.#log.lastMessage = last.id;
+        this.#lastMessage = last.id;
 
         if (entry.uuid !== null) {
           this.#messageLines.set(entry.uuid, last.id);
@@ -596,7 +605,7 @@ export class SessionConversation {
         this.deps.store.placeLast(id);
       }
 
-      this.#log.lastMessage = id;
+      this.#lastMessage = id;
 
       if (entry.uuid !== null) {
         this.#messageLines.set(entry.uuid, id);
@@ -606,7 +615,7 @@ export class SessionConversation {
       return;
     }
 
-    this.#log.transcriptUuid = entry.uuid;
+    this.#transcriptUuid = entry.uuid;
 
     const { text, aside } = stripAside(entry.text);
     const key = keyOf(text);
@@ -637,10 +646,17 @@ export class SessionConversation {
       const blocks = read ? joined.blocks : [...joined.blocks, { uuid: entry.uuid, text: entry.text }];
       const first = this.deps.store.reply(joined.replyId);
 
-      this.#log.answers = first?.answers ?? this.#log.answers;
-      this.#log.transcriptUuid = null;
+      this.#transcriptUuid = null;
       this.deps.store.setApiMessage(joined.replyId, entry.messageId, blocks);
-      this.#log.publish(blocks.map((block) => block.text).join('\n\n'), first?.at ?? entry.at, 'transcript', joined.replyId, false);
+      this.#log.publish({
+        text: blocks.map((block) => block.text).join('\n\n'),
+        at: first?.at ?? entry.at,
+        via: 'transcript',
+        replaces: joined.replyId,
+        answers: first?.answers ?? this.#answers ?? this.#lastMessage,
+        transcriptUuid: null,
+        move: false,
+      });
     } else {
       const id = this.#hold.transcript(handle, entry.text, entry.at, aside);
 
@@ -649,8 +665,6 @@ export class SessionConversation {
       }
     }
 
-    this.#log.transcriptUuid = null;
+    this.#transcriptUuid = null;
   }
-
-
 }

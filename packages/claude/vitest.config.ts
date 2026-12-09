@@ -15,8 +15,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      // Claude's conversation reader and adapter count in the server's coverage, whose tests compose them with the server's conversation log.
-      exclude: ['src/**/test/**', 'src/index.ts', 'src/conversation/conversation.ts', 'src/conversation/adapter.ts'],
+      exclude: ['src/**/test/**', 'src/index.ts'],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
     },
   },

@@ -5,7 +5,7 @@ import type { ConversationChange } from '@volant/domain/contract/conversation';
 import { migrated } from '../../test/migrated.js';
 
 class Screen extends ConversationLog {
-  screen(text: string): string { return this.publish(text, 5, 'screen', undefined); }
+  screen(text: string): string { return this.publish({ text, at: 5, via: 'screen', answers: null, transcriptUuid: null }); }
   remove(id: string): void { this.withdraw(id); }
 }
 
@@ -90,6 +90,87 @@ describe('ConversationLog native entries', () => {
       { type: 'reply', reply: expect.objectContaining({ id: rewrite, withdrawn: true, replaces: null }) },
       { type: 'reply', reply: expect.objectContaining({ id: original, rewrittenBy: null }) },
     ]));
+    store.close();
+  });
+
+  it("rewrites the reply before a moved transcript copy's place, not the one its screen copy rewrote, and logs a withdrawn screen copy", () => {
+    const store = migrated.open();
+    storeOwners(store, [1], { s1: 1 });
+    let id = 0;
+    const logs: string[] = [];
+    const log = new ConversationLog('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: (line) => logs.push(line), onChange: () => {} });
+    const copy = { answers: null, transcriptUuid: null };
+
+    const first = log.publish({ ...copy, text: 'Port 8765.', at: 1, via: 'transcript' });
+    const rewrite = log.publish({ ...copy, text: '[rewrite] Port 8799.', at: 2, via: 'screen' });
+    expect(store.conversations.reply(first)?.rewrittenBy).toBe(rewrite);
+
+    const second = log.publish({ ...copy, text: 'Port 8770.', at: 3, via: 'transcript' });
+    log.publish({ ...copy, text: '[rewrite] Port 8799.', at: 4, via: 'transcript', replaces: rewrite });
+    expect(store.conversations.reply(first)?.rewrittenBy).toBeNull();
+    expect(store.conversations.reply(second)?.rewrittenBy).toBe(rewrite);
+    expect(store.conversations.reply(rewrite)).toMatchObject({ replaces: second, opening: 'Port 8799.', source: 'transcript' });
+
+    log.withdraw(log.publish({ ...copy, text: 'Not a reply.', at: 5, via: 'screen' }));
+    expect(logs).toEqual(['session s1: removed a reply read from the screen, because its transcript did not confirm it']);
+    store.close();
+  });
+
+  it("takes a status from a reply's transcript copy, never its screen copy, and a reply that is only a status rewrites nothing", () => {
+    const store = migrated.open();
+    storeOwners(store, [1], { s1: 1 });
+    let id = 0;
+    const changes: ConversationChange[] = [];
+    const log = new ConversationLog('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change) => changes.push(change) });
+    const copy = { answers: null, transcriptUuid: null };
+
+    const reply = log.publish({ ...copy, text: 'Fixed.\n\n[state]\nAll green.', at: 1, via: 'screen' });
+    expect(store.conversations.reply(reply)).toMatchObject({ opening: 'Fixed.', source: 'screen' });
+    expect(store.conversations.latestState('s1')).toBeNull();
+
+    log.publish({ ...copy, text: 'Fixed.\n\n[state]\n## Where it stands\n- All green.', at: 100, via: 'transcript', replaces: reply });
+    expect(store.conversations.latestState('s1')).toMatchObject({ id: `st-${reply}`, replyId: reply, at: 100, headline: 'Where it stands', body: '- All green.' });
+    expect(changes.filter((change) => change.type === 'state')).toHaveLength(1);
+
+    const only = log.publish({ ...copy, text: '[rewrite]\n[state]\nNext: ship it.', at: 200, via: 'transcript' });
+    expect(store.conversations.reply(only)).toMatchObject({ opening: '', replaces: null });
+    expect(store.conversations.reply(reply)?.rewrittenBy).toBeNull();
+    expect(store.conversations.latestState('s1')?.headline).toBe('Next: ship it.');
+    store.close();
+  });
+
+  it("updates a status in place when a later line of its reply joins it", () => {
+    const store = migrated.open();
+    storeOwners(store, [1], { s1: 1 });
+    let id = 0;
+    const changes: ConversationChange[] = [];
+    const log = new ConversationLog('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change) => changes.push(change) });
+    const copy = { answers: null, transcriptUuid: 'a1', via: 'transcript' as const, at: 1 };
+
+    const reply = log.publish({ ...copy, text: 'Done.\n[state]\nFirst part.' });
+    log.publish({ ...copy, text: 'Done.\n[state]\nFirst part.\n\nSecond part.', replaces: reply, transcriptUuid: null, move: false });
+
+    const states = changes.flatMap((change) => (change.type === 'state' ? [change.state] : []));
+
+    expect(states.map((state) => [state.headline, state.body])).toEqual([['First part.', null], ['First part.', 'Second part.']]);
+    expect(new Set(states.map((state) => state.id)).size).toBe(1);
+    expect(store.conversations.workItemStates(1)).toHaveLength(1);
+    store.close();
+  });
+
+  it('answers the message a new copy names, keeps the answer and line of the reply a later screen copy updates, and takes those of a transcript copy', () => {
+    const store = migrated.open();
+    storeOwners(store, [1], { s1: 1 });
+    let id = 0;
+    const log = new ConversationLog('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: () => {} });
+
+    const reply = log.publish({ text: 'Drawing', at: 1, via: 'screen', answers: 'm-a', transcriptUuid: null });
+    log.publish({ text: 'Drawing more', at: 2, via: 'screen', replaces: reply, answers: 'm-b', transcriptUuid: null });
+    expect(store.conversations.reply(reply)).toMatchObject({ answers: 'm-a', transcriptUuid: null, at: 1 });
+
+    log.publish({ text: 'Drawn.', at: 3, via: 'transcript', replaces: reply, answers: 'm-b', transcriptUuid: 'a1' });
+    log.publish({ text: 'Drawn, joined.', at: 4, via: 'transcript', replaces: reply, answers: 'm-b', transcriptUuid: null, move: false });
+    expect(store.conversations.reply(reply)).toMatchObject({ answers: 'm-b', transcriptUuid: 'a1', at: 4, opening: 'Drawn, joined.' });
     store.close();
   });
 
