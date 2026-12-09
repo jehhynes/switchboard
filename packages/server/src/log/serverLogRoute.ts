@@ -1,4 +1,4 @@
-// The server log's page route (architecture.md § Server log): a fixed log's tail, read by the page's sign-in alone, with no page key.
+// The server log's page route (architecture.md § Web page, Server log): a fixed log's tail, read by the page's sign-in alone, with no page key.
 import { SERVER_LOG } from '@switchboard/shared/routes/logRoutes';
 import type { LogName, LogTail } from '@switchboard/shared/routes/logRoutes';
 import { handleRoute } from '../routes/routeHandler.js';

@@ -7,7 +7,7 @@ export function workItemOfSession(sessions: { session(id: string): { workItemId:
 }
 
 /**
- * Adds the work item to each session a log line names (architecture.md § Server log): `session bfd12580 (work item 123)`. Titles stay out of
+ * Adds the work item to each session a log line names (architecture.md § Web page, Server log lines): `session bfd12580 (work item 123)`. Titles stay out of
  * the log, since they can carry ticket or customer text and the log is readable from a paired device.
  */
 export function labelSessions(line: string, workItemOf: (sessionId: string) => number | null): string {

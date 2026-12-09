@@ -14,7 +14,7 @@ export const START_WAIT_MS = 15_000;
 /**
  * Starts `<runtime> <bundle> <args>` detached and without a window, with VS Code's variables removed and its output appended to `server.log`, so the server
  * outlives the command that started it. With `rotate`, which a caller passes once it found no server holding the lock, a full `server.log` is first
- * rotated (architecture.md § Server log).
+ * rotated (architecture.md § Web page, Server log lines).
  */
 export function startDetached(runtime: string, bundle: string, home: string, args: readonly string[], options: { rotate?: boolean } = {}): ChildProcess {
   mkdirSync(switchboardFolderOf(home), { recursive: true });
@@ -39,7 +39,7 @@ export function startDetached(runtime: string, bundle: string, home: string, arg
 
 /**
  * The server's log writer: its output, which its starter opened on server.log, unless that file was rotated away, as when another start rotated it in
- * the moment before this server took the lock; then the lines go to server.log by path, so the page still sees them (architecture.md § Server log). Checked
+ * the moment before this server took the lock; then the lines go to server.log by path, so the page still sees them (architecture.md § Web page, Server log lines). Checked
  * at each line, which costs two stats, so no line goes to the rotated file.
  */
 export function logWriter(path: string, out: (text: string) => void, outFd = 1): (text: string) => void {

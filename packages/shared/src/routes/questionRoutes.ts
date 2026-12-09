@@ -1,4 +1,4 @@
-// The questions a session's replies ask, as the page shows them on cards (architecture.md § Questions, PRD R103), and the page's commands on a
+// The questions a session's replies ask, as the page shows them on cards (architecture.md § Conversation view, Question cards, PRD R103), and the page's commands on a
 // card in its current session: its draft kept and a question dismissed. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen`.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
