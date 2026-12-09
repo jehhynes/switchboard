@@ -539,6 +539,34 @@ describe('the Changes list', () => {
     expect(listGets()).toHaveLength(2);
   });
 
+  it("reads an opened Changes tab's list again when the work item's first session starts in another folder", async () => {
+    const { source } = await start();
+    const before = { ...scope(4), cwd: 'D:/repo', folder: 'D:/repo', sessionId: null };
+
+    source.emit('hello', { key: 'pk', groups: [], scope: before, sessions: [], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    button().click();
+    await rendered();
+    await flush();
+    expect(listGets()).toHaveLength(1);
+
+    // The server sends the new scope, then its hello.
+    source.emit('scope', { scope: { ...scope(5), cwd: 'D:/wt' } });
+    source.emit('hello', { key: 'pk', groups: [], scope: { ...scope(5), cwd: 'D:/wt' }, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    await flush();
+    expect(listGets()).toHaveLength(2);
+
+    // A later session in another folder reads it once, though its scope and its hello each change what the page shows.
+    const next = { ...scope(6), cwd: 'D:/wt2', sessionId: 's2', workItem: { ...scope(6).workItem, sessionId: 's2' } };
+
+    source.emit('scope', { scope: next });
+    source.emit('hello', { key: 'pk', groups: [], scope: next, sessions: [{ ...session, id: 's2' }], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    await flush();
+    expect(listGets()).toHaveLength(3);
+  });
+
   const openRow = async (index: number) => {
     await openList();
     root.querySelectorAll<HTMLElement>('.change-row')[index]!.click();
