@@ -879,6 +879,42 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     t.services.stop();
   });
 
+  it('keeps no limit written after the roster settled a setup turn end that started its task, so the setup session can be released', async () => {
+    let observed: { state: 'running' | 'idle'; detail: null } = { state: 'running', detail: null };
+    const codeMode = runner({
+      observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: session.id === 's1' ? observed.state : 'running', detail: null })) }),
+      markers: (sessions) => new Map(sessions.filter((session) => session.id === 's1').map((session) => [session.nativeSessionId!, { at: T0, observed }])),
+    });
+    const cfg = config({ codeMode: true });
+    cfg.settings.sources['github']!.setupPrompt = '/init-worktree {{ticket.sourceKey}}';
+    cfg.playbooks = new Map([...PLAYBOOKS, playbook('dev:develop', { description: 'Build it', autoStart: true, requiresWorktree: true, template: 'Build.' })]);
+    const t = setup(cfg, () => T0, { codeMode });
+
+    await t.services.held.read();
+    t.source.result = { tickets: [issue('8')] };
+    await t.services.sources.poll('github');
+    await t.activity.settled();
+
+    const setupSession = t.store.sessions.session('s1')!;
+    const dir = join(home, '.claude', 'projects', projectSlug(setupSession.cwd));
+    const path = join(dir, `${setupSession.nativeSessionId}.jsonl`);
+
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path, JSON.stringify(prompt) + '\n');
+    t.services.flow.send({ type: 'report', sessionId: 's1', report: { kind: 'worktree', path: 'D:/git/widgets-wt/8', branch: '8-fix' } });
+
+    observed = { state: 'idle', detail: null };
+    await t.services.roster.read();
+    await t.activity.settled();
+    expect(t.store.sessions.sessionsFor(1).map((session) => session.kind)).toEqual(['setup', 'task']);
+    expect(t.store.sessions.session('s1')).toMatchObject({ state: 'idle', releasing: true, rateLimit: null });
+
+    appendFileSync(path, JSON.stringify(usage) + '\n');
+    readMarkersOf(t.services);
+    expect(t.store.sessions.session('s1')!.rateLimit).toBeNull();
+    t.services.stop();
+  });
+
   it('reads once after a server start a turn end older than two minutes that has no limit yet', async () => {
     const t = await heldWith([prompt, grace]);
 
