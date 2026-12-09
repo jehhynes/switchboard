@@ -35,7 +35,7 @@ On the computer where you want the shortcut:
 1. Open the signed-in Volant Code web page, including its paired HTTPS page on a remote computer.
 2. Choose More Actions → Download app shortcut….
 3. Select Chrome or Edge and its profile directory, then Download shortcut. Use the last folder in Profile Path on `chrome://version` or `edge://version`, such as `Default` or `Profile 1`. Choose the profile with the extension and Volant Code sign-in.
-4. Extract `volant-shortcut.zip` and move its `Volant Code.lnk` to your desktop.
+4. Extract `volant-shortcut.zip` and move its `Volant Code.lnk` to your desktop. Then right-click the shortcut, choose Properties, select Unblock on the General tab and choose OK, or run `Unblock-File "$HOME\Desktop\Volant Code.lnk"` in PowerShell. Windows shows a blank page instead of the Volant Code icon on a shortcut it marks as downloaded (mechanics M182).
 5. Keep `Volant Code/volant.ico` in your browser's Downloads folder. The extension saves it there and includes its actual location in the shortcut, including a custom Downloads location.
 6. Pin the Volant Code shortcut to the taskbar, then open it. Remove an old Edge-only pin first; an existing pin does not inherit the new shortcut's arguments or identity.
 

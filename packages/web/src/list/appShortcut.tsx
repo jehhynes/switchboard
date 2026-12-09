@@ -53,7 +53,7 @@ export function AppShortcut({ dismiss, prepare = shortcutIcon, save = (url: stri
     {error ? <p class="dialog-error" role="alert">{error}</p> : null}
     {linux
       ? <ol class="dialog-detail extension-steps"><li>Extract the zip and move volant.desktop to ~/.local/share/applications.</li><li>Keep the Volant Code icon folder in Downloads.</li><li>Open Volant Code from your apps and pin it to the dock.</li></ol>
-      : <ol class="dialog-detail extension-steps"><li>Extract the zip and move Volant Code.lnk to your desktop.</li><li>Keep the Volant Code icon folder in Downloads.</li><li>Pin the Volant Code shortcut to your taskbar.</li></ol>}
+      : <ol class="dialog-detail extension-steps"><li>Extract the zip and move Volant Code.lnk to your desktop.</li><li>Right-click the shortcut, choose Properties, select Unblock and choose OK, so it shows the Volant Code icon.</li><li>Keep the Volant Code icon folder in Downloads.</li><li>Pin the Volant Code shortcut to your taskbar.</li></ol>}
     {saved ? <p class="dialog-detail" role="status">Shortcut download started. Keep the icon in Downloads when moving or pinning the shortcut.</p> : null}
   </ListDialogFrame>;
 }
