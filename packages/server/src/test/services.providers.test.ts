@@ -22,7 +22,7 @@ import type { Settings } from '@switchboard/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { PageHub } from '../page/pageHub.js';
+import { PageEvents } from '../page/pageEvents.js';
 import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
@@ -386,7 +386,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       activity: h.activity,
       store: h.store,
       pageScopes,
-      hub: new PageHub({ isPage: (key) => pageScopes.isPage(key), now: () => T0 }),
+      pageEvents: new PageEvents({ isPage: (key) => pageScopes.isPage(key), now: () => T0 }),
       projectsDir: join(home, 'projects'),
       claudeConfig: join(home, '.claude.json'),
       screen: async () => null,

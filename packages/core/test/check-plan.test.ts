@@ -45,28 +45,28 @@ describe('checkPlan', () => {
 describe('workspaceGraph', () => {
   it('orders workspaces after their dependencies and drops outside packages even when listed out of order', () => {
     const graph = workspaceGraph([
-      { name: '@acme/app', deps: ['@acme/hub', 'vitest'] },
-      { name: '@acme/hub', deps: ['@acme/core', 'esbuild'] },
+      { name: '@acme/app', deps: ['@acme/server', 'vitest'] },
+      { name: '@acme/server', deps: ['@acme/core', 'esbuild'] },
       { name: '@acme/tools', deps: [] },
       { name: '@acme/core', deps: [] },
     ]);
 
-    expect(graph.map((w) => w.name)).toEqual(['@acme/tools', '@acme/core', '@acme/hub', '@acme/app']);
-    expect(graph.map((w) => w.deps)).toEqual([[], [], ['@acme/core'], ['@acme/hub']]);
+    expect(graph.map((w) => w.name)).toEqual(['@acme/tools', '@acme/core', '@acme/server', '@acme/app']);
+    expect(graph.map((w) => w.deps)).toEqual([[], [], ['@acme/core'], ['@acme/server']]);
   });
 
   it('refuses a dependency cycle and names its workspaces', () => {
     expect(() => workspaceGraph([
       { name: '@acme/core', deps: [] },
-      { name: '@acme/hub', deps: ['@acme/core', '@acme/app'] },
-      { name: '@acme/app', deps: ['@acme/hub'] },
-    ])).toThrow('workspaces: a dependency cycle among @acme/hub, @acme/app');
+      { name: '@acme/server', deps: ['@acme/core', '@acme/app'] },
+      { name: '@acme/app', deps: ['@acme/server'] },
+    ])).toThrow('workspaces: a dependency cycle among @acme/server, @acme/app');
     expect(() => workspaceGraph([{ name: '@acme/core', deps: ['@acme/core'] }])).toThrow('dependency cycle among @acme/core');
   });
 
   it('refuses a dependency in the workspace scope that is no workspace', () => {
-    expect(() => workspaceGraph([{ name: '@acme/core', deps: [] }, { name: '@acme/hub', deps: ['@acme/core', '@acme/web'] }]))
-      .toThrow('workspaces: @acme/hub depends on @acme/web, which no workspace in package.json is');
+    expect(() => workspaceGraph([{ name: '@acme/core', deps: [] }, { name: '@acme/server', deps: ['@acme/core', '@acme/web'] }]))
+      .toThrow('workspaces: @acme/server depends on @acme/web, which no workspace in package.json is');
   });
 
   it('lists every workspace in this repository after its declared dependencies', () => {

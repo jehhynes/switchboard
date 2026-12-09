@@ -6,7 +6,7 @@ import type { TabsChange } from '@switchboard/shared/routes/tabRoutes';
 import type { PageScopes, WorkItemScope } from '../access/pageScopes.js';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
-import type { PageHub } from './pageHub.js';
+import type { PageEvents } from './pageEvents.js';
 
 /** At most this many closed tabs are kept per work item, the latest. */
 const CLOSED_KEPT = 500;
@@ -17,11 +17,11 @@ const CLOSED_KEPT = 500;
  */
 export class TabChoice {
   constructor(
-    private readonly hub: Pick<PageHub, 'register' | 'pages' | 'notify'>,
+    private readonly pageEvents: Pick<PageEvents, 'register' | 'pages' | 'notify'>,
     private readonly scopes: Pick<PageScopes, 'isPage' | 'scope'>,
     private readonly kept: Pick<Store['pageState'], 'pageTabs' | 'setPageTabs'>,
   ) {
-    hub.register({ hello: (key) => this.#hello(key) });
+    pageEvents.register({ hello: (key) => this.#hello(key) });
   }
 
   /**
@@ -37,11 +37,11 @@ export class TabChoice {
 
     this.kept.setPageTabs(id, tabs);
 
-    for (const key of this.hub.pages()) {
+    for (const key of this.pageEvents.pages()) {
       // The sender too, with its request's opId, so it knows which `tabs` first carries its change: the stream's order makes the last `tabs`
       // the server's latest, whichever device's request came first.
       if (this.scopes.scope(key)?.workItemId === id) {
-        this.hub.notify(key, TABS, { workItemId: id, tabs, ...(key === pageKey && opId !== undefined ? { opId } : {}) });
+        this.pageEvents.notify(key, TABS, { workItemId: id, tabs, ...(key === pageKey && opId !== undefined ? { opId } : {}) });
       }
     }
 

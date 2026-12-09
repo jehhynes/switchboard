@@ -8,7 +8,7 @@ import type { PageTargets } from './alerts/pageTargets.js';
 import type { ConversationService } from './conversation/conversation.js';
 import { browserExtensionZip } from './install/browserExtension.js';
 import type { ServerApp } from './lifecycle/serve.js';
-import type { PageHub } from './page/pageHub.js';
+import type { PageEvents } from './page/pageEvents.js';
 import type { Notices } from './read-model/notices.js';
 import type { PageRoutes } from './routes/http.js';
 import type { PageConsole } from './sessions/console.js';
@@ -21,8 +21,8 @@ export interface PageAppDeps {
   scopes: Pick<PageScopes, 'openPage' | 'isPage' | 'close' | 'scope' | 'storedSession'>;
   pageTargets: Pick<PageTargets, 'opened' | 'closed'>;
   notices: Pick<Notices, 'pageOpened'>;
-  /** The page's streams, which a page's own stream opens on. */
-  hub: Pick<PageHub, 'open'>;
+  /** The page's events, which a page's own stream opens on. */
+  pageEvents: Pick<PageEvents, 'open'>;
   conversation: Pick<ConversationService, 'windowClosed'>;
   pageConsole: Pick<PageConsole, 'open'>;
   /** A file of the page itself, by its name under `/page/`. */
@@ -46,7 +46,7 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
       scopes.close(key);
       conversation.windowClosed();
     },
-    conversation: (key, write) => deps.hub.open(key, write),
+    conversation: (key, write) => deps.pageEvents.open(key, write),
     page: {
       access: new PageAccess(deps.access, deps.now),
       remote: () => deps.remote.current(),

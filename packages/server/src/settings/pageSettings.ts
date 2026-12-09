@@ -1,6 +1,6 @@
 import type { ViewSettings, WebSettings } from '@switchboard/domain/settings/settings';
 import { SETTINGS, SETTINGS_RELOADED } from '@switchboard/shared/routes/pageEvents';
-import type { PageHub } from '../page/pageHub.js';
+import type { PageEvents } from '../page/pageEvents.js';
 
 /** The settings the page's views read, from `web`. */
 function viewSettings(web: WebSettings): ViewSettings {
@@ -13,16 +13,16 @@ function viewSettings(web: WebSettings): ViewSettings {
  */
 export class PageSettings {
   constructor(
-    private readonly hub: Pick<PageHub, 'register' | 'pages' | 'notify'>,
+    private readonly pageEvents: Pick<PageEvents, 'register' | 'pages' | 'notify'>,
     private readonly web: () => WebSettings,
   ) {
-    hub.register({ hello: () => ({ settings: viewSettings(this.web()) }) });
+    pageEvents.register({ hello: () => ({ settings: viewSettings(this.web()) }) });
   }
 
   /** settings.json reloaded: every page's views read the settings again, and its Settings the file. */
   reloaded(): void {
-    for (const key of this.hub.pages()) {
-      this.hub.notify(key, SETTINGS, { settings: viewSettings(this.web()) });
+    for (const key of this.pageEvents.pages()) {
+      this.pageEvents.notify(key, SETTINGS, { settings: viewSettings(this.web()) });
     }
 
     this.fileChanged();
@@ -30,8 +30,8 @@ export class PageSettings {
 
   /** settings.json or a source's state changed: every page's Settings reads the file again. */
   fileChanged(): void {
-    for (const key of this.hub.pages()) {
-      this.hub.notify(key, SETTINGS_RELOADED, {});
+    for (const key of this.pageEvents.pages()) {
+      this.pageEvents.notify(key, SETTINGS_RELOADED, {});
     }
   }
 }

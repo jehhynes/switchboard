@@ -53,7 +53,7 @@ describe('the documents (documents.ts)', () => {
       storage: deviceStorage(() => localStorage),
       signal: page.signal,
       requests: { setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>), fetch: async (url) => {
-        const path = new URL(String(url), 'http://hub').searchParams.get('path') ?? '';
+        const path = new URL(String(url), 'http://server').searchParams.get('path') ?? '';
 
         reads.push(path);
         // The server names the artifact a file is, by its real path.

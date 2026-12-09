@@ -29,7 +29,7 @@ import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
-import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, hubOf, onWorkItem, select } from './conversationFixtures.js';
+import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, pageEventsOf, onWorkItem, select } from './conversationFixtures.js';
 import { declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
 import { declared } from '../../routes/test/declared.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -57,7 +57,7 @@ describe('ConversationService artifacts', () => {
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
-    const hub = hubOf(scopes);
+    const pageEvents = pageEventsOf(scopes);
     const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       adapters: (one) => {
@@ -66,7 +66,7 @@ describe('ConversationService artifacts', () => {
       },
       store,
       pageScopes: scopes,
-      hub,
+      pageEvents,
       projectsDir: join(dir, 'projects'),
       claudeConfig: join(dir, '.claude.json'),
       screen: async (one) => held.screen(one),
@@ -86,7 +86,7 @@ describe('ConversationService artifacts', () => {
       const key = scopes.openPage();
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-      hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+      pageEvents.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
       select(scopes, service, key, { workItemId });
 
       return { key, frames };
@@ -96,7 +96,7 @@ describe('ConversationService artifacts', () => {
     const open = (workItemId: number | null) => {
       const key = workItemId === null ? scopes.openPage() : pageOn(scopes, view.view, workItemId);
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
-      const stream = hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }))!;
+      const stream = pageEvents.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }))!;
 
       return { key, frames, stream };
     };
@@ -110,11 +110,11 @@ describe('ConversationService artifacts', () => {
       return path;
     };
 
-    return { w12, w3, view, service, hub, open, put, scopes, store, openPage, tag, logged, tagged };
+    return { w12, w3, view, service, pageEvents, open, put, scopes, store, openPage, tag, logged, tagged };
   }
 
   it("lists the files a reply's artifact tags name on its work item's pages only, follows their changes, and serves only them and the files under their folders", async () => {
-    const { hub, service, store, openPage, tag, logged, tagged, w12, scopes } = setup();
+    const { pageEvents, service, store, openPage, tag, logged, tagged, w12, scopes } = setup();
     const real = realpathSync.native(dir);
     const report = join(real, 'research', 'report', 'summary.md');
     const page = join(real, 'w12', 'plans', 'page.html');
@@ -150,7 +150,7 @@ describe('ConversationService artifacts', () => {
     expect(others.frames.filter((frame) => frame.type === 'artifact')).toEqual([]);
 
     // A page's hello lists them among the folder's artifacts, newest first.
-    expect(hub.hello(mine.key)['artifacts']).toEqual([
+    expect(pageEvents.hello(mine.key)['artifacts']).toEqual([
       { path: '@2/page.html', owner: 'external', kind: 'demo', title: 'The page', ext: 'html', type: 'html', updatedAt: 3_000_000, file: page.replaceAll('\\', '/') },
       { path: '@1/summary.md', owner: 'external', kind: 'research', title: 'Speech engines', ext: 'md', type: 'markdown', updatedAt: 2_000_000, file: report.replaceAll('\\', '/') },
       expect.objectContaining({ path: 'chat/copy.md' }),
@@ -296,7 +296,7 @@ describe('ConversationService artifacts', () => {
   });
 
   it("stops watching a work item's folder when its window's key closes, even while its conversation stream stays open", () => {
-    const { hub, view, service, open, scopes } = setup();
+    const { pageEvents, view, service, open, scopes } = setup();
     const mine = open(2);
 
     expect(service.watching()).toEqual([2]);
@@ -315,15 +315,15 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
     let id = 0;
-    const hub = hubOf(scopes);
+    const pageEvents = pageEventsOf(scopes);
     const header: PageHeader = { notices: [], sources: [], repoRoots: [], schedules: [], providers: [] };
     // The page's list, wired to the service as the server wires it.
-    const list = new PageListStream(hub, { list: () => pageList(readModel(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view), header: () => header, isPage: (key) => scopes.isPage(key) });
+    const list = new PageListStream(pageEvents, { list: () => pageList(readModel(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view), header: () => header, isPage: (key) => scopes.isPage(key) });
     const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
-      hub,
+      pageEvents,
       projectsDir: join(dir, 'projects'),
       titles: new Map<string, TitleReader>([
         ['claude', new ClaudeTitles({ transcripts: new ClaudeTranscripts(join(dir, 'projects')), now: () => NOW })],
@@ -346,12 +346,12 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       const key = scopes.openPage();
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-      hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+      pageEvents.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
       return { key, frames };
     };
 
-    return { store, view, scopes, service, hub, openPage, held };
+    return { store, view, scopes, service, pageEvents, openPage, held };
   }
 
   it('starts a page unbound with its key and list, binds it to any work item it selects, and holds it to that work item', async () => {
@@ -382,18 +382,18 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   });
 
   it('names an untitled interactive conversation in the page header', () => {
-    const { hub, store, scopes, service, openPage } = setup();
+    const { pageEvents, store, scopes, service, openPage } = setup();
     store.work.updateWorkItem(3, { interactive: true, playbook: null, taskPrompt: 'Reply with OK' });
     store.sessions.updateSession('s3', { shortId: 'abc123' });
     const page = openPage();
     select(scopes, service, page.key, { workItemId: 3 });
 
     expect(service.scopeView(scopes.scope(page.key))?.workItem?.sessionTitle).toBe('Interactive session');
-    expect(hub.hello(page.key)).toMatchObject({ sessions: [{ title: 'Interactive session abc123' }] });
+    expect(pageEvents.hello(page.key)).toMatchObject({ sessions: [{ title: 'Interactive session abc123' }] });
   });
 
   it("lists a work item's earlier sessions on the page's dropdown, newest first, and shows one read-only on request (architecture.md § Web page)", async () => {
-    const { hub, store, scopes, service, openPage, view } = setup();
+    const { pageEvents, store, scopes, service, openPage, view } = setup();
     const page = openPage();
     const window = 'forged';
     const later = (id: string, kind: 'setup' | 'task', at: number) => store.sessions.insertSession(session({ id, workItemId: 3, kind, shortId: id, cwd: 'D:/w3', providerRecord: heldRecord(true), nativeSessionId: `n-${id}`, state: 'idle', startedAt: at }) as StoredSession);
@@ -450,7 +450,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // The page opens the ended setup session read-only.
     expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's3' }).status).toBe(200);
     const shown = scopes.scope(page.key)!;
-    const hello = hub.hello(page.key) as { scope: { earlier?: boolean; sessionId: string }; sessions: Array<{ id: string; conversation: string; reason: string | null }> };
+    const hello = pageEvents.hello(page.key) as { scope: { earlier?: boolean; sessionId: string }; sessions: Array<{ id: string; conversation: string; reason: string | null }> };
 
     // The work item's folder stays the current session's, so its artifacts and changes stay its own.
     expect(shown).toMatchObject({ workItemId: 3, sessionId: 's3', earlier: true, cwd: 'D:/w3' });
@@ -460,7 +460,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's4' }).status).toBe(200);
     const gen = scopes.scope(page.key)!.scopeGen;
 
-    expect((hub.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
+    expect((pageEvents.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
     expect(await sendVia(service, { pageKey: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
     // Reading it is allowed.
     expect((await historyVia(service, { pageKey: page.key, scopeGen: gen, sessionId: 's4', before: null })).status).toBe(200);

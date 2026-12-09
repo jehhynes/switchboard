@@ -403,14 +403,14 @@ describe('Questions', { timeout: 20_000 }, () => {
     });
 
     it('keeps each card\'s draft for every window, sends it in hello and as questions events, and refuses a malformed one', async () => {
-      const { service, questions, hub, open, view } = setupCards();
+      const { service, questions, pageEvents, open, view } = setupCards();
       const mine = open(2);
       const draft = { step: 'keep-route', picks: { 'port-choice': { letters: ['A'], other: null }, 'keep-route': { letters: [], other: 'later' } } };
 
       expect((mine.frames[0] as { questions?: { open: number; oldest: string } }).questions).toMatchObject({ sessionId: 's2', open: 2, oldest: 'reply:q1', drafts: {}, carried: [], answers: {} });
       expect(await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft })).toEqual({ status: 200, body: { done: true } });
       expect(mine.frames.filter((frame) => frame.type === 'questions').at(-1)).toMatchObject({ questions: { drafts: { 'reply:q1': draft } } });
-      expect(hub.hello(mine.key)['questions']).toMatchObject({ drafts: { 'reply:q1': draft } });
+      expect(pageEvents.hello(mine.key)['questions']).toMatchObject({ drafts: { 'reply:q1': draft } });
 
       const refused = async (patch: Record<string, unknown>) => (await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd2', sessionId: 's2', card: 'reply:q1', draft, ...patch })).status;
 
@@ -428,12 +428,12 @@ describe('Questions', { timeout: 20_000 }, () => {
     });
 
     it("puts a page's current session's questions in its hello, null for a work item with no session, none for a page with no selection, and sends a page no questions its hello carried", () => {
-      const { questions, hub, store, scopes, open } = setupCards();
+      const { questions, pageEvents, store, scopes, open } = setupCards();
       const mine = open(2);
       const unselected = scopes.openPage();
 
-      hub.open(unselected, () => {});
-      expect(hub.hello(unselected)).not.toHaveProperty('questions');
+      pageEvents.open(unselected, () => {});
+      expect(pageEvents.hello(unselected)).not.toHaveProperty('questions');
       expect(mine.frames[0]!['questions']).toMatchObject({ sessionId: 's2', open: 2 });
       // The hello remembered what it carried, so the same questions are not sent again.
       questions.changedNow('s2', false);
@@ -443,7 +443,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       const bare = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'queued', createdAt: NOW } as never);
 
       scopes.select(unselected, bare.id);
-      expect(hub.hello(unselected)['questions']).toBeNull();
+      expect(pageEvents.hello(unselected)['questions']).toBeNull();
     });
 
     it('dismisses an open question, tells the session with the next answer message, and ends the wait', async () => {

@@ -7,7 +7,7 @@ import { HolderClient } from '@switchboard/holder';
 import { Host } from '@switchboard/holder/host';
 import { Activity } from '../../activity.js';
 import { NOT_SHOWN, NOTHING_OPEN, PageScopes } from '../../access/pageScopes.js';
-import { FakeHeld, hubOf, select as selectOn, stored, useTempDir, dir, world } from '../../conversation/test/conversationFixtures.js';
+import { FakeHeld, pageEventsOf, select as selectOn, stored, useTempDir, dir, world } from '../../conversation/test/conversationFixtures.js';
 import { promptKeyVia, promptVia, scopedBy } from '../../conversation/test/sessionRouteCalls.js';
 import { claudeService } from '../../test/claudeService.js';
 import { migrated } from '../../test/migrated.js';
@@ -25,9 +25,9 @@ function setup() {
   let keys = 0;
   const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
   const held = new FakeHeld();
-  const hub = hubOf(scopes);
+  const pageEvents = pageEventsOf(scopes);
   const providerView = (session: Parameters<typeof sessionViewOf>[1]) => sessionViewOf(BUILT_IN_PROVIDERS, session);
-  const service = claudeService({ providerView, activity: new Activity(), store, pageScopes: scopes, hub, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, tracked: () => true, now: () => NOW, newId: () => 'id', log: () => {} });
+  const service = claudeService({ providerView, activity: new Activity(), store, pageScopes: scopes, pageEvents, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, tracked: () => true, now: () => NOW, newId: () => 'id', log: () => {} });
   const prompts = scopedBy(new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => service.prompts(session), input: held, now: () => NOW, sleep: async () => {}, log: () => {} }), scopes);
 
   stored(store, view);
@@ -36,23 +36,23 @@ function setup() {
   const openPage = () => {
     const key = scopes.openPage();
 
-    hub.open(key, () => {});
+    pageEvents.open(key, () => {});
     return { key };
   };
   const select = (on: PageScopes, key: string, input: { workItemId: number; sessionId?: string | null }) => selectOn(on, service, key, input);
 
-  return { store, view, scopes, hub, prompts, held, openPage, select };
+  return { store, view, scopes, pageEvents, prompts, held, openPage, select };
 }
 
 describe('PagePrompts', () => {
   it("shows the page its session's permission prompt from the screen and presses only that prompt's keys, under the input reservation", async () => {
-    const { hub, store, prompts, openPage, held, scopes, select } = setup();
+    const { pageEvents, store, prompts, openPage, held, scopes, select } = setup();
     const page = openPage();
     const prompt = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
     const ask = (body: Record<string, unknown> = {}) => promptVia(prompts, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
     const press = (key: string, opId: string, id: string) => promptKeyVia(prompts, { pageKey: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
-    const interactions = () => (hub.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions;
+    const interactions = () => (pageEvents.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions;
 
     select(scopes, page.key, { workItemId: 3 });
     held.shown = prompt;
@@ -91,12 +91,12 @@ describe('PagePrompts', () => {
   });
 
   it('refuses to show or press a prompt when the session has no terminal prompt adapter, and sends the page none to read', async () => {
-    const { hub, store, prompts, openPage, scopes, select } = setup();
+    const { pageEvents, store, prompts, openPage, scopes, select } = setup();
     const page = openPage();
 
     store.sessions.updateSession('s1', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
     expect(select(scopes, page.key, { workItemId: 1 }).status).toBe(200);
-    expect((hub.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions).toEqual([]);
+    expect((pageEvents.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions).toEqual([]);
     const input = { pageKey: page.key, scopeGen: scopes.scope(page.key)!.scopeGen, sessionId: 's1' };
     const refused = { status: 409, body: { error: "This session's prompts are not shown on the page." } };
 

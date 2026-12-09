@@ -22,24 +22,24 @@ export interface HelloPart {
   closed?(key: string): void;
 }
 
-export interface PageHubDeps {
+export interface PageEventsDeps {
   /** Whether a connected page holds the key. */
   isPage(key: string): boolean;
   now(): number;
 }
 
 /**
- * The page's streams (architecture.md § Web page): the open streams by page key, each event sent to a key's streams, what each key was last sent
+ * The page's events (architecture.md § Web page): the open streams by page key, each event sent to a key's streams, what each key was last sent
  * so a feature sends only a change, and the `hello` the parts features register assemble. It knows no feature.
  */
-export class PageHub {
+export class PageEvents {
   readonly #streams = new Map<string, Set<Send>>();
   /** What each key was last sent, by a feature's slot name, as JSON. */
   readonly #shown = new Map<string, Map<string, string>>();
   readonly #parts: HelloPart[] = [];
   #seq = 0;
 
-  constructor(private readonly deps: PageHubDeps) {}
+  constructor(private readonly deps: PageEventsDeps) {}
 
   /** Adds a feature's part; `hello` carries the parts' fields in the order they were registered. */
   register(part: HelloPart): void {

@@ -31,7 +31,7 @@ import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { PageHub } from '../page/pageHub.js';
+import { PageEvents } from '../page/pageEvents.js';
 import { composeServices } from '../root.js';
 import type { ServiceParts, Services } from '../root.js';
 import { WAKE_MS } from '../lifecycle/minuteTimer.js';
@@ -538,7 +538,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
     activity: context.activity,
     store,
     pageScopes,
-    hub: new PageHub({ isPage: (key) => pageScopes.isPage(key), now: () => T0 }),
+    pageEvents: new PageEvents({ isPage: (key) => pageScopes.isPage(key), now: () => T0 }),
     projectsDir: join(home, 'projects'),
     claudeConfig: join(home, '.claude.json'),
     screen: async () => null,

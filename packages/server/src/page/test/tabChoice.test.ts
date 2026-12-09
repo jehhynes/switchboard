@@ -4,7 +4,7 @@ import { PageScopes } from '../../access/pageScopes.js';
 import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';
 import { NOW, item } from '../../test/viewFixtures.js';
-import { PageHub } from '../pageHub.js';
+import { PageEvents } from '../pageEvents.js';
 import { TabChoice, tabChoiceRoute } from '../tabChoice.js';
 
 function setup() {
@@ -16,8 +16,8 @@ function setup() {
   });
   let keys = 0;
   const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
-  const hub = new PageHub({ isPage: (key) => scopes.isPage(key), now: () => NOW });
-  const route = tabChoiceRoute(new TabChoice(hub, scopes, store.pageState));
+  const pageEvents = new PageEvents({ isPage: (key) => scopes.isPage(key), now: () => NOW });
+  const route = tabChoiceRoute(new TabChoice(pageEvents, scopes, store.pageState));
   const choose = async (key: string, input: Record<string, unknown>) => declared(PAGE_TABS, await route.answer({ pageKey: key, ...input }, { key, remote: false, scopes }));
   const openPage = (workItemId: number | null) => {
     const key = scopes.openPage();
@@ -27,16 +27,16 @@ function setup() {
       scopes.select(key, workItemId);
     }
 
-    hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    pageEvents.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
     return { key, frames };
   };
 
-  return { store, ids, hub, choose, openPage };
+  return { store, ids, pageEvents, choose, openPage };
 }
 
 describe('TabChoice', async () => {
   it("keeps a page's tabs for its work item in the store, sends them in hello and to every page showing it, the sender's with its opId", async () => {
-    const { store, ids, hub, choose, openPage } = setup();
+    const { store, ids, pageEvents, choose, openPage } = setup();
     const workItemId = ids[0]!;
     const page = openPage(workItemId);
     const phone = openPage(workItemId);
@@ -50,7 +50,7 @@ describe('TabChoice', async () => {
     expect((await choose(phone.key, { workItemId, close: { path: 'chat/b.md', updatedAt: 6 } })).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }, { path: 'chat/b.md', updatedAt: 6 }] } });
     expect((await choose(phone.key, { workItemId, reopen: 'chat/b.md' })).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
     expect(store.pageState.pageTabs(workItemId)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
-    expect(hub.hello(phone.key)['tabs']).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
+    expect(pageEvents.hello(phone.key)['tabs']).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     // Every page showing the work item hears each change, the sender too, in the order the server took them; a page elsewhere does not.
     expect(ofTabs(phone.frames)).toHaveLength(4);
     expect(ofTabs(page.frames)).toHaveLength(4);
@@ -63,7 +63,7 @@ describe('TabChoice', async () => {
   });
 
   it("refuses another work item's tabs, a page with none selected and a key no page holds, keeping nothing", async () => {
-    const { store, ids, hub, choose, openPage } = setup();
+    const { store, ids, pageEvents, choose, openPage } = setup();
     const page = openPage(ids[1]!);
     const empty = openPage(null);
 
@@ -72,6 +72,6 @@ describe('TabChoice', async () => {
     expect(await choose('forged', { workItemId: ids[0]!, tab: 'console' })).toMatchObject({ status: 403, body: { code: 'page-closed' } });
     expect(store.pageState.pageTabs(ids[0]!)).toBeNull();
     // A page with no work item selected gets no tabs in its hello.
-    expect(hub.hello(empty.key)).not.toHaveProperty('tabs');
+    expect(pageEvents.hello(empty.key)).not.toHaveProperty('tabs');
   });
 });
