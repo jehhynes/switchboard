@@ -59,7 +59,7 @@ if (blocked.length > 0) {
 const testDependencies = checkCoreTestDependencies(root);
 const boundaries = checkBoundaries(root);
 if (boundaries.length > 0) {
-  console.error(`verify: code that breaks the boundary rule (docs/target-architecture.md § 3.1, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
+  console.error(`verify: code that breaks the boundary rule (docs/architecture.md § Boundaries, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
   process.exit(1);
 }
 if (testDependencies.length > 0) {

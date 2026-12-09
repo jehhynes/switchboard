@@ -25,7 +25,7 @@ function held(session: string, exited: boolean): SessionEntry {
   return { session, label: 'l', pid: 900, cwd: temp.home, startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false };
 }
 
-describe('Stop while a resume runs, through the page with the snapshot worker (target-architecture.md § 8.3)', () => {
+describe('Stop while a resume runs, through the page with the snapshot worker (architecture.md § Session lanes)', () => {
   it("offers Stop on the page's row as soon as a resume begins, accepts it before any worker build lands, and withdraws it once Stop ends the resume", async () => {
     writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
 

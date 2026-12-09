@@ -1,4 +1,4 @@
-// Operations of the page's commands that create work (target-architecture.md § 4.4): a command repeated with its operation ID after a lost answer,
+// Operations of the page's commands that create work (architecture.md § Data model): a command repeated with its operation ID after a lost answer,
 // a reconnect or a server restart answers its first result and creates nothing more.
 import { createHash } from 'node:crypto';
 import type { Store } from '../db/store.js';

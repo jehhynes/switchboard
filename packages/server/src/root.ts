@@ -350,7 +350,7 @@ export interface AppOptions {
 }
 
 /**
- * The composition root (target-architecture.md § 10.1): opens the store and the settings, builds and connects every service, the page's and the
+ * The composition root (architecture.md § Composition): opens the store and the settings, builds and connects every service, the page's and the
  * control port's routes and the page port, starts them, and stops and closes them in turn.
  */
 export async function createServerApp(options: AppOptions): Promise<ServerApp & { services: Services; store: Store; activity: Activity; routes: readonly RouteHandler[] }> {

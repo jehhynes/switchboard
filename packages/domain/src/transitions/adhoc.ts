@@ -5,7 +5,7 @@ import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 
 /**
  * The ad-hoc source's work: a typed prompt and a standalone session (PRD R6, R122). Each transition takes the records it declares and the
- * event, and returns a refusal or the changes the caller writes in the event's transaction (target-architecture.md § 4.2).
+ * event, and returns a refusal or the changes the caller writes in the event's transaction (architecture.md § Transitions).
  */
 
 /** A standalone session's title until its first message titles it (architecture.md § Standalone sessions). */

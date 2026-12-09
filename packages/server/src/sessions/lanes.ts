@@ -27,7 +27,7 @@ export interface LaneHold {
 export const ENDS: readonly OperationKind[] = ['stop', 'release'];
 
 /**
- * How long each operation holds its session's lane before the next one goes ahead (target-architecture.md § 8.3). Longer than the provider's own
+ * How long each operation holds its session's lane before the next one goes ahead (architecture.md § Session lanes). Longer than the provider's own
  * limits, such as Claude's 60-second start check, so only a write that hangs reaches it.
  */
 export const DEADLINES: Readonly<Record<OperationKind, number>> = { start: 120_000, resume: 60_000, send: 60_000, answer: 60_000, terminal: 60_000, stop: 60_000, release: 60_000 };
@@ -71,7 +71,7 @@ interface Lane {
 }
 
 /**
- * One ordered lane per session for every operation the server issues on it (target-architecture.md § 8.3). An operation runs once those admitted before it end
+ * One ordered lane per session for every operation the server issues on it (architecture.md § Session lanes). An operation runs once those admitted before it end
  * or pass their deadline; a stop goes ahead of the operations waiting that are not stops, ends the resumes waiting, and takes the lane at once
  * from a running operation that gives `stopped`, such as a resume. An operation past its deadline, or one a stop took the lane from or ended,
  * answers as its caller's `late` or `stopped` says, the lane goes on, and its own late result applies only while no later operation of the session has started (`current`).
@@ -267,7 +267,7 @@ export class SessionLanes {
     }
   }
 
-  /** Whether a resume of the session runs or waits, which Stop ends (target-architecture.md § 8.3). */
+  /** Whether a resume of the session runs or waits, which Stop ends (architecture.md § Session lanes). */
   resuming(sessionId: string): boolean {
     const lane = this.#lanes.get(sessionId);
 

@@ -9,7 +9,7 @@ import type { SessionObservation } from './sessionHistory.js';
 /**
  * Session observations (PRD R39, R41, R93–R95, R107, R111): what a provider observed of its sessions, and the usage limits their turns ended
  * at. Each provider translates its own signals into these events; each transition takes the records it declares and returns the steps its store
- * module writes, in order (target-architecture.md § 4.2).
+ * module writes, in order (architecture.md § Transitions).
  */
 
 export type ObservationEvent =

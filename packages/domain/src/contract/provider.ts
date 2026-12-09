@@ -107,14 +107,14 @@ export interface ProviderDeclaration extends Omit<ProviderDescriptor, 'id'> {
 
 /**
  * What a session's provider needs to stop it, which travels in the stop action because Delete removes the session's row before the stop runs
- * (target-architecture.md § 4.4). Only the provider's own `stop` reads `data`.
+ * (architecture.md § Providers). Only the provider's own `stop` reads `data`.
  */
 export interface StopTarget {
   sessionId: string;
   /** The registered provider's ID. */
   provider: string;
   shortId: string | null;
-  /** The launch the stop was run under, which its writes to the session check again (target-architecture.md § 8.3); set by the server. */
+  /** The launch the stop was run under, which its writes to the session check again (architecture.md § Session lanes); set by the server. */
   launchId?: string | null;
   /** How the provider runs the session, in its own form; absent for its default. */
   data?: unknown;
@@ -431,7 +431,7 @@ export interface SessionOperation {
   current(): boolean;
 }
 
-/** The server's lane per session, which orders every operation the server issues on it (target-architecture.md § 8.3). */
+/** The server's lane per session, which orders every operation the server issues on it (architecture.md § Session lanes). */
 export interface SessionLanesPort {
   /**
    * Runs a resume of the session once the operations admitted before it end. Past its deadline the call answers with `late(deadline)`, and with
@@ -449,7 +449,7 @@ export interface SessionLanesPort {
 }
 
 /**
- * What the server gives a provider when it registers it (target-architecture.md § 8.1), the same for every provider: the settings, the store's
+ * What the server gives a provider when it registers it (architecture.md § Providers), the same for every provider: the settings, the store's
  * sessions, the terminal holder, the session lanes and the flow, each as the narrow call its parts use. `Holder` is what a lookup of the terminal
  * holder answers, the holder package's `HolderLookup`, a parameter so this package needs none of the holder's types.
  */

@@ -8,7 +8,7 @@ import { TURN_ENDED } from './observation.js';
 /**
  * The operator's commands on a work item (PRD R31, R34, R77, R86): Start, Retry, Reopen, Mark done and New session in this work item…. Each
  * transition takes the records it declares and the event, and returns a refusal or the changes its store module writes, with the status writes of
- * the status area (target-architecture.md § 4.2).
+ * the status area (architecture.md § Transitions).
  */
 
 export type WorkItemCommandEvent =

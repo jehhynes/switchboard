@@ -10,7 +10,7 @@ import type { PolledTicket } from '../contract/source.js';
 /**
  * Assignment and the pool: what a source's poll changes, and the operator's pick of a pool ticket (PRD R7, R10, R47, R48, R85, R88). Each
  * transition takes the records it declares and the event, and returns a refusal or the changes the caller writes in the event's transaction
- * (target-architecture.md § 4.2).
+ * (architecture.md § Transitions).
  */
 
 /** A claim's key as the poll read it again; `key` is null when the ticket is no longer assigned to the operator (PRD R85). */

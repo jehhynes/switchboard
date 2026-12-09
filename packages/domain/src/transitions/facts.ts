@@ -43,7 +43,7 @@ export type RecordFact =
   /** The fact an event is stored with, until its transition ends; one refused without asking for anything keeps it. */
   | { type: 'changed' };
 
-/** A typed fact the server records with every event it stores, which its area's formatter words for History (target-architecture.md § 4.3). */
+/** A typed fact the server records with every event it stores, which its area's formatter words for History (architecture.md § Store). */
 export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact | CommandFact | SessionFact | ObservedFact | ServerFact | RecordFact;
 
 

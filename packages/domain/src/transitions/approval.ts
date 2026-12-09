@@ -6,7 +6,7 @@ import type { Approval, ApprovalState, WorkItem } from '../model.js';
 /**
  * A work item's approval (PRD R23, R31): what Approve does, and how a resumed run, a stop, Mark done and Reopen treat it (PRD R34, R40, R86).
  * The approval report's transition is its descriptor's (reports.ts). Each transition takes the records it declares and the event, and returns
- * a refusal or the changes the caller writes in the event's transaction (target-architecture.md § 4.2).
+ * a refusal or the changes the caller writes in the event's transaction (architecture.md § Transitions).
  */
 
 export type ApproveEvent = { type: 'approve'; workItemId: number };

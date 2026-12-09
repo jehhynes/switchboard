@@ -28,7 +28,7 @@ const RECORDS: ReportRecords = {
 };
 const SUPERSEDED: ReportRecords = { ...RECORDS, latest: null };
 
-describe('the report tools (target-architecture.md § 5.4)', () => {
+describe('the report tools (architecture.md § Session reports)', () => {
   it('give every contract the server wrote before the registry, byte for byte', () => {
     const contracts = fixture<{ provider: 'claude' | 'codex'; reports: string[]; contract: string }[]>('contracts.json');
 

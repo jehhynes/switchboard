@@ -9,7 +9,7 @@ import { scheduleIdentity } from '../sources/builtInSources.js';
 
 /**
  * Schedules (PRD R82): one ticket per schedule, keyed by its name, and a work item for each run, from its time or Run now. Each transition
- * takes the records it declares and returns the changes the caller writes, and Run now a refusal (target-architecture.md § 4.2).
+ * takes the records it declares and returns the changes the caller writes, and Run now a refusal (architecture.md § Transitions).
  */
 
 /** Run now: a queued work item for the named schedule (PRD R82). */

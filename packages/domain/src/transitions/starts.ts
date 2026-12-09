@@ -6,7 +6,7 @@ import type { Settings } from '../settings/settings.js';
 
 /**
  * Starts and the queue: what holds a queued work item back, and which one starts next (PRD R17, R38, R49, R90, R111). The rows' wait reasons
- * and the scheduler come from the same function, `queueWaits`, built from the records it declares (target-architecture.md § 4.2).
+ * and the scheduler come from the same function, `queueWaits`, built from the records it declares (architecture.md § Rows).
  */
 
 /** States of a session whose turn is in progress; an idle or failed session waits for the operator and holds nothing back (PRD R17). */

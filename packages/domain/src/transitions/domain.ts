@@ -1,7 +1,7 @@
 import type { Ticket, Triage, WorkItem, WorkItemStatus } from '../model.js';
 
 // Types and values the transitions share, kept apart from the store so a transition module imports no persistence code
-// (target-architecture.md § 3.1, § 4.2).
+// (architecture.md § Boundaries, § Transitions).
 
 export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo' | 'number' | 'blockers'> & Partial<Pick<Ticket, 'blockers'>> & { adhocKey?: string | null; repo?: string; number?: string };
 export type NewWorkItem = Omit<WorkItem, 'id'>;
@@ -16,7 +16,7 @@ export interface ScheduleState {
 
 /**
  * What a transition returns: why it refuses the event, or the changes to write. A transition that records what happened in History returns
- * its typed `fact` with them, which its area's formatter words (target-architecture.md § 4.3).
+ * its typed `fact` with them, which its area's formatter words (architecture.md § Store).
  */
 export type Outcome<Changes, Fact = never> = { refused: string } | ([Fact] extends [never] ? { changes: Changes } : { changes: Changes; fact: Fact });
 

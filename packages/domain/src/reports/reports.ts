@@ -1,5 +1,5 @@
 // The report tools (PRD R23): one descriptor per report, from which the CLI's parsing and usage text, the server's parsing, the session's contract,
-// the playbook editor's report options and History's line derive (target-architecture.md § 5.4). Browser-safe: the web page reads the options.
+// the playbook editor's report options and History's line derive (architecture.md § Session reports). Browser-safe: the web page reads the options.
 import type { ConversationState } from '../conversation/conversation.js';
 import { statusChangePatch } from '../transitions/domain.js';
 import type { NewWorkItem, Outcome } from '../transitions/domain.js';

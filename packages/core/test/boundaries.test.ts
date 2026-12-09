@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkBoundaries, namePlaces, parse, specifiers } from '../../../tools/boundaries.mjs';
 
-/** A workspace of each layer of target-architecture.md § 3.1, two of them modules and two the extension. */
+/** A workspace of each layer of architecture.md § Boundaries, two of them modules and two the extension. */
 const WORKSPACES: Record<string, string> = {
   'packages/shared': '@switchboard/shared',
   'packages/domain': '@switchboard/domain',

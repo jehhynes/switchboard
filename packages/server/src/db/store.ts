@@ -47,7 +47,7 @@ export interface EventRecord {
 export interface HistoryEvent extends Omit<EventRecord, 'triageId'> {
   id: number;
   refused: string | null;
-  /** The fact the event's transition recorded, or `changed` (target-architecture.md § 4.3). */
+  /** The fact the event's transition recorded, or `changed` (architecture.md § Store). */
   fact: HistoryFact;
   /** Only the changes to this ticket's rows, one list for each write that made them. */
   changes: Change[][];
@@ -353,7 +353,7 @@ export class Store {
     // A pick attaches pool triages logged before the work item existed, so their activity is found by triage too.
     this.#deleteActivity('workItemId = :id OR triageId IN (SELECT value FROM json_each(:triageIds))', { id, triageIds });
 
-    // Foreign keys delete the rows the work item owns: its sessions and their conversations, and its page state (target-architecture.md § 4.4).
+    // Foreign keys delete the rows the work item owns: its sessions and their conversations, and its page state (architecture.md § Data model).
     this.work.deleteWorkItem(id);
     this.conversations.forgetDeleted();
   }

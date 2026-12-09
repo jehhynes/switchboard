@@ -31,7 +31,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 /** A deadline callback for an operation the test ends long before its deadline. */
 const unused = (): never => undefined as never;
 
-describe('SessionLanes (target-architecture.md § 8.3)', () => {
+describe('SessionLanes (architecture.md § Session lanes)', () => {
   it("runs one session's operations one at a time in the order asked, and another session's beside them", async () => {
     const { lanes: own } = lanes();
     const start = held();

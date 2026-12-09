@@ -1,4 +1,4 @@
-// The boundary rule of docs/target-architecture.md § 3.1, which `npm run verify` and the pre-commit hook check. It has no exceptions file:
+// The boundary rule of docs/architecture.md § Boundaries, which `npm run verify` and the pre-commit hook check. It has no exceptions file:
 // each failure is fixed in the code.
 //
 // - Imports. Each workspace belongs to a layer, and each layer's production code imports only the layers `MAY_IMPORT` gives it. Only a

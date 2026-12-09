@@ -7,7 +7,7 @@ import { timeAt } from '@switchboard/shared/time';
 /**
  * The operator's own actions on tickets and work items: snooze, restore and comment (PRD R49, R87).
  * Each transition takes the records it declares and the event, and returns a refusal or the changes the caller writes in the event's
- * transaction (target-architecture.md § 4.2).
+ * transaction (architecture.md § Transitions).
  */
 
 /** Snoozes the ticket until `until`, or indefinitely when null (PRD R49). */

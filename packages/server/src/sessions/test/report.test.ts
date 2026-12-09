@@ -38,7 +38,7 @@ describe('the built-in report tools', () => {
   });
 });
 
-describe('a report tool added by registration alone (target-architecture.md § 5.4)', () => {
+describe('a report tool added by registration alone (architecture.md § Session reports)', () => {
   it('is parsed by the CLI and the server, and listed in the usage text, only once it is registered', () => {
     const tools = withAcme();
     const body = reportBody(['acme', 's1', '--note', ' Ready '], null, tools);

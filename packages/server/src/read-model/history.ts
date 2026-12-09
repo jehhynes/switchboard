@@ -1,6 +1,6 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@switchboard/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter
-// (target-architecture.md § 4.3), and each change it recorded is worded by `changeLines`.
+// (architecture.md § Store), and each change it recorded is worded by `changeLines`.
 import type { Change, PlainField } from '../db/changes.js';
 import type { HistoryEvent, TicketHistory } from '../db/store.js';
 import type { ConversationState } from '@switchboard/domain/conversation/conversation';

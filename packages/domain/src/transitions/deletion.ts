@@ -5,7 +5,7 @@ import type { StopTarget } from '../contract/provider.js';
 
 /**
  * Delete (PRD R120): the work item goes, and foreign keys take what it owns: its triages, sessions, comments, conversations and page
- * state (target-architecture.md § 4.4). The rules for everything else are this transition's.
+ * state (architecture.md § Data model). The rules for everything else are this transition's.
  */
 
 export type DeleteEvent = { type: 'delete'; workItemId: number };

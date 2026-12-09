@@ -608,7 +608,7 @@ describe('History model', () => {
     expect(entries.every((entry, index) => index === 0 || entries[index - 1]!.at <= entry.at)).toBe(true);
   });
 
-  it('words an event by the fact its transition recorded (target-architecture.md § 4.3)', () => {
+  it('words an event by the fact its transition recorded (architecture.md § Store)', () => {
     const base = approvedRun().history();
     const triaged = base.events.find((event) => event.type === 'triage-succeeded')!;
     const entry = (event: HistoryEvent) => historyView({ ...base, events: [event] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;

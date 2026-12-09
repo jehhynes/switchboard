@@ -38,7 +38,7 @@ export interface SnapshotInputs {
   holder: HolderState | null;
   /** The pids the resume guard last found per session (PRD R95). */
   guarded: Array<[string, number[]]>;
-  /** The ended sessions the server is resuming now, which Stop ends (target-architecture.md § 8.3). */
+  /** The ended sessions the server is resuming now, which Stop ends (architecture.md § Session lanes). */
   resuming: string[];
   nodeError: string | null;
   hookErrors: Record<string, string | null>;

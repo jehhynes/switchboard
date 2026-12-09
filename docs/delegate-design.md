@@ -1,6 +1,6 @@
 # Delegation and messaging between sessions
 
-**Status: proposal, not adopted.** Nothing here is a requirement until the operator accepts it and its decisions move into [prd.md](prd.md) and [target-architecture.md](target-architecture.md). It builds on target-architecture §8, and its terms follow that document.
+**Status: proposal, not adopted.** Nothing here is a requirement until the operator accepts it and its decisions move into [prd.md](prd.md) and [architecture.md](architecture.md). It builds on [architecture.md § Providers](architecture.md#providers), and its terms follow that document.
 
 ## 1. Problem
 
@@ -53,7 +53,7 @@ Playbook sessions and delegates launch the same way: R22's per-playbook model be
 
 ## 3. Commands
 
-A session reaches Switchboard through commands beside `report`, not through a new MCP server, because a command works the same in every CLI and target-architecture §5.4 already chose it as the session transport.
+A session reaches Switchboard through commands beside `report`, not through a new MCP server, because a command works the same in every CLI and [architecture.md § Session reports](architecture.md#session-reports) already chose it as the session transport.
 
 ```
 server.js delegate start --name review (--role reviewer | --profile codex-high | --cli X --provider Y --model Z) [--cwd <abs>] < prompt.md
@@ -77,13 +77,13 @@ server.js delegate stop  <name>
 | The operator, from the page | Any session |
 | A sibling, a grandparent, another work item's session, a process outside Switchboard | Nothing |
 
-- **Identity, not discovery.** The server finds the calling session from the caller's environment through the CLI's `authorizeReport` (target-architecture §8.4), and refuses unless the target is that session's child or parent. Claude Code's own boundary is discovery: on CLI 2.1.337 (2026-12-05) a background subagent that was given a sibling's ID messaged it and was answered, though a subagent cannot list agents and another session's `ListAgents` does not show them. Switchboard's IDs appear in its store, logs and page, so hiding them is no boundary.
+- **Identity, not discovery.** The server finds the calling session from the caller's environment through the CLI's `authorizeReport` ([architecture.md § Providers](architecture.md#providers)), and refuses unless the target is that session's child or parent. Claude Code's own boundary is discovery: on CLI 2.1.337 (2026-12-05) a background subagent that was given a sibling's ID messaged it and was answered, though a subagent cannot list agents and another session's `ListAgents` does not show them. Switchboard's IDs appear in its store, logs and page, so hiding them is no boundary.
 - **No reports.** A delegate's report contract is empty: it cannot report done, links or approvals for the work item (R45). Those stay with the parent.
 - **No permission laundering.** A delegate's permission level cannot exceed its parent's on the shared scale. The operator can raise it from the page.
 
 ## 5. Delivery and notices
 
-Messages use each CLI's existing `send` through the session coordinator (target-architecture §8.3), so they are ordered with start, stop and resume, and Stop never waits behind a send.
+Messages use each CLI's existing `send` through the session lane ([architecture.md § Session lanes](architecture.md#session-lanes)), so they are ordered with start, stop and resume, and Stop never waits behind a send.
 
 - **While the receiver works.** Claude Code takes input sent during a running tool into that turn ([mechanics.md](mechanics.md) M24, M149), and Codex takes a steering message into an active turn (M92). A CLI declares `input: 'mid-turn' | 'next-turn'`; a message to a next-turn CLI waits for its turn to end, and the page shows it waiting.
 - **While the receiver is idle,** a message starts a turn.
@@ -104,7 +104,7 @@ When a parent's turn ends while any of its delegates runs, the parent is *waitin
 ## 6. Lifecycle and limits
 
 - A delegate stays resumable after its turn ends, so its parent can follow up.
-- Stopping or ending the parent, or finishing or deleting the work item, stops its delegates (target-architecture §4.4).
+- Stopping or ending the parent, or finishing or deleting the work item, stops its delegates ([architecture.md § Data model](architecture.md#data-model)).
 - Delegates take no slot (R38) and are exempt from one turn per ticket (R17), because a parent waiting on a queued delegate would deadlock.
 - Usage limits still apply (R111), by model provider account: `start` refuses at once with the reset time, so the calling skill can choose another profile.
 - Settings under `sessions.delegates` cap the maximum depth, the delegates running at once per work item, the messages between a parent and a delegate since the operator's last input, and optionally the cost per work item. A refusal at a cap sends the parent a notice and shows the reason on the row. Claude Code's `SendMessage` has no such cap.
@@ -168,7 +168,7 @@ A Claude subagent that runs `delegate start` inherits its session's environment,
 
 ## 10. Build order
 
-1. Rename the provider concept to CLI, split out model provider and model, and add profiles and roles, with target-architecture §8.
+1. Rename the provider concept to CLI, split out model provider and model, and add profiles and roles, with [architecture.md § Providers](architecture.md#providers).
 2. Key usage limits by model provider account.
 3. Delegate sessions: start, read, stop, the routing rule and notices.
 4. Messages: delivery while working, confirmation, *waiting on delegates*, caps.

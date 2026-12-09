@@ -27,7 +27,7 @@ function held(session: string): SessionEntry {
   return { session, label: 'l', pid: 900, cwd: temp.home, startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: 's1-native', role: 'agent' }, starting: false };
 }
 
-describe('Stop while a message is being sent, through the page with the snapshot worker (target-architecture.md § 8.3)', () => {
+describe('Stop while a message is being sent, through the page with the snapshot worker (architecture.md § Session lanes)', () => {
   it('ends the session at once while the holder has not answered the paste, and writes nothing more of the message', async () => {
     writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
 

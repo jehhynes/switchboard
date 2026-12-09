@@ -1,6 +1,6 @@
 # Running a project in several environments
 
-This is a proposal for work that follows the migration to [target-architecture.md](target-architecture.md). None of it is built, and [prd.md](prd.md) excludes it today: its Scope says Switchboard has no shared state or server, and its Non-goals exclude multi-machine operation. Adopting this proposal changes those statements and adds requirements; until then it binds nothing.
+This is a proposal for work that follows the migration to the architecture [architecture.md](architecture.md) describes. None of it is built, and [prd.md](prd.md) excludes it today: its Scope says Switchboard has no shared state or server, and its Non-goals exclude multi-machine operation. Adopting this proposal changes those statements and adds requirements; until then it binds nothing.
 
 The priority is simplicity. A simpler design that meets the goals replaces this one.
 

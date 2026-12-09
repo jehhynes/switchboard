@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Store } from '../store.js';
 import { migrated } from './migrated.js';
 
-/** The tables whose rows a work item owns, each with the table its rows go with through a foreign key (target-architecture.md § 4.4). */
+/** The tables whose rows a work item owns, each with the table its rows go with through a foreign key (architecture.md § Data model). */
 const OWNED: Record<string, string[]> = {
   triages: ['workItems'],
   sessions: ['workItems'],

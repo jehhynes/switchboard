@@ -10,7 +10,7 @@ import type { PlaybookChoice } from '../contract/provider.js';
 /**
  * Triage: its start, and its result, failure and cancellation, each keyed by its attempt, the triage row the start inserted (PRD R18, R34, R47,
  * R79, R80). Each transition takes the records it declares and the event, and returns the changes the caller writes in the event's transaction
- * (target-architecture.md § 4.2).
+ * (architecture.md § Transitions).
  */
 
 export const NO_TASK_PLAYBOOKS = 'No task playbooks to choose from.';

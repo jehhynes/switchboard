@@ -12,7 +12,7 @@ import { stopSession } from '@switchboard/domain/transitions/sessionStop';
 import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
 
 // A work item's status changes and the held-session ends they cause. Each area that settles a work item calls these after its own writes
-// (target-architecture.md § 4.2).
+// (architecture.md § Transitions).
 
 /** What the status writes read and write. */
 export interface StatusStore {

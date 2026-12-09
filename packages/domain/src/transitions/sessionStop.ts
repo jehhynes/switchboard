@@ -7,7 +7,7 @@ import type { EndRecords, SessionStep } from './observation.js';
 
 /**
  * Stop session (PRD R40, R94, R95) and the result of a stop or release the server ran: each transition takes the records it declares and returns
- * the steps the observation store writes, in order (target-architecture.md § 4.2).
+ * the steps the observation store writes, in order (architecture.md § Transitions).
  */
 
 /**
@@ -31,7 +31,7 @@ export const STOPPED = 'Stopped by you.';
 
 /**
  * A session that Stop can end, with what its provider stops it with, null for none or an unknown provider, and whether the server is resuming it
- * now: an ended session being resumed is stopped as an active one, so the resume's process is ended (target-architecture.md § 8.3).
+ * now: an ended session being resumed is stopped as an active one, so the resume's process is ended (architecture.md § Session lanes).
  */
 export interface StopCandidate {
   session: Pick<Session, 'id' | 'workItemId' | 'state' | 'provider' | 'shortId' | 'lastTree'>;
