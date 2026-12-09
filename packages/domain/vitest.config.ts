@@ -16,15 +16,15 @@ export default defineConfig({
       provider: 'v8',
       // Shared's marks are tested here, beside the grouping rules that use them.
       allowExternal: true,
-      include: ['**/domain/src/**/*.ts', '**/shared/src/list/marks.ts'],
+      include: ['src/**/*.ts', '../shared/src/list/marks.ts'],
       // The server's flow, store and History tests exercise these, and the server's coverage counts them.
       exclude: [
-        '**/src/**/test/**',
-        '**/domain/src/conversation/{conversation,conversationRules}.ts',
-        '**/domain/src/git/repo.ts',
-        '**/domain/src/providers/provider.ts',
-        '**/domain/src/reports/reports.ts',
-        '**/domain/src/transitions/{approval,commandHistory,domain,doneCheck,facts,focus,historyLine,limit,observation,serverHistory,sessionHistory,sessionStart,starts}.ts',
+        'src/**/test/**',
+        'src/conversation/{conversation,conversationRules}.ts',
+        'src/git/repo.ts',
+        'src/providers/provider.ts',
+        'src/reports/reports.ts',
+        'src/transitions/{approval,commandHistory,domain,doneCheck,facts,focus,historyLine,limit,observation,serverHistory,sessionHistory,sessionStart,starts}.ts',
       ],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
     },
