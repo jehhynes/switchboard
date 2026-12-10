@@ -168,8 +168,8 @@ describe('Settings on the web page', () => {
       ['display', 'web.holdToTalk', true, true],
       ['display', 'web.iframeBrowser', true, true],
       ['devices', 'web.tailscale', true, true],
-      ['devices', 'web.remoteHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],
-      ['devices', 'web.remoteLogins', 'a@b.c', ['a@b.c']],
+      ['devices', 'web.allowedHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],
+      ['devices', 'web.allowedLogins', 'a@b.c', ['a@b.c']],
       ['advanced', 'sessions.codeMode', true, true],
       ['advanced', 'sessions.claudePath', 'C:/claude', 'C:/claude'],
       ['advanced', 'sessions.codexPath', 'C:/codex', 'C:/codex'],
@@ -313,25 +313,25 @@ describe('Settings on the web page', () => {
   });
 
   it('edits remote access on Devices: the Tailscale switch and, under Advanced, the allowed hosts and logins, one per line, each error on its list', async () => {
-    answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: (getAt(body['settings'] as never, 'web.remoteHosts') as string[] | undefined)?.includes('https://pc') === true ? [issue('web.remoteHosts', 'web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.')] : [] } });
+    answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: (getAt(body['settings'] as never, 'web.allowedHosts') as string[] | undefined)?.includes('https://pc') === true ? [issue('web.allowedHosts', 'web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.')] : [] } });
     await opened();
     await go('devices');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
 
     expect(field<HTMLInputElement>('web.tailscale').checked).toBe(false);
-    expect(field<HTMLTextAreaElement>('web.remoteHosts').value).toBe('');
+    expect(field<HTMLTextAreaElement>('web.allowedHosts').value).toBe('');
     field<HTMLInputElement>('web.tailscale').click();
-    type('web.remoteHosts', 'pc.tail.ts.net\nhttps://pc');
-    type('web.remoteLogins', ' Alex@Example.com \n\n');
+    type('web.allowedHosts', 'pc.tail.ts.net\nhttps://pc');
+    type('web.allowedLogins', ' Alex@Example.com \n\n');
     await settle(CHECK_DELAY_MS);
-    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, web: { tailscale: true, remoteHosts: ['pc.tail.ts.net', 'https://pc'], remoteLogins: ['Alex@Example.com'] } });
-    expect(host.querySelector('[data-path="web.remoteHosts"] .settings-field-error')?.textContent).toBe('web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.');
+    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, web: { tailscale: true, allowedHosts: ['pc.tail.ts.net', 'https://pc'], allowedLogins: ['Alex@Example.com'] } });
+    expect(host.querySelector('[data-path="web.allowedHosts"] .settings-field-error')?.textContent).toBe('web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.');
 
     // Emptying a list removes its key.
-    type('web.remoteHosts', '');
+    type('web.allowedHosts', '');
     await settle(CHECK_DELAY_MS);
-    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, web: { tailscale: true, remoteLogins: ['Alex@Example.com'] } });
+    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, web: { tailscale: true, allowedLogins: ['Alex@Example.com'] } });
   });
 
   it('lists the paired devices on Devices once it shows, signs one out, and pairs a device with a QR code and code, showing a refusal', async () => {

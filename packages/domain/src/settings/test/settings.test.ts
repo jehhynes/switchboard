@@ -47,8 +47,9 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         alerts: { surface: 'auto', needsYouSound: true },
-        web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false },
+        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false },
       },
+      warnings: [],
     });
   });
 
@@ -73,7 +74,7 @@ describe('parseSettings', () => {
           github: { pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
       }), PROVIDERS
     );
 
@@ -96,8 +97,9 @@ describe('parseSettings', () => {
         },
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
       },
+      warnings: [],
     });
   });
 
@@ -121,15 +123,24 @@ describe('parseSettings', () => {
   });
 
   it('refuses a remote host with a port, a scheme, an IP address or one label, a login with spaces, and a tailscale that is not true or false', () => {
-    const hosts = 'web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.';
+    const hosts = 'web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.';
 
     for (const host of ['pc.tailnet.ts.net:443', 'https://pc.tailnet.ts.net', '100.64.0.1', 'localhost', '', '*.ts.net', 'pc..ts.net']) {
-      expect(parseSettings(JSON.stringify({ web: { remoteHosts: [host] } }), PROVIDERS)).toEqual({ errors: [hosts] });
+      expect(parseSettings(JSON.stringify({ web: { allowedHosts: [host] } }), PROVIDERS)).toEqual({ errors: [hosts] });
     }
 
-    expect(parseSettings('{"web":{"remoteHosts":"pc.tailnet.ts.net"}}', PROVIDERS)).toEqual({ errors: [hosts] });
-    expect(parseSettings('{"web":{"remoteLogins":["alex example"]}}', PROVIDERS)).toEqual({ errors: ['web.remoteLogins must be a list of logins without spaces.'] });
+    expect(parseSettings('{"web":{"allowedHosts":"pc.tailnet.ts.net"}}', PROVIDERS)).toEqual({ errors: [hosts] });
+    expect(parseSettings('{"web":{"allowedLogins":["alex example"]}}', PROVIDERS)).toEqual({ errors: ['web.allowedLogins must be a list of logins without spaces.'] });
     expect(parseSettings('{"web":{"tailscale":"yes"}}', PROVIDERS)).toEqual({ errors: ['web.tailscale must be true or false.'] });
+  });
+
+  it('reads web.remoteHosts and web.remoteLogins as their current names, and gives a warning at the older key when both names are set', () => {
+    expect(parseIssues('{"web":{"remoteHosts":["PC.tail.ts.net"],"remoteLogins":["A@example.com"]}}', PROVIDERS)).toMatchObject({ settings: { web: { allowedHosts: ['pc.tail.ts.net'], allowedLogins: ['a@example.com'] } }, warnings: [] });
+    expect(parseIssues('{"web":{"allowedLogins":["b@example.com"],"remoteLogins":["a@example.com"]}}', PROVIDERS)).toMatchObject({
+      settings: { web: { allowedLogins: ['b@example.com'] } },
+      warnings: [{ path: 'web.remoteLogins', message: 'web.remoteLogins is ignored because web.allowedLogins is set; remove it.', scope: 'warning' }],
+    });
+    expect(parseSettings('{"web":{"remoteLogins":["a b"]}}', PROVIDERS)).toEqual({ errors: ['web.allowedLogins must be a list of logins without spaces.'] });
   });
 
   it('refuses a needs-you sound that is not true or false, and the voice section, whose settings moved to alerts and web', () => {
@@ -147,6 +158,7 @@ describe('parseSettings', () => {
       settings: expect.objectContaining({
         sources: { forum: { kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
       }),
+      warnings: [],
     });
   });
 
@@ -334,6 +346,7 @@ describe('parseSettings', () => {
             'by-hand': { playbook: 'ops:d', repo: 'research', every: null, day: null, at: null },
           },
         }),
+        warnings: [],
       });
     });
 

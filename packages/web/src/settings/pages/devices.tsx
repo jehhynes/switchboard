@@ -11,7 +11,7 @@ function devicesFields(): Section[] {
   return [
     { heading: 'Paired devices', block: 'devices', fields: [] },
     { heading: 'Remote access', fields: [declaredAt(WEB_FIELDS, 'web', 'tailscale')] },
-    { heading: 'Advanced', advanced: true, fields: [declaredAt(WEB_FIELDS, 'web', 'remoteHosts'), declaredAt(WEB_FIELDS, 'web', 'remoteLogins')] },
+    { heading: 'Advanced', advanced: true, fields: [declaredAt(WEB_FIELDS, 'web', 'allowedHosts'), declaredAt(WEB_FIELDS, 'web', 'allowedLogins')] },
   ];
 }
 

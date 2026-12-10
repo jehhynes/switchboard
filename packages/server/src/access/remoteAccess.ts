@@ -5,14 +5,14 @@ import { tailscaleIdentity } from './tailscale.js';
 
 /** The settings that say who reaches the page from other devices. */
 export interface RemoteSettings {
-  remoteHosts: string[];
-  remoteLogins: string[];
+  allowedHosts: string[];
+  allowedLogins: string[];
   tailscale: boolean;
 }
 
 /**
  * The names and logins the web page is served to through tailscale serve, read at start and again when
- * web.remoteHosts, web.remoteLogins or web.tailscale changes; with web.tailscale, this machine's Tailscale name and owner join them once
+ * web.allowedHosts, web.allowedLogins or web.tailscale changes; with web.tailscale, this machine's Tailscale name and owner join them once
  * `tailscale status` answers. Each change is told to the listener, which ends the open streams it no longer allows.
  */
 export class RemoteAccessReader {
@@ -38,7 +38,7 @@ export class RemoteAccessReader {
   }
 
   read(web: RemoteSettings): void {
-    const read = JSON.stringify([web.remoteHosts, web.remoteLogins, web.tailscale]);
+    const read = JSON.stringify([web.allowedHosts, web.allowedLogins, web.tailscale]);
 
     if (read === this.lastRead) {
       return;
@@ -48,8 +48,8 @@ export class RemoteAccessReader {
     const mine = ++this.reads;
     const allowed = (): RemoteAccess =>
       this.tailscale === null
-        ? { hosts: [...web.remoteHosts], logins: [...web.remoteLogins] }
-        : { hosts: [...new Set([this.tailscale.host, ...web.remoteHosts])], logins: [...new Set([...web.remoteLogins, this.tailscale.login])] };
+        ? { hosts: [...web.allowedHosts], logins: [...web.allowedLogins] }
+        : { hosts: [...new Set([this.tailscale.host, ...web.allowedHosts])], logins: [...new Set([...web.allowedLogins, this.tailscale.login])] };
 
     this.lastRead = read;
     this.tailscale = web.tailscale ? this.tailscale : null;
@@ -76,7 +76,7 @@ export class RemoteAccessReader {
     } else if (this.allowed.hosts.length > 0) {
       const { hosts, logins } = this.allowed;
 
-      this.deps.log(logins.length > 0 ? `page: served to other devices as ${hosts.map((host) => `https://${host}`).join(', ')} through tailscale serve` : 'page: web.remoteHosts is set but web.remoteLogins is empty, so no other device is let in', logins.length > 0 ? 'info' : 'warn');
+      this.deps.log(logins.length > 0 ? `page: served to other devices as ${hosts.map((host) => `https://${host}`).join(', ')} through tailscale serve` : 'page: web.allowedHosts is set but web.allowedLogins is empty, so no other device is let in', logins.length > 0 ? 'info' : 'warn');
     } else if (!first) {
       this.deps.log('page: not served to other devices');
     }

@@ -87,7 +87,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     const { configDir, read, save } = setup({
       plugins: ['/local/approved-plugin.mjs'],
       sessions: { installHooks: false, nodePath: '/opt/node', concurrency: 2 },
-      web: { port: 47616, tailscale: true, remoteHosts: ['pc.tail.ts.net'], iframeBrowser: false },
+      web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: false },
     });
 
     const remoteRead = await read.answer({}, { key: 'p2', remote: true });
@@ -104,7 +104,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({
       plugins: ['/local/approved-plugin.mjs'],
       sessions: { installHooks: false, nodePath: '/opt/node', concurrency: 5 },
-      web: { port: 47616, tailscale: true, remoteHosts: ['pc.tail.ts.net'], iframeBrowser: true },
+      web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: true },
     });
   });
 
@@ -134,5 +134,15 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(value).toEqual({ schedules: {} });
     expect(body.repos).toEqual([{ name: 'app', folder: 'D:/git/app' }]);
     expect(await save.answer({ value: { repos: [] }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
+  });
+
+  it('hides web.remoteLogins from a remote read and writes it as web.allowedLogins on a remote save', async () => {
+    const { configDir, read, save } = setup({ web: { remoteLogins: ['a@example.com'], iframeBrowser: false } });
+    const remoteRead = await read.answer({}, { key: 'p2', remote: true });
+    const { value, version } = (remoteRead.body as { settings: { value: unknown; version: string } }).settings;
+
+    expect(value).toEqual({ web: { iframeBrowser: false } });
+    expect(await save.answer({ value: { web: { iframeBrowser: true } }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 200, body: { saved: true } });
+    expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({ web: { allowedLogins: ['a@example.com'], iframeBrowser: true } });
   });
 });

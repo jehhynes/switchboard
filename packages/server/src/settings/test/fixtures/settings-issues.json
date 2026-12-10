@@ -35,8 +35,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -87,8 +87,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -142,8 +142,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -203,8 +203,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -269,8 +269,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -364,8 +364,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -406,10 +406,10 @@
     "value": {
       "web": {
         "port": 70000,
-        "remoteHosts": [
+        "allowedHosts": [
           "https://pc"
         ],
-        "remoteLogins": [
+        "allowedLogins": [
           "a b"
         ],
         "tailscale": "yes",
@@ -451,15 +451,15 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
           "holdToTalk": false
         }
       },
-      "settingsError": "web.other is not a setting. web.port must be a whole number from 0 to 65535. web.iframeBrowser must be true or false. web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port. web.remoteLogins must be a list of logins without spaces. web.tailscale must be true or false. web.messageTimes must be true or false.",
+      "settingsError": "web.other is not a setting. web.port must be a whole number from 0 to 65535. web.iframeBrowser must be true or false. web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port. web.allowedLogins must be a list of logins without spaces. web.tailscale must be true or false. web.messageTimes must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -481,13 +481,13 @@
         "scope": "file"
       },
       {
-        "path": "web.remoteHosts",
-        "message": "web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.",
+        "path": "web.allowedHosts",
+        "message": "web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.",
         "scope": "file"
       },
       {
-        "path": "web.remoteLogins",
-        "message": "web.remoteLogins must be a list of logins without spaces.",
+        "path": "web.allowedLogins",
+        "message": "web.allowedLogins must be a list of logins without spaces.",
         "scope": "file"
       },
       {
@@ -546,8 +546,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -614,8 +614,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -689,8 +689,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -796,8 +796,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -873,8 +873,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -936,8 +936,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -992,8 +992,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -1052,8 +1052,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -1130,8 +1130,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -1207,8 +1207,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -1287,8 +1287,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -1400,8 +1400,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -1496,8 +1496,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -1598,8 +1598,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -1795,8 +1795,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -1940,8 +1940,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -2037,8 +2037,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -2144,8 +2144,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -2225,8 +2225,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -2302,8 +2302,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -2391,8 +2391,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -2475,8 +2475,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -2579,8 +2579,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -2685,8 +2685,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -2901,8 +2901,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -3033,8 +3033,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -3148,10 +3148,10 @@
       },
       "web": {
         "port": 0,
-        "remoteHosts": [
+        "allowedHosts": [
           "PC.tailnet.ts.net"
         ],
-        "remoteLogins": [
+        "allowedLogins": [
           "Alex@Example.com"
         ],
         "tailscale": true,
@@ -3395,10 +3395,10 @@
         "web": {
           "port": 0,
           "iframeBrowser": true,
-          "remoteHosts": [
+          "allowedHosts": [
             "pc.tailnet.ts.net"
           ],
-          "remoteLogins": [
+          "allowedLogins": [
             "alex@example.com"
           ],
           "tailscale": true,
@@ -3603,8 +3603,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
@@ -3874,8 +3874,8 @@
         "web": {
           "port": 47616,
           "iframeBrowser": false,
-          "remoteHosts": [],
-          "remoteLogins": [],
+          "allowedHosts": [],
+          "allowedLogins": [],
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,

@@ -5,7 +5,7 @@ import { samePath } from '@volant/domain/git/repo';
 import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { BUILT_IN_SOURCES, builtInSource } from '@volant/domain/sources/builtInSources';
 import { parsePlaybook, parsePlaybooks } from '@volant/domain/settings/playbook';
-import { parseSettings } from '@volant/domain/settings/settings';
+import { parseSettings, withCurrentKeys } from '@volant/domain/settings/settings';
 import { TEMPLATE_VARIABLES, templateError, TRIAGE_VARIABLES } from '@volant/domain/settings/template';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { Json } from '@volant/shared/routes/settingsRoutes';
@@ -284,7 +284,7 @@ export function checkIssues(value: unknown, providers: ProviderDeclarations, ena
     }
   }
 
-  return [...errors, ...warnings];
+  return [...errors, ...parsed.warnings, ...warnings];
 }
 
 /** A playbook entry's parse error and its unknown template variable, so the operator sees both at once, each at the key it names where it names one. */
@@ -315,7 +315,7 @@ export interface SettingsFile {
   error: string | null;
 }
 
-/** Reads settings.json for the settings editor, valid or not. */
+/** Reads settings.json for the settings editor, valid or not, with older keys under their current names so a save writes those. */
 export function readSettingsFile(configDir: string): SettingsFile {
   const path = settingsPath(configDir);
   const text = readText(path);
@@ -326,7 +326,7 @@ export function readSettingsFile(configDir: string): SettingsFile {
   }
 
   try {
-    return { ...file, value: JSON.parse(text) };
+    return { ...file, value: withCurrentKeys(JSON.parse(text)) as Json };
   } catch (error) {
     return { ...file, value: null, error: `settings.json is not valid JSON: ${(error as Error).message}` };
   }
@@ -460,7 +460,7 @@ export function configOf(
 
   const { playbooks, errors: playbookErrors, warnings } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, providers, parsed.settings.sessions.provider);
 
-  return { settings: sources.settings, settingsError: null, settingsWarnings: warnings.map((issue) => issue.message), playbooks, playbookErrors };
+  return { settings: sources.settings, settingsError: null, settingsWarnings: [...parsed.warnings, ...warnings].map((issue) => issue.message), playbooks, playbookErrors };
 }
 
 /** Each source's default repository as its kind describes it from settings.json's own keys, for a file the parse may still refuse. */

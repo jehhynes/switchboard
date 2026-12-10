@@ -54,8 +54,8 @@
     "value": {
       "web": {
         "port": 70000,
-        "remoteHosts": ["https://pc"],
-        "remoteLogins": ["a b"],
+        "allowedHosts": ["https://pc"],
+        "allowedLogins": ["a b"],
         "tailscale": "yes",
         "messageTimes": 1,
         "iframeBrowser": "no",
@@ -67,11 +67,11 @@
       {"path": "web.port", "message": "web.port must be a whole number from 0 to 65535.", "scope": "file"},
       {"path": "web.iframeBrowser", "message": "web.iframeBrowser must be true or false.", "scope": "file"},
       {
-        "path": "web.remoteHosts",
-        "message": "web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.",
+        "path": "web.allowedHosts",
+        "message": "web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.",
         "scope": "file"
       },
-      {"path": "web.remoteLogins", "message": "web.remoteLogins must be a list of logins without spaces.", "scope": "file"},
+      {"path": "web.allowedLogins", "message": "web.allowedLogins must be a list of logins without spaces.", "scope": "file"},
       {"path": "web.tailscale", "message": "web.tailscale must be true or false.", "scope": "file"},
       {"path": "web.messageTimes", "message": "web.messageTimes must be true or false.", "scope": "file"}
     ],
@@ -80,11 +80,11 @@
       {"message": "web.port must be a whole number from 0 to 65535.", "field": null, "page": "advanced"},
       {"message": "web.iframeBrowser must be true or false.", "field": "web.iframeBrowser", "page": "display"},
       {
-        "message": "web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.",
-        "field": "web.remoteHosts",
+        "message": "web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.",
+        "field": "web.allowedHosts",
         "page": "devices"
       },
-      {"message": "web.remoteLogins must be a list of logins without spaces.", "field": "web.remoteLogins", "page": "devices"},
+      {"message": "web.allowedLogins must be a list of logins without spaces.", "field": "web.allowedLogins", "page": "devices"},
       {"message": "web.tailscale must be true or false.", "field": "web.tailscale", "page": "devices"},
       {"message": "web.messageTimes must be true or false.", "field": "web.messageTimes", "page": "display"}
     ]
@@ -687,8 +687,8 @@
       "triage": {"model": "haiku", "concurrency": 1, "timeoutSeconds": 60},
       "web": {
                "port": 0,
-               "remoteHosts": ["PC.tailnet.ts.net"],
-               "remoteLogins": ["Alex@Example.com"],
+               "allowedHosts": ["PC.tailnet.ts.net"],
+               "allowedLogins": ["Alex@Example.com"],
                "tailscale": true,
                "messageTimes": true,
                "iframeBrowser": true,

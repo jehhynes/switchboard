@@ -81,10 +81,10 @@ export interface WebSettings {
    * Names the page also answers as when a request comes through a local HTTPS proxy, `tailscale serve`, such as
    * `pc.tailnet.ts.net`; read at server start. Empty by default, so the page answers only on this computer.
    */
-  remoteHosts: string[];
+  allowedHosts: string[];
   /** The `Tailscale-User-Login` values a remote request must carry, such as the operator's Tailscale login; read at server start. */
-  remoteLogins: string[];
-  /** At server start, adds this machine's Tailscale name to `remoteHosts` and its owner's login to `remoteLogins`, from `tailscale status --json`. */
+  allowedLogins: string[];
+  /** At server start, adds this machine's Tailscale name to `allowedHosts` and its owner's login to `allowedLogins`, from `tailscale status --json`. */
   tailscale: boolean;
   /** Every message's line on every page shows its time and its optional marks; off by default. */
   messageTimes: boolean;
@@ -137,8 +137,25 @@ export function invalidExplorerFolder(folder: string): boolean {
   return folder === '' || folder.length > 400 || /[\\\0:]/.test(folder) || folder.split('/').some((part) => part === '' || part === '.' || part === '..' || ['.git', 'node_modules'].includes(part.toLowerCase()));
 }
 
-/** A valid file's settings, or why the file is rejected, each a `file` issue. */
-export type SettingsResult = { settings: Settings } | { errors: Issue[] };
+/** A valid file's settings with its `warning` issues, or why the file is rejected, each a `file` issue. */
+export type SettingsResult = { settings: Settings; warnings: Issue[] } | { errors: Issue[] };
+
+/** `web` keys under their older names, each with its current name. */
+export const RENAMED_WEB_KEYS: Readonly<Record<string, string>> = { remoteHosts: 'allowedHosts', remoteLogins: 'allowedLogins' };
+
+/** `web` with each older key under its current name, in its place; when both names are set, the current one wins. */
+function currentWebKeys(web: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(web).flatMap(([key, value]) => {
+    const current = RENAMED_WEB_KEYS[key];
+
+    return current === undefined ? [[key, value]] : Object.hasOwn(web, current) ? [] : [[current, value]];
+  }));
+}
+
+/** A settings.json value with each older key under its current name, so a save from Settings writes the current names. */
+export function withCurrentKeys(value: unknown): unknown {
+  return isObject(value) && isObject(value['web']) ? { ...value, web: currentWebKeys(value['web']) } : value;
+}
 
 type Json = Record<string, unknown>;
 
@@ -154,9 +171,14 @@ export const NODE_NAME = /(^|\/)node(\.exe)?$/i;
 
 class Reader {
   readonly errors: Issue[] = [];
+  readonly warnings: Issue[] = [];
 
   fail(path: string, message: string): void {
     this.errors.push({ path, message, scope: 'file' });
+  }
+
+  warn(path: string, message: string): void {
+    this.warnings.push({ path, message, scope: 'warning' });
   }
 
   section(parent: Json, key: string, path: string): Json {
@@ -384,7 +406,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, repos, sources, schedules, alerts, web } };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, repos, sources, schedules, alerts, web }, warnings: read.warnings };
 }
 
 /** `repos`: entries with a valid, distinct name and a distinct absolute folder. */
@@ -618,15 +640,24 @@ function parseAlerts(read: Reader, alertsIn: Json): AlertSettings {
   return readFields(read, alertsIn, 'alerts', ALERTS_FIELDS) as unknown as AlertSettings;
 }
 
+/** `web`, where an older key loads as its current one, which wins when both are set. */
 function parseWeb(read: Reader, webIn: Json): WebSettings {
+  for (const [older, current] of Object.entries(RENAMED_WEB_KEYS)) {
+    if (Object.hasOwn(webIn, older) && Object.hasOwn(webIn, current)) {
+      read.warn(`web.${older}`, `web.${older} is ignored because web.${current} is set; remove it.`);
+    }
+  }
+
+  const web = currentWebKeys(webIn);
+
   return readFields(
     read,
-    webIn,
+    web,
     'web',
     WEB_FIELDS,
     {
-      remoteHosts: () => read.names(webIn, 'remoteHosts', 'web', REMOTE_HOST, 'host names such as pc.tailnet.ts.net, without a port'),
-      remoteLogins: () => read.names(webIn, 'remoteLogins', 'web', /^[^\s,;]+$/, 'logins without spaces'),
+      allowedHosts: () => read.names(web, 'allowedHosts', 'web', REMOTE_HOST, 'host names such as pc.tailnet.ts.net, without a port'),
+      allowedLogins: () => read.names(web, 'allowedLogins', 'web', /^[^\s,;]+$/, 'logins without spaces'),
     },
   ) as unknown as WebSettings;
 }

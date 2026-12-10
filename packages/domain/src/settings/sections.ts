@@ -46,7 +46,7 @@ export const ALERTS_FIELDS: readonly Field[] = [
   { key: 'needsYouSound', label: 'Alert sound', type: 'boolean', help: 'A short sound when another work item starts needing you.', default: true },
 ];
 
-/** `web`; `remoteHosts` and `remoteLogins` also hold only host names and logins. */
+/** `web`; `allowedHosts` and `allowedLogins` also hold only host names and logins. */
 export const WEB_FIELDS: readonly Field[] = [
   { key: 'port', label: 'Web UI port', type: 'integer', help: 'The port the web UI is served on, read at server start; 0 serves it only on the local control port.', default: 47616, min: 0, max: 65535 },
   {
@@ -57,13 +57,13 @@ export const WEB_FIELDS: readonly Field[] = [
     default: false,
   },
   {
-    key: 'remoteHosts',
+    key: 'allowedHosts',
     label: 'Allowed hosts',
     type: 'list',
     help: "One per line, such as pc.tailnet.ts.net: other names the page answers to. Without Tailscale they are needed; with it, this computer's name needs no line. A change that drops a device ends its streams.",
   },
   {
-    key: 'remoteLogins',
+    key: 'allowedLogins',
     label: 'Allowed logins',
     type: 'list',
     help: "One per line, such as you@example.com: the Tailscale logins whose devices may pair; others on your tailnet are refused. With Tailscale, this computer's owner needs no line.",

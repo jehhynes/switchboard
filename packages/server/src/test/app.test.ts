@@ -357,7 +357,7 @@ describe('createServerApp', () => {
   });
 
   it('serves the web page to the remote hosts and logins of its settings, adding Tailscale\'s once it answers, and logs why not', async () => {
-    writeSettings({ sessions: { installHooks: false }, web: { remoteHosts: ['extra.example.net'], remoteLogins: ['a@example.com'], tailscale: true } });
+    writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'], tailscale: true } });
 
     const status = JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'pc.tail1.ts.net.', UserID: 7 }, User: { '7': { LoginName: 'Alex@Example.com' } } });
     const lines: string[] = [];
@@ -371,14 +371,14 @@ describe('createServerApp', () => {
     expect(lines.join('\n')).not.toContain('alex@example.com');
     await app.close();
 
-    writeSettings({ sessions: { installHooks: false }, web: { remoteHosts: ['extra.example.net'] } });
+    writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'] } });
 
     const unset: string[] = [];
     const plain = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => unset.push(line), deps: { exec: noCli } });
 
     closers.push(() => plain.close());
     expect(plain.page!.remote!()).toEqual({ hosts: ['extra.example.net'], logins: [] });
-    expect(unset).toContain('page: web.remoteHosts is set but web.remoteLogins is empty, so no other device is let in');
+    expect(unset).toContain('page: web.allowedHosts is set but web.allowedLogins is empty, so no other device is let in');
   });
 
   it('reads the remote hosts, logins and web.tailscale again when settings.json changes, and has the server end the remote pages they no longer allow', async () => {
@@ -395,13 +395,13 @@ describe('createServerApp', () => {
     app.attachRemote!(() => changed++);
     expect(app.page!.remote!()).toEqual({ hosts: [], logins: [] });
 
-    writeSettings({ sessions: { installHooks: false }, web: { remoteHosts: ['extra.example.net'], remoteLogins: ['a@example.com'] } });
+    writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'] } });
     await until(() => (app.page!.remote!().hosts.length === 1 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['extra.example.net'], logins: ['a@example.com'] });
     expect(changed).toBe(1);
     expect(asked).toBe(0);
 
-    writeSettings({ sessions: { installHooks: false }, web: { remoteHosts: ['extra.example.net'], remoteLogins: ['a@example.com'], tailscale: true } });
+    writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'], tailscale: true } });
     await until(() => (app.page!.remote!().hosts.length === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'] });
     expect(lines).toContain('page: served to other devices as https://pc.tail1.ts.net through tailscale serve');
@@ -409,7 +409,7 @@ describe('createServerApp', () => {
     expect(lines.join('\n')).not.toContain('alex@example.com');
 
     // A change of the lists with web.tailscale still on keeps Tailscale's name and owner while it asks again.
-    writeSettings({ sessions: { installHooks: false }, web: { remoteLogins: ['a@example.com'], tailscale: true } });
+    writeSettings({ sessions: { installHooks: false }, web: { allowedLogins: ['a@example.com'], tailscale: true } });
     await until(() => (asked === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net'], logins: ['a@example.com', 'alex@example.com'] });
 
@@ -418,7 +418,7 @@ describe('createServerApp', () => {
     const frames: string[] = [];
 
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
-    writeSettings({ sessions: { installHooks: false, concurrency: 3 }, web: { remoteLogins: ['a@example.com'], tailscale: true } });
+    writeSettings({ sessions: { installHooks: false, concurrency: 3 }, web: { allowedLogins: ['a@example.com'], tailscale: true } });
     await until(() => (frames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
     expect(changed).toBe(before);
     expect(asked).toBe(2);
