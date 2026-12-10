@@ -13,7 +13,7 @@ export const CHAT_FIT = 640;
 export const CHAT_MIN = 400;
 /** The History, Artifacts and Console column's least width, shell.css's `min-width` for it. */
 export const DETAIL_MIN = 360;
-/** The unpinned list's left icon strip width, list.css's `width` for `.icon-strip`. */
+/** The left icon strip width, list.css's `width` for `.icon-strip`. */
 export const STRIP_WIDTH = 48;
 /** How much wider than it needs the page must grow before a column that left comes back, so a width near a boundary does not flap. */
 export const LAYOUT_SLACK = 40;
@@ -26,12 +26,12 @@ export interface Layout {
 
 /**
  * The list's width as list.css draws it: the width kept on its sash, or `clamp(260px, 30vw, 340px)`, at least 200 px and at most half the page
- * and what leaves the conversation `CHAT_MIN`, the least winning as CSS's `min-width` does over `max-width`.
+ * and what leaves the icon strip (`STRIP_WIDTH`) and the conversation (`CHAT_MIN`), the least winning as CSS's `min-width` does over `max-width`.
  */
 export function sideWidth(kept: number | null, width: number): number {
   const wanted = kept ?? Math.min(340, Math.max(260, width * 0.3));
 
-  return Math.max(200, Math.min(wanted, width / 2, width - CHAT_MIN));
+  return Math.max(200, Math.min(wanted, width / 2, width - STRIP_WIDTH - CHAT_MIN));
 }
 
 /**
@@ -59,24 +59,26 @@ export function isPhone(): boolean {
 }
 
 /**
- * The columns at `width`: the list whenever it is pinned, whatever the width, and a drawer beside the left icon strip (`STRIP_WIDTH`) otherwise;
- * the column only while the conversation at `chat` (`chatNeed`) and it, at `DETAIL_MIN`, fit beside the pinned list or icon strip. A column shown
- * at `before` stays until it no longer fits; one hidden comes back only `LAYOUT_SLACK` past its need. The phone's layout (`phone`) shows neither.
+ * The columns at `width`: outside the phone's layout the left icon strip (`STRIP_WIDTH`) is always shown; the list is a column whenever it is
+ * pinned and a drawer otherwise; the detail column shows only while the conversation at `chat` (`chatNeed`) and it, at `DETAIL_MIN`, fit beside
+ * the icon strip and pinned list. A column shown at `before` stays until it no longer fits; one hidden comes back only `LAYOUT_SLACK` past its
+ * need. The phone's layout (`phone`) shows neither.
  */
 export function fitLayout(width: number, list: number, before: Layout | null, chat = CHAT_FIT, pinned = true, phone = phoneLayout(width, 0)): Layout {
   if (phone) {
     return { list: false, wide: false };
   }
 
-  const need = (pinned ? list : STRIP_WIDTH) + chat + DETAIL_MIN;
+  const need = STRIP_WIDTH + (pinned ? list : 0) + chat + DETAIL_MIN;
 
   return { list: pinned, wide: width >= need + (before === null || before.wide ? 0 : LAYOUT_SLACK) };
 }
 
 /**
- * The most the list's sash may set while the list is pinned at `width`: what leaves the conversation its least width beside it, and, while
- * the History and Artifacts column shows (`wide`), the conversation at `chat` and the column at `DETAIL_MIN`, so a drag never folds the column.
+ * The most the list's sash may set while the list is pinned at `width`: what leaves the icon strip (`STRIP_WIDTH`) and the conversation its least
+ * width beside it, and, while the History and Artifacts column shows (`wide`), the conversation at `chat` and the column at `DETAIL_MIN`, so a
+ * drag never folds the column.
  */
 export function sideLimit(width: number, wide: boolean, chat = CHAT_FIT): number {
-  return width - (wide ? chat + DETAIL_MIN : CHAT_MIN);
+  return width - STRIP_WIDTH - (wide ? chat + DETAIL_MIN : CHAT_MIN);
 }

@@ -13,6 +13,7 @@ import type { RowMenuActions } from '../conversation/header.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import { renderDialog } from '../dialogs/dialog.js';
 import type { DialogActions } from '../dialogs/dialog.js';
+import type { HeldSessions } from '../console/heldSessions.js';
 import type { Documents } from '../documents/documents.js';
 import type { Settings } from '../settings/settings.js';
 import { isPhone } from '../shell/layout.js';
@@ -73,16 +74,18 @@ export interface ListOwners {
   toast: Pick<Toast, 'show' | 'clear'>;
   /** Whether Settings is open, which F8 leaves alone. */
   settings: Pick<Settings, 'isOpen'>;
+  /** Task Manager, which the left icon strip toggles and opening a pool ticket closes. */
+  held: Pick<HeldSessions, 'isOpen' | 'toggle' | 'close'>;
 }
 
 /** The list as the page composes it, with what the page runs of it. */
 export function listFeature(ports: ListPorts, owners: ListOwners) {
   const { store, root, list, signal, now } = ports;
-  const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, history, cards, toast, settings } = owners;
+  const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, history, cards, toast, settings, held } = owners;
   const pool = links.pool;
   const groups = listGroups(store);
   const rowAction = rowActions(store, ports, listed, session, toast);
-  const drawer = listDrawer(store, ports, signal, layout);
+  const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen());
   let listFocus: string | null = null;
   /** A row's menu closes when its `closeOn` changes (menu.tsx): `all` counts what closed every row's menu, `rows` what closed one row's. */
   const menuCloses = store.own<'rowMenuCloses', { readonly all: number; readonly rows: ReadonlyMap<string, number> }>('rowMenuCloses', { all: 0, rows: new Map() });
@@ -252,6 +255,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }
 
     listFocus = key;
+    held.close();
     drawer.close();
     return true;
   };
@@ -336,23 +340,37 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       drawer.close();
     }
   };
-  /** Opens the drawer to a status group, clearing any active search, expanding the group if collapsed, and scrolling its heading into view. */
+  /** Navigates to a status group: clears any active search, expands the group if collapsed, opens the drawer when unpinned, and scrolls its heading into view. */
   const openGroup = (key: string): void => {
+    let changed = false;
+
     if (search.get().query !== '' || search.get().filter !== '') {
       search.clear();
+      changed = true;
     }
 
     if (groups.get().collapsed.has(key)) {
       groups.show(key, null);
+      changed = true;
     }
 
-    drawer.open('open');
-    ports.focusAfterDraw(() => {
+    if (drawer.mode()) {
+      drawer.open('open');
+      changed = true;
+    }
+
+    const focusHeading = (): HTMLElement | null => {
       const section = list.querySelector<HTMLElement>(`.group[data-group="${key}"]`);
 
       section?.scrollIntoView?.({ block: 'start' });
       return section?.querySelector<HTMLElement>('.group-head') ?? null;
-    });
+    };
+
+    if (changed) {
+      ports.focusAfterDraw(focusHeading);
+    } else {
+      focusHeading()?.focus();
+    }
   };
 
   /**
@@ -402,8 +420,17 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }, [title]);
     return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
-  /** The unpinned list's vertical icon strip, drawn into its host by the page's tree. */
-  const IconStrip = (): ComponentChild => h(StatusIconStrip, { groups: listed.get().groups, onOpen: openGroup });
+  /** The left vertical icon strip, drawn into its host by the page's tree. */
+  const IconStrip = (): ComponentChild =>
+    h(StatusIconStrip, {
+      groups: listed.get().groups,
+      onOpen: openGroup,
+      taskManagerOpen: held.isOpen(),
+      onToggleTaskManager: () => {
+        drawer.close();
+        held.toggle();
+      },
+    });
   /** A row control's form, drawn into the page's dialog host by the page's tree. */
   const Form = (): ComponentChild => renderDialog(rowAction.dialog(), rowAction.acting(), dialogActions);
 

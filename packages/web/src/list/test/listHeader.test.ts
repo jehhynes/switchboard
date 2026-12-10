@@ -432,7 +432,7 @@ describe('the list header', () => {
     await hello(source);
     await click('.more-actions');
     expect(root.querySelector('.more-actions')?.getAttribute('aria-expanded')).toBe('true');
-    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Held sessions', '-', 'Check sources now', 'Reload page', 'Show server log', 'Get the browser extension…', 'Download app shortcut…', '-', 'Pair a device…', 'Settings…']);
+    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Task Manager', '-', 'Check sources now', 'Reload page', 'Show server log', 'Get the browser extension…', 'Download app shortcut…', '-', 'Pair a device…', 'Settings…']);
     // The source rows are the phone's: page.css hides them outside the phone's layout, where the icons are in the header.
     expect([...root.querySelectorAll('.more-menu .more-source')]).toHaveLength(4);
     expect(root.querySelector('.more-menu [data-source="help"]')?.getAttribute('aria-checked')).toBe('false');
@@ -443,7 +443,7 @@ describe('the list header', () => {
 
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [] }) });
     await rendered();
-    expect(menuRows()[0]).toBe('Held sessions');
+    expect(menuRows()[0]).toBe('Task Manager');
 
     // Refresh sources polls; the server's refusal shows in the toast.
     answers['/page-poll'] = { status: 409, body: { error: 'Every source is off.' } };
@@ -588,28 +588,33 @@ describe('the list header', () => {
   });
 
   it('gives the focus back to the bell when a dialog a notice opened closes', async () => {
-    const { page, source } = start();
+    const { page, source } = start(true);
+    const older = notice('holder-older:b1', {
+      text: 'The terminal holder that runs held sessions is out of date.',
+      dismissible: true,
+      action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart held sessions on the installed build?', detail: 'No session is interrupted.', action: 'Restart and resume' } },
+    });
     const press = async (selector: string) => {
       act(() => void root.querySelector(selector)!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
       await rendered();
       await click(selector);
     };
 
-    await hello(source, { header: header({ notices: [orphans] }) });
+    await hello(source, { header: header({ notices: [older] }) });
     await press('.notice-bell');
-    await press('[data-action="list-notice-action"][data-kind="held"]');
+    await press('[data-action="list-notice-action"][data-kind="holder-restart"]');
     await flush();
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Held sessions');
-    await press('#list-dialog .dialog-close');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Restart held sessions on the installed build?');
+    await press('#list-dialog [data-dismiss]');
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
 
     // Chosen by the keyboard too.
     await click('.notice-bell');
-    root.querySelector<HTMLElement>('[data-action="list-notice-action"][data-kind="held"]')!.focus();
+    root.querySelector<HTMLElement>('[data-action="list-notice-action"][data-kind="holder-restart"]')!.focus();
     await rendered();
     await key('Enter');
-    await click('[data-action="list-notice-action"][data-kind="held"]');
+    await click('[data-action="list-notice-action"][data-kind="holder-restart"]');
     await flush();
     await key('Escape', root.querySelector('#list-dialog .dialog')!);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
@@ -700,14 +705,14 @@ describe('the list header', () => {
     expect(location.hash).toBe('#w=1');
   });
 
-  it("runs a notice's action as More actions runs it: Review opens Held sessions, Check again polls, on a paired device too", async () => {
+  it("runs a notice's action as More actions runs it: Review opens Task Manager, Check again polls, on a paired device too", async () => {
     const { page, source } = start(false);
 
     await hello(source, { header: header({ notices: [orphans, notice('source:gh', { action: { kind: 'poll', label: 'Check again' } })] }) });
     await review();
     expect(root.querySelector('.notice-panel')).toBeNull();
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Held sessions');
-    await click('#list-dialog .dialog-close');
+    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
+    await click('[data-action="task-manager-close"]');
     await click('.notice-bell');
     await click('[data-action="list-notice-action"][data-id="source:gh"]');
     await flush();

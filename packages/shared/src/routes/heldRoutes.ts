@@ -2,7 +2,7 @@
 // listed, one stopped, and Restart and resume. Restarting the holder acts on this computer, so it is local-only.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { arrayOf, booleanSchema, expecting, numberSchema, objectOf, stringSchema, trueSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, stringSchema, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /**
@@ -12,6 +12,8 @@ import type { Schema } from './schema.js';
 export interface HeldView {
   session: string;
   item: string;
+  /** The work item this held session belongs to, or null when unattached. */
+  workItemId?: number | null | undefined;
   nativeSessionId: string;
   cwd: string;
   state: string;
@@ -32,7 +34,7 @@ export const HELD_LIST: Route<Record<string, never>, { held: HeldView[] }> = {
   input: { parse: () => ({ value: {} }) },
   response: objectOf<{ held: HeldView[] }>({
     held: arrayOf(
-      objectOf<HeldView>({ session: stringSchema, item: stringSchema, nativeSessionId: stringSchema, cwd: stringSchema, state: stringSchema, idle: stringSchema, memory: stringSchema, clients: numberSchema, orphan: booleanSchema, exited: booleanSchema }),
+      objectOf<HeldView>({ session: stringSchema, item: stringSchema, workItemId: absentOr(nullOr(integerSchema)), nativeSessionId: stringSchema, cwd: stringSchema, state: stringSchema, idle: stringSchema, memory: stringSchema, clients: numberSchema, orphan: booleanSchema, exited: booleanSchema }),
     ),
   }),
   access: { localOnly: false, scope: 'page' },

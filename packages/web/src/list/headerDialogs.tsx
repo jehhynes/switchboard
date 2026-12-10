@@ -1,8 +1,6 @@
 // The list header's dialogs, drawn as the page's other dialogs: the one the `headerDialog` slice shows.
 import { EXTENSION_DOWNLOAD } from '@volant/shared/routes/pageRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
-import { HeldDialog } from '../console/heldSessions.js';
-import type { HeldSessions } from '../console/heldSessions.js';
 import { LogViewer } from '../log/logViewer.js';
 import { AppShortcut } from './appShortcut.js';
 import type { HeaderDialog } from './headerDialog.js';
@@ -50,7 +48,6 @@ function ExtensionDialog({ remote, dismiss }: { remote: boolean; dismiss: () => 
 export interface HeaderDialogsProps {
   dialogs: HeaderDialog;
   newSession: NewSession;
-  held: HeldSessions;
   restart: RestartHolder;
   /** The server's latest list header, for the New session form's schedules and the holder's question. */
   header: PageHeader | null;
@@ -60,8 +57,8 @@ export interface HeaderDialogsProps {
   fetch: typeof fetch;
 }
 
-/** The dialog that shows: New session and its folder browser, the server log, Held sessions, Get the browser extension, the app shortcut, or Restart held sessions. */
-export function HeaderDialogs({ dialogs, newSession, held, restart, header, local, fetch }: HeaderDialogsProps) {
+/** The dialog that shows: New session and its folder browser, the server log, Get the browser extension, the app shortcut, or Restart held sessions. */
+export function HeaderDialogs({ dialogs, newSession, restart, header, local, fetch }: HeaderDialogsProps) {
   const close = (): void => dialogs.close();
 
   // Keyed by kind, so each dialog opens with its own focus.
@@ -74,8 +71,6 @@ export function HeaderDialogs({ dialogs, newSession, held, restart, header, loca
           <LogViewer fetch={fetch} />
         </Frame>
       );
-    case 'held':
-      return <HeldDialog key="held" held={held} />;
     case 'extension':
       return <ExtensionDialog key="extension" remote={!local} dismiss={close} />;
     case 'shortcut':

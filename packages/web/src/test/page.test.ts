@@ -969,12 +969,13 @@ describe("the list's CSS", () => {
     // No fixed width decides it: a phone never gets the drawer, and outside the phone's layout only the class the layout sets does.
     expect(css).not.toMatch(/@media \(\d+px <= width < /);
 
-    for (const rule of ['#root.drawers:not(.listing) > .side-sash { display: none; }', '#root.drawers:not(.listing) > .icon-strip { display: flex; }', '#root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }']) {
+    for (const rule of ['#root.drawers:not(.listing) > .side-sash { display: none; }', '#root > .icon-strip { display: flex; }', '#root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }']) {
       expect(css).toContain(`\n:where(html:not(.phone)) ${rule}`);
     }
 
     expect(css).not.toMatch(/(^|\n)#root\.drawers/);
-    expect(css).toMatch(/:where\(html:not\(\.phone\)\) #root\.drawers:not\(\.listing\) > \.side \{[^}]*position: fixed;[^}]*visibility: hidden; transform: translateX\(-100%\);/);
+    expect(css).toMatch(/:where\(html:not\(\.phone\)\) #root\.drawers:not\(\.listing\) > \.side \{[^}]*position: fixed;[^}]*left: calc\(48px \+ env\(safe-area-inset-left\)\);[^}]*visibility: hidden; transform: translateX\(-100%\);/);
+    expect(declarationsOf((selector) => selector === '.drawer-backdrop').join(' ')).toContain('left: calc(48px + env(safe-area-inset-left));');
     // Only the shown drawer has a transition, so it slides in and hides at once.
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side').join(' ')).not.toContain('transition');
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side').join(' ')).toContain('transition: transform 0.15s ease-out');

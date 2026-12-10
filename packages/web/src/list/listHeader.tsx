@@ -143,7 +143,7 @@ interface MoreActions {
 }
 
 /**
- * More actions, in groups: Held sessions; Check sources now, Reload page, Show server log and Get the browser extension…; then Pair a
+ * More actions, in groups: Task Manager; Check sources now, Reload page, Show server log and Get the browser extension…; then Pair a
  * device…, which opens Settings at Devices, and Settings…, on this computer's page only. On a phone, where the header has no room for them, the
  * source icons come first as a check row per source.
  */
@@ -162,7 +162,7 @@ function MoreMenu({ header, local, actions }: { header: PageHeader | null; local
   return (
     <ul class="glass menu more-menu" role="menu" aria-label="More actions">
       {sources.length === 0 ? null : [...sources, <Separator classes="menu-separator more-source" />]}
-      <MoreRow action="list-later-held" icon="terminal" label="Held sessions" run={actions.held} />
+      <MoreRow action="list-later-held" icon="pulse" label="Task Manager" run={actions.held} />
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label="Check sources now" run={actions.poll} />
       <MoreRow action="list-reload" icon="debug-restart" label="Reload page" run={actions.reload} />

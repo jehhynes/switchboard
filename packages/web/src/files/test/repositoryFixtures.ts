@@ -154,7 +154,7 @@ export function repositoryFixtures() {
     vi.restoreAllMocks();
   });
 
-  const start = async (width = 1400) => {
+  const start = async (width = 1440) => {
     const json = (body: unknown, status = 200) => ({ status, ok: status === 200, headers: new Headers(), json: async () => structuredClone(body) }) as unknown as Response;
     const respond = async (url: string, init?: RequestInit): Promise<Response> => {
 

@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { CHAT_FIT, CHAT_MIN, chatNeed, DETAIL_MIN, fitLayout, isPhone, LAYOUT_SLACK, phoneLayout, sideLimit, sideWidth, STRIP_WIDTH } from '../layout.js';
 
 describe('the page layout', () => {
-  it("draws the list as page.css does: the kept width, or 30% of the page between 260 and 340 px, at least 200 px and at most half the page and what leaves the conversation CHAT_MIN", () => {
+  it("draws the list as page.css does: the kept width, or 30% of the page between 260 and 340 px, at least 200 px and at most half the page and what leaves the icon strip and conversation CHAT_MIN", () => {
     expect(sideWidth(null, 768)).toBe(260);
     expect(sideWidth(null, 1024)).toBeCloseTo(307.2);
     expect(sideWidth(null, 1920)).toBe(340);
     expect(sideWidth(500, 1920)).toBe(500);
     expect(sideWidth(500, 1000)).toBe(500);
-    expect(sideWidth(500, 780)).toBe(780 - CHAT_MIN);
+    expect(sideWidth(500, 780)).toBe(780 - STRIP_WIDTH - CHAT_MIN);
     expect(sideWidth(600, 300)).toBe(200);
   });
 
@@ -20,7 +20,7 @@ describe('the page layout', () => {
     };
 
     expect(CHAT_FIT + DETAIL_MIN).toBe(1000);
-    expect([768, 820, 912, 1024, 1048, 1180, 1280, 1366, 1440, 1920].map((width) => [width, at(width, true), at(width, false)])).toEqual([
+    expect([768, 820, 912, 1024, 1048, 1180, 1280, 1366, 1388, 1440, 1920].map((width) => [width, at(width, true), at(width, false)])).toEqual([
       [768, 'list + tabs', 'drawer + tabs'],
       [820, 'list + tabs', 'drawer + tabs'],
       [912, 'list + tabs', 'drawer + tabs'],
@@ -28,7 +28,8 @@ describe('the page layout', () => {
       [1048, 'list + tabs', 'drawer + column'],
       [1180, 'list + tabs', 'drawer + column'],
       [1280, 'list + tabs', 'drawer + column'],
-      [1366, 'list + column', 'drawer + column'],
+      [1366, 'list + tabs', 'drawer + column'],
+      [1388, 'list + column', 'drawer + column'],
       [1440, 'list + column', 'drawer + column'],
       [1920, 'list + column', 'drawer + column'],
     ]);
@@ -73,9 +74,9 @@ describe('the page layout', () => {
       ['iPad mini', 'phone', 'list + tabs'],
       ['iPad Air 11"', 'list + tabs', 'list + tabs'],
       ['iPad Pro 11"', 'list + tabs', 'list + tabs'],
-      ['iPad Pro 13"', 'list + tabs', 'list + column'],
-      ['Surface Pro', 'list + tabs', 'list + column'],
-      ['Laptop', 'list + tabs', 'list + column'],
+      ['iPad Pro 13"', 'list + tabs', 'list + tabs'],
+      ['Surface Pro', 'list + tabs', 'list + tabs'],
+      ['Laptop', 'list + tabs', 'list + tabs'],
       ['Desktop', 'list + tabs', 'list + column'],
     ]);
     // A desktop window narrowed under 768 px gets the phone's layout by its width alone, and an unknown screen counts by the width.
@@ -109,17 +110,18 @@ describe('the page layout', () => {
     }
   });
 
-  it("counts a pinned list's own width: a wider list folds the column on a page it fitted, and never becomes a drawer", () => {
-    expect(fitLayout(1366, 340, null)).toEqual({ list: true, wide: true });
-    expect(fitLayout(1366, 380, null)).toEqual({ list: true, wide: false });
-    expect(fitLayout(1380, 380, null)).toEqual({ list: true, wide: true });
+  it("counts a pinned list's own width and the always-visible icon strip: a wider list folds the column on a page it fitted, and never becomes a drawer", () => {
+    expect(fitLayout(1388, 340, null)).toEqual({ list: true, wide: true });
+    expect(fitLayout(1387, 340, null)).toEqual({ list: true, wide: false });
+    expect(fitLayout(1388, 380, null)).toEqual({ list: true, wide: false });
+    expect(fitLayout(1428, 380, null)).toEqual({ list: true, wide: true });
     expect(fitLayout(1366, 380, null, CHAT_FIT, false)).toEqual({ list: false, wide: true });
   });
 
-  it("stops the pinned list's sash where the conversation, and the column while it shows, keep what they need", () => {
-    expect(sideLimit(1440, true)).toBe(1440 - CHAT_FIT - DETAIL_MIN);
-    expect(sideLimit(1440, true, chatNeed(500))).toBe(1440 - 500 - DETAIL_MIN);
-    expect(sideLimit(912, false)).toBe(912 - CHAT_MIN);
+  it("stops the pinned list's sash where the icon strip, conversation, and the column while it shows keep what they need", () => {
+    expect(sideLimit(1440, true)).toBe(1440 - STRIP_WIDTH - CHAT_FIT - DETAIL_MIN);
+    expect(sideLimit(1440, true, chatNeed(500))).toBe(1440 - STRIP_WIDTH - 500 - DETAIL_MIN);
+    expect(sideLimit(912, false)).toBe(912 - STRIP_WIDTH - CHAT_MIN);
   });
 
   it("fits the columns to the conversation's width set on its sash, between CHAT_MIN and CHAT_FIT", () => {
@@ -127,13 +129,13 @@ describe('the page layout', () => {
     expect(chatNeed(940)).toBe(CHAT_FIT);
     expect(chatNeed(500)).toBe(500);
     expect(chatNeed(CHAT_MIN - 50)).toBe(CHAT_MIN);
-    // The Surface sizes, in CSS pixels, with the default 340 px list: 1368 px fits it only beside the default conversation; a conversation
-    // narrowed to 400 px leaves the column 1368 - 340 - 400 px with the list shown, or brings both back on a 1180 px tablet.
-    expect(fitLayout(1368, 340, null)).toEqual({ list: true, wide: true });
-    expect(fitLayout(1280, 340, null)).toEqual({ list: true, wide: false });
+    // With the 48 px icon strip and default 340 px list: 1388 px fits the column beside the default conversation; a conversation
+    // narrowed to 500 px fits at 1280 px, and narrowed to 400 px fits at 1148 px.
+    expect(fitLayout(1388, 340, null)).toEqual({ list: true, wide: true });
+    expect(fitLayout(1368, 340, null)).toEqual({ list: true, wide: false });
     expect(fitLayout(1280, 340, null, chatNeed(500))).toEqual({ list: true, wide: true });
-    expect(fitLayout(1100, 340, null, chatNeed(CHAT_MIN))).toEqual({ list: true, wide: true });
-    expect(fitLayout(1099, 340, null, chatNeed(CHAT_MIN))).toEqual({ list: true, wide: false });
+    expect(fitLayout(1148, 340, null, chatNeed(CHAT_MIN))).toEqual({ list: true, wide: true });
+    expect(fitLayout(1147, 340, null, chatNeed(CHAT_MIN))).toEqual({ list: true, wide: false });
     expect(fitLayout(767, 260, null, chatNeed(CHAT_MIN))).toEqual({ list: false, wide: false });
   });
 
@@ -151,10 +153,10 @@ describe('the page layout', () => {
 
     const folded = { list: true, wide: false };
 
-    expect(fitLayout(1340, 340, shown)).toEqual(shown);
-    expect(fitLayout(1339, 340, shown)).toEqual(folded);
-    expect(fitLayout(1340 + LAYOUT_SLACK - 1, 340, folded)).toEqual(folded);
-    expect(fitLayout(1340 + LAYOUT_SLACK, 340, folded)).toEqual(shown);
+    expect(fitLayout(1340 + STRIP_WIDTH, 340, shown)).toEqual(shown);
+    expect(fitLayout(1340 + STRIP_WIDTH - 1, 340, shown)).toEqual(folded);
+    expect(fitLayout(1340 + STRIP_WIDTH + LAYOUT_SLACK - 1, 340, folded)).toEqual(folded);
+    expect(fitLayout(1340 + STRIP_WIDTH + LAYOUT_SLACK, 340, folded)).toEqual(shown);
     expect(fitLayout(1000 + STRIP_WIDTH + LAYOUT_SLACK - 1, 340, hidden, CHAT_FIT, false)).toEqual(hidden);
     expect(fitLayout(1000 + STRIP_WIDTH + LAYOUT_SLACK, 340, hidden, CHAT_FIT, false)).toEqual({ list: false, wide: true });
     expect(fitLayout(1000 + STRIP_WIDTH - 1, 340, { list: false, wide: true }, CHAT_FIT, false)).toEqual(hidden);

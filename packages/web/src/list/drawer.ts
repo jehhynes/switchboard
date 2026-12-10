@@ -27,11 +27,17 @@ export interface DrawerHosts {
  * Adds the drawer's slice to the store and attaches its close listeners, which end with `signal`. `layout` says whether a
  * work item's conversation shows in place of the list and keeps the list's pin.
  */
-export function listDrawer(store: Store, { root, drawer, backdrop, list, head, listDialog, dialogHost, focusAfterDraw }: DrawerHosts, signal: AbortSignal, layout: Pick<PageLayoutSlice, 'workItemOpen' | 'pinned' | 'pin'>) {
+export function listDrawer(
+  store: Store,
+  { root, drawer, backdrop, list, head, listDialog, dialogHost, focusAfterDraw }: DrawerHosts,
+  signal: AbortSignal,
+  layout: Pick<PageLayoutSlice, 'workItemOpen' | 'pinned' | 'pin'>,
+  hasMain: () => boolean = layout.workItemOpen,
+) {
   const slice = store.own<'drawer', DrawerShown>('drawer', null);
-  /** Whether the list's pin changes it: only while a work item's conversation shows; with none open it is a column either way. */
-  const pinWorks = layout.workItemOpen;
-  /** Whether the list is a drawer: outside the phone's layout, unpinned, while a work item's conversation is open. */
+  /** Whether the list's pin changes it: while a work item or Task Manager shows in the main column; with none open it is a column either way. */
+  const pinWorks = hasMain;
+  /** Whether the list is a drawer: outside the phone's layout, unpinned, while a work item or Task Manager is open. */
   const drawerMode = (): boolean => root.classList.contains('drawers') && pinWorks();
   /** Hides the drawer without moving the focus. */
   const dropDrawer = (): void => {
@@ -62,11 +68,13 @@ export function listDrawer(store: Store, { root, drawer, backdrop, list, head, l
     focusAfterDraw(() => list.querySelector<HTMLElement>('.row.selected') ?? list.querySelector<HTMLElement>('.row'));
   };
 
-  // A press outside the drawer and its dialogs hides it; the button toggles it itself.
+  // A press outside the drawer, the icon strip, and its dialogs hides it; the button and strip icons handle their own clicks.
   document.addEventListener(
     'pointerdown',
     (event) => {
-      if (slice.get() !== null && event.target instanceof Node && event.target !== backdrop && !drawer.contains(event.target) && !dialogHost.contains(event.target) && !listDialog.contains(event.target) && head.querySelector('.list-toggle')?.contains(event.target) !== true) {
+      const inStrip = event.target instanceof Element && event.target.closest('.icon-strip') !== null;
+
+      if (slice.get() !== null && event.target instanceof Node && event.target !== backdrop && !inStrip && !drawer.contains(event.target) && !dialogHost.contains(event.target) && !listDialog.contains(event.target) && head.querySelector('.list-toggle')?.contains(event.target) !== true) {
         closeDrawer();
       }
     },

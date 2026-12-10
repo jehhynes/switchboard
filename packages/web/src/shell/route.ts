@@ -40,10 +40,17 @@ export type RoutingSlice = ReturnType<typeof routing>;
 export const LIST_HASH = '#list';
 /** The mark on the history entry a phone's conversation adds over the list, so the browser's back returns to the list. */
 export const CONVERSATION_ENTRY = 'volantConversation';
+/** The mark on the history entry a phone's Task Manager adds over the list or conversation, so the browser's back closes Task Manager. */
+export const TASK_MANAGER_ENTRY = 'volantTaskManager';
 
 /** Whether a history entry's state carries the conversation's mark (`CONVERSATION_ENTRY`). */
 export function conversationEntry(state: unknown): boolean {
   return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[CONVERSATION_ENTRY] === true;
+}
+
+/** Whether a history entry's state carries Task Manager's mark (`TASK_MANAGER_ENTRY`). */
+export function taskManagerEntry(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[TASK_MANAGER_ENTRY] === true;
 }
 
 /** Where this device keeps the route for a start with no hash. */

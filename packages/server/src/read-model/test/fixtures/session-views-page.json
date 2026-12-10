@@ -129,6 +129,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "running",
@@ -270,6 +271,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "starting",
@@ -411,6 +413,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "waiting",
@@ -552,6 +555,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "waiting",
@@ -693,6 +697,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "waiting",
@@ -834,6 +839,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "waiting",
@@ -961,6 +967,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "idle",
@@ -1102,6 +1109,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "failed",
@@ -1229,6 +1237,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "ended",
@@ -1370,6 +1379,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "running",
@@ -1497,6 +1507,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "ended",
@@ -1624,6 +1635,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "aaaa1111-native",
         "cwd": "D:/git/app",
         "state": "ended",
@@ -1765,6 +1777,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
         "cwd": "D:/git/app",
         "state": "running",
@@ -1906,6 +1919,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
         "cwd": "D:/git/app",
         "state": "starting",
@@ -2047,6 +2061,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "-",
         "cwd": "D:/git/app",
         "state": "starting",
@@ -2188,6 +2203,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
         "cwd": "D:/git/app",
         "state": "waiting",
@@ -2329,6 +2345,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
         "cwd": "D:/git/app",
         "state": "waiting",
@@ -2470,6 +2487,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
         "cwd": "D:/git/app",
         "state": "idle",
@@ -2611,6 +2629,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
         "cwd": "D:/git/app",
         "state": "failed",
@@ -2738,6 +2757,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
         "cwd": "D:/git/app",
         "state": "ended",
@@ -2865,6 +2885,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "-",
         "cwd": "D:/git/app",
         "state": "ended",
@@ -3006,6 +3027,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
         "cwd": "D:/git/app",
         "state": "running",
@@ -3133,6 +3155,7 @@
       {
         "session": "s1",
         "item": "gh 7 · Inbox badge",
+        "workItemId": 1,
         "nativeSessionId": "019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
         "cwd": "D:/git/app",
         "state": "ended",

@@ -1,6 +1,7 @@
 // The address and the browser's history: the address follows what the page shows and this
 // device keeps it; the page shows what an address names at the start and on the browser's back and forward; and a phone's Back, its button or
 // a swipe right, goes back to the list.
+import type { HeldSessions } from '../console/heldSessions.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { Pool } from '../tabs/linksFeature.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
@@ -9,7 +10,7 @@ import { device } from './deviceStorage.js';
 import { isPhone } from './layout.js';
 import type { Opening } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, startRoute } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, startRoute, TASK_MANAGER_ENTRY, taskManagerEntry } from './route.js';
 import type { Route, RoutingSlice } from './route.js';
 import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
@@ -26,6 +27,7 @@ export interface BrowserHistoryOwners {
   readonly routing: Pick<RoutingSlice, 'wait' | 'waiting'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
   readonly pool: Pick<Pool, 'shown'>;
+  readonly held: Pick<HeldSessions, 'isOpen' | 'close' | 'subscribe'>;
   readonly choice: Pick<TabChoice, 'main' | 'side'>;
   /** The opening the page draws; null with none. */
   opening(): Opening | null;
@@ -47,7 +49,7 @@ export interface BrowserHistory {
  * the browser's history until `signal` aborts; `hosts` are where a swipe right goes back.
  */
 export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'main' | 'side'>, owners: BrowserHistoryOwners, signal: AbortSignal): BrowserHistory {
-  const { layout, selection, session, opened, routing, selecting, pool, choice } = owners;
+  const { layout, selection, session, opened, routing, selecting, pool, held, choice } = owners;
   const wanted = (): number | null => selection.wanted();
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
 
@@ -62,7 +64,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     history.pushState({ [CONVERSATION_ENTRY]: true }, '', routeHash(firstRoute));
   } else {
     // Outside the phone's layout the mark means nothing, and Back would take an entry from before the page.
-    if (!isPhone() && conversationEntry(history.state)) {
+    if (!isPhone() && (conversationEntry(history.state) || taskManagerEntry(history.state))) {
       history.replaceState(null, '');
     }
 
@@ -80,9 +82,9 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   let keptRoute: string | null = null;
   /** The address the page keeps for what it shows: its route's hash, the phone's list, or none while it keeps the one it has. */
   const routeNow = (): string | null => {
-    // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket shown has no route, so
+    // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket or Task Manager shown has no route, so
     // the address stays its work item's.
-    if (backPending || pool.shown() !== null) {
+    if (backPending || tmBackPending || pool.shown() !== null || held.isOpen()) {
       return null;
     }
 
@@ -121,6 +123,17 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   };
   const keepRoute = (): void => keep(routeNow());
   const back = (): void => {
+    if (held.isOpen()) {
+      held.close(true);
+
+      if (taskManagerEntry(history.state) && !tmBackPending) {
+        tmBackPending = true;
+        history.back();
+      }
+
+      return;
+    }
+
     layout.chooseList(true);
     owners.focusAfterDraw(() => hosts.list.querySelector<HTMLElement>('.row.selected'));
 
@@ -132,6 +145,17 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   };
   /** Whether Back's `history.back()` has not landed yet. */
   let backPending = false;
+  /** Whether Task Manager's `history.back()` has not landed yet. */
+  let tmBackPending = false;
+  // On a phone, opening Task Manager pushes a history entry so browser/Android Back closes Task Manager instead of leaving the page.
+  signal.addEventListener(
+    'abort',
+    held.subscribe((next, before) => {
+      if (next.open && !before.open && isPhone() && !taskManagerEntry(history.state)) {
+        history.pushState({ [TASK_MANAGER_ENTRY]: true }, '', location.hash || LIST_HASH);
+      }
+    }),
+  );
   /**
    * Shows what a route names (route.ts), at the start and on the browser's back and forward or an address edited by hand, never on a `tabs`
    * event: its work item, opened as a row's click opens it, then, once that work item shows, its tab (`routeTab`). At the start the stream is
@@ -161,14 +185,25 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     'popstate',
     (event) => {
       const left = backPending;
+      const leftTaskManager = tmBackPending;
 
       backPending = false;
+      tmBackPending = false;
 
       if (!isPhone()) {
         if (location.hash !== keptRoute) {
           applyRoute(parseRoute(location.hash), 'popstate');
         }
 
+        return;
+      }
+
+      if (leftTaskManager) {
+        return;
+      }
+
+      if (held.isOpen() && !taskManagerEntry(event.state)) {
+        held.close(true);
         return;
       }
 
@@ -211,7 +246,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       root,
       host: hosts.main,
       under: hosts.side,
-      enabled: () => isPhone() && !layout.listing() && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
+      enabled: () => isPhone() && (!layout.listing() || held.isOpen()) && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
       back,
       reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       nativeEdgeBack: () => browserBackPreview(navigator.userAgent, navigator.platform, navigator.maxTouchPoints, history.length),

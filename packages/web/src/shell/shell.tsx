@@ -23,7 +23,7 @@ export interface Frame {
   /** The list's sash, and the open drawer's. */
   readonly sideSash: HTMLElement;
   readonly drawerSash: HTMLElement;
-  /** The unpinned list's left icon strip, and the open drawer's backdrop. */
+  /** The left icon strip (always visible outside the phone's layout), and the open drawer's backdrop. */
   readonly iconStrip: HTMLElement;
   readonly backdrop: HTMLElement;
   /** The conversation's column: its header, pane, note and composer. */
@@ -47,13 +47,14 @@ export interface Frame {
 }
 
 /**
- * The frame: the list's column with its header, banner, list and the drawer's sash; the list's sash, the unpinned list's icon strip and the open
+ * The frame: the left icon strip; the list's column with its header, banner, list and the drawer's sash; the list's sash and the open
  * drawer's backdrop; the conversation's header, banner, pane, note and composer; the conversation's sash; the History and Artifacts column;
  * the list header's dialog, the page's dialog, History's States dialog, the connection screen, the live region, the toast and Settings.
  */
 export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
   return (
     <>
+      <nav class="icon-strip" aria-label="Navigation"></nav>
       <aside class="side">
         <div class="side-head"></div>
         <div class="conn-banner-host"></div>
@@ -61,7 +62,6 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div class="sash drawer-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
       </aside>
       <div class="sash side-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
-      <nav class="icon-strip" aria-label="Work item groups"></nav>
       <div class="drawer-backdrop" aria-hidden="true"></div>
       <main class="main">
         <div id="head"></div>

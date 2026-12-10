@@ -11,9 +11,9 @@ describe('the shell', () => {
     const children = [...root.children].map((one) => `${one.tagName.toLowerCase()}${one.id === '' ? '' : `#${one.id}`}${one.className === '' ? '' : `.${one.className.replaceAll(' ', '.')}`}`);
 
     expect(children).toEqual([
+      'nav.icon-strip',
       'aside.side',
       'div.sash.side-sash',
-      'nav.icon-strip',
       'div.drawer-backdrop',
       'main.main',
       'div.sash.chat-sash',
@@ -39,7 +39,7 @@ describe('the shell', () => {
     expect(frame.detailBody.className).toBe('detail-body scroll');
     expect(frame.banners).toEqual([frame.side.children[1], frame.main.children[1]]);
     expect([frame.iconStrip, frame.backdrop, frame.head, frame.panel, frame.note, frame.listDialog, frame.dialog, frame.statesDialog, frame.connection, frame.toast, frame.settings]).toEqual([
-      root.children[2],
+      root.children[0],
       root.children[3],
       frame.main.children[0],
       frame.main.children[2],

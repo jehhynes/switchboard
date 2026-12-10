@@ -1,19 +1,20 @@
-// Held sessions, from More actions or a notice's Review: the `held` slice, which holds what the dialog lists and asks, its commands, and
-// the dialog. Only this module writes the slice.
-import { useLayoutEffect, useRef } from 'preact/hooks';
+// Task Manager (held sessions), from the icon strip, More actions or a notice's Review: the `held` slice, which holds
+// whether the pane is open and what it lists and asks, its commands, and the Task Manager header and sortable table pane.
+// Only this module writes the slice.
+import type { VNode } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { HeldView } from '@volant/shared/routes/heldRoutes';
 import { HELD_LIST, HELD_STOP } from '@volant/shared/routes/heldRoutes';
-import { ListDialogFrame as Frame } from '../list/listDialogFrame.js';
-import type { HeaderDialog } from '../list/headerDialog.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';
 
-/** A row of Held sessions, as the server lists it. */
+/** A row of Task Manager, as the server lists it. */
 export type HeldRow = Readonly<HeldView>;
 
-/** What the dialog shows: the rows, null while they load; the Stop it asks to confirm; and the outcome of the last read and Stop. */
+/** What Task Manager holds: whether it is open, the rows (null while they load), the Stop awaiting confirmation, and the outcome of the last read and Stop. */
 interface Held {
+  readonly open: boolean;
   readonly rows: readonly HeldRow[] | null;
   readonly busy: boolean;
   readonly listError: string | null;
@@ -22,17 +23,102 @@ interface Held {
   readonly stopping: HeldRow | null;
 }
 
-const LOADING: Held = { rows: null, busy: false, listError: null, error: null, result: null, stopping: null };
+const CLOSED: Held = { open: false, rows: null, busy: false, listError: null, error: null, result: null, stopping: null };
+const LOADING: Held = { ...CLOSED, open: true };
 
-/** How long after a read the dialog reads the list again while no Stop waits to be confirmed. */
+/** How long after a read Task Manager reads the list again while no Stop waits to be confirmed. */
 const HELD_REFRESH_MS = 5000;
 
-/** Adds the held slice to the store; `dialogs` shows the dialog, and `signal` ends its timer with the page. */
-export function heldSessions(store: Store, post: Post, dialogs: HeaderDialog, signal: AbortSignal) {
-  const slice = store.own<'held', Held>('held', LOADING);
+export type SortColumn = 'item' | 'state' | 'memory' | 'idle' | 'clients' | 'cwd' | 'session' | 'nativeSessionId';
+export type SortDirection = 'asc' | 'desc';
+
+const MEMORY_UNITS: Record<string, number> = {
+  b: 1,
+  kb: 1024,
+  kib: 1024,
+  mb: 1024 ** 2,
+  mib: 1024 ** 2,
+  gb: 1024 ** 3,
+  gib: 1024 ** 3,
+  tb: 1024 ** 4,
+  tib: 1024 ** 4,
+};
+
+/** Parses a formatted memory string (such as `128 MB` or `1.5 GB`) to bytes, or `-1` when absent or unparseable. */
+export function parseMemoryBytes(value: string): number {
+  const match = /^\s*(\d+(?:\.\d+)?)\s*(b|kb|kib|mb|mib|gb|gib|tb|tib)\s*$/i.exec(value);
+
+  if (match === null) return -1;
+
+  const amount = Number(match[1]);
+  const unit = MEMORY_UNITS[match[2]!.toLowerCase()];
+
+  return Number.isFinite(amount) && unit !== undefined ? amount * unit : -1;
+}
+
+const IDLE_UNITS: Record<string, number> = {
+  s: 1,
+  m: 60,
+  h: 3600,
+  d: 86400,
+};
+
+/** Parses a formatted idle duration (such as `0m`, `2h 5m`, or `1d 3h`) to seconds, or `-1` when absent or unparseable. */
+export function parseIdleSeconds(value: string): number {
+  const trimmed = value.trim();
+
+  if (trimmed === '' || trimmed === '-') return -1;
+
+  const parts = trimmed.split(/\s+/);
+  let total = 0;
+
+  for (const part of parts) {
+    const match = /^(\d+)([smhd])$/i.exec(part);
+
+    if (match === null) return -1;
+
+    const unit = IDLE_UNITS[match[2]!.toLowerCase()];
+
+    if (unit === undefined) return -1;
+    total += Number(match[1]) * unit;
+  }
+
+  return total;
+}
+
+/** Sorts Task Manager rows by `column` and `direction`, using numeric order for memory, idle duration, and terminal count. */
+export function sortHeldRows(rows: readonly HeldRow[], column: SortColumn, direction: SortDirection): HeldRow[] {
+  const factor = direction === 'asc' ? 1 : -1;
+
+  return [...rows].sort((left, right) => {
+    let diff: number;
+
+    if (column === 'memory') {
+      diff = parseMemoryBytes(left.memory) - parseMemoryBytes(right.memory);
+    } else if (column === 'idle') {
+      diff = parseIdleSeconds(left.idle) - parseIdleSeconds(right.idle);
+    } else if (column === 'clients') {
+      diff = left.clients - right.clients;
+    } else {
+      diff = left[column].localeCompare(right[column], undefined, { sensitivity: 'base', numeric: true });
+    }
+
+    return diff * factor;
+  });
+}
+
+/** Lifecycle callbacks when Task Manager opens or closes. */
+export interface HeldHooks {
+  onOpen?: () => void;
+  onClose?: (restoreFocus: boolean) => void;
+}
+
+/** Adds the held slice to the store; `signal` ends its timer with the page, and `hooks` run when Task Manager opens or closes. */
+export function heldSessions(store: Store, post: Post, signal: AbortSignal, hooks?: HeldHooks) {
+  const slice = store.own<'held', Held>('held', CLOSED);
   const update = (change: Partial<Held>): void => slice.set({ ...slice.get(), ...change });
   let timer: ReturnType<typeof setTimeout> | null = null;
-  // Each opening of the dialog, so an answer for one closed since changes nothing.
+  // Each opening of Task Manager, so an answer for one closed since changes nothing.
   let sheet = 0;
   // Each read of the list, so a read that a Stop or a later read overtook is asked again.
   let read = 0;
@@ -43,7 +129,7 @@ export function heldSessions(store: Store, post: Post, dialogs: HeaderDialog, si
       timer = null;
     }
   };
-  const live = (opened: number): boolean => !signal.aborted && opened === sheet && dialogs.shown() === 'held';
+  const live = (opened: number): boolean => !signal.aborted && opened === sheet && slice.get().open;
 
   signal.addEventListener('abort', stopTimer);
 
@@ -71,21 +157,37 @@ export function heldSessions(store: Store, post: Post, dialogs: HeaderDialog, si
     }, HELD_REFRESH_MS);
   };
 
+  const open = (): void => {
+    sheet++;
+    refreshing = null;
+    stopTimer();
+    slice.set(LOADING);
+    hooks?.onOpen?.();
+    void refresh();
+  };
+
+  const close = (restoreFocus = false): void => {
+    if (!slice.get().open) return;
+    stopTimer();
+    slice.set(CLOSED);
+    hooks?.onClose?.(restoreFocus);
+  };
+
   return {
     get: (): Held => slice.get(),
+    isOpen: (): boolean => slice.get().open,
     subscribe: slice.subscribe,
-    /** Opens the dialog, which lists the held sessions at once and every `HELD_REFRESH_MS` after. */
-    open: (): void => {
-      sheet++;
-      refreshing = null;
-      stopTimer();
-      slice.set(LOADING);
-      dialogs.open('held');
-      void refresh();
-    },
-    close: (): void => {
-      stopTimer();
-      dialogs.close();
+    /** Opens Task Manager, listing the held sessions at once and every `HELD_REFRESH_MS` after. */
+    open,
+    /** Closes Task Manager and stops auto-refresh; pass `restoreFocus = true` when closed directly rather than by opening another item. */
+    close,
+    /** Toggles Task Manager open or closed. */
+    toggle: (): void => {
+      if (slice.get().open) {
+        close(true);
+      } else {
+        open();
+      }
     },
     /** Refresh: reads the list again, clearing a Stop's refusal. */
     refresh: (): void => {
@@ -123,32 +225,173 @@ export function heldSessions(store: Store, post: Post, dialogs: HeaderDialog, si
 
 export type HeldSessions = ReturnType<typeof heldSessions>;
 
-/** The dialog: each held session with its Stop, and the question that confirms one. */
-export function HeldDialog({ held }: { held: HeldSessions }) {
-  const dialog = held.get();
-  const stopping = dialog.stopping;
-  const cancel = useRef<HTMLButtonElement>(null);
+const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string; readonly numeric?: boolean }> = [
+  { key: 'item', label: 'Work item' },
+  { key: 'state', label: 'State' },
+  { key: 'memory', label: 'Memory', numeric: true },
+  { key: 'idle', label: 'Idle', numeric: true },
+  { key: 'clients', label: 'Terminals', numeric: true },
+  { key: 'cwd', label: 'Folder' },
+  { key: 'session', label: 'Volant Code ID' },
+  { key: 'nativeSessionId', label: 'Agent ID' },
+];
 
-  // The question takes the focus as it shows.
+/** The Task Manager header bar in the main column. */
+export function renderTaskManagerHeader(held: HeldSessions, drawerOpen: boolean, onToggleDrawer: () => void, onClose: () => void): VNode {
+  const state = held.get();
+
+  return (
+    <div class="header task-manager-header">
+      <button type="button" class="icon back-toggle" data-action="task-manager-back" title="Back" aria-label="Back" onClick={onClose}>
+        <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="icon list-toggle" title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={drawerOpen} onClick={onToggleDrawer}>
+        <span class="codicon codicon-list-flat" aria-hidden="true"></span>
+      </button>
+      <span class="codicon codicon-pulse task-manager-icon" aria-hidden="true"></span>
+      <h2 class="task-manager-title">Task Manager</h2>
+      <button type="button" class="dialog-button secondary task-manager-refresh" data-action="list-held-refresh" disabled={state.busy} onClick={() => held.refresh()}>
+        Refresh
+      </button>
+      <button type="button" class="icon task-manager-close" data-action="task-manager-close" title="Close Task Manager" aria-label="Close Task Manager" onClick={onClose}>
+        <span class="codicon codicon-close" aria-hidden="true"></span>
+      </button>
+    </div>
+  );
+}
+
+/** The Task Manager pane: a sortable table of held sessions with Stop confirmation and clickable work items. */
+export function TaskManagerPane({ held, onOpenWorkItem }: { held: HeldSessions; onOpenWorkItem(workItemId: number): void }): VNode {
+  const state = held.get();
+  const stopping = state.stopping;
+  const cancel = useRef<HTMLButtonElement>(null);
+  const [sort, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null);
+
+  // The Stop confirmation takes focus as it shows.
   useLayoutEffect(() => {
     if (stopping !== null) cancel.current?.focus();
   }, [stopping]);
 
-  return <Frame title="Held sessions" wide="held-dialog" close dismiss={() => held.close()} focus=".dialog-close" buttons={<button type="button" class="dialog-button secondary" data-action="list-held-refresh" disabled={dialog.busy} onClick={() => held.refresh()}>Refresh</button>}>
-    <p class="dialog-detail">Sessions Volant Code keeps running in the background, with or without a work item. Stop ends a session's process.</p>
-    {dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>}
-    {dialog.listError === null ? null : <p class="dialog-error" role="alert">{dialog.listError}</p>}
-    {dialog.result === null ? null : <p role="status">{dialog.result}</p>}
-    {stopping === null ? null : <div class="held-confirm" role="group" aria-label="Confirm Stop">
-      <h3 class="dialog-title">{stopping.orphan ? `Stop held session ${stopping.session}?` : `Stop the held session of ${stopping.item}?`}</h3>
-      <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
-      <div class="dialog-buttons"><button ref={cancel} type="button" class="dialog-button secondary" data-action="list-held-cancel" disabled={dialog.busy} onClick={() => held.cancel()}>Cancel</button><button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={dialog.busy} onClick={() => void held.stop()}>Stop</button></div>
-    </div>}
-    {dialog.rows === null ? (dialog.listError === null ? <p class="dialog-detail" role="status">Loading…</p> : null) : dialog.rows.length === 0 ? <p class="dialog-detail">No held sessions. They appear here while they run.</p> : <div class="held-rows">
-      {dialog.rows.map((row) => <section class="held-row" key={row.session} aria-label={`${row.item}: ${row.session}`}>
-        <dl>{[['Work item', row.item], ['Volant Code ID', row.session], ['Agent ID', row.nativeSessionId], ['Folder', row.cwd], ['State', row.state], ['Idle', row.idle], ['Memory', row.memory], ['Terminals', String(row.clients)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
-        <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-stop" data-id={row.session} disabled={dialog.busy || row.exited} onClick={() => held.ask(row)}>Stop</button></div>
-      </section>)}
-    </div>}
-  </Frame>;
+  const toggleSort = (column: SortColumn): void => {
+    setSort((current) => (current !== null && current.column === column ? { column, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { column, direction: 'asc' }));
+  };
+
+  const rows = state.rows === null ? null : sort === null ? state.rows : sortHeldRows(state.rows, sort.column, sort.direction);
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && stopping !== null && !event.defaultPrevented) {
+      event.preventDefault();
+      held.cancel();
+    }
+  };
+
+  return (
+    <div class="task-manager" onKeyDown={onKeyDown}>
+      <p class="task-manager-subtitle">Sessions Volant Code keeps running in the background, with or without a work item. Stop ends a session's process.</p>
+      {state.error === null ? null : (
+        <p class="dialog-error" role="alert">
+          {state.error}
+        </p>
+      )}
+      {state.listError === null ? null : (
+        <p class="dialog-error" role="alert">
+          {state.listError}
+        </p>
+      )}
+      {state.result === null ? null : (
+        <p class="task-manager-result" role="status">
+          {state.result}
+        </p>
+      )}
+      {stopping === null ? null : (
+        <div class="held-confirm" role="group" aria-label="Confirm Stop">
+          <h3 class="dialog-title">{stopping.orphan ? `Stop held session ${stopping.session}?` : `Stop the held session of ${stopping.item}?`}</h3>
+          <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
+          <div class="dialog-buttons">
+            <button ref={cancel} type="button" class="dialog-button secondary" data-action="list-held-cancel" disabled={state.busy} onClick={() => held.cancel()}>
+              Cancel
+            </button>
+            <button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={state.busy} onClick={() => void held.stop()}>
+              Stop
+            </button>
+          </div>
+        </div>
+      )}
+      {rows === null ? (
+        state.listError === null ? (
+          <p class="task-manager-empty" role="status">
+            Loading…
+          </p>
+        ) : null
+      ) : rows.length === 0 ? (
+        <p class="task-manager-empty">No held sessions. They appear here while they run.</p>
+      ) : (
+        <div class="tm-table-wrap">
+          <table class="tm-table" aria-label="Task Manager">
+            <thead>
+              <tr>
+                {COLUMNS.map((column) => {
+                  const active = sort?.column === column.key;
+                  const ariaSort = active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined;
+
+                  return (
+                    <th key={column.key} scope="col" class={column.numeric ? 'tm-num' : undefined} aria-sort={ariaSort}>
+                      <button type="button" class="tm-sort" data-sort={column.key} onClick={() => toggleSort(column.key)}>
+                        <span>{column.label}</span>
+                        {active ? <span class={`codicon codicon-arrow-${sort.direction === 'asc' ? 'up' : 'down'} tm-sort-icon`} aria-hidden="true"></span> : null}
+                      </button>
+                    </th>
+                  );
+                })}
+                <th scope="col" class="tm-col-action">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr class="held-row" key={row.session} data-session={row.session}>
+                  <td class="tm-item" title={row.item}>
+                    {row.workItemId != null ? (
+                      <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} title={row.item} onClick={() => onOpenWorkItem(row.workItemId!)}>
+                        {row.item}
+                      </button>
+                    ) : (
+                      <span class={row.orphan ? 'tm-muted' : undefined}>{row.item}</span>
+                    )}
+                  </td>
+                  <td class="tm-state-cell" title={row.state}>
+                    <span class={`tm-state${row.exited ? ' exited' : ''}`}>{row.state}</span>
+                  </td>
+                  <td class="tm-num tm-mono" title={row.memory}>
+                    {row.memory}
+                  </td>
+                  <td class="tm-num tm-mono" title={row.idle}>
+                    {row.idle}
+                  </td>
+                  <td class="tm-num tm-mono" title={String(row.clients)}>
+                    {row.clients}
+                  </td>
+                  <td class="tm-path" title={row.cwd}>
+                    {row.cwd}
+                  </td>
+                  <td class="tm-id tm-mono" title={row.session}>
+                    {row.session}
+                  </td>
+                  <td class="tm-id tm-mono" title={row.nativeSessionId}>
+                    {row.nativeSessionId}
+                  </td>
+                  <td class="tm-col-action">
+                    <button type="button" class="dialog-button secondary tm-stop" data-action="list-held-stop" data-id={row.session} disabled={state.busy || row.exited} onClick={() => held.ask(row)}>
+                      Stop
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
 }

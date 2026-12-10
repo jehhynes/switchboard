@@ -8,11 +8,11 @@ describe('the status icon strip', () => {
 
   afterEach(() => hosts.splice(0).forEach(unmount));
 
-  const draw = (groups: Parameters<typeof StatusIconStrip>[0]['groups'], onOpen = vi.fn()) => {
+  const draw = (groups: Parameters<typeof StatusIconStrip>[0]['groups'], onOpen = vi.fn(), taskManagerOpen?: boolean, onToggleTaskManager?: () => void) => {
     const host = document.createElement('div');
 
     hosts.push(host);
-    mount(host, <StatusIconStrip groups={groups} onOpen={onOpen} />);
+    mount(host, <StatusIconStrip groups={groups} onOpen={onOpen} taskManagerOpen={taskManagerOpen} onToggleTaskManager={onToggleTaskManager} />);
     return { host, onOpen };
   };
 
@@ -86,5 +86,25 @@ describe('the status icon strip', () => {
 
     host.querySelector<HTMLButtonElement>('[data-group="snoozed"]')!.click();
     expect(onOpen).toHaveBeenCalledWith('snoozed');
+  });
+
+  it('renders Task Manager pinned to the bottom with active state and calls onToggleTaskManager', () => {
+    const onToggle = vi.fn();
+    const closed = draw([], vi.fn(), false, onToggle);
+    const closedButton = closed.host.querySelector<HTMLButtonElement>('.icon-strip-bottom [data-action="icon-strip-task-manager"]')!;
+
+    expect(closedButton).not.toBeNull();
+    expect(closedButton.getAttribute('aria-label')).toBe('Task Manager');
+    expect(closedButton.title).toBe('Task Manager');
+    expect(closedButton.getAttribute('aria-pressed')).toBe('false');
+    expect(closedButton.classList.contains('active')).toBe(false);
+    closedButton.click();
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    const open = draw([], vi.fn(), true, onToggle);
+    const openButton = open.host.querySelector<HTMLButtonElement>('[data-action="icon-strip-task-manager"]')!;
+
+    expect(openButton.getAttribute('aria-pressed')).toBe('true');
+    expect(openButton.classList.contains('active')).toBe(true);
   });
 });

@@ -278,19 +278,19 @@ describe('the page in use', () => {
     await hello(source);
     // The list's default 340 px, the conversation's 640 and the column's 360 fit 1440 px.
     expect(columns()).toBe('list + column');
-    // Under 1340 px they do not: the column folds into the tabs, and the pinned list stays.
-    resizeTo(1339);
+    // Under 1388 px (48 strip + 340 list + 640 chat + 360 detail) they do not: the column folds into the tabs, and the pinned list stays.
+    resizeTo(1387);
     await rendered();
     expect(columns()).toBe('list + tabs');
     expect(root.querySelector('#head .tabs')).not.toBeNull();
     // The column comes back only 40 px past its need, so a width at the edge does not flap; then it stays until it no longer fits.
-    resizeTo(1360);
+    resizeTo(1408);
     await rendered();
     expect(columns()).toBe('list + tabs');
-    resizeTo(1380);
+    resizeTo(1428);
     await rendered();
     expect(columns()).toBe('list + column');
-    resizeTo(1340);
+    resizeTo(1388);
     await rendered();
     expect(columns()).toBe('list + column');
     // The Surface's portrait width keeps the list too.
@@ -316,23 +316,23 @@ describe('the page in use', () => {
     const sash = root.querySelector<HTMLElement>('.side-sash')!;
 
     await hello(source);
-    // 400 + 640 + 360 is more than 1366 px, which the default 340 px list would fit: the column folds, and the list stays a column.
+    // 48 + 400 + 640 + 360 is more than 1366 px: the column folds, and the list stays a column.
     expect(root.classList.contains('drawers')).toBe(false);
     expect(root.classList.contains('wide')).toBe(false);
-    resizeTo(1440);
+    resizeTo(1488);
     await rendered();
     expect(root.classList.contains('wide')).toBe(true);
-    // End stops at 1440 - 640 - 360 px rather than SIDE_MAX, so the column stays.
+    // End stops at 1488 - 48 - 640 - 360 px rather than SIDE_MAX, so the column stays.
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     await rendered();
     expect(localStorage.getItem('volant.sideWidth')).toBe('440');
     expect(root.classList.contains('wide')).toBe(true);
-    // With the column folded, End stops where the conversation keeps CHAT_MIN.
+    // With the column folded, End stops where the icon strip and conversation keep their widths.
     resizeTo(912);
     await rendered();
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     await rendered();
-    expect(localStorage.getItem('volant.sideWidth')).toBe(String(912 - CHAT_MIN));
+    expect(localStorage.getItem('volant.sideWidth')).toBe(String(912 - 48 - CHAT_MIN));
     expect(root.classList.contains('drawers')).toBe(false);
     page.close();
   });
@@ -706,16 +706,53 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('navigates the pinned list to a group when clicking a status icon in the always-visible icon strip', async () => {
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+
+    await hello(source, {
+      groups: [
+        listGroup('blocked', [listRow(4, { title: 'Need input', stripe: 'warning' })]),
+        listGroup('progress', [listRow(1, { title: 'Fix it' })]),
+        listGroup('snoozed', [listRow(5, { title: 'Later' })]),
+      ],
+    });
+    expect(root.classList.contains('drawers')).toBe(false);
+
+    // Snoozed starts collapsed; clicking its icon expands, scrolls, and focuses its heading without opening a drawer.
+    const snoozedSection = root.querySelector<HTMLElement>('.group[data-group="snoozed"]')!;
+    const scrollIntoView = vi.fn();
+
+    snoozedSection.scrollIntoView = scrollIntoView;
+    await click('.icon-strip [data-group="snoozed"]');
+    expect(root.classList.contains('drawer-open')).toBe(false);
+    expect(root.querySelector('.group[data-group="snoozed"] .group-head')?.getAttribute('aria-expanded')).toBe('true');
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    expect(document.activeElement).toBe(root.querySelector('.group[data-group="snoozed"] .group-head'));
+
+    // Clicking an already-open group with no active search still scrolls and focuses its heading immediately.
+    const progressSection = root.querySelector<HTMLElement>('.group[data-group="progress"]')!;
+    const progressScroll = vi.fn();
+
+    progressSection.scrollIntoView = progressScroll;
+    await click('.icon-strip [data-group="progress"]');
+    expect(progressScroll).toHaveBeenCalledWith({ block: 'start' });
+    expect(document.activeElement).toBe(progressSection.querySelector('.group-head'));
+    page.close();
+  });
+
   it('takes a list width kept elsewhere as it is', async () => {
     localStorage.setItem('volant.sideWidth', '440');
-    window.innerWidth = 1440;
+    window.innerWidth = 1488;
 
     const { page, source } = start();
 
     await hello(source);
     expect(root.classList.contains('wide')).toBe(true);
     // A width kept elsewhere is taken as it is, and a narrower page then folds the column, keeping the list a column.
-    resizeTo(1400);
+    resizeTo(1440);
     await rendered();
     expect(root.style.getPropertyValue('--side-width')).toBe('440px');
     expect(root.classList.contains('drawers')).toBe(false);

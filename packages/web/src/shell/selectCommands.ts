@@ -3,6 +3,7 @@
 // (selection.ts) takes the choice, and draws.
 import type { WorkItemTabs } from './workItemTabs.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import type { HeldSessions } from '../console/heldSessions.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { Interactions } from '../conversation/interactions.js';
@@ -11,7 +12,7 @@ import type { RowControlSlice } from '../list/rowControl.js';
 import type { Links } from '../tabs/linksFeature.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { PageLayoutSlice } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, taskManagerEntry } from './route.js';
 import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
 
@@ -24,6 +25,8 @@ export interface SelectingParts {
   cards: Pick<CardLinks, 'drop'>;
   /** Keeps the shown work item's tabs (workItemTabs.ts). */
   workTabs: Pick<WorkItemTabs, 'remember'>;
+  /** Task Manager, closed when opening a work item. */
+  held?: Pick<HeldSessions, 'close'>;
 }
 
 /** What the commands are given from outside the page's state: the browser's history, whose entries a phone's conversation adds, and the toast. */
@@ -90,8 +93,11 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       // A work item chosen shows in a pool ticket's place.
       links.pool.end();
 
-      // Choosing a work item hides the drawer, unless the control acts in place.
-      if (!behind) list.drawer.close();
+      // Choosing a work item closes Task Manager and hides the drawer, unless the control acts in place.
+      if (!behind) {
+        parts().held?.close();
+        list.drawer.close();
+      }
       // Another work item shows its own head and a placeholder at once, not the one shown before (opening.tsx).
       // A session of the shown work item opens under the same head.
       // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
@@ -107,8 +113,10 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       composer.leave();
       tabs.clearChoices();
       // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
-      // Behind the phone's list the address stays the list's (keepRoute).
-      if (!stay && listing && !conversationEntry(history.state)) {
+      // Behind the phone's list the address stays the list's (keepRoute). If Task Manager was open over the list, replace its entry.
+      if (!stay && listing && taskManagerEntry(history.state)) {
+        history.replaceState({ [CONVERSATION_ENTRY]: true }, '', `#w=${workItemId}`);
+      } else if (!stay && listing && !conversationEntry(history.state)) {
         history.replaceState(history.state, '', LIST_HASH);
         history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${workItemId}`);
       } else if (!stay) {
@@ -139,6 +147,7 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       const { list, links, composer } = parts();
 
       list.closeRowMenus();
+      parts().held?.close();
       links.pool.end();
       composer.leave();
       toast.clear('warning');

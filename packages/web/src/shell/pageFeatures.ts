@@ -232,7 +232,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
   const selecting = selectCommands(
     { history, toast: toastBox },
-    { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards, workTabs }) },
+    { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards, workTabs, held }) },
   );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
@@ -314,7 +314,26 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
   const search = listSearch(store, listed, post, () => deps.now(), signal);
   const sessionForm = newSession(store, post, headerDialogs, listed, selecting, () => deps.now(), signal);
-  const held = heldSessions(store, post, headerDialogs, signal);
+  const held = heldSessions(store, post, signal, {
+    onOpen: () => {
+      listView.drawer.close();
+      focus.after(() => head.querySelector<HTMLElement>('[data-action="list-held-refresh"]'));
+    },
+    onClose: (restoreFocus) => {
+      if (!restoreFocus) return;
+      focus.after(() => {
+        if (!isPhone()) {
+          return root.querySelector<HTMLElement>('[data-action="icon-strip-task-manager"]');
+        }
+
+        if (!shownLayout.workItemOpen()) {
+          return root.querySelector<HTMLElement>('.side-head .more-actions') ?? root.querySelector<HTMLElement>('.side .row.selected');
+        }
+
+        return head.querySelector<HTMLElement>('.back-toggle') ?? head.querySelector<HTMLElement>('button:not(:disabled)');
+      });
+    },
+  });
   const holderRestart = restartHolder(store, post, headerDialogs);
 
   // The artifact and file tabs (documents.ts): which are open, closed and unread, their opening and closing, and their readers, which draw them.
@@ -353,7 +372,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       openNewTab: (url) => openNewTab(url),
       focusAfterDraw: focus.after,
     },
-    { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, history: historyTab, cards, toast: toastBox, settings: settingsPane },
+    { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, history: historyTab, cards, toast: toastBox, settings: settingsPane, held },
   );
 
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];

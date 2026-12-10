@@ -41,6 +41,7 @@ export interface RowText {
 export interface HeldRow {
   session: string;
   item: string;
+  workItemId: number | null;
   nativeSessionId: string;
   cwd: string;
   state: string;
@@ -275,7 +276,7 @@ function heldRow(snapshot: Snapshot, one: HeldSession, now: number): HeldRow {
   const owner = one.workItemId === null ? undefined : snapshot.workItems.find((entry) => entry.id === one.workItemId);
 
   // The page names the work item by its key and title; `server.js holder list` keeps the key alone.
-  return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null };
+  return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, workItemId: one.workItemId, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null };
 }
 
 export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {

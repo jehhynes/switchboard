@@ -1240,6 +1240,7 @@
     {
       "session": "o1",
       "item": "No work item",
+      "workItemId": null,
       "nativeSessionId": "9273f594-1111",
       "cwd": "D:/scratch",
       "state": "live",
@@ -1252,6 +1253,7 @@
     {
       "session": "cm15",
       "item": "gh 115 · Issue <15>",
+      "workItemId": 15,
       "nativeSessionId": "eeee5555-native",
       "cwd": "D:/git/widgets",
       "state": "waiting",

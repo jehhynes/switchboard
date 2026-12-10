@@ -11,7 +11,6 @@ import { HeaderDialogs } from '../../list/headerDialogs.js';
 import { headerDialog } from '../../list/headerDialog.js';
 import type { HeaderDialogKind } from '../../list/headerDialog.js';
 import { newSession } from '../../list/newSession.js';
-import { heldSessions } from '../../console/heldSessions.js';
 import { restartHolder } from '../../list/holderRestart.js';
 import { Store } from '../../shell/store.js';
 
@@ -127,13 +126,13 @@ describe('the dialogs over the page', () => {
   });
 
   it("closes the header's tool sheets with an X and keeps the forms' Cancel and the folder browser's Back", () => {
-    const tools: HeaderDialogKind[] = ['held', 'log', 'extension', 'shortcut', 'holder'];
+    const tools: HeaderDialogKind[] = ['log', 'extension', 'shortcut', 'holder'];
     const read = async () => new Response('');
     const store = new Store();
-    const post = async () => ({ status: 200, body: { held: [] } });
+    const post = async () => ({ status: 200, body: {} });
     const signal = new AbortController().signal;
     const dialogs = headerDialog(store);
-    const props = { dialogs, newSession: newSession(store, post, dialogs, { get: () => ({ groups: [], header: null }) }, { select: async () => {} }, () => 0, signal), held: heldSessions(store, post, dialogs, signal), restart: restartHolder(store, post, dialogs), header: null, local: true, fetch: read };
+    const props = { dialogs, newSession: newSession(store, post, dialogs, { get: () => ({ groups: [], header: null }) }, { select: async () => {} }, () => 0, signal), restart: restartHolder(store, post, dialogs), header: null, local: true, fetch: read };
 
     for (const kind of tools) {
       dialogs.open(kind);

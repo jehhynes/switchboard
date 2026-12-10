@@ -1720,6 +1720,7 @@
     {
       "session": "o1",
       "item": "No work item",
+      "workItemId": null,
       "nativeSessionId": "9273f594-1111",
       "cwd": "D:/scratch",
       "state": "live",
@@ -1732,6 +1733,7 @@
     {
       "session": "bbbb2222",
       "item": "gh 105 · Second run",
+      "workItemId": 3,
       "nativeSessionId": "bbbb2222-native",
       "cwd": "D:/git/app/.worktrees/105",
       "state": "waiting",

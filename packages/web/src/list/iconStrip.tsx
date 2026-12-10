@@ -1,5 +1,5 @@
-// The unpinned work-item list's vertical status icon strip: one button per non-Done group in fixed order,
-// with a lower-right count bubble when non-empty and muted styling when empty.
+// The left vertical icon strip (always visible outside the phone's layout): one button per non-Done status group
+// in fixed order at the top with a lower-right count bubble when non-empty, and Task Manager pinned to the bottom.
 import type { PageGroup } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 
@@ -23,7 +23,14 @@ export function stripBadgeTone(key: string, group: PageGroup | undefined): Strip
   return 'neutral';
 }
 
-export function StatusIconStrip({ groups, onOpen }: { groups: readonly PageGroup[]; onOpen(key: string): void }): VNode {
+export interface StatusIconStripProps {
+  groups: readonly PageGroup[];
+  onOpen(key: string): void;
+  taskManagerOpen?: boolean | undefined;
+  onToggleTaskManager?: (() => void) | undefined;
+}
+
+export function StatusIconStrip({ groups, onOpen, taskManagerOpen = false, onToggleTaskManager }: StatusIconStripProps): VNode {
   return (
     <>
       {STRIP_GROUPS.map((entry) => {
@@ -53,6 +60,21 @@ export function StatusIconStrip({ groups, onOpen }: { groups: readonly PageGroup
           </button>
         );
       })}
+      {onToggleTaskManager === undefined ? null : (
+        <div class="icon-strip-bottom">
+          <button
+            type="button"
+            class={`icon-strip-button icon-strip-task-manager${taskManagerOpen ? ' active' : ''}`}
+            data-action="icon-strip-task-manager"
+            aria-label="Task Manager"
+            title="Task Manager"
+            aria-pressed={taskManagerOpen}
+            onClick={onToggleTaskManager}
+          >
+            <span class="codicon codicon-pulse" aria-hidden="true"></span>
+          </button>
+        </div>
+      )}
     </>
   );
 }

@@ -490,6 +490,7 @@ describe('readModel held sessions', () => {
       {
         session: 's1',
         item: `gh 107 · ${owner.ticket.title}`,
+        workItemId: 7,
         nativeSessionId: 'aaaa1111-native',
         cwd: 'D:/git/widgets',
         state: 'idle',
