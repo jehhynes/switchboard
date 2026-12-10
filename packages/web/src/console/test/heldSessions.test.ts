@@ -56,6 +56,10 @@ describe('heldSessions (Task Manager)', () => {
     await click('.more-actions');
     await click('[data-action="list-later-held"]');
     expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
+    expect(root.querySelector('.task-manager-header .task-manager-back .codicon-arrow-left')).not.toBeNull();
+    expect(root.querySelector('.task-manager-header .list-toggle')).toBeNull();
+    expect(root.querySelector('.task-manager-header .codicon-pulse')).toBeNull();
+    expect(root.querySelector('.task-manager-header .codicon-close')).toBeNull();
     expect(root.querySelector('.task-manager')?.textContent).toContain('Loading…');
     list();
     await flush();
@@ -109,7 +113,7 @@ describe('heldSessions (Task Manager)', () => {
     await vi.waitFor(() => expect(root.querySelector('.task-manager')?.textContent).toContain('No held sessions. They appear here while they run.'));
     expect(posts.filter((post) => post.url.endsWith('/held-stop')).map((post) => post.body['id'])).toEqual(['owned', 'orphan']);
     expect(root.querySelector('.task-manager')?.textContent).toContain('Stopped held session orphan.');
-    await click('[data-action="task-manager-close"]');
+    await click('[data-action="task-manager-back"]');
     expect(root.querySelector('.task-manager')).toBeNull();
     await review();
     await flush();
@@ -243,7 +247,7 @@ describe('heldSessions (Task Manager)', () => {
 
     answers['/held-list'] = { status: 200, body: { held: [] }, wait: new Promise<void>((resolve) => (release = resolve)) };
     await click('[data-action="list-held-refresh"]');
-    await click('[data-action="task-manager-close"]');
+    await click('[data-action="task-manager-back"]');
     release();
     await vi.advanceTimersByTimeAsync(10000);
     await rendered();
@@ -298,7 +302,7 @@ describe('heldSessions (Task Manager)', () => {
 
     answers['/held-list'] = { status: 200, body: { held: [] }, wait: new Promise<void>((resolve) => (release = resolve)) };
     await click('[data-action="list-held-refresh"]');
-    await click('[data-action="task-manager-close"]');
+    await click('[data-action="task-manager-back"]');
     answers['/held-list'] = { status: 403, body: { error: 'Remote access no longer allows this device.' } };
     await review();
     await flush();
@@ -338,7 +342,7 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-held-refresh"]'));
     await flush();
-    await click('[data-action="task-manager-close"]');
+    await click('[data-action="task-manager-back"]');
     expect(root.querySelector('.task-manager')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('[data-action="icon-strip-task-manager"]'));
     page.close();
@@ -367,6 +371,20 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.classList.contains('drawer-open')).toBe(false);
     expect(root.querySelector('.task-manager')).not.toBeNull();
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-held-refresh"]'));
+
+    // Opening the drawer from a status icon while Task Manager is open and pressing Escape restores focus to a visible control.
+    const progressIcon = root.querySelector<HTMLButtonElement>('.icon-strip [data-group="progress"]')!;
+
+    progressIcon.focus();
+    await click('.icon-strip [data-group="progress"]');
+    expect(root.classList.contains('drawer-open')).toBe(true);
+    const row = root.querySelector<HTMLElement>('.side .row')!;
+
+    row.focus();
+    act(() => void row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    await rendered();
+    expect(root.classList.contains('drawer-open')).toBe(false);
+    expect(document.activeElement).toBe(progressIcon);
     page.close();
   });
 

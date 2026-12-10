@@ -90,21 +90,22 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
   );
 }
 
-/** Settings sidebar header in `.side-head`: title and phone subgroup Back button. */
+/** Settings sidebar header in `.side-head`: phone Back/Close button on the left and title. */
 export function renderSettingsSideHead(view: View, on: Handlers): VNode {
   return (
     <div class="settings-head settings-side-head" data-drill={view.drill} data-depth={view.navPath.length}>
       {view.navPath.length > 0 ? (
         <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
-          <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
+          <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
         </button>
-      ) : null}
+      ) : (
+        <button type="button" class="icon settings-close settings-side-close" aria-label="Back" title="Back" onClick={on.close}>
+          <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+        </button>
+      )}
       <h1 id="settings-title" class="settings-title">
         Settings
       </h1>
-      <button type="button" class="icon settings-close settings-side-close" aria-label="Close settings" title="Close settings" onClick={on.close}>
-        <span class="codicon codicon-close" aria-hidden="true"></span>
-      </button>
     </div>
   );
 }
@@ -121,19 +122,19 @@ export function renderSettingsSideNav(state: EditorState | null, view: View, on:
   );
 }
 
-/** Settings main pane header in `#head`: phone Back button, page title, and Close button. */
+/** Settings main pane header in `#head`: left-arrow Back button (phone drills up, desktop closes Settings) and page title. */
 export function renderSettingsMainHead(state: EditorState | null, view: View, on: Handlers): VNode {
   const page = state === null ? null : pageView(state);
 
   return (
     <div class="settings-head settings-main-head" data-drill={view.drill} data-depth={view.navPath.length}>
       <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
-        <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
+        <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="icon settings-close" aria-label="Back" title="Back" onClick={on.close}>
+        <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       <span class="settings-title">{page?.title ?? 'Settings'}</span>
-      <button type="button" class="icon settings-close" aria-label="Close settings" title="Close settings" onClick={on.close}>
-        <span class="codicon codicon-close" aria-hidden="true"></span>
-      </button>
     </div>
   );
 }
@@ -145,7 +146,9 @@ export function renderSettingsMainBody(state: EditorState | null, view: View, on
   return (
     <div class="settings-main" data-drill={view.drill} data-depth={view.navPath.length}>
       <div class="settings-page">
-        {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
+        <div class="settings-page-inner">
+          {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
+        </div>
       </div>
       {showBar ? <SettingsBar state={state} on={on} /> : null}
     </div>
@@ -182,7 +185,9 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
             {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
           </nav>
           <div class="settings-page">
-            {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
+            <div class="settings-page-inner">
+              {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
+            </div>
           </div>
         </div>
         {state === null || !shown.shown ? null : <SettingsBar state={state} on={on} />}

@@ -119,7 +119,7 @@ describe('Settings playbooks', () => {
 
     entry('broken').click();
     await settle();
-    expect(texts('.settings-page > .settings-error')).toEqual(['Unknown keys: color.']);
+    expect(texts('.settings-page-inner > .settings-error')).toEqual(['Unknown keys: color.']);
     expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix this entry in settings.json in an editor, or delete it.');
   });
 
@@ -248,7 +248,7 @@ describe('Settings playbooks', () => {
 
     expect(host.querySelector('[data-path="template"] .settings-field-error')?.textContent).toBe('Unknown template variable: nope.');
     // An error that starts with no field's key, such as one about the reports, shows at the top of the page.
-    expect(texts('.settings-page > .settings-error')).toEqual(['reports must list known reports.', 'Something else.']);
+    expect(texts('.settings-page-inner > .settings-error')).toEqual(['reports must list known reports.', 'Something else.']);
     expect(host.querySelectorAll('[data-path^="reports."] .settings-field-error')).toHaveLength(0);
     expect(entry('Sessions').querySelector('.settings-errors')).toBeNull();
   });

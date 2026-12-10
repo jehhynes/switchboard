@@ -117,6 +117,7 @@
  * - dot-foreground: the glyph on History's dots in the focus colour.
  * - message-blue: our messages' bubble tint, the icon's cobalt, #3B6CF6, in dark and its gradient's deep end, #2F5EEA, in light.
  * - notice-count, notice-count-foreground: the bell's amber count badge.
+ * - review-count-foreground: the text on --vc-status-turn in the icon strip's Ready for review badge.
  */
 :root {
   --vc-shade: #000;
@@ -130,6 +131,7 @@
   --vc-message-blue: light-dark(#2F5EEA, #3B6CF6);
   --vc-notice-count: light-dark(#8a5a00, var(--vc-status-warning));
   --vc-notice-count-foreground: light-dark(#fff, #1f1f1f);
+  --vc-review-count-foreground: light-dark(#fff, #1f1f1f);
 }
 
 /* Changes' status letters and counts: 2026 Dark's and 2026 Light's git decoration colours; renamed, which they leave unset, takes untracked's. A

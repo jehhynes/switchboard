@@ -721,11 +721,11 @@ describe('Settings on the web page', () => {
     answers['page-settings-check'] = { status: 200, body: { issues: [issue('extra', 'settings.extra is not a setting.'), issue('triage.timeoutSeconds', 'triage.timeoutSeconds must be a whole number of at least 1.'), issue('sessions.nodePath', 'sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.')] } };
     await opened();
 
-    expect(texts('.settings-page > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.volant/settings.json']);
+    expect(texts('.settings-page-inner > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.volant/settings.json']);
     // Each field's error marks its own page: Triage and Advanced, not Sessions, though nodePath sits in the sessions object.
     expect(texts('.settings-nav-entry:has(.settings-errors) .settings-nav-label')).toEqual(['Triage', 'Advanced']);
     await go('triage');
-    expect(texts('.settings-page > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.volant/settings.json']);
+    expect(texts('.settings-page-inner > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.volant/settings.json']);
     expect(host.querySelector('.settings-toggle')?.getAttribute('aria-expanded')).toBe('true');
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-field-error')?.textContent).toBe('triage.timeoutSeconds must be a whole number of at least 1.');
     // The operator can close it again.

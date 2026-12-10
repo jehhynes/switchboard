@@ -239,8 +239,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         barFrame(
           renderTaskManagerHeader(
             header.held,
-            list.drawer.shown() !== null,
-            () => list.toggleDrawer(),
             () => (isPhone() ? browsing.back() : header.held.close(true)),
           ),
         ),

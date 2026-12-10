@@ -67,6 +67,9 @@ describe('Settings in app panes', () => {
       'Advanced',
     ]);
     expect(root.querySelector('.main .settings-page-title h2')?.textContent).toBe('Sessions');
+    expect(root.querySelector('.settings-main-head .settings-close .codicon-arrow-left')).not.toBeNull();
+    expect(root.querySelector('.settings-main-head .codicon-close')).toBeNull();
+    expect(root.querySelector('.settings-side-head .codicon-close')).toBeNull();
     // No modal inert state while editing in panes.
     expect(root.querySelector('[inert]')).toBeNull();
 
@@ -132,11 +135,11 @@ describe('Settings in app panes', () => {
     expect(root.classList.contains('settings-open')).toBe(false);
     expect(root.querySelector('.task-manager')).not.toBeNull();
 
-    // Dirty Settings -> click status group icon -> Save saves and navigates to that status group.
+    // Dirty Settings -> click Work items icon -> Save saves and returns to Work items.
     await click('[data-action="icon-strip-settings"]');
     await flush();
     await editConcurrency('5');
-    await click('.icon-strip [data-group="review"]');
+    await click('.icon-strip [data-action="icon-strip-work"]');
     expect(root.querySelector('#settings .settings-ask')).not.toBeNull();
     const saveButton = [...root.querySelectorAll<HTMLButtonElement>('#settings .settings-ask button')].find((one) => one.textContent === 'Save')!;
 
@@ -144,7 +147,7 @@ describe('Settings in app panes', () => {
     await flush();
     expect(posts.some((one) => one.url.endsWith('/page-settings-save'))).toBe(true);
     expect(root.classList.contains('settings-open')).toBe(false);
-    expect(document.activeElement).toBe(root.querySelector('.group[data-group="review"] .group-head'));
+    expect(root.querySelector('[data-action="icon-strip-work"]')?.classList.contains('active')).toBe(true);
     page.close();
   });
 
@@ -277,7 +280,7 @@ describe('Settings in app panes', () => {
       await vi.waitFor(() => expect(root.classList.contains('listing')).toBe(true));
       expect(location.hash).toBe(LIST_HASH);
 
-      // Re-open the conversation, open Settings, edit, then close via X -> Discard (deferred close) and verify one history.back() reaches the list.
+      // Re-open the conversation, open Settings, edit, then drill back to root nav and close via Back -> Discard (deferred close) and verify one history.back() reaches the list.
       await click('.side [data-work-item="1"]');
       await flush();
       expect(root.classList.contains('listing')).toBe(false);
@@ -288,7 +291,11 @@ describe('Settings in app panes', () => {
       await click('.side .settings-nav-entry[data-key="sessions"]');
       await rendered();
       await editConcurrency('4');
-      await click('.settings-main-head .settings-close');
+      await click('.settings-main-head .settings-back');
+      await rendered();
+      expect(root.classList.contains('settings-open')).toBe(true);
+      expect(root.classList.contains('listing')).toBe(true);
+      await click('.settings-side-head .settings-side-close');
       expect(root.querySelector('#settings .settings-ask')).not.toBeNull();
       const discardButton = [...root.querySelectorAll<HTMLButtonElement>('#settings .settings-ask button')].find((one) => one.textContent === 'Discard')!;
 

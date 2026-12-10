@@ -429,6 +429,19 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const IconStrip = (): ComponentChild =>
     h(StatusIconStrip, {
       groups: listed.get().groups,
+      pinned: layout.pinned(),
+      onWorkItems: () => {
+        if (settings.isOpen()) {
+          settings.requestClose(() => {
+            held.close();
+          });
+          return;
+        }
+
+        if (held.isOpen()) {
+          held.close(true);
+        }
+      },
       onOpen: (key) => {
         if (settings.isOpen()) {
           settings.requestClose(() => openGroup(key, true));

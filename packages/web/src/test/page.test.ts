@@ -878,8 +878,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.header > .back-toggle' || selector === '.side-sash')).toEqual([]);
   });
 
-  it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the drawer and its backdrop over all of them, and Update ready and the toast over every sheet and dialog', () => {
-    const order = ['bar', 'sash', 'bar-menu', 'drawer-backdrop', 'drawer', 'maximized', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
+  it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the drawer and its backdrop over all of them, the icon strip over the drawer, and Update ready and the toast over every sheet and dialog', () => {
+    const order = ['bar', 'sash', 'bar-menu', 'drawer-backdrop', 'drawer', 'icon-strip', 'maximized', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
     const parts = ['menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
     const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));
@@ -891,6 +891,7 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.sash')).toEqual([expect.stringContaining('z-index: var(--vc-z-sash)')]);
     expect(css).toContain(':is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--vc-z-bar-menu); }');
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer)')]);
+    expect(declarationsOf((selector) => selector === '.icon-strip')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-icon-strip)'));
     expect(declarationsOf((selector) => selector === '.drawer-backdrop')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer-backdrop)')]);
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop')).toEqual(['display: block;']);
     // Update ready stays clickable while Settings or a dialog is open, as #connection stays live over them (layers.ts).
@@ -998,7 +999,12 @@ describe("the list's CSS", () => {
     // Only the shown drawer has a transition, so it slides in and hides at once.
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side').join(' ')).not.toContain('transition');
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side').join(' ')).toContain('transition: transform 0.15s ease-out');
-    expect(declarationsOf((selector) => selector === '.icon-strip').join(' ')).toMatch(/width: 48px;/);
+    expect(declarationsOf((selector) => selector === '.icon-strip').join(' ')).toMatch(/position: relative; z-index: var\(--vc-z-icon-strip\);.*width: 48px;/);
+    expect(declarationsOf((selector) => selector === '.icon-strip-button.active::before')).toEqual([]);
+    expect(declarationsOf((selector) => selector === '.bottom-bar-button.active::before')).toEqual([]);
+    expect(declarationsOf((selector) => selector === '.icon-strip-badge.review').join(' ')).toContain('background: var(--vc-status-turn); color: var(--vc-review-count-foreground);');
+    expect(declarationsOf((selector) => selector === '.task-manager').join(' ')).toContain('max-width: 1120px;');
+    expect(declarationsOf((selector) => selector === '.settings-page-inner').join(' ')).toContain('max-width: 820px;');
   });
 
   it('shows the composer and the note above it only on the Chat tab, at every height', () => {

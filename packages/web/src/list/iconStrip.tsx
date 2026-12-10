@@ -1,67 +1,125 @@
-// The left vertical icon strip (always visible outside the phone's layout): one button per non-Done status group
-// in fixed order at the top with a lower-right count bubble when non-empty, and Task Manager pinned to the bottom.
+// The left vertical icon strip (always visible outside the phone's layout): a single Work items button when the
+// sidebar is pinned, or one button per non-Done status group in sidebar order with count bubbles when unpinned,
+// and Task Manager / Settings pinned to the bottom.
 import type { PageGroup } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 
-/** The status groups shown in the icon strip, in fixed order, with fallback titles and codicon glyphs. */
+/** The status groups shown in the icon strip, in sidebar fallback order, with fallback titles and codicon glyphs. */
 export const STRIP_GROUPS = [
-  { key: 'blocked', title: 'Blocked on you', glyph: '\u{eaa2}' },
   { key: 'review', title: 'Ready for review', glyph: '\u{ea70}' },
+  { key: 'blocked', title: 'Blocked on you', glyph: '\u{eaa2}' },
   { key: 'progress', title: 'In progress', glyph: '\u{eba6}' },
   { key: 'unstarted', title: 'Unstarted', glyph: '\u{eb09}' },
   { key: 'snoozed', title: 'Snoozed', glyph: '\u{ec75}' },
 ] as const;
 
-export type StripBadgeTone = 'error' | 'attention' | 'neutral';
+export type StripBadgeTone = 'error' | 'attention' | 'review' | 'neutral';
 
-/** The badge tone for a non-empty strip group: error if Blocked on you has a failed row, warning for Blocked on you, neutral otherwise. */
+/** The badge tone for a non-empty strip group: error if Blocked on you has a failed row, attention for Blocked on you, review for Ready for review, neutral otherwise. */
 export function stripBadgeTone(key: string, group: PageGroup | undefined): StripBadgeTone {
   if (key === 'blocked') {
     return group?.rows.some((row) => row.stripe === 'error') ? 'error' : 'attention';
   }
 
+  if (key === 'review') {
+    return 'review';
+  }
+
   return 'neutral';
+}
+
+interface StripEntry {
+  readonly key: string;
+  readonly title: string;
+  readonly glyph: string;
+  readonly group: PageGroup | undefined;
+}
+
+/** Derives the rendered strip group order from `groups` (excluding `done`), appending any missing fallback entries in fallback order. */
+function orderedStripEntries(groups: readonly PageGroup[]): StripEntry[] {
+  const entries: StripEntry[] = [];
+  const seen = new Set<string>();
+
+  for (const group of groups) {
+    if (group.key === 'done' || seen.has(group.key)) {
+      continue;
+    }
+
+    const fallback = STRIP_GROUPS.find((one) => one.key === group.key);
+
+    seen.add(group.key);
+    entries.push({
+      key: group.key,
+      title: group.title || fallback?.title || group.key,
+      glyph: group.glyph || fallback?.glyph || '',
+      group,
+    });
+  }
+
+  for (const fallback of STRIP_GROUPS) {
+    if (!seen.has(fallback.key)) {
+      seen.add(fallback.key);
+      entries.push({ key: fallback.key, title: fallback.title, glyph: fallback.glyph, group: undefined });
+    }
+  }
+
+  return entries;
 }
 
 export interface StatusIconStripProps {
   groups: readonly PageGroup[];
+  pinned?: boolean | undefined;
   onOpen(key: string): void;
+  onWorkItems?: (() => void) | undefined;
   taskManagerOpen?: boolean | undefined;
   onToggleTaskManager?: (() => void) | undefined;
   settingsOpen?: boolean | undefined;
   onToggleSettings?: (() => void) | undefined;
 }
 
-export function StatusIconStrip({ groups, onOpen, taskManagerOpen = false, onToggleTaskManager, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
+export function StatusIconStrip({ groups, pinned = false, onOpen, onWorkItems, taskManagerOpen = false, onToggleTaskManager, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
+  const workItemsActive = !taskManagerOpen && !settingsOpen;
+
   return (
     <>
-      {STRIP_GROUPS.map((entry) => {
-        const group = groups.find((one) => one.key === entry.key);
-        const title = group?.title ?? entry.title;
-        const glyph = group?.glyph ?? entry.glyph;
-        const count = group?.rows.length ?? 0;
-        const label = count === 0 ? title : `${title} (${count})`;
-        const tone = stripBadgeTone(entry.key, group);
+      {pinned ? (
+        <button
+          type="button"
+          class={`icon-strip-button icon-strip-work${workItemsActive ? ' active' : ''}`}
+          data-action="icon-strip-work"
+          aria-label="Work items"
+          title="Work items"
+          aria-pressed={workItemsActive}
+          onClick={onWorkItems}
+        >
+          <span class="codicon codicon-list-flat" aria-hidden="true"></span>
+        </button>
+      ) : (
+        orderedStripEntries(groups).map((entry) => {
+          const count = entry.group?.rows.length ?? 0;
+          const label = count === 0 ? entry.title : `${entry.title} (${count})`;
+          const tone = stripBadgeTone(entry.key, entry.group);
 
-        return (
-          <button
-            type="button"
-            key={entry.key}
-            class={`icon-strip-button${count === 0 ? ' empty' : ''}`}
-            data-group={entry.key}
-            aria-label={label}
-            title={label}
-            onClick={() => onOpen(entry.key)}
-          >
-            <span class="codicon" aria-hidden="true">{glyph}</span>
-            {count === 0 ? null : (
-              <span class={`icon-strip-badge${tone === 'neutral' ? '' : ` ${tone}`}`} aria-hidden="true">
-                {count}
-              </span>
-            )}
-          </button>
-        );
-      })}
+          return (
+            <button
+              type="button"
+              key={entry.key}
+              class={`icon-strip-button${count === 0 ? ' empty' : ''}`}
+              data-group={entry.key}
+              aria-label={label}
+              title={label}
+              onClick={() => onOpen(entry.key)}
+            >
+              <span class="codicon" aria-hidden="true">{entry.glyph}</span>
+              {count === 0 ? null : (
+                <span class={`icon-strip-badge${tone === 'neutral' ? '' : ` ${tone}`}`} aria-hidden="true">
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })
+      )}
       {onToggleTaskManager === undefined && onToggleSettings === undefined ? null : (
         <div class="icon-strip-bottom">
           {onToggleTaskManager === undefined ? null : (

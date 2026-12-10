@@ -754,7 +754,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('navigates the pinned list to a group when clicking a status icon in the always-visible icon strip', async () => {
+  it('shows a single Work items button in the icon strip when pinned and switches back from Task Manager', async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
 
@@ -768,26 +768,22 @@ describe('the page in use', () => {
       ],
     });
     expect(root.classList.contains('drawers')).toBe(false);
+    expect(root.querySelectorAll('.icon-strip [data-group]')).toHaveLength(0);
 
-    // Snoozed starts collapsed; clicking its icon expands, scrolls, and focuses its heading without opening a drawer.
-    const snoozedSection = root.querySelector<HTMLElement>('.group[data-group="snoozed"]')!;
-    const scrollIntoView = vi.fn();
+    const workButton = () => root.querySelector<HTMLButtonElement>('.icon-strip [data-action="icon-strip-work"]')!;
 
-    snoozedSection.scrollIntoView = scrollIntoView;
-    await click('.icon-strip [data-group="snoozed"]');
-    expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(root.querySelector('.group[data-group="snoozed"] .group-head')?.getAttribute('aria-expanded')).toBe('true');
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
-    expect(document.activeElement).toBe(root.querySelector('.group[data-group="snoozed"] .group-head'));
+    expect(workButton()).not.toBeNull();
+    expect(workButton().classList.contains('active')).toBe(true);
+    expect(workButton().getAttribute('aria-pressed')).toBe('true');
 
-    // Clicking an already-open group with no active search still scrolls and focuses its heading immediately.
-    const progressSection = root.querySelector<HTMLElement>('.group[data-group="progress"]')!;
-    const progressScroll = vi.fn();
+    // Open Task Manager, then click Work items in the icon strip to switch back.
+    await click('[data-action="icon-strip-task-manager"]');
+    expect(root.querySelector('.task-manager')).not.toBeNull();
+    expect(workButton().classList.contains('active')).toBe(false);
 
-    progressSection.scrollIntoView = progressScroll;
-    await click('.icon-strip [data-group="progress"]');
-    expect(progressScroll).toHaveBeenCalledWith({ block: 'start' });
-    expect(document.activeElement).toBe(progressSection.querySelector('.group-head'));
+    await click('[data-action="icon-strip-work"]');
+    expect(root.querySelector('.task-manager')).toBeNull();
+    expect(workButton().classList.contains('active')).toBe(true);
     page.close();
   });
 

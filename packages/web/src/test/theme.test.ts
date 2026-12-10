@@ -96,6 +96,7 @@ describe('the theme copy', () => {
       }
 
       expect(contrast(colours.get('--vc-button-foreground')!, colours.get('--vc-button')!), `button in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--vc-review-count-foreground')!, colours.get('--vc-status-turn')!), `review badge in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colours.get('--vc-placeholder')!, colours.get('--vc-input')!), `placeholder in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       // 2026's selections are translucent, so each is read over what it lies on: the list over the editor's colour, a menu over its own.
       expect(contrast(colours.get('--vc-selection-foreground')!, colours.get('--vc-selection')!, colours.get('--vc-content')), `selected row in ${scheme}`).toBeGreaterThanOrEqual(4.5);

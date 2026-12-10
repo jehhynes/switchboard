@@ -232,21 +232,20 @@ svg.source-logo.wide { width: var(--source-icon-width); }
  * the conversation area to the right of the strip.
  */
 .header > .list-toggle, .icon-strip { display: none; }
-.icon-strip { flex: none; flex-direction: column; align-items: center; gap: var(--vc-space-4); box-sizing: border-box; width: 48px; padding: var(--vc-space-6) 0 calc(var(--vc-space-6) + var(--vc-end)); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+.icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space-4); box-sizing: border-box; width: 48px; padding: var(--vc-space-6) 0 calc(var(--vc-space-6) + var(--vc-end)); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
 .icon-strip-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space-4); width: 100%; }
-.icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-6); background: transparent; color: var(--vc-foreground); cursor: pointer;
+.icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-6); background: transparent; color: var(--vc-muted); cursor: pointer;
   & > .codicon { font-size: var(--vc-text-24); line-height: 1; }
-  &:hover { background: var(--vc-toolbar-hover); }
-  &.empty { color: var(--vc-muted); opacity: 0.45;
+  &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+  &.empty { opacity: 0.45;
     &:hover { opacity: 0.85; }
   }
-  &.active { color: var(--vc-foreground); background: var(--vc-toolbar-hover);
-    &::before { content: ''; position: absolute; left: -2px; top: 8px; bottom: 8px; width: 2px; border-radius: var(--vc-radius-2); background: var(--vc-focus); }
-  }
+  &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) 14%, var(--vc-bar-background)); }
 }
 .icon-strip-badge { position: absolute; right: 3px; bottom: 3px; box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 var(--vc-space-4); border-radius: var(--vc-radius-10); font-size: var(--vc-text-10); font-weight: 600; line-height: 16px; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--vc-foreground) 20%, var(--vc-bar-background)); color: var(--vc-foreground);
   &.attention { background: var(--vc-notice-count); color: var(--vc-notice-count-foreground); }
   &.error { background: var(--vc-danger); color: var(--vc-danger-foreground); }
+  &.review { background: var(--vc-status-turn); color: var(--vc-review-count-foreground); }
 }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer); padding-top: var(--vc-top); visibility: hidden; transform: translateX(-100%); }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side-sash { display: none; }
@@ -260,10 +259,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 :where(html.phone) #root > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space-4); position: relative; z-index: var(--vc-z-bar); padding: var(--vc-space-4) var(--vc-space-8) calc(var(--vc-space-4) + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
 .bottom-bar-button { position: relative; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--vc-space-2); min-width: var(--vc-target, 44px); min-height: var(--vc-target, 44px); padding: var(--vc-space-4) var(--vc-space-8); border: none; border-radius: var(--vc-radius-6); background: transparent; color: var(--vc-muted); cursor: pointer;
   & > .codicon { font-size: var(--vc-text-20); line-height: 1; }
-  &:hover { background: var(--vc-toolbar-hover); }
-  &.active { color: var(--vc-foreground); background: var(--vc-toolbar-hover);
-    &::before { content: ''; position: absolute; top: -4px; left: 20%; right: 20%; height: 2px; border-radius: var(--vc-radius-2); background: var(--vc-focus); }
-  }
+  &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+  &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) 14%, var(--vc-bar-background)); font-weight: 600; }
 }
 .bottom-bar-label { font-size: var(--vc-text-11); line-height: 1.2; white-space: nowrap; }
 :where(html:not(.phone)) #root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }

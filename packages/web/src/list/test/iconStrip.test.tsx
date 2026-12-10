@@ -15,6 +15,8 @@ describe('the status icon strip', () => {
     onToggleTaskManager?: () => void,
     settingsOpen?: boolean,
     onToggleSettings?: () => void,
+    pinned?: boolean,
+    onWorkItems?: () => void,
   ) => {
     const host = document.createElement('div');
 
@@ -23,7 +25,9 @@ describe('the status icon strip', () => {
       host,
       <StatusIconStrip
         groups={groups}
+        pinned={pinned}
         onOpen={onOpen}
+        onWorkItems={onWorkItems}
         taskManagerOpen={taskManagerOpen}
         onToggleTaskManager={onToggleTaskManager}
         settingsOpen={settingsOpen}
@@ -33,7 +37,14 @@ describe('the status icon strip', () => {
     return { host, onOpen };
   };
 
-  it('renders all 5 non-Done status icons in fixed order, uses server glyphs with fallbacks, and excludes Done', () => {
+  it('renders all 5 non-Done status icons in sidebar order with fallbacks, uses server glyphs, and excludes Done', () => {
+    const fallback = draw([]);
+    const fallbackButtons = [...fallback.host.querySelectorAll<HTMLButtonElement>('.icon-strip-button')];
+
+    expect(fallbackButtons.map((button) => button.dataset['group'])).toEqual(['review', 'blocked', 'progress', 'unstarted', 'snoozed']);
+    expect(fallbackButtons.map((button) => button.querySelector('.codicon')?.textContent)).toEqual(STRIP_GROUPS.map((group) => group.glyph));
+
+    // Derives order from groups (excluding done) and appends missing fallback entries in fallback order.
     const { host } = draw([
       listGroup('done', [listRow(9)]),
       { ...listGroup('snoozed', [listRow(5)]), glyph: '\u{ec75}' },
@@ -41,14 +52,40 @@ describe('the status icon strip', () => {
     ]);
     const buttons = [...host.querySelectorAll<HTMLButtonElement>('.icon-strip-button')];
 
-    expect(buttons.map((button) => button.dataset['group'])).toEqual(['blocked', 'review', 'progress', 'unstarted', 'snoozed']);
-    expect(buttons.map((button) => button.querySelector('.codicon')?.textContent)).toEqual(STRIP_GROUPS.map((group) => group.glyph));
+    expect(buttons.map((button) => button.dataset['group'])).toEqual(['snoozed', 'progress', 'review', 'blocked', 'unstarted']);
     expect(host.querySelector('[data-group="done"]')).toBeNull();
 
     // Uses server-provided glyph when present.
     const custom = draw([{ ...listGroup('review', [listRow(1)]), glyph: '\u{eb15}' }]);
 
     expect(custom.host.querySelector('[data-group="review"] .codicon')?.textContent).toBe('\u{eb15}');
+  });
+
+  it('replaces the 5 status icons with a single Work items button when pinned', () => {
+    const onWorkItems = vi.fn();
+    const active = draw([listGroup('review', [listRow(1)])], vi.fn(), false, vi.fn(), false, vi.fn(), true, onWorkItems);
+
+    expect(active.host.querySelectorAll('[data-group]')).toHaveLength(0);
+    const workButton = active.host.querySelector<HTMLButtonElement>('[data-action="icon-strip-work"]')!;
+
+    expect(workButton).not.toBeNull();
+    expect(workButton.getAttribute('aria-label')).toBe('Work items');
+    expect(workButton.title).toBe('Work items');
+    expect(workButton.getAttribute('aria-pressed')).toBe('true');
+    expect(workButton.classList.contains('active')).toBe(true);
+    expect(workButton.querySelector('.codicon-list-flat')).not.toBeNull();
+    workButton.click();
+    expect(onWorkItems).toHaveBeenCalledTimes(1);
+
+    const inTaskManager = draw([], vi.fn(), true, vi.fn(), false, vi.fn(), true, onWorkItems);
+    const inactiveWork = inTaskManager.host.querySelector<HTMLButtonElement>('[data-action="icon-strip-work"]')!;
+
+    expect(inactiveWork.getAttribute('aria-pressed')).toBe('false');
+    expect(inactiveWork.classList.contains('active')).toBe(false);
+
+    const inSettings = draw([], vi.fn(), false, vi.fn(), true, vi.fn(), true, onWorkItems);
+
+    expect(inSettings.host.querySelector<HTMLButtonElement>('[data-action="icon-strip-work"]')!.classList.contains('active')).toBe(false);
   });
 
   it('mutes empty groups with no count bubble and shows count bubbles for non-empty groups', () => {
@@ -80,7 +117,7 @@ describe('the status icon strip', () => {
     expect(unstarted.querySelector('.icon-strip-badge')?.textContent).toBe('1');
   });
 
-  it('uses attention tone for Blocked on you, error tone when it has an error row, and neutral tone for other groups', () => {
+  it('uses attention tone for Blocked on you, error tone when it has an error row, review tone for Ready for review, and neutral tone for other groups', () => {
     const warning = draw([
       listGroup('blocked', [listRow(1, { stripe: 'warning' })]),
       listGroup('review', [listRow(2, { stripe: 'turn' })]),
@@ -88,7 +125,7 @@ describe('the status icon strip', () => {
     ]);
 
     expect(warning.host.querySelector('[data-group="blocked"] .icon-strip-badge')?.className).toBe('icon-strip-badge attention');
-    expect(warning.host.querySelector('[data-group="review"] .icon-strip-badge')?.className).toBe('icon-strip-badge');
+    expect(warning.host.querySelector('[data-group="review"] .icon-strip-badge')?.className).toBe('icon-strip-badge review');
     expect(warning.host.querySelector('[data-group="progress"] .icon-strip-badge')?.className).toBe('icon-strip-badge');
 
     const failed = draw([

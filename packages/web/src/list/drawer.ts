@@ -35,10 +35,18 @@ export function listDrawer(
   hasMain: () => boolean = layout.workItemOpen,
 ) {
   const slice = store.own<'drawer', DrawerShown>('drawer', null);
+  /** The icon-strip button that opened the drawer, when any, for focus restoration when `.list-toggle` is absent. */
+  let opener: HTMLElement | null = null;
   /** Whether the list's pin changes it: while a work item or Task Manager shows in the main column; with none open it is a column either way. */
   const pinWorks = hasMain;
   /** Whether the list is a drawer: outside the phone's layout, unpinned, while a work item or Task Manager is open. */
   const drawerMode = (): boolean => root.classList.contains('drawers') && pinWorks();
+  /** The visible control outside the drawer that takes focus back when the drawer closes or the list unpins. */
+  const returnTarget = (): HTMLElement | null =>
+    head.querySelector<HTMLElement>('.list-toggle') ??
+    (opener?.isConnected === true ? opener : null) ??
+    head.querySelector<HTMLElement>('.task-manager-back') ??
+    root.querySelector<HTMLElement>('.icon-strip .icon-strip-button');
   /** Hides the drawer without moving the focus. */
   const dropDrawer = (): void => {
     slice.set(null);
@@ -49,19 +57,20 @@ export function listDrawer(
     }
 
     const inside = drawer.contains(document.activeElement);
+    const target = inside ? returnTarget() : null;
 
+    opener = null;
     dropDrawer();
 
-    // The focus leaves the hidden list for the button that opens it.
-    if (inside) {
-      head.querySelector<HTMLElement>('.list-toggle')?.focus();
-    }
+    // The focus leaves the hidden list for a visible control outside the drawer.
+    target?.focus();
   };
   const openDrawer = (how: 'open' = 'open'): void => {
     if (!drawerMode()) {
       return;
     }
 
+    opener = document.activeElement instanceof HTMLElement && document.activeElement.closest('.icon-strip') !== null ? document.activeElement : null;
     slice.set(how);
 
     // Opened, the drawer takes the focus on the open work item's row once it shows.
@@ -110,7 +119,7 @@ export function listDrawer(
       layout.pin(on);
 
       if (drawerMode() && slice.get() === null) {
-        head.querySelector<HTMLElement>('.list-toggle')?.focus();
+        returnTarget()?.focus();
       } else {
         root.querySelector<HTMLElement>('.side-head .list-pin')?.focus();
       }

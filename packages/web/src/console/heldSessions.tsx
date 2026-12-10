@@ -237,24 +237,17 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string;
 ];
 
 /** The Task Manager header bar in the main column. */
-export function renderTaskManagerHeader(held: HeldSessions, drawerOpen: boolean, onToggleDrawer: () => void, onClose: () => void): VNode {
+export function renderTaskManagerHeader(held: HeldSessions, onClose: () => void): VNode {
   const state = held.get();
 
   return (
     <div class="header task-manager-header">
-      <button type="button" class="icon back-toggle" data-action="task-manager-back" title="Back" aria-label="Back" onClick={onClose}>
+      <button type="button" class="icon task-manager-back" data-action="task-manager-back" title="Back" aria-label="Back" onClick={onClose}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <button type="button" class="icon list-toggle" title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={drawerOpen} onClick={onToggleDrawer}>
-        <span class="codicon codicon-list-flat" aria-hidden="true"></span>
-      </button>
-      <span class="codicon codicon-pulse task-manager-icon" aria-hidden="true"></span>
       <h2 class="task-manager-title">Task Manager</h2>
       <button type="button" class="dialog-button secondary task-manager-refresh" data-action="list-held-refresh" disabled={state.busy} onClick={() => held.refresh()}>
         Refresh
-      </button>
-      <button type="button" class="icon task-manager-close" data-action="task-manager-close" title="Close Task Manager" aria-label="Close Task Manager" onClick={onClose}>
-        <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
     </div>
   );
