@@ -244,7 +244,7 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
             },
           }}
         >
-          <RepositoryTree state={{ ...repository.reads, ...view.tree }} pinned={pinned} canPin={canPin} mode="files" loading={repository.loading} changes={() => null} />
+          <RepositoryTree state={{ ...repository.reads, ...view.tree }} pinned={pinned} canPin={canPin} mode="files" loading={repository.loading} selectedFile={view.file === null ? null : { path: view.file.path, line: view.file.line }} changes={() => null} />
         </ExplorerHandlersContext.Provider>
       )}
       rowToggled={files.rowToggled}

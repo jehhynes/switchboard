@@ -181,9 +181,11 @@
 .tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--vc-space-4); border-radius: var(--vc-radius-8); font-size: var(--vc-text-10); line-height: 14px; text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
 .tree-item { position: relative; display: flex; align-items: center; gap: var(--vc-space-6); min-height: 22px; padding: 0 var(--vc-space-8) 0 calc(var(--vc-space-8) + var(--depth, 0) * var(--vc-space-14));
   &:hover { background: var(--vc-hover); }
-  &.selected { background: var(--vc-selection-inactive); }
   /* No focus outline: a row reached by the keyboard shows as hovered instead. */
   &:has(:focus-visible) { background: var(--vc-hover); }
+  &.selected { background: var(--vc-selection-inactive); color: var(--vc-selection-foreground);
+    &:hover, &:focus-within { background: var(--vc-selection); }
+  }
   &.commit .tree-label { flex: 1 1 auto; }
   &.commit .tree-sub { flex: none; }
   &.status-D .tree-label { text-decoration: line-through; }
@@ -208,6 +210,7 @@
   }
   &.match .tree-label { font-family: var(--vc-code-font); font-size: var(--vc-text-12); }
 }
+.changes-tree:focus-within .tree-item.selected { background: var(--vc-selection); }
 .tree-row { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--vc-space-6); min-height: var(--vc-target-small, 22px); padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none; }
 .tree-twisty { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; font-size: var(--vc-text-14); color: var(--vc-muted);
   &:has(> *) { color: var(--vc-foreground); }
@@ -223,6 +226,9 @@
 .tree-item.status-C .tree-label, .tree-status.status-C { color: var(--vc-git-conflict); }
 /* What git ignores, in VS Code's gitDecoration.ignoredResourceForeground. */
 .tree-item.ignored .tree-label { color: var(--vc-git-ignored); }
+/* Keep the selected row's label and secondary text readable over selection fills; status letters keep their git colours. */
+.tree-item.selected .tree-label { color: var(--vc-selection-foreground); }
+.tree-item.selected .tree-sub { color: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-selection-foreground)); }
 .tree-section-head { margin-top: var(--vc-space-4); border-top: 1px solid var(--vc-border); }
 .tree-branch-icon { flex: none; font-size: var(--vc-text-14); }
 .tree-link { flex: none; padding: var(--vc-space-2) 0 var(--vc-space-2) var(--vc-space-6); border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-text-12); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap;

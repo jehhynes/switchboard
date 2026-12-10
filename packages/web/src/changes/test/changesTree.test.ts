@@ -747,6 +747,58 @@ describe('the Changes tree', () => {
     expect(fixture.rows().map(([label]) => label)).toEqual(['CHANGES', 'pool.ts', 'COMMITS', '202-ui', '201-exact-scan', 'query the match pool by exact distance', '200-match-table', 'main']);
   });
 
+  it('highlights the selected uncommitted file in the Changes tree and moves the highlight when another is chosen', async () => {
+    await fixture.start();
+    await fixture.openTab();
+
+    const selectedFiles = () => [...fixture.tree().querySelectorAll<HTMLElement>('.tree-item.file.selected')].map((one) => one.querySelector('.tree-label')!.textContent);
+    const currentFiles = () => [...fixture.tree().querySelectorAll<HTMLElement>('.tree-item.file > .tree-row[aria-current="true"]')].map((one) => one.querySelector('.tree-label')!.textContent);
+
+    expect(selectedFiles()).toEqual([]);
+    expect(currentFiles()).toEqual([]);
+
+    fixture.row('pool.ts').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(selectedFiles()).toEqual(['pool.ts']);
+    expect(currentFiles()).toEqual(['pool.ts']);
+
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(selectedFiles()).toEqual(['README.md']);
+    expect(currentFiles()).toEqual(['README.md']);
+    expect(fixture.row('pool.ts').classList.contains('selected')).toBe(false);
+    expect(fixture.row('pool.ts').querySelector('.tree-row')!.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('marks only the selected child file aria-current when a file inside an expanded commit is chosen, and the commit row when its range is shown alone', async () => {
+    await fixture.start();
+    await fixture.openTab();
+
+    const currentRows = () => [...fixture.tree().querySelectorAll<HTMLElement>('.tree-row[aria-current="true"]')].map((one) => one.querySelector('.tree-label')!.textContent);
+
+    // Expanding a commit and choosing one of its files marks only the file aria-current, while the commit stays highlighted for its range.
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    await fixture.flush();
+    fixture.row('3.ts').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(fixture.row('query the match pool by exact distance').classList.contains('selected')).toBe(true);
+    expect(fixture.row('3.ts').classList.contains('selected')).toBe(true);
+    expect(currentRows()).toEqual(['3.ts']);
+
+    // Showing the commit's whole diff clears the file selection so the commit row itself becomes aria-current.
+    fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(fixture.row('query the match pool by exact distance').classList.contains('selected')).toBe(true);
+    expect(fixture.row('3.ts').classList.contains('selected')).toBe(false);
+    expect(currentRows()).toEqual(['query the match pool by exact distance']);
+  });
+
   it('goes back from a file to the diffs first, then from a range to every change, with the one back in the bar', async () => {
     await fixture.start();
     await fixture.openTab();
