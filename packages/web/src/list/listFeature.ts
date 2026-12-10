@@ -24,6 +24,7 @@ import type { Toast } from '../shell/toast.js';
 import type { Links } from '../tabs/linksFeature.js';
 import { listDrawer } from './drawer.js';
 import type { DrawerHosts } from './drawer.js';
+import { StatusIconStrip } from './iconStrip.js';
 import { ListActionsContext, placeAtRow, renderList, renderListPane } from './list.js';
 import type { ListActions } from './list.js';
 import { listGroups } from './listGroups.js';
@@ -81,7 +82,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const pool = links.pool;
   const groups = listGroups(store);
   const rowAction = rowActions(store, ports, listed, session, toast);
-  const drawer = listDrawer(store, ports, signal, layout, rowAction);
+  const drawer = listDrawer(store, ports, signal, layout);
   let listFocus: string | null = null;
   /** A row's menu closes when its `closeOn` changes (menu.tsx): `all` counts what closed every row's menu, `rows` what closed one row's. */
   const menuCloses = store.own<'rowMenuCloses', { readonly all: number; readonly rows: ReadonlyMap<string, number> }>('rowMenuCloses', { all: 0, rows: new Map() });
@@ -335,6 +336,24 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       drawer.close();
     }
   };
+  /** Opens the drawer to a status group, clearing any active search, expanding the group if collapsed, and scrolling its heading into view. */
+  const openGroup = (key: string): void => {
+    if (search.get().query !== '' || search.get().filter !== '') {
+      search.clear();
+    }
+
+    if (groups.get().collapsed.has(key)) {
+      groups.show(key, null);
+    }
+
+    drawer.open('open');
+    ports.focusAfterDraw(() => {
+      const section = list.querySelector<HTMLElement>(`.group[data-group="${key}"]`);
+
+      section?.scrollIntoView?.({ block: 'start' });
+      return section?.querySelector<HTMLElement>('.group-head') ?? null;
+    });
+  };
 
   /**
    * In the page's tree, after the root's classes are set: pills that a draw left clipped onto line 2's hidden wrap stop being keyboard stops. The
@@ -383,6 +402,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }, [title]);
     return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
+  /** The unpinned list's vertical icon strip, drawn into its host by the page's tree. */
+  const IconStrip = (): ComponentChild => h(StatusIconStrip, { groups: listed.get().groups, onOpen: openGroup });
   /** A row control's form, drawn into the page's dialog host by the page's tree. */
   const Form = (): ComponentChild => renderDialog(rowAction.dialog(), rowAction.acting(), dialogActions);
 
@@ -396,6 +417,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     rowControls,
     Fit,
     Rows,
+    IconStrip,
     Form,
     forRow,
     /** The VS Code control on the selected work item, which History's Open folder runs. */

@@ -226,27 +226,22 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* At most half the page, and what leaves the conversation its least width (CHAT_MIN in layout.ts); `sideWidth` there mirrors this. */
 :where(html:not(.phone)) .side { width: var(--side-width, clamp(260px, 30vw, 340px)); min-width: 200px; max-width: min(50vw, calc(100vw - 400px)); }
 /*
- * The drawer, the unpinned list, as an auto-hide: hidden, the list keeps its layout off the page's left
- * edge, and a 1 px sliver there shows each row's stripe at its height (fitSliver in list/drawer.ts). Shown, it lies over the conversation and its
- * header at the list's width and slides in; it hides at once. Opened by its button, a key or a swipe (#root.drawer-held),
- * a backdrop dims the page under it and takes the press that closes it.
+ * The drawer, the unpinned list: hidden, the list stays off the page's left edge and a dedicated 48 px vertical icon strip
+ * sits beside the conversation (iconStrip.tsx). Opened by the header button, a strip icon or a key (#root.drawer-open), the
+ * drawer slides over the strip and conversation, and a backdrop dims the page under it and takes the press that closes it.
  */
-.header > .list-toggle, .sliver { display: none; }
-.sliver { position: fixed; top: 0; bottom: 0; left: env(safe-area-inset-left); z-index: var(--vc-z-sliver); width: 1px; background: var(--vc-content);
-  & > i { position: absolute; left: 0; width: 1px;
-    @media (hover: none), (pointer: coarse) {
-      /* With no pointer to rest on it, the stripes would be unexplained coloured lines at a touch screen's edge; the header's button shows the drawer. */
-      display: none;
-    }
+.header > .list-toggle, .icon-strip { display: none; }
+.icon-strip { flex: none; flex-direction: column; align-items: center; gap: var(--vc-space-4); box-sizing: border-box; width: 48px; padding: var(--vc-space-6) 0 calc(var(--vc-space-6) + var(--vc-end)); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+.icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-6); background: transparent; color: var(--vc-foreground); cursor: pointer;
+  & > .codicon { font-size: var(--vc-text-24); line-height: 1; }
+  &:hover { background: var(--vc-toolbar-hover); }
+  &.empty { color: var(--vc-muted); opacity: 0.45;
+    &:hover { opacity: 0.85; }
   }
-  & > .stripe-warning { background: var(--vc-status-warning); }
-  & > .stripe-error { background: var(--vc-status-error); }
-  & > .stripe-turn { background: var(--vc-status-turn); }
 }
-/* On a touch screen the sliver takes touches 16 px in from the edge, so a swipe right from the edge shows the drawer (list/drawer.ts). It is the one
-   area that takes presses beyond what it shows, kept as a deliberate exception (operator decision 2026-11-27). */
-.sliver { touch-action: pan-y;
-  @media (pointer: coarse) { &::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 16px; } }
+.icon-strip-badge { position: absolute; right: 3px; bottom: 3px; box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 var(--vc-space-4); border-radius: var(--vc-radius-10); font-size: var(--vc-text-10); font-weight: 600; line-height: 16px; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--vc-foreground) 20%, var(--vc-bar-background)); color: var(--vc-foreground);
+  &.attention { background: var(--vc-notice-count); color: var(--vc-notice-count-foreground); }
+  &.error { background: var(--vc-danger); color: var(--vc-danger-foreground); }
 }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: 0; z-index: var(--vc-z-drawer); padding-top: var(--vc-top); padding-left: env(safe-area-inset-left); visibility: hidden; transform: translateX(-100%); }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side-sash { display: none; }
@@ -254,10 +249,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   /* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
   & > .drawer-sash { display: block; }
 }
-:where(html:not(.phone)) #root.drawers:not(.listing):not(.drawer-open) > .sliver { display: block; }
+:where(html:not(.phone)) #root.drawers:not(.listing) > .icon-strip { display: flex; }
 :where(html:not(.phone)) #root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }
 .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: var(--vc-z-drawer-backdrop); background: var(--vc-drawer-backdrop); }
-:where(html:not(.phone)) #root.drawers.drawer-held:not(.listing) > .drawer-backdrop { display: block; }
+:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop { display: block; }
 .side { position: relative;
   & > .drawer-sash { position: absolute; top: 0; bottom: 0; right: 0; margin: 0; }
 }

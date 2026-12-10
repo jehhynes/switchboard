@@ -161,7 +161,6 @@ describe('the theme copy', () => {
 
     for (const tone of ['warning', 'error', 'turn']) {
       expect(page).toContain(`.row.stripe-${tone}::before { background: var(--vc-status-${tone}); }`);
-      expect(page).toContain(`.sliver > .stripe-${tone} { background: var(--vc-status-${tone}); }`);
     }
 
     // Returned's outline and fill take the warning status colour; warning text keeps the readable editorWarning colour.

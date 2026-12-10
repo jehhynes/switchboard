@@ -14,7 +14,7 @@
  * Volant Code's cobalt in place of 2026's teal-blue (operator decision 2026-12-09): buttons and badges the icon gradient's deep end, #2F5EEA,
  * which keeps white text at 5.4:1, and in dark links, the focus ring and the tab line the lighter #7AA2FF, which keeps 7:1 on the side bar.
  *
- * --vc-status-* are the page's own colours for the marks that tell a row's status apart: a row's stripe and the hidden list's sliver, a warning
+ * --vc-status-* are the page's own colours for the marks that tell a row's status apart: a row's stripe, a warning
  * (a block or a question) amber, an error red and the operator's turn blue. Each is 3:1 or more on the side bar, a hovered row and the selected
  * row, and warning and error differ in lightness as well as hue, so they stay apart with protanopia or deuteranopia. Text in the warning or error
  * colour keeps --vc-warning and --vc-failed, which are chosen for a text's 4.5:1.

@@ -23,8 +23,8 @@ export interface Frame {
   /** The list's sash, and the open drawer's. */
   readonly sideSash: HTMLElement;
   readonly drawerSash: HTMLElement;
-  /** The hidden list's sliver at the page's edge, and the open drawer's backdrop. */
-  readonly sliver: HTMLElement;
+  /** The unpinned list's left icon strip, and the open drawer's backdrop. */
+  readonly iconStrip: HTMLElement;
   readonly backdrop: HTMLElement;
   /** The conversation's column: its header, pane, note and composer. */
   readonly main: HTMLElement;
@@ -47,7 +47,7 @@ export interface Frame {
 }
 
 /**
- * The frame: the list's column with its header, banner, list and the drawer's sash; the list's sash, the hidden list's sliver and the open
+ * The frame: the list's column with its header, banner, list and the drawer's sash; the list's sash, the unpinned list's icon strip and the open
  * drawer's backdrop; the conversation's header, banner, pane, note and composer; the conversation's sash; the History and Artifacts column;
  * the list header's dialog, the page's dialog, History's States dialog, the connection screen, the live region, the toast and Settings.
  */
@@ -61,7 +61,7 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div class="sash drawer-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
       </aside>
       <div class="sash side-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
-      <div class="sliver" aria-hidden="true"></div>
+      <nav class="icon-strip" aria-label="Work item groups"></nav>
       <div class="drawer-backdrop" aria-hidden="true"></div>
       <main class="main">
         <div id="head"></div>
@@ -105,7 +105,7 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     list: sideColumn.querySelector<HTMLElement>('#list')!,
     sideSash: host('.side-sash'),
     drawerSash: sideColumn.querySelector<HTMLElement>('.drawer-sash')!,
-    sliver: host('.sliver'),
+    iconStrip: host('.icon-strip'),
     backdrop: host('.drawer-backdrop'),
     main,
     head: main.querySelector<HTMLElement>('#head')!,

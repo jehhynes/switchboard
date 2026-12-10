@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CHAT_FIT, CHAT_MIN, chatNeed, DETAIL_MIN, fitLayout, isPhone, LAYOUT_SLACK, phoneLayout, sideLimit, sideWidth } from '../layout.js';
+import { CHAT_FIT, CHAT_MIN, chatNeed, DETAIL_MIN, fitLayout, isPhone, LAYOUT_SLACK, phoneLayout, sideLimit, sideWidth, STRIP_WIDTH } from '../layout.js';
 
 describe('the page layout', () => {
   it("draws the list as page.css does: the kept width, or 30% of the page between 260 and 340 px, at least 200 px and at most half the page and what leaves the conversation CHAT_MIN", () => {
@@ -20,11 +20,12 @@ describe('the page layout', () => {
     };
 
     expect(CHAT_FIT + DETAIL_MIN).toBe(1000);
-    expect([768, 820, 912, 1024, 1180, 1280, 1366, 1440, 1920].map((width) => [width, at(width, true), at(width, false)])).toEqual([
+    expect([768, 820, 912, 1024, 1048, 1180, 1280, 1366, 1440, 1920].map((width) => [width, at(width, true), at(width, false)])).toEqual([
       [768, 'list + tabs', 'drawer + tabs'],
       [820, 'list + tabs', 'drawer + tabs'],
       [912, 'list + tabs', 'drawer + tabs'],
-      [1024, 'list + tabs', 'drawer + column'],
+      [1024, 'list + tabs', 'drawer + tabs'],
+      [1048, 'list + tabs', 'drawer + column'],
       [1180, 'list + tabs', 'drawer + column'],
       [1280, 'list + tabs', 'drawer + column'],
       [1366, 'list + column', 'drawer + column'],
@@ -136,10 +137,11 @@ describe('the page layout', () => {
     expect(fitLayout(767, 260, null, chatNeed(CHAT_MIN))).toEqual({ list: false, wide: false });
   });
 
-  it('keeps an unpinned list in the drawer at any width, giving its room to the column', () => {
+  it('keeps an unpinned list in the drawer at any width, accounting for the icon strip width before showing the column', () => {
     expect(fitLayout(1920, 340, null, CHAT_FIT, false)).toEqual({ list: false, wide: true });
     expect(fitLayout(1920, 340, { list: true, wide: true }, CHAT_FIT, false)).toEqual({ list: false, wide: true });
-    expect(fitLayout(1000, 340, null, CHAT_FIT, false)).toEqual({ list: false, wide: true });
+    expect(fitLayout(1000 + STRIP_WIDTH - 1, 340, null, CHAT_FIT, false)).toEqual({ list: false, wide: false });
+    expect(fitLayout(1000 + STRIP_WIDTH, 340, null, CHAT_FIT, false)).toEqual({ list: false, wide: true });
     expect(fitLayout(767, 260, null, CHAT_FIT, false)).toEqual({ list: false, wide: false });
   });
 
@@ -153,8 +155,8 @@ describe('the page layout', () => {
     expect(fitLayout(1339, 340, shown)).toEqual(folded);
     expect(fitLayout(1340 + LAYOUT_SLACK - 1, 340, folded)).toEqual(folded);
     expect(fitLayout(1340 + LAYOUT_SLACK, 340, folded)).toEqual(shown);
-    expect(fitLayout(1000 + LAYOUT_SLACK - 1, 340, hidden, CHAT_FIT, false)).toEqual(hidden);
-    expect(fitLayout(1000 + LAYOUT_SLACK, 340, hidden, CHAT_FIT, false)).toEqual({ list: false, wide: true });
-    expect(fitLayout(999, 340, { list: false, wide: true }, CHAT_FIT, false)).toEqual(hidden);
+    expect(fitLayout(1000 + STRIP_WIDTH + LAYOUT_SLACK - 1, 340, hidden, CHAT_FIT, false)).toEqual(hidden);
+    expect(fitLayout(1000 + STRIP_WIDTH + LAYOUT_SLACK, 340, hidden, CHAT_FIT, false)).toEqual({ list: false, wide: true });
+    expect(fitLayout(1000 + STRIP_WIDTH - 1, 340, { list: false, wide: true }, CHAT_FIT, false)).toEqual(hidden);
   });
 });

@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mount, unmount } from '../../shell/island.js';
+import { listGroup, listRow } from '../../test/pageFixtures.js';
+import { StatusIconStrip, STRIP_GROUPS } from '../iconStrip.js';
+
+describe('the status icon strip', () => {
+  const hosts: HTMLElement[] = [];
+
+  afterEach(() => hosts.splice(0).forEach(unmount));
+
+  const draw = (groups: Parameters<typeof StatusIconStrip>[0]['groups'], onOpen = vi.fn()) => {
+    const host = document.createElement('div');
+
+    hosts.push(host);
+    mount(host, <StatusIconStrip groups={groups} onOpen={onOpen} />);
+    return { host, onOpen };
+  };
+
+  it('renders all 5 non-Done status icons in fixed order, uses server glyphs with fallbacks, and excludes Done', () => {
+    const { host } = draw([
+      listGroup('done', [listRow(9)]),
+      { ...listGroup('snoozed', [listRow(5)]), glyph: '\u{ec75}' },
+      { ...listGroup('progress', [listRow(3)]), glyph: '\u{eba6}' },
+    ]);
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('.icon-strip-button')];
+
+    expect(buttons.map((button) => button.dataset['group'])).toEqual(['blocked', 'review', 'progress', 'unstarted', 'snoozed']);
+    expect(buttons.map((button) => button.querySelector('.codicon')?.textContent)).toEqual(STRIP_GROUPS.map((group) => group.glyph));
+    expect(host.querySelector('[data-group="done"]')).toBeNull();
+
+    // Uses server-provided glyph when present.
+    const custom = draw([{ ...listGroup('review', [listRow(1)]), glyph: '\u{eb15}' }]);
+
+    expect(custom.host.querySelector('[data-group="review"] .codicon')?.textContent).toBe('\u{eb15}');
+  });
+
+  it('mutes empty groups with no count bubble and shows count bubbles for non-empty groups', () => {
+    const { host } = draw([
+      { ...listGroup('review', [listRow(1), listRow(2)]), title: 'Ready for review' },
+      { ...listGroup('progress', []), title: 'In progress' },
+      { ...listGroup('unstarted', [listRow(3)]), title: 'Unstarted' },
+    ]);
+
+    for (const [key, title] of [['blocked', 'Blocked on you'], ['progress', 'In progress'], ['snoozed', 'Snoozed']] as const) {
+      const button = host.querySelector<HTMLButtonElement>(`[data-group="${key}"]`)!;
+
+      expect(button.classList.contains('empty')).toBe(true);
+      expect(button.querySelector('.icon-strip-badge')).toBeNull();
+      expect(button.getAttribute('aria-label')).toBe(title);
+      expect(button.title).toBe(title);
+    }
+
+    const review = host.querySelector<HTMLButtonElement>('[data-group="review"]')!;
+
+    expect(review.classList.contains('empty')).toBe(false);
+    expect(review.querySelector('.icon-strip-badge')?.textContent).toBe('2');
+    expect(review.getAttribute('aria-label')).toBe('Ready for review (2)');
+    expect(review.title).toBe('Ready for review (2)');
+
+    const unstarted = host.querySelector<HTMLButtonElement>('[data-group="unstarted"]')!;
+
+    expect(unstarted.classList.contains('empty')).toBe(false);
+    expect(unstarted.querySelector('.icon-strip-badge')?.textContent).toBe('1');
+  });
+
+  it('uses attention tone for Blocked on you, error tone when it has an error row, and neutral tone for other groups', () => {
+    const warning = draw([
+      listGroup('blocked', [listRow(1, { stripe: 'warning' })]),
+      listGroup('review', [listRow(2, { stripe: 'turn' })]),
+      listGroup('progress', [listRow(3)]),
+    ]);
+
+    expect(warning.host.querySelector('[data-group="blocked"] .icon-strip-badge')?.className).toBe('icon-strip-badge attention');
+    expect(warning.host.querySelector('[data-group="review"] .icon-strip-badge')?.className).toBe('icon-strip-badge');
+    expect(warning.host.querySelector('[data-group="progress"] .icon-strip-badge')?.className).toBe('icon-strip-badge');
+
+    const failed = draw([
+      listGroup('blocked', [listRow(1, { stripe: 'warning' }), listRow(2, { stripe: 'error' })]),
+    ]);
+
+    expect(failed.host.querySelector('[data-group="blocked"] .icon-strip-badge')?.className).toBe('icon-strip-badge error');
+  });
+
+  it('calls onOpen with the clicked group key', () => {
+    const { host, onOpen } = draw([listGroup('snoozed', [listRow(1)])]);
+
+    host.querySelector<HTMLButtonElement>('[data-group="snoozed"]')!.click();
+    expect(onOpen).toHaveBeenCalledWith('snoozed');
+  });
+});

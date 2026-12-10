@@ -860,7 +860,7 @@ describe("the list's CSS", () => {
   });
 
   it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the drawer and its backdrop over all of them, and Update ready and the toast over every sheet and dialog', () => {
-    const order = ['bar', 'sash', 'bar-menu', 'sliver', 'drawer-backdrop', 'drawer', 'maximized', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
+    const order = ['bar', 'sash', 'bar-menu', 'drawer-backdrop', 'drawer', 'maximized', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
     const parts = ['menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
     const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));
@@ -873,12 +873,11 @@ describe("the list's CSS", () => {
     expect(css).toContain(':is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--vc-z-bar-menu); }');
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer)')]);
     expect(declarationsOf((selector) => selector === '.drawer-backdrop')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer-backdrop)')]);
-    // The backdrop shows only under a drawer opened by its button, a key or a swipe, not one a resting pointer showed.
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-held:not(.listing) > .drawer-backdrop')).toEqual(['display: block;']);
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop')).toEqual(['display: block;']);
     // Update ready stays clickable while Settings or a dialog is open, as #connection stays live over them (layers.ts).
     expect(declarationsOf((selector) => selector === '.conn-update')).toEqual([expect.stringContaining('z-index: var(--vc-z-update)')]);
     // No page-level layer keeps a number of its own outside the scale.
-    expect(css).not.toMatch(/\.(sash|sliver|dialog-backdrop|composer-menu|conn-update)\b[^{]*\{[^}]*z-index: \d/);
+    expect(css).not.toMatch(/\.(sash|icon-strip|dialog-backdrop|composer-menu|conn-update)\b[^{]*\{[^}]*z-index: \d/);
     // A part's layers above its own 1 to 3 are named too.
     expect(css.match(/z-index: \d+/g)!.filter((value) => !/^z-index: [1-3]$/.test(value))).toEqual([]);
     expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-menu)'));
@@ -965,22 +964,21 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.message .box.command').join(' ')).not.toContain('font-size');
   });
 
-  it("makes the list a drawer with its sliver and button outside the phone's layout where #root.drawers says it does not fit, while a work item is open, sliding in and hiding at once", () => {
+  it("makes the list a drawer with its icon strip and button outside the phone's layout where #root.drawers says it is unpinned, while a work item is open, sliding in and hiding at once", () => {
     expect(declarationsOf((selector) => selector === '.header > .list-toggle')).toEqual(['display: none;']);
     // No fixed width decides it: a phone never gets the drawer, and outside the phone's layout only the class the layout sets does.
     expect(css).not.toMatch(/@media \(\d+px <= width < /);
 
-    for (const rule of ['#root.drawers:not(.listing) > .side-sash { display: none; }', '#root.drawers:not(.listing):not(.drawer-open) > .sliver { display: block; }', '#root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }']) {
+    for (const rule of ['#root.drawers:not(.listing) > .side-sash { display: none; }', '#root.drawers:not(.listing) > .icon-strip { display: flex; }', '#root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }']) {
       expect(css).toContain(`\n:where(html:not(.phone)) ${rule}`);
     }
 
     expect(css).not.toMatch(/(^|\n)#root\.drawers/);
-    // Hidden, the list keeps its layout off the left edge, so its rows can be measured for the sliver.
     expect(css).toMatch(/:where\(html:not\(\.phone\)\) #root\.drawers:not\(\.listing\) > \.side \{[^}]*position: fixed;[^}]*visibility: hidden; transform: translateX\(-100%\);/);
     // Only the shown drawer has a transition, so it slides in and hides at once.
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side').join(' ')).not.toContain('transition');
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side').join(' ')).toContain('transition: transform 0.15s ease-out');
-    expect(declarationsOf((selector) => selector === '.sliver').join(' ')).toMatch(/position: fixed;.*left: env\(safe-area-inset-left\);.*width: 1px;/);
+    expect(declarationsOf((selector) => selector === '.icon-strip').join(' ')).toMatch(/width: 48px;/);
   });
 
   it('shows the composer and the note above it only on the Chat tab, at every height', () => {

@@ -53,7 +53,7 @@ import type { ComponentChild } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 
 /** The hosts the tree draws into through portals. */
-export type PageTreeHosts = Pick<Frame, 'sideHead' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer'>;
+export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer'>;
 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
 export type HeaderParts = Pick<ListHeaderProps, 'search' | 'dialogs' | 'newSession' | 'held' | 'restart' | 'toast' | 'settings'> & { readonly post: Post };
@@ -63,7 +63,7 @@ export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload'>;
   readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked'>;
-  readonly list: Pick<List, 'drawer' | 'rowControls' | 'toggleDrawer' | 'focusRow' | 'Rows' | 'Form' | 'Fit'>;
+  readonly list: Pick<List, 'drawer' | 'rowControls' | 'toggleDrawer' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
   readonly selecting: { select(workItemId: number): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
@@ -275,6 +275,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return [
       h(RootClasses, null),
       createPortal(h(list.Rows, null), hosts.list),
+      createPortal(h(list.IconStrip, null), hosts.iconStrip),
       h(composer.Shows, null),
       // Before the panes, so a pane that focuses what it drew has the last word.
       h(focus.Take, null),

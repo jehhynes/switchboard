@@ -4,7 +4,6 @@ import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { CHAT_MIN } from '../shell/layout.js';
 import { SIDE_MAX } from '../shell/sashes.js';
-import { DRAWER_HIDE_MS, DRAWER_REVEAL_MS, SWIPE_OPEN } from '../list/drawer.js';
 import { rendered } from './rendered.js';
 import { act } from 'preact/test-utils';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer, snoozeForm } from './pageFixtures.js';
@@ -67,43 +66,28 @@ describe('the page in use', () => {
   await rendered();
 };
 
-  it("keeps the drawer open under a sheet from its header, past the pointer leaving it and a press in the sheet", async () => {
-    vi.useFakeTimers();
+  it("keeps the drawer open under a sheet from its header on a press in the sheet", async () => {
     localStorage.setItem('volant.listUnpinned', '1');
     window.innerWidth = 1024;
     history.replaceState(null, '', '#w=1');
 
     const { page, source } = start();
     const isOpen = () => root.classList.contains('drawer-open');
-    const side = root.querySelector<HTMLElement>('.side')!;
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
-    // Shown by a resting pointer, it hides once the pointer leaves, unless something holds it.
-    root.querySelector('.sliver')!.dispatchEvent(new Event('pointerenter'));
-    await rendered();
-    vi.advanceTimersByTime(DRAWER_REVEAL_MS);
-    await rendered();
+    await click('.header > .list-toggle');
     expect(isOpen()).toBe(true);
     act(() => root.querySelector<HTMLElement>('.more-actions')!.click());
     await rendered();
     act(() => root.querySelector<HTMLElement>('.more-menu [data-action="list-extension"]')!.click());
     await rendered();
     expect(root.querySelector('#list-dialog .dialog')).not.toBeNull();
-    side.dispatchEvent(new Event('pointerleave'));
-    await rendered();
-    vi.advanceTimersByTime(DRAWER_HIDE_MS * 3);
-    await rendered();
-    expect(isOpen()).toBe(true);
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await rendered();
     expect(isOpen()).toBe(true);
-    // Closed, the dialog no longer holds it.
     root.querySelector<HTMLElement>('#list-dialog .dialog-close')!.click();
     await rendered();
-    vi.advanceTimersByTime(DRAWER_HIDE_MS * 3);
-    await rendered();
-    expect(isOpen()).toBe(false);
-    vi.useRealTimers();
+    expect(isOpen()).toBe(true);
     page.close();
   });
 
@@ -128,7 +112,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('hides the unpinned list in a drawer while a work item is open, shown by its button or a resting pointer and hidden as an auto-hide', async () => {
+  it('hides the unpinned list in a drawer while a work item is open, shows the icon strip without hover auto-open, and toggles via its button', async () => {
     vi.useFakeTimers();
     localStorage.setItem('volant.listUnpinned', '1');
     window.innerWidth = 1024;
@@ -137,7 +121,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const isOpen = () => root.classList.contains('drawer-open');
     const toggle = () => root.querySelector<HTMLElement>('.header > .list-toggle')!;
-    const sliver = root.querySelector<HTMLElement>('.sliver')!;
+    const strip = root.querySelector<HTMLElement>('.icon-strip')!;
     const side = root.querySelector<HTMLElement>('.side')!;
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', stripe: 'turn' }), listRow(2, { title: 'Two' }), listRow(3, { title: 'Three', stripe: 'warning' })])] });
@@ -145,38 +129,28 @@ describe('the page in use', () => {
     expect(isOpen()).toBe(false);
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
 
-    // Hidden, the sliver draws each striped row's stripe at its height, the selected row's the full height, cut to the list's view.
-    vi.spyOn(root.querySelector('#list')!, 'getBoundingClientRect').mockReturnValue({ top: 40, bottom: 200 } as DOMRect);
-    vi.spyOn(root.querySelector('[data-work-item="1"]')!, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 160 } as DOMRect);
-    vi.spyOn(root.querySelector('[data-work-item="3"]')!, 'getBoundingClientRect').mockReturnValue({ top: 160, bottom: 220 } as DOMRect);
-    window.dispatchEvent(new Event('resize'));
+    // Hovering the icon strip does not auto-open the drawer.
+    strip.dispatchEvent(new Event('pointerenter'));
+    strip.querySelector('.icon-strip-button')!.dispatchEvent(new Event('pointerenter', { bubbles: true }));
     await rendered();
-    vi.advanceTimersByTime(50);
+    vi.advanceTimersByTime(2_000);
     await rendered();
-    expect([...sliver.children].map((bar) => [bar.className, (bar as HTMLElement).style.top, (bar as HTMLElement).style.height])).toEqual([
-      ['stripe-turn', '100px', '60px'],
-      ['stripe-warning', '168px', '32px'],
-    ]);
+    expect(isOpen()).toBe(false);
 
     // The button shows it, with the focus on the open work item's row once the drawer shows, since a browser focuses no row it hides, and it
     // stays while the pointer is elsewhere.
     let shownAtFocus: boolean | null = null;
 
-    root.querySelector('[data-work-item="1"]')!.addEventListener('focus', () => (shownAtFocus = root.classList.contains('drawer-held')), { once: true });
+    root.querySelector('[data-work-item="1"]')!.addEventListener('focus', () => (shownAtFocus = root.classList.contains('drawer-open')), { once: true });
     toggle().click();
     await rendered();
     expect(isOpen()).toBe(true);
-    expect(root.classList.contains('drawer-held')).toBe(true);
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(root.querySelector('[data-work-item="1"]'));
     expect(shownAtFocus).toBe(true);
     vi.advanceTimersByTime(2_000);
     await rendered();
     expect(isOpen()).toBe(true);
-    // Shown, it has no sliver.
-    vi.advanceTimersByTime(50);
-    await rendered();
-    expect(sliver.children).toHaveLength(0);
     // Escape hides it and gives the focus to the button.
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await rendered();
@@ -192,7 +166,6 @@ describe('the page in use', () => {
     root.querySelector('#panel')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await rendered();
     expect(isOpen()).toBe(false);
-    expect(root.classList.contains('drawer-held')).toBe(false);
     // The backdrop under it takes a press outside, which then only hides it.
     toggle().click();
     await rendered();
@@ -217,61 +190,6 @@ describe('the page in use', () => {
     toggle().click();
     await rendered();
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
-    await rendered();
-    expect(isOpen()).toBe(false);
-
-    // A pointer resting on the sliver for 0.5 s shows it; leaving sooner, or a touch, does not.
-    sliver.dispatchEvent(new Event('pointerenter'));
-    await rendered();
-    vi.advanceTimersByTime(DRAWER_REVEAL_MS - 100);
-    await rendered();
-    sliver.dispatchEvent(new Event('pointerleave'));
-    await rendered();
-    vi.advanceTimersByTime(1_000);
-    await rendered();
-    expect(isOpen()).toBe(false);
-    sliver.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'touch' }));
-    await rendered();
-    vi.advanceTimersByTime(1_000);
-    await rendered();
-    expect(isOpen()).toBe(false);
-    sliver.dispatchEvent(new Event('pointerenter'));
-    await rendered();
-    vi.advanceTimersByTime(DRAWER_REVEAL_MS);
-    await rendered();
-    expect(isOpen()).toBe(true);
-    // Shown by the pointer, it has no backdrop.
-    expect(root.classList.contains('drawer-held')).toBe(false);
-    // Shown that way, it stays while the pointer is over it, and hides 0.4 s after the pointer leaves, unless the search box has the focus.
-    vi.advanceTimersByTime(2_000);
-    await rendered();
-    expect(isOpen()).toBe(true);
-    side.dispatchEvent(new Event('pointerleave'));
-    await rendered();
-    vi.advanceTimersByTime(DRAWER_HIDE_MS - 100);
-    await rendered();
-    expect(isOpen()).toBe(true);
-    vi.advanceTimersByTime(100);
-    await rendered();
-    expect(isOpen()).toBe(false);
-
-    const search = document.createElement('input');
-
-    side.append(search);
-    sliver.dispatchEvent(new Event('pointerenter'));
-    await rendered();
-    vi.advanceTimersByTime(DRAWER_REVEAL_MS);
-    await rendered();
-    search.focus();
-    await rendered();
-    side.dispatchEvent(new Event('pointerleave'));
-    await rendered();
-    vi.advanceTimersByTime(2_000);
-    await rendered();
-    expect(isOpen()).toBe(true);
-    search.blur();
-    await rendered();
-    vi.advanceTimersByTime(DRAWER_HIDE_MS);
     await rendered();
     expect(isOpen()).toBe(false);
 
@@ -589,39 +507,68 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('shows the drawer on a touch swiping right from the left edge, not on a mouse, a short or a mostly vertical swipe', async () => {
+  it('opens the drawer, expands a collapsed group, and scrolls to its heading when clicking an icon in the icon strip', async () => {
     window.innerWidth = 1024;
     localStorage.setItem('volant.listUnpinned', '1');
     history.replaceState(null, '', '#w=1');
 
     const { page, source } = start();
-    const sliver = root.querySelector<HTMLElement>('.sliver')!;
-    const isOpen = () => root.classList.contains('drawer-open');
-    const pointer = async (type: string, x: number, y: number, pointerType = 'touch') => {
-      const result = sliver.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType, pointerId: 1, clientX: x, clientY: y, button: 0 }));
 
-      await rendered();
-      return result;
+    await hello(source, {
+      groups: [
+        listGroup('blocked', [listRow(4, { title: 'Need input', stripe: 'warning' })]),
+        listGroup('progress', [listRow(1, { title: 'Fix it' })]),
+        listGroup('snoozed', [listRow(5, { title: 'Later' })]),
+      ],
+    });
+    expect(root.classList.contains('drawers')).toBe(true);
+    expect(root.classList.contains('drawer-open')).toBe(false);
+
+    // Snoozed starts collapsed.
+    const snoozedSection = root.querySelector<HTMLElement>('.group[data-group="snoozed"]')!;
+    const snoozedHead = snoozedSection.querySelector<HTMLElement>('.group-head')!;
+    const scrollIntoView = vi.fn();
+
+    snoozedSection.scrollIntoView = scrollIntoView;
+    expect(snoozedHead.getAttribute('aria-expanded')).toBe('false');
+
+    await click('.icon-strip [data-group="snoozed"]');
+    expect(root.classList.contains('drawer-open')).toBe(true);
+    expect(root.querySelector('.group[data-group="snoozed"] .group-head')?.getAttribute('aria-expanded')).toBe('true');
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    expect(document.activeElement).toBe(root.querySelector('.group[data-group="snoozed"] .group-head'));
+
+    // An active search that filters out Blocked on you is cleared when clicking its strip icon so the group is restored, scrolled, and focused.
+    await click('.search-toggle');
+    const searchBox = root.querySelector<HTMLInputElement>('.search-box')!;
+
+    searchBox.value = '1';
+    act(() => void searchBox.dispatchEvent(new Event('input', { bubbles: true })));
+    await rendered();
+    expect(root.querySelector('.group[data-group="blocked"]')).toBeNull();
+    await click('.drawer-backdrop');
+    expect(root.classList.contains('drawer-open')).toBe(false);
+
+    const scrolled: Element[] = [];
+    const originalScroll = Element.prototype.scrollIntoView;
+
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
     };
 
-    await hello(source);
-    expect(root.classList.contains('drawers')).toBe(true);
-    await pointer('pointerdown', 2, 300, 'mouse');
-    await pointer('pointermove', 2 + SWIPE_OPEN + 10, 300, 'mouse');
-    expect(isOpen()).toBe(false);
-    await pointer('pointerdown', 2, 300);
-    await pointer('pointermove', 2 + SWIPE_OPEN - 1, 300);
-    await pointer('pointerup', 2 + SWIPE_OPEN - 1, 300);
-    expect(isOpen()).toBe(false);
-    await pointer('pointerdown', 2, 300);
-    await pointer('pointermove', 2 + SWIPE_OPEN, 300 + SWIPE_OPEN + 5);
-    await pointer('pointermove', 2 + SWIPE_OPEN + 20, 300 + SWIPE_OPEN + 5);
-    expect(isOpen()).toBe(false);
-    await pointer('pointerup', 0, 0);
-    await pointer('pointerdown', 2, 300);
-    await pointer('pointermove', 2 + SWIPE_OPEN, 310);
-    expect(isOpen()).toBe(true);
-    expect(document.activeElement).toBe(root.querySelector('[data-work-item="1"]'));
+    try {
+      await click('.icon-strip [data-group="blocked"]');
+      expect(root.classList.contains('drawer-open')).toBe(true);
+      expect(root.querySelector<HTMLInputElement>('.search-box')?.value).toBe('');
+      const blockedSection = root.querySelector<HTMLElement>('.group[data-group="blocked"]');
+
+      expect(blockedSection).not.toBeNull();
+      expect(scrolled).toContain(blockedSection);
+      expect(document.activeElement).toBe(blockedSection?.querySelector('.group-head'));
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll;
+    }
+
     page.close();
   });
 
