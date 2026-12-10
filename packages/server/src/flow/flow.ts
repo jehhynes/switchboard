@@ -261,7 +261,7 @@ class Flow {
       case 'reopen':
         return refuseWith(applyReopen(store, now, event));
       case 'retry':
-        return refuseWith(applyRetry(store, writes, event));
+        return refuseWith(applyRetry(store, { ...writes, providerRefusal: (provider) => context.providerRefusal(provider) }, event));
       case 'stop':
         return refuseWith(applyStop(store, writes, event, { resuming: (sessionId) => context.resuming?.(sessionId) === true, guarded: (sessionId) => context.guarded?.(sessionId) === true }));
       case 'delete': {

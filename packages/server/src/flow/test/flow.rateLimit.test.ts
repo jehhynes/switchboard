@@ -9,6 +9,13 @@ import type { LimitReading } from '../../../../domain/src/model.js';
 import { queueWaits } from '../../../../domain/src/transitions/starts.js';
 import { queueRecords, queuedItem } from '../../transitions/startsStore.js';
 import { Harness, HOUR, issue, MINUTE, T0 } from './flowHarness.js';
+import { STOPPED } from '../../../../domain/src/transitions/sessionStop.js';
+import { buildSnapshot } from '../../read-model/snapshot.js';
+import { listedRow, readModel } from '../../read-model/readModel.js';
+import { inputs } from '../../read-model/test/snapshotFixtures.js';
+import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
+import { WORK_ACTIONS } from '../../test/workActions.js';
 
 const RESET = T0 + 2 * HOUR;
 const USAGE: LimitReading = { kind: 'usage', window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)" };
@@ -369,6 +376,121 @@ describe('a session outside the terminal holder at a limit (display only)', () =
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
     h.act({ type: 'roster', sessions: [] });
     expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
+  });
+});
+
+describe('a held setup that stopped at a limit without a worktree', () => {
+  /** The work item's row as the page lists it now. */
+  const rowOf = (h: Harness, id: number) => {
+    const snapshot = buildSnapshot(h.store, { ...inputs(), settings: h.settings, playbooks: [...h.playbooks], now: h.now }, BUILT_IN_PROVIDERS);
+
+    return listedRow(readModel(snapshot, h.now, 'C:/w', LINK_KINDS, WORK_ACTIONS), { workItemId: id })!;
+  };
+  const actionIds = (h: Harness, id: number) => rowOf(h, id).actions.map((one) => one.id);
+  const limited = (h: Harness): string => {
+    const setup = heldSetup(h);
+
+    h.act({ type: 'state-observed', sessionId: setup, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    return setup;
+  };
+
+  it('offers Retry once the session the server gave up on ends', () => {
+    const h = new Harness();
+    const setup = limited(h);
+
+    h.store.sessions.updateSession(setup, { rateLimit: { ...h.store.sessions.session(setup)!.rateLimit!, attempts: MAX_ATTEMPTS, nextAt: RESET + HOUR } });
+    h.now = RESET + HOUR;
+    h.act({ type: 'tick' });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitGaveUp });
+
+    expect(h.act({ type: 'idle-release', sessionId: setup })).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: setup, reason: 'release' })]);
+    h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'release', shortId: `${setup}-short` });
+    expect(h.store.sessions.session(setup)!.state).toBe('ended');
+
+    expect(rowOf(h, 1).actions[0]).toMatchObject({ id: 'retry', group: 'main', label: 'Retry' });
+    expect(h.act({ type: 'retry', workItemId: 1 })).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'start-session', kind: 'setup', provider: 'claude' })]));
+  });
+
+  it('offers Retry after the operator stops the session while it waits', () => {
+    const h = new Harness();
+    const setup = limited(h);
+
+    expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: setup, reason: 'operator' })]);
+    h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'operator', shortId: `${setup}-short` });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: STOPPED });
+    expect(actionIds(h, 1)).toContain('retry');
+  });
+
+  it('blocks at the limit, with Retry, a setup whose process ended while it waited', () => {
+    const h = new Harness();
+    const setup = limited(h);
+
+    h.act({ type: 'session-ended', sessionId: setup, cause: MESSAGES.holderStopped });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.setupAtLimit });
+    expect(actionIds(h, 1)).toContain('retry');
+  });
+
+  it('tells New session in this work item to Retry only where the row offers Retry', () => {
+    const h = new Harness();
+    const setup = limited(h);
+    const newSession = () => h.send({ type: 'item-session', workItemId: 1, prompt: 'Set up the worktree', provider: 'codex' }).refused;
+
+    h.act({ type: 'limit-skipped', sessionId: setup, reason: 'input' });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
+    expect(actionIds(h, 1)).not.toContain('retry');
+    expect(newSession()).not.toContain('Retry');
+
+    h.act({ type: 'stop', workItemId: 1 });
+    h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'operator', shortId: `${setup}-short` });
+    expect(actionIds(h, 1)).toContain('retry');
+    expect(newSession()).toBe('This playbook requires a worktree. Retry to start setup.');
+  });
+
+  it("retries setup at once in another provider, and starts the task that follows in the playbook's", () => {
+    const h = new Harness();
+    const setup = limited(h);
+
+    h.act({ type: 'stop', workItemId: 1 });
+    h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'operator', shortId: `${setup}-short` });
+    expect(h.send({ type: 'retry', workItemId: 1, provider: 'gemini' }).refused).toBe('Choose Claude or Codex.');
+
+    const [again] = h.act({ type: 'retry', workItemId: 1, provider: 'codex' });
+
+    expect(again).toMatchObject({ type: 'start-session', kind: 'setup', provider: 'codex' });
+    expect(h.item(1)).toMatchObject({ status: 'setup', error: null });
+
+    const retried = (again as Extract<FlowAction, { type: 'start-session' }>).sessionId;
+
+    h.act({ type: 'session-started', sessionId: retried, nativeSessionId: 'thread-1', shortId: 'thread-1' });
+    h.report(retried, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
+    expect(h.act({ type: 'state-observed', sessionId: retried, state: 'idle', detail: null })).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'start-session', kind: 'task', provider: 'claude' })]));
+  });
+
+  it('refuses to retry setup in another provider where the queue would hold its start, and Retry still queues it', () => {
+    const stopped = (h: Harness) => {
+      const setup = limited(h);
+
+      h.act({ type: 'stop', workItemId: 1 });
+      h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'operator', shortId: `${setup}-short` });
+    };
+    const snoozed = new Harness();
+
+    stopped(snoozed);
+    snoozed.act({ type: 'snooze', ticketId: 1, until: null });
+    expect(snoozed.send({ type: 'retry', workItemId: 1, provider: 'codex' }).refused).toBe('The ticket is snoozed. Retry to queue setup.');
+    expect(snoozed.act({ type: 'retry', workItemId: 1 })).toEqual([]);
+    expect(snoozed.status(1)).toBe('queued');
+
+    const full = new Harness({ settings: { ...new Harness().settings, sessions: { ...new Harness().settings.sessions, concurrency: 1 } } });
+
+    stopped(full);
+    // The poll lists both tickets, so the blocked one stays assigned.
+    const [triage] = full.poll(issue('15619'), issue('8'));
+
+    full.triaged(triage, 'dev:question');
+    held(full, full.act({ type: 'start', workItemId: 2 })[0]);
+    expect(full.send({ type: 'retry', workItemId: 1, provider: 'codex' }).refused).toBe('All session slots are in use. Retry to queue setup.');
+    expect(full.status(1)).toBe('blocked');
   });
 });
 

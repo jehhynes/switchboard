@@ -128,4 +128,32 @@ describe('pageActions', () => {
     expect(prompted.group).toBe('main');
     expect(sendsOn(adhocItem, 'start-with-prompt', { until: null, text: 'Fix the tests' })).toEqual({ event: { type: 'start', workItemId: 2, prompt: 'Fix the tests' } });
   });
+
+  it('offers Retry, and Retry in… by provider label, for a blocked setup whose session ended with no worktree linked', () => {
+    const setup = (patch: Parameters<typeof session>[0] = {}) => session({ id: 's1', workItemId: 1, kind: 'setup', state: 'ended', ...patch });
+    const blocked = item(1, { status: 'blocked', error: 'Stopped by you.', sessions: [setup()] });
+    const row = rowOf(blocked);
+
+    expect(row.actions.slice(0, 2).map((one) => [one.id, one.label, one.group])).toEqual([['retry', 'Retry', 'main'], ['retry-in', 'Retry in…', 'work']]);
+    expect(row.actions.find((one) => one.id === 'retry-in')!.form).toEqual({
+      question: 'Retry setup in another provider',
+      subtitle: null,
+      detail: "Setup starts now in the provider you choose. The task session that follows runs in the playbook's provider.",
+      action: 'Retry',
+      danger: false,
+      fields: [{ kind: 'choice', key: 'choice', label: 'Provider', value: 'Claude', values: ['Claude', 'Codex'] }],
+    });
+    expect(sendsOn(blocked, 'retry-in', { until: null, choice: 'Codex' })).toEqual({ event: { type: 'retry', workItemId: 1, provider: 'codex' } });
+    expect(sendsOn(blocked, 'retry-in', { until: null, choice: 'Claude' })).toEqual({ refused: 'Choose another provider.' });
+    expect(sendsOn(blocked, 'retry', { until: null })).toEqual({ event: { type: 'retry', workItemId: 1 } });
+
+    // Not while the session runs, after a worktree is linked, or for a task.
+    const ids = (one: ReturnType<typeof item>) => rowOf(one).actions.map((action) => action.id);
+
+    expect(ids(item(1, { status: 'blocked', sessions: [setup({ state: 'idle' })] }))).not.toContain('retry-in');
+    expect(ids(item(1, { status: 'blocked', sessions: [setup()], worktree: { id: 1, ticketId: 1, path: 'D:/wt/1', branch: null, linkedBy: 'report' } }))).toEqual(expect.arrayContaining(['retry']));
+    expect(ids(item(1, { status: 'blocked', sessions: [setup()], worktree: { id: 1, ticketId: 1, path: 'D:/wt/1', branch: null, linkedBy: 'report' } }))).not.toContain('retry-in');
+    expect(ids(item(1, { status: 'failed', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry-in');
+    expect(ids(item(1, { status: 'blocked', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry');
+  });
 });

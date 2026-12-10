@@ -1,4 +1,4 @@
-import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@volant/domain/list/group';
+import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, retryOffered, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@volant/domain/list/group';
 import type { FlowEvent } from '../flow/flow.js';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import type { TicketBlocker } from '@volant/domain/model';
@@ -421,9 +421,9 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
   const lines = [limit.message ?? (limit.kind === 'throttle' ? 'The provider is limiting requests.' : 'The session stopped at a usage limit.')];
 
   // A session Volant Code does not hold, such as one an earlier server ran outside the holder, has nothing to continue; its blocked setup shows the
-  // reset until it passes, for Retry.
+  // reset until it passes, while Retry is offered.
   if (!session.view.held) {
-    return session.kind !== 'setup' || limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, 'Retry setup after the reset.'].join('\n') }];
+    return session.kind !== 'setup' || limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' || !retryOffered(item) ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, 'Retry setup after the reset.'].join('\n') }];
   }
 
   if (!waitsOnLimit(session)) {

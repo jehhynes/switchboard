@@ -14,8 +14,8 @@ import { TURN_ENDED } from './observation.js';
 export type WorkItemCommandEvent =
   | { type: 'mark-done'; workItemId: number }
   | { type: 'reopen'; workItemId: number }
-  /** Retries a failed work item from the step that failed. */
-  | { type: 'retry'; workItemId: number }
+  /** Retries a failed work item from the step that failed; `provider` runs a setup it retries in that provider instead of its playbook's. */
+  | { type: 'retry'; workItemId: number; provider?: Provider }
   /** `guidance` is added to the task session's prompt; `playbook` replaces triage's choice; `prompt` replaces an ad-hoc one. */
   | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null }
   /**
@@ -109,31 +109,43 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
 }
 
 export interface RetryRecords {
-  item: Pick<WorkItem, 'id' | 'status' | 'error' | 'interactive'> | null;
-  /** Whether the work item's latest session has not ended. */
-  active: boolean;
+  item: Pick<WorkItem, 'id' | 'status' | 'interactive'> | null;
+  /** The work item's latest session, or null. */
+  latest: Pick<Session, 'kind' | 'state'> | null;
+  /** Whether the work item's ticket has a worktree linked. */
+  worktree: boolean;
   /** The work item's latest triage, or null. */
   triage: Pick<Triage, 'error'> | null;
 }
 
+/** What Retry does next: start a standalone session, triage again, queue, or start setup in the provider the operator chose. */
+export type RetryNext = { next: 'start' | 'triage' | 'queue' } | { next: 'setup'; provider: Provider };
+
+/** Why Retry in another provider is refused: only setup, whose session takes none of its playbook's launch options, runs in another provider. */
+export const SETUP_ONLY = 'Only setup retries in another provider.';
+
 /**
- * a work item that failed at triage triages again; any other failure, or a setup blocked at a usage limit, queues it, so its
- * next start runs setup, the approved prompt or the task session, as before it failed; a standalone session starts again at once. Its playbook,
- * approval, guidance and readiness stay.
+ * a work item that failed at triage triages again; any other failure, or a blocked setup, queues it, so its next start runs setup, the
+ * approved prompt or the task session, as before it failed; a standalone session starts again at once. A setup retried in another provider
+ * starts at once, as New session in this work item… does. Its playbook, approval, guidance and readiness stay.
  */
-export function retry({ item, active, triage }: RetryRecords, event: Extract<WorkItemCommandEvent, { type: 'retry' }>): Outcome<{ next: 'start' | 'triage' | 'queue' }> {
+export function retry({ item, latest, worktree, triage }: RetryRecords, event: Extract<WorkItemCommandEvent, { type: 'retry' }>): Outcome<RetryNext> {
   const refused = openRefusal(item, event.workItemId);
 
   if (refused !== null || item === null) {
     return { refused: refused ?? `Unknown work item ${event.workItemId}.` };
   }
 
-  if (!retries(item)) {
+  if (!retries({ ...item, sessions: latest === null ? [] : [latest] })) {
     return { refused: 'The work item has not failed.' };
   }
 
-  if (active) {
+  if (latest !== null && latest.state !== 'ended') {
     return { refused: 'The work item has an active session.' };
+  }
+
+  if (event.provider !== undefined) {
+    return latest?.kind !== 'setup' || worktree || item.interactive === true || failedAtTriage({ ...item, triage }) ? { refused: SETUP_ONLY } : { changes: { next: 'setup', provider: event.provider } };
   }
 
   if (item.interactive === true) {

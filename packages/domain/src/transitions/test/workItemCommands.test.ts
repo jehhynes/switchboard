@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../../settings/playbook.js';
-import { SETUP_AT_LIMIT } from '../limit.js';
-import { editedPrompt, itemSession, markedDone, reopen, retry, start } from '../workItemCommands.js';
+import { editedPrompt, itemSession, markedDone, reopen, retry, SETUP_ONLY, start } from '../workItemCommands.js';
 import type { ReopenRecords } from '../workItemCommands.js';
 
 // The transitions run on records built here: no store, no providers, no harness.
@@ -43,20 +42,42 @@ describe('Start', () => {
 
 describe('Retry and Mark done', () => {
   const RETRY = { type: 'retry', workItemId: 4 } as const;
-  const failed = { id: 4, status: 'failed' as const, error: 'Playbook dev:develop is not loaded.', interactive: false };
+  const failed = { id: 4, status: 'failed' as const, interactive: false };
+  const ended = { kind: 'setup' as const, state: 'ended' as const };
+  const none = { latest: null, worktree: false, triage: null };
 
   it('queues a failed work item, triages one that failed at triage, and starts a standalone session again at once', () => {
-    expect(retry({ item: failed, active: false, triage: null }, RETRY)).toEqual({ changes: { next: 'queue' } });
-    expect(retry({ item: failed, active: false, triage: { error: 'The classifier timed out.' } }, RETRY)).toEqual({ changes: { next: 'triage' } });
-    expect(retry({ item: { ...failed, status: 'blocked', error: SETUP_AT_LIMIT }, active: false, triage: null }, RETRY)).toEqual({ changes: { next: 'queue' } });
-    expect(retry({ item: { ...failed, interactive: true }, active: false, triage: { error: 'x' } }, RETRY)).toEqual({ changes: { next: 'start' } });
+    expect(retry({ item: failed, ...none }, RETRY)).toEqual({ changes: { next: 'queue' } });
+    expect(retry({ item: failed, ...none, triage: { error: 'The classifier timed out.' } }, RETRY)).toEqual({ changes: { next: 'triage' } });
+    expect(retry({ item: { ...failed, interactive: true }, ...none, triage: { error: 'x' } }, RETRY)).toEqual({ changes: { next: 'start' } });
+  });
+
+  it('queues a blocked setup whatever stopped it, and refuses another blocked work item', () => {
+    const blocked = { ...failed, status: 'blocked' as const };
+
+    for (const worktree of [false, true]) {
+      expect(retry({ item: blocked, ...none, latest: ended, worktree }, RETRY)).toEqual({ changes: { next: 'queue' } });
+    }
+
+    expect(retry({ item: blocked, ...none, latest: { ...ended, kind: 'task' } }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
+    expect(retry({ item: blocked, ...none }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
+  });
+
+  it('starts setup in the chosen provider only for a setup with no worktree linked', () => {
+    const blocked = { ...failed, status: 'blocked' as const };
+
+    expect(retry({ item: blocked, ...none, latest: ended }, { ...RETRY, provider: 'codex' })).toEqual({ changes: { next: 'setup', provider: 'codex' } });
+    expect(retry({ item: failed, ...none, latest: ended }, { ...RETRY, provider: 'codex' })).toEqual({ changes: { next: 'setup', provider: 'codex' } });
+    expect(retry({ item: blocked, ...none, latest: ended, worktree: true }, { ...RETRY, provider: 'codex' })).toEqual({ refused: SETUP_ONLY });
+    expect(retry({ item: failed, ...none, latest: { ...ended, kind: 'task' } }, { ...RETRY, provider: 'codex' })).toEqual({ refused: SETUP_ONLY });
+    expect(retry({ item: failed, ...none, latest: ended, triage: { error: 'x' } }, { ...RETRY, provider: 'codex' })).toEqual({ refused: SETUP_ONLY });
   });
 
   it('refuses a work item that has not failed, has an active session, is done or is unknown', () => {
-    expect(retry({ item: { ...failed, status: 'blocked', error: 'Stopped by you.' }, active: false, triage: null }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
-    expect(retry({ item: failed, active: true, triage: null }, RETRY)).toEqual({ refused: 'The work item has an active session.' });
-    expect(retry({ item: { ...failed, status: 'done' }, active: false, triage: null }, RETRY)).toEqual({ refused: 'The work item is done.' });
-    expect(retry({ item: null, active: false, triage: null }, RETRY)).toEqual({ refused: 'Unknown work item 4.' });
+    expect(retry({ item: { ...failed, status: 'running' }, ...none }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
+    expect(retry({ item: failed, ...none, latest: { ...ended, state: 'idle' } }, RETRY)).toEqual({ refused: 'The work item has an active session.' });
+    expect(retry({ item: { ...failed, status: 'done' }, ...none }, RETRY)).toEqual({ refused: 'The work item is done.' });
+    expect(retry({ item: null, ...none }, RETRY)).toEqual({ refused: 'Unknown work item 4.' });
   });
 
   it('marks only an open work item done', () => {

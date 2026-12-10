@@ -1,9 +1,9 @@
 import type { WorkQueries } from '../db/work.js';
-import type { Ticket, WorkItem, Provider } from '@volant/domain/model';
+import type { QueueWait, Ticket, WorkItem, Provider } from '@volant/domain/model';
 import type { Applied } from '@volant/domain/transitions/domain';
-import { itemProvider } from '@volant/domain/transitions/starts';
-import { startSession } from './startsStore.js';
-import type { StartContext, StartStore } from './startsStore.js';
+import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
+import { queueRecords, queuedItem, startSession } from './startsStore.js';
+import type { QueueStore, StartContext, StartStore } from './startsStore.js';
 import { markDone, queue, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
 import { itemSession, markedDone, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
@@ -11,7 +11,8 @@ import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCo
 
 /** What the operator's commands on a work item read and write. */
 export interface CommandStore extends StartStore {
-  work: StartStore['work'] & Pick<WorkQueries, 'workItemsForTicket'>;
+  work: StartStore['work'] & QueueStore['work'] & Pick<WorkQueries, 'workItemsForTicket'>;
+  sessions: StartStore['sessions'] & QueueStore['sessions'];
 }
 
 /** The ticket of a work item that exists, which the store's foreign key guarantees. */
@@ -39,11 +40,41 @@ export function applyStart(store: CommandStore, context: Pick<StartContext, 'now
   return null;
 }
 
-/** Retry: starts a standalone session again, triages again or queues; returns the refusal, or null. */
-export function applyRetry(store: CommandStore, context: StartContext, event: Extract<WorkItemCommandEvent, { type: 'retry' }>): string | null {
+/**
+ * Why setup cannot start now in `provider`, by what the queue would wait for, or null: Retry in another provider starts at once, so it is
+ * refused where the queue would hold the start; Retry queues it instead.
+ */
+function setupWait(store: CommandStore, context: StartContext, item: WorkItem, provider: Provider): string | null {
+  const queued = queuedItem(store, item, provider);
+
+  if (queued.ticket.claimKey != null) {
+    return "Another session claims the ticket's assignment. Retry to queue setup.";
+  }
+
+  const wait = queueWaits(queueRecords(store, context.settings.sessions.concurrency), queued, context.now)[0];
+  const why: Record<QueueWait['kind'], string> = {
+    slot: 'All session slots are in use.',
+    session: 'A session of the ticket is in a turn.',
+    snoozed: 'The ticket is snoozed.',
+    blockers: 'The ticket has open blockers.',
+    limit: 'That provider is at a usage limit.',
+  };
+
+  return wait === undefined ? null : `${why[wait.kind]} Retry to queue setup.`;
+}
+
+/** Retry: starts a standalone session again, triages again, queues, or starts setup in the chosen provider unless it refuses; returns the refusal, or null. */
+export function applyRetry(store: CommandStore, context: StartContext & Pick<ProviderRefusals, 'providerRefusal'>, event: Extract<WorkItemCommandEvent, { type: 'retry' }>): string | null {
   const item = store.work.workItem(event.workItemId);
-  const latest = item === null ? undefined : store.sessions.sessionsFor(item.id).at(-1);
-  const outcome = retry({ item, active: latest !== undefined && latest.state !== 'ended', triage: item === null ? null : (store.work.triagesFor(item.id).at(-1) ?? null) }, event);
+  const outcome = retry(
+    {
+      item,
+      latest: item === null ? null : (store.sessions.sessionsFor(item.id).at(-1) ?? null),
+      worktree: item !== null && store.work.worktreeFor(item.ticketId) !== null,
+      triage: item === null ? null : (store.work.triagesFor(item.id).at(-1) ?? null),
+    },
+    event,
+  );
 
   if ('refused' in outcome) {
     return outcome.refused;
@@ -53,6 +84,16 @@ export function applyRetry(store: CommandStore, context: StartContext, event: Ex
     case 'start':
       startSession(store, context, item!);
       break;
+    case 'setup': {
+      const refused = context.providerRefusal(outcome.changes.provider) ?? setupWait(store, context, item!, outcome.changes.provider);
+
+      if (refused !== null) {
+        return refused;
+      }
+
+      startSession(store, context, item!, null, outcome.changes.provider);
+      break;
+    }
     case 'triage':
       setStatus(store, context.now, event.workItemId, { status: 'triaging', error: null });
       break;

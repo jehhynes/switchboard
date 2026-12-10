@@ -1,7 +1,7 @@
 import type { DoneCheck, Session, Triage, WorkItem } from '../model.js';
 import type { DoneReason, Group, Mark, SessionIcon } from '@volant/shared/list/marks';
 import type { ProviderSessionView } from '../contract/provider.js';
-import { SETUP_AT_LIMIT, waitsOnLimit } from '../transitions/limit.js';
+import { waitsOnLimit } from '../transitions/limit.js';
 import type { BackgroundCounts } from '@volant/shared/routes/sessionRoutes';
 
 // Imports only types and `limit.ts`, which imports only types, so the web page and the Chrome extension can bundle it for a browser through `@volant/domain/list/group`.
@@ -76,9 +76,17 @@ export function failedAtTriage(item: Pick<WorkItem, 'status'> & { triage: Pick<T
   return item.status === 'failed' && item.triage?.error != null;
 }
 
-/** Retry applies: the work item failed, or its setup stopped at a usage limit, which blocks it as a wait rather than failing it. */
-export function retries(item: Pick<WorkItem, 'status' | 'error'>): boolean {
-  return item.status === 'failed' || (item.status === 'blocked' && item.error === SETUP_AT_LIMIT);
+/**
+ * Retry applies: the work item failed, or its setup stopped before it finished, which blocks it rather than failing it: at a usage or rate limit,
+ * by Stop, or when its process ended. Its next start runs setup, or its task when a worktree was linked since.
+ */
+export function retries(item: Pick<WorkItem, 'status'> & { sessions: Pick<Session, 'kind'>[] }): boolean {
+  return item.status === 'failed' || (item.status === 'blocked' && item.sessions.at(-1)?.kind === 'setup');
+}
+
+/** Retry is offered now: it applies and the latest session has ended. */
+export function retryOffered(item: Pick<WorkItem, 'status'> & { sessions: Pick<Session, 'kind' | 'state'>[] }): boolean {
+  return retries(item) && activeSession(item) === null;
 }
 
 /** The latest session while it has not ended; an earlier session left open idle in VS Code is not the work item's. */

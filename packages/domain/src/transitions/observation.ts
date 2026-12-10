@@ -297,8 +297,9 @@ export function sessionEnded({ session, item, approval }: EndRecords, event: Ext
   ];
 
   // A session that reported done ends as its process would, so a done report that waits for its second read still settles. So does
-  // one that waited on a question card's answer, whose turn had ended with its work item still running.
-  if (session.outcome === 'done' || waitsOnCard(session)) {
+  // one that waited on a question card's answer, whose turn had ended with its work item still running, and a setup session whose turn
+  // had ended, as at a usage limit, so its end decides setup.
+  if (session.outcome === 'done' || waitsOnCard(session) || (turnEnded && session.kind === 'setup')) {
     return [...steps, { type: 'ended', session: { ...session, state: 'ended' } }];
   }
 

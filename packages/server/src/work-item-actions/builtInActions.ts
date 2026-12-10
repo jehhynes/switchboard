@@ -1,5 +1,6 @@
 // The built-in work item actions, each an operator event the flow runs, in the row menu's order.
-import { activeSession, groupOf, ownPrompt, retries } from '@volant/domain/list/group';
+import { activeSession, groupOf, ownPrompt, retries, retryOffered } from '@volant/domain/list/group';
+import type { WorkItemView } from '../read-model/snapshot.js';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
 import { workAction } from './workActions.js';
@@ -66,9 +67,10 @@ function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { 
   }
 
   if (!given) {
-    const named = fields.find((field) => field.kind === 'text')?.sets ?? 'text';
+    const named = fields.find((field) => field.kind === 'text')?.sets;
+    const choice = fields.find((field) => field.kind === 'choice');
 
-    return { refused: `Type the ${named === 'text' ? 'comment' : named} first.` };
+    return { refused: named === undefined && choice?.kind === 'choice' ? `Choose another ${choice.label.toLowerCase()}.` : `Type the ${named === undefined || named === 'text' ? 'comment' : named} first.` };
   }
 
   return { value };
@@ -113,6 +115,25 @@ function guidance(playbook: string | null, playbooks: string[]): ActionForm {
   const choice: FormField[] = playbook !== null && playbooks.length > 1 ? [{ kind: 'choice', key: 'choice', sets: 'playbook', label: 'Playbook', value: playbook, values: playbooks }] : [];
 
   return form({ question: 'Start with guidance', detail: "Volant Code adds your guidance to the end of the session's prompt.", action: 'Start', fields: [...choice, mainText('guidance')] });
+}
+
+/**
+ * Retry in…'s form, for a setup that Retry runs again with no worktree linked while another provider is registered: the provider, by its label,
+ * starting at the latest session's; null when not offered.
+ */
+function retryInForm(item: WorkItemView): ActionForm | null {
+  const labels = Object.values(item.providerLabels);
+
+  if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktree !== null || item.interactive === true || labels.length < 2) {
+    return null;
+  }
+
+  return form({
+    question: 'Retry setup in another provider',
+    detail: "Setup starts now in the provider you choose. The task session that follows runs in the playbook's provider.",
+    action: 'Retry',
+    fields: [{ kind: 'choice', key: 'choice', sets: 'provider', label: 'Provider', value: item.providerLabels[item.latestProvider] ?? item.latestProvider, values: labels }],
+  });
 }
 
 /** Snooze…'s form over the ticket's title: the wake time, which the snoozed row shows. */
@@ -168,16 +189,32 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     },
     onItem('stop'),
   ),
-  // Retries from the step that failed, or setup that stopped at a usage limit.
+  // Retries from the step that failed, or setup that stopped before it finished, as at a usage limit.
   flowAction(
     'retry',
     (row) => {
       const item = itemOf(row);
 
-      return item !== null && retries(item) && activeSession(item) === null ? { label: 'Retry', icon: 'refresh', group: 'work' } : null;
+      return item !== null && retryOffered(item) ? { label: 'Retry', icon: 'refresh', group: 'work' } : null;
     },
     onItem('retry'),
   ),
+  // Retries setup in another provider, as when its own is at a usage limit; the task session that follows runs in the playbook's.
+  workAction<Fields>('retry-in', {
+    offer: (row) => {
+      const item = itemOf(row);
+      const form = item === null ? null : retryInForm(item);
+
+      return form === null ? null : { label: 'Retry in…', icon: 'refresh', group: 'work', main: false, form };
+    },
+    input: formInput,
+    run: (fields, row, ports) => {
+      const item = itemOf(row)!;
+      const provider = Object.entries(item.providerLabels).find(([, label]) => label === fields['provider'])?.[0];
+
+      return ports.send({ type: 'retry', workItemId: item.id, ...(provider === undefined ? {} : { provider }) });
+    },
+  }),
   // A pool ticket's triage again, after a failed triage.
   flowAction('triage-again', (row) => (mainOf(row) === 'triage-again' ? { label: 'Triage again', icon: 'search', group: 'work' } : null), (row) => ({ type: 'retriage-pool', ticketId: ticketOf(row).id })),
   flowAction('mark-done', (row) => (itemOf(row) !== null && itemOf(row)!.status !== 'done' ? { label: 'Mark done', icon: 'pass', group: 'state' } : null), onItem('mark-done')),

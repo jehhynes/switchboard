@@ -539,14 +539,16 @@ describe('limitTexts', () => {
 
     expect(shown('throttle', 'running', { providerRecord: heldRecord(true) })).toBe(`Rate limited · resumes ${time(RESET)}`);
     expect(shown('usage', 'running', { providerRecord: heldRecord(true) })).toBe(`Usage limit · resumes ${time(RESET)}`);
-    expect(shown('throttle', 'blocked', { kind: 'setup' })).toBe(`Rate limited · resets ${time(RESET)}`);
-    expect(shown('usage', 'blocked', { kind: 'setup' })).toBe(`Usage limit · resets ${time(RESET)}`);
+    expect(shown('throttle', 'blocked', { kind: 'setup', state: 'ended' })).toBe(`Rate limited · resets ${time(RESET)}`);
+    expect(shown('usage', 'blocked', { kind: 'setup', state: 'ended' })).toBe(`Usage limit · resets ${time(RESET)}`);
   });
 
   it('shows the reset of a blocked setup outside the holder until it passes, and nothing once a turn runs, without a limit, or when nothing can resume it', () => {
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ kind: 'setup', state: 'ended', released: true, rateLimit: limit })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ kind: 'setup', state: 'ended', released: true, rateLimit: limit })] }), RESET)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ kind: 'setup', state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
+    // Its title says to retry, so it shows only while Retry is offered: not before the session ends.
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ kind: 'setup', state: 'failed', rateLimit: limit })] }), NOW)).toEqual([]);
     // Sessions an earlier server ran outside the holder or as codex exec cannot be resumed, so they have nothing to continue.
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), NOW)).toEqual([]);

@@ -10,6 +10,8 @@ import { renderTaskPrompt, sessionContract, sessionPrompt } from '@volant/domain
 import { itemProvider, nextStart } from '@volant/domain/transitions/starts';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@volant/domain/transitions/starts';
 import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
+import { retryOffered } from '@volant/domain/list/group';
+import { SETUP_ONLY } from '@volant/domain/transitions/workItemCommands';
 import { Refusal } from '@volant/domain/transitions/domain';
 import { launchOptions, sessionName, sessionReports, templateValues } from '@volant/domain/transitions/sessionStart';
 import type { StartSession } from '@volant/domain/transitions/sessionStart';
@@ -89,9 +91,10 @@ function startFailed(session: Session): boolean {
 /**
  * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot. `fresh`, from New
  * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup.
- * Returns the session's ID, or null when the work item failed instead.
+ * `setupIn`, from Retry in another provider, starts setup in that provider instead, never a task. Returns the session's ID, or null when the work
+ * item failed instead.
  */
-export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; provider: Provider } | null = null): string | null {
+export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; provider: Provider } | null = null, setupIn: Provider | null = null): string | null {
   const { now, settings } = context;
   const ticket = store.work.ticket(item.ticketId)!;
   const source = settings.sources[ticket.source];
@@ -117,7 +120,11 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const kind: SessionKind = playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';
 
   if (kind === 'setup' && fresh !== null) {
-    throw new Refusal('This playbook requires a worktree. Retry to start setup.');
+    throw new Refusal(retryOffered({ ...item, sessions: store.sessions.sessionsFor(item.id) }) ? 'This playbook requires a worktree. Retry to start setup.' : 'This playbook requires a worktree, and none is linked.');
+  }
+
+  if (kind === 'task' && setupIn !== null) {
+    throw new Refusal(SETUP_ONLY);
   }
 
   const cwd = worktree?.path ?? repoRoot;
@@ -169,8 +176,9 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   }
 
   // A playbook runs its sessions in its own provider, else sessions.provider, the one its permission mode and model were checked against
-  // (playbook.ts); an explicit choice applies only while the work item has no playbook, through queued starts and retries.
-  const provider = fresh?.provider ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
+  // (playbook.ts); an explicit choice applies only while the work item has no playbook, through queued starts and retries. A setup session takes
+  // none of the playbook's launch options, so it can run in another.
+  const provider = fresh?.provider ?? setupIn ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
   const instructions = context.instructions(provider);
   // A playbook's permission mode and model were checked against its own provider, so a new session in another takes the sessions' own.
   const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
