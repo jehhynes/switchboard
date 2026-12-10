@@ -157,7 +157,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
   };
 
   return (
-    <li class={`reply ${item.kind}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
+    <li class={`reply${item.kind === 'reply' ? '' : ` ${item.kind}`}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
       <span class="dot"></span>
       <MarkdownBody class="body" onClick={click}>
         {passage === null ? part(false)(opening, true) : <ReplyBody opening={opening} primary={passage} folded={!expanded || trailing} markdown={part(false)} />}
