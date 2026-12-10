@@ -759,7 +759,7 @@ describe('the page in use', () => {
   it("lists the work item's earlier sessions newest first in the dropdown, opens one read-only and goes back to the current one", async () => {
     const earlier = [
       { sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 10_000 - 3 * 3_600_000, provider: 'claude' },
-      { sessionId: 's0', title: 'Setup session s0', state: 'ended' as const, startedAt: 10_000 - 2 * 86_400_000, provider: 'claude' },
+      { sessionId: 's0', title: 'Worktree setup session s0', state: 'ended' as const, startedAt: 10_000 - 2 * 86_400_000, provider: 'claude' },
     ];
     const listed = { ...scope, sessionId: 's2', workItem: { ...scope.workItem!, sessionId: 's2', sessionTitle: 'Fix the badge count', sessionStartedAt: 1_200, sessions: earlier } };
     const { page, source } = start();
@@ -772,7 +772,7 @@ describe('the page in use', () => {
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [row.querySelector('.title')!.textContent, row.getAttribute('aria-checked'), row.querySelector('.menu-note')?.textContent ?? null])).toEqual([
       ['Fix the badge count', 'true', null],
       ['Task session s1', 'false', '3 h ago'],
-      ['Setup session s0', 'false', '2 d ago'],
+      ['Worktree setup session s0', 'false', '2 d ago'],
     ]);
     expect(root.querySelector('.session-row .codicon')!.getAttribute('aria-label')).toBe('Ended');
 

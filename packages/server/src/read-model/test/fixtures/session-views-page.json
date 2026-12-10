@@ -67,7 +67,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -213,7 +213,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -359,7 +359,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -505,7 +505,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -651,7 +651,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -797,7 +797,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -943,7 +943,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1089,7 +1089,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1223,7 +1223,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1369,7 +1369,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1503,7 +1503,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1637,7 +1637,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1783,7 +1783,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1929,7 +1929,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -2075,7 +2075,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -2221,7 +2221,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -2367,7 +2367,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -2513,7 +2513,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -2659,7 +2659,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -2793,7 +2793,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -2927,7 +2927,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -3073,7 +3073,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -3207,7 +3207,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",

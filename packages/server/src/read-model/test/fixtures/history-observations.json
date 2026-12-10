@@ -9,7 +9,7 @@
       "tone": "accent",
       "playbook": "dev:fix",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 18m",
         "1 work item, 1 session, 13m"
       ],
@@ -64,7 +64,7 @@
               "icon": "filter",
               "text": "Triage chose dev:fix",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -83,7 +83,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -384,7 +384,7 @@
       "tone": null,
       "playbook": "dev:fix",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 12m",
         "1 work item, 1 session, 15m"
       ],
@@ -439,7 +439,7 @@
               "icon": "filter",
               "text": "Triage chose dev:fix",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -458,7 +458,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -612,7 +612,7 @@
       "tone": "accent",
       "playbook": "dev:fix",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 23m",
         "1 work item, 1 session, 6m"
       ],
@@ -667,7 +667,7 @@
               "icon": "filter",
               "text": "Triage chose dev:fix",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -686,7 +686,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -815,7 +815,7 @@
       "tone": "success",
       "playbook": "dev:fix",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "1 work item, 1 session, 10m"
       ],
       "links": [],
@@ -1074,7 +1074,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since 9:07 AM",
+        "In your queue since 9:07 AM",
         "1 work item, 1 session, 3m"
       ],
       "links": [],

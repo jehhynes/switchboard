@@ -242,13 +242,13 @@ describe('the page console stream', () => {
     t.scopes.set('page-1', { sessionId: 's1', scopeGen: 3 });
 
     t.sessions.set('s1', held());
-    t.failView('The terminal holder is from an older build and cannot show its sessions here.');
+    t.failView('The terminal host is from an older build and cannot show its sessions here.');
 
     const older = t.stream();
 
     t.open('s1', older.send, older.end);
     await tick();
-    expect(older.events).toEqual([['terminal', CLAUDE_TERMINAL], ['unavailable', { reason: 'The terminal holder is from an older build and cannot show its sessions here.' }]]);
+    expect(older.events).toEqual([['terminal', CLAUDE_TERMINAL], ['unavailable', { reason: 'The terminal host is from an older build and cannot show its sessions here.' }]]);
     expect(older.ended()).toBe(1);
     expect(t.pageConsole.size).toBe(0);
   });
@@ -273,8 +273,8 @@ describe('the page console stream', () => {
 
     t.open('s1', lost.send, lost.end);
     await tick();
-    t.views[1]!.handlers.onClose('The terminal holder closed the connection.');
-    expect(lost.events.at(-1)).toEqual(['closed', { error: 'The terminal holder closed the connection.' }]);
+    t.views[1]!.handlers.onClose('The terminal host closed the connection.');
+    expect(lost.events.at(-1)).toEqual(['closed', { error: 'The terminal host closed the connection.' }]);
     expect(lost.ended()).toBe(1);
   });
 

@@ -137,7 +137,7 @@ export function stateView(state: ConversationState, session: Session | null, lat
 const NEVER_STARTED = 'The session never started.';
 
 function sessionType(kind: Session['kind'], interactive: boolean): string {
-  return kind === 'setup' ? 'Setup session' : interactive ? 'Interactive session' : 'Task session';
+  return kind === 'setup' ? 'Worktree setup session' : interactive ? 'Interactive session' : 'Task session';
 }
 
 /**

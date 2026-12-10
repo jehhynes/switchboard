@@ -192,7 +192,7 @@ export class ClaudeSignals {
   #holderGone(): void {
     for (const session of this.ports.active()) {
       if (isHeld(session) && session.state !== 'starting') {
-        this.ports.log(`session ${session.id} ended: the terminal holder stopped`);
+        this.ports.log(`session ${session.id} ended: the terminal host stopped`);
         this.ports.send({ type: 'session-ended', sessionId: session.id, cause: HOLDER_STOPPED });
       }
     }

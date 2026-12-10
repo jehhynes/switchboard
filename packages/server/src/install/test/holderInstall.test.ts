@@ -173,7 +173,7 @@ describe('installHolder', () => {
 
     const result = await installHolder(source, volantFolder);
 
-    expect(result).toMatchObject({ error: expect.stringContaining(`The terminal holder could not be installed in ${join(volantFolder, 'holder', BUILD_A)}:`) as unknown });
+    expect(result).toMatchObject({ error: expect.stringContaining(`The terminal host could not be installed in ${join(volantFolder, 'holder', BUILD_A)}:`) as unknown });
     expect(currentHolderBuild(volantFolder)).toBeNull();
   });
 

@@ -194,7 +194,7 @@ describe('server entry point', () => {
 
     await recorded();
     await stopAndWait();
-    expect(await server.exited).toMatchObject({ code: 0, stdout: expect.stringContaining('Idle release limit: 45000 ms') });
+    expect(await server.exited).toMatchObject({ code: 0, stdout: expect.stringContaining('Idle timeout: 45000 ms') });
   });
 
   it('exits after the idle time with no client and removes its record', async () => {

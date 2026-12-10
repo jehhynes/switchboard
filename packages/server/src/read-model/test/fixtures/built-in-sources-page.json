@@ -79,7 +79,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -206,7 +206,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -332,7 +332,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -397,7 +397,7 @@
     },
     {
       "key": "unstarted",
-      "title": "Unstarted",
+      "title": "Not started",
       "glyph": "",
       "empty": "Nothing to start. New work items wait here until their session starts.",
       "rows": [
@@ -408,7 +408,7 @@
           "priority": null,
           "time": {
             "text": "1d",
-            "title": "Yours since 2026-10-07 13:04 UTC"
+            "title": "In your queue since 2026-10-07 13:04 UTC"
           },
           "ticket": "app 1",
           "sourceKind": "adhoc",
@@ -469,7 +469,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -513,7 +513,7 @@
           ],
           "main": "Start with prompt…",
           "opens": [],
-          "search": "Fix the flaky test · app 1 · ad-hoc · Unstarted",
+          "search": "Fix the flaky test · app 1 · ad-hoc · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -528,7 +528,7 @@
           "priority": null,
           "time": {
             "text": "7m",
-            "title": "Yours since 2026-10-08 16:02 UTC"
+            "title": "In your queue since 2026-10-08 16:02 UTC"
           },
           "ticket": "schedule cleanup",
           "ticketNumber": "cleanup",
@@ -578,7 +578,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -622,7 +622,7 @@
           ],
           "main": null,
           "opens": [],
-          "search": "Remove finished worktrees · schedule cleanup · ops:cleanup · Unstarted",
+          "search": "Remove finished worktrees · schedule cleanup · ops:cleanup · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -637,7 +637,7 @@
           "priority": null,
           "time": {
             "text": "3m",
-            "title": "Yours since 2026-10-08 16:06 UTC"
+            "title": "In your queue since 2026-10-08 16:06 UTC"
           },
           "ticket": "scratch 4",
           "sourceKind": "adhoc",
@@ -698,7 +698,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -742,7 +742,7 @@
           ],
           "main": "Start with prompt…",
           "opens": [],
-          "search": "Tidy the docs · scratch 4 · ad-hoc · Unstarted",
+          "search": "Tidy the docs · scratch 4 · ad-hoc · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -757,7 +757,7 @@
           "priority": null,
           "time": {
             "text": "2m",
-            "title": "Yours since 2026-10-08 16:07 UTC"
+            "title": "In your queue since 2026-10-08 16:07 UTC"
           },
           "ticket": "app 5",
           "sourceKind": "adhoc",
@@ -801,7 +801,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -845,7 +845,7 @@
           ],
           "main": null,
           "opens": [],
-          "search": "Update the changelog · app 5 · ad-hoc · Unstarted",
+          "search": "Update the changelog · app 5 · ad-hoc · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -868,7 +868,7 @@
           "priority": null,
           "time": {
             "text": "12:01",
-            "title": "Done 2026-10-08 16:01 UTC; yours from 2026-10-07 16:00 UTC"
+            "title": "Done 2026-10-08 16:01 UTC; in your queue from 2026-10-07 16:00 UTC"
           },
           "ticket": "schedule cleanup",
           "ticketNumber": "cleanup",

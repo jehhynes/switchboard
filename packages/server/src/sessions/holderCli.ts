@@ -94,13 +94,13 @@ export function holderLine(welcome: HolderIdentity, installed: string | null): s
   const than = installed !== null && installed !== welcome.build ? ` than the installed ${installed}` : '';
   const older = olderHolder(welcome, installed) ? `; it is from an older build${than}${lacks}, and \`holder stop --all\` ends it so the next session starts the installed build` : '';
 
-  return `Terminal holder: pid ${welcome.pid}, build ${welcome.build}, protocol ${welcome.protocol}${older}.\n`;
+  return `Terminal host: pid ${welcome.pid}, build ${welcome.build}, protocol ${welcome.protocol}${older}.\n`;
 }
 
 /** A plain table of the held sessions, one row each. */
 export function heldTable(held: readonly HeldSession[], now: number): string {
   if (held.length === 0) {
-    return 'No held sessions.\n';
+    return 'No open sessions.\n';
   }
 
   const rows = [
@@ -148,7 +148,7 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
 
       deps.out(older + heldTable(body.sessions, deps.now()));
     } else {
-      deps.out(`Stopped held session ${(reply.body as { stopped: string }).stopped}.\n`);
+      deps.out(`Stopped open session ${(reply.body as { stopped: string }).stopped}.\n`);
     }
 
     return 0;
@@ -158,11 +158,11 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
 
   if (holder === null) {
     if (command === 'list') {
-      deps.out('No terminal holder is running.\n');
+      deps.out('No terminal host is running.\n');
       return 0;
     }
 
-    deps.err(`${reply}, and no terminal holder is running.\n`);
+    deps.err(`${reply}, and no terminal host is running.\n`);
     return 2;
   }
 
@@ -172,7 +172,7 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
     if (command === 'list') {
       const installed = deps.installed();
 
-      deps.out(`${reply}, so this is the terminal holder's own list.\n${olderHolder(holder.welcome, installed) ? holderLine(holder.welcome, installed) : ''}${heldTable(held, deps.now())}`);
+      deps.out(`${reply}, so this is the terminal host's own list.\n${olderHolder(holder.welcome, installed) ? holderLine(holder.welcome, installed) : ''}${heldTable(held, deps.now())}`);
       return 0;
     }
 
@@ -184,15 +184,15 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
     }
 
     if (found.exitedAt !== null) {
-      deps.err(`Refused: Held session ${found.session} has exited.\n`);
+      deps.err(`Refused: Open session ${found.session} has exited.\n`);
       return 3;
     }
 
     await holder.kill(found.terminal);
-    deps.out(`Stopped held session ${found.session}.\n`);
+    deps.out(`Stopped open session ${found.session}.\n`);
     return 0;
   } catch (error) {
-    deps.err(`The terminal holder failed: ${(error as Error).message}\n`);
+    deps.err(`The terminal host failed: ${(error as Error).message}\n`);
     return 3;
   } finally {
     holder.close();
@@ -217,7 +217,7 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
   const holder = await deps.holder();
 
   if (holder === null) {
-    deps.out('No terminal holder is running.\n');
+    deps.out('No terminal host is running.\n');
     return 0;
   }
 
@@ -233,25 +233,25 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
     const clients = live.filter(isClientTerminal);
 
     deps.out(live.length === 0 ? 'It holds no live session.\n' : '');
-    deps.out(sessions.length === 0 ? '' : `${sessions.length === 1 ? 'This held session ends' : `These ${sessions.length} held sessions end`} with it; each can be resumed afterwards:\n${heldTable(sessions, deps.now())}`);
+    deps.out(sessions.length === 0 ? '' : `${sessions.length === 1 ? 'This open session ends' : `These ${sessions.length} open sessions end`} with it; each can be resumed afterwards:\n${heldTable(sessions, deps.now())}`);
     deps.out(clients.length === 0 ? '' : `${clients.length === 1 ? 'This Console terminal ends' : `These ${clients.length} Console terminals end`} with it; ${clients.length === 1 ? 'its session keeps' : 'their sessions keep'} running:\n${heldTable(clients, deps.now())}`);
 
     if (!confirmed) {
-      deps.out(`Run \`holder stop --all --yes\` to end ${live.length === 0 ? 'the terminal holder' : 'them and the terminal holder'}.\n`);
+      deps.out(`Run \`holder stop --all --yes\` to end ${live.length === 0 ? 'the terminal host' : 'them and the terminal host'}.\n`);
       return 0;
     }
 
     for (const one of live) {
       const stopped = server ? await deps.post('/holder/stop', { id: one.terminal }) : await holder.kill(one.terminal).then(() => null, (error: Error) => error.message);
 
-      const name = isClientTerminal(one) ? `The Console terminal of session ${one.session}` : `Held session ${one.session}`;
+      const name = isClientTerminal(one) ? `The Console terminal of session ${one.session}` : `Open session ${one.session}`;
 
       if (typeof stopped === 'string') {
         deps.err(`${name} did not stop: ${stopped}\n`);
       } else if (stopped !== null && stopped.status !== 200) {
         deps.err(`${name} did not stop: ${stopped.error ?? `status ${stopped.status}`}\n`);
       } else {
-        deps.out(isClientTerminal(one) ? `Ended the Console terminal of session ${one.session}; the session keeps running.\n` : `Stopped held session ${one.session}.\n`);
+        deps.out(isClientTerminal(one) ? `Ended the Console terminal of session ${one.session}; the session keeps running.\n` : `Stopped open session ${one.session}.\n`);
       }
     }
 
@@ -270,17 +270,17 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
       const failed = await deps.killTree(pid);
 
       if (failed !== null) {
-        deps.err(`The terminal holder (pid ${pid}) did not exit and could not be ended: ${failed.error}\n`);
+        deps.err(`The terminal host (pid ${pid}) did not exit and could not be ended: ${failed.error}\n`);
         return 3;
       }
 
-      deps.out(`The terminal holder did not exit, so its process tree was ended.\n`);
+      deps.out(`The terminal host did not exit, so its process tree was ended.\n`);
     }
 
-    deps.out(`Ended the terminal holder (pid ${pid}). The next held session starts the installed build.\n`);
+    deps.out(`Ended the terminal host (pid ${pid}). The next open session starts the installed build.\n`);
     return 0;
   } catch (error) {
-    deps.err(`The terminal holder failed: ${(error as Error).message}\n`);
+    deps.err(`The terminal host failed: ${(error as Error).message}\n`);
     return 3;
   } finally {
     holder.close();

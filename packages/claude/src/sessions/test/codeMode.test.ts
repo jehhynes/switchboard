@@ -264,7 +264,7 @@ describe('codeModeEvidence', () => {
 });
 
 /** How the holder client fails a request at its deadline (`HolderClient`), which the runner relies on instead of a wait of its own. */
-const UNANSWERED = 'The terminal holder did not answer list within 5 seconds; it may have acted on it.';
+const UNANSWERED = 'The terminal host did not answer list within 5 seconds; it may have acted on it.';
 
 /**
  * A holder whose answers the test sets; it fails on a call it was not set up for. A fake, not a stub: a spawn adds to the list and a kill ends
@@ -509,14 +509,14 @@ describe('CodeModeRunner.start', () => {
   it('looks again after a holder read fails, and ends the process when the deadline passes without an answer', async () => {
     let reads = 0;
 
-    holder.screen = () => (++reads <= 2 ? Promise.reject(new Error('The terminal holder closed the connection.')) : Promise.resolve(TRUST));
+    holder.screen = () => (++reads <= 2 ? Promise.reject(new Error('The terminal host closed the connection.')) : Promise.resolve(TRUST));
     expect(await runner().start(ACTION)).toMatchObject({ startPrompt: START_PROMPT });
     expect(reads).toBe(3);
 
-    holder.screen = () => Promise.reject(new Error('The terminal holder closed the connection.'));
+    holder.screen = () => Promise.reject(new Error('The terminal host closed the connection.'));
     holder.entries = [];
     clock = 1_000;
-    expect(await runner().start(ACTION)).toEqual({ error: 'The session did not start within 60 seconds: The terminal holder closed the connection.' });
+    expect(await runner().start(ACTION)).toEqual({ error: 'The session did not start within 60 seconds: The terminal host closed the connection.' });
     expect(holder.killed).toEqual(['vc-1']);
   });
 
@@ -526,10 +526,10 @@ describe('CodeModeRunner.start', () => {
     // The client refuses every request on a closed connection without sending it, as when the holder is stopped while a session starts.
     holder.list = () => {
       reads += 1;
-      return Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
+      return Promise.reject(new HolderError('The terminal host closed the connection.', false, true));
     };
 
-    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The terminal holder closed the connection.' });
+    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm the start: The terminal host closed the connection.' });
     expect([reads, clock]).toEqual([1, 1_000]);
   });
 
@@ -548,8 +548,8 @@ describe('CodeModeRunner.start', () => {
   });
 
   it('fails with the reason when the holder cannot start or refuses the spawn', async () => {
-    lookup = { error: 'The terminal holder did not write its record within 10 seconds; see C:/h/holder.log.' };
-    expect(await runner().start(ACTION)).toEqual({ error: 'The terminal holder did not write its record within 10 seconds; see C:/h/holder.log.' });
+    lookup = { error: 'The terminal host did not write its record within 10 seconds; see C:/h/holder.log.' };
+    expect(await runner().start(ACTION)).toEqual({ error: 'The terminal host did not write its record within 10 seconds; see C:/h/holder.log.' });
 
     lookup = { holder };
     holder.failSpawn = 'claude could not be started: File not found';
@@ -562,20 +562,20 @@ describe('CodeModeRunner.start', () => {
 
     holder.spawn = (request) => {
       holder.entries.push(entry(request.session));
-      return Promise.reject(new HolderError('The connection to the terminal holder closed.'));
+      return Promise.reject(new HolderError('The connection to the terminal host closed.'));
     };
-    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The connection to the terminal holder closed.' });
+    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm the start: The connection to the terminal host closed.' });
 
     // A spawn the client never sent, as on a connection already closed, started nothing.
-    holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
-    expect(await runner().start(ACTION)).toEqual({ error: 'The terminal holder closed the connection.' });
+    holder.spawn = () => Promise.reject(new HolderError('The terminal host closed the connection.', false, true));
+    expect(await runner().start(ACTION)).toEqual({ error: 'The terminal host closed the connection.' });
   });
 
   it('keeps a start unconfirmed when its check throws after the spawn', async () => {
     holder.screens.set('vc-1', { head: '', text: '' });
     const failing = runner({ sleep: () => Promise.reject(new Error('The timer was cancelled.')) });
 
-    expect(await failing.start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The timer was cancelled.' });
+    expect(await failing.start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm the start: The timer was cancelled.' });
     expect(holder.spawned).toHaveLength(1);
   });
 
@@ -694,19 +694,19 @@ describe('CodeModeRunner.observe', () => {
     lookup = { gone: true };
     expect(await runner().observe([session()])).toEqual({ sessions: [], identities: [], gone: true, idle: [] });
 
-    lookup = { error: 'The terminal holder did not answer.' };
-    expect(await runner().observe([session()])).toEqual({ error: 'The terminal holder did not answer.' });
+    lookup = { error: 'The terminal host did not answer.' };
+    expect(await runner().observe([session()])).toEqual({ error: 'The terminal host did not answer.' });
 
     lookup = { holder };
-    holder.list = () => Promise.reject(new Error('The terminal holder closed the connection.'));
-    expect(await runner().observe([session()])).toEqual({ error: 'The terminal holder closed the connection.' });
+    holder.list = () => Promise.reject(new Error('The terminal host closed the connection.'));
+    expect(await runner().observe([session()])).toEqual({ error: 'The terminal host closed the connection.' });
   });
 
   it('reports a holder that does not answer the list as a failed read, not an end', async () => {
     holder.list = () => Promise.reject(new HolderError(UNANSWERED));
 
     expect(await runner().observe([session()])).toEqual({ error: UNANSWERED });
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal holder did not answer.' }]);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal host did not answer.' }]);
   });
 
   it('keeps a session waiting on its start prompt when the holder does not answer its screen read', async () => {
@@ -808,8 +808,8 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().heldActivity('vc-2')).toEqual({ clients: 0, lastInputAt: null, lastOutputAt: null });
     lookup = { gone: true };
     expect(await runner().heldActivity('vc-1')).toEqual({ clients: 0, lastInputAt: null, lastOutputAt: null });
-    lookup = { error: 'The terminal holder holds its lock but does not answer.' };
-    expect(await runner().heldActivity('vc-1')).toEqual({ error: 'The terminal holder holds its lock but does not answer.' });
+    lookup = { error: 'The terminal host holds its lock but does not answer.' };
+    expect(await runner().heldActivity('vc-1')).toEqual({ error: 'The terminal host holds its lock but does not answer.' });
   });
 
   it('reads markers of its sessions\' own launches only, and none with hooks off', () => {
@@ -848,7 +848,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     holder.entries = [{ ...entry('vc-1'), owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent', launch: 'launch-2' } }];
     // The holder's answer to a kill under a launch its program was not spawned for.
     holder.failKill = 'No session vc-1 is held under launch launch-1.';
-    expect(await runner().stop(target, 'operator')).toEqual({ error: 'The terminal holder runs session vc-1 under another launch than launch-1, so it was not stopped.' });
+    expect(await runner().stop(target, 'operator')).toEqual({ error: 'The terminal host runs session vc-1 under another launch than launch-1, so it was not stopped.' });
     // Once the other launch's program has exited, nothing of the session runs.
     holder.entries[0]!.exitedAt = 5;
     expect(await runner().stop(target, 'operator')).toBeNull();
@@ -906,14 +906,14 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   });
 
   it('resumes unconfirmed when the spawn answer was lost, since the process may run, and fails a refused or unsent spawn', async () => {
-    holder.spawn = () => Promise.reject(new HolderError('The terminal holder did not answer spawn within 20 seconds; it may have acted on it.'));
-    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l1')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal holder did not answer spawn within 20 seconds; it may have acted on it.' });
+    holder.spawn = () => Promise.reject(new HolderError('The terminal host did not answer spawn within 20 seconds; it may have acted on it.'));
+    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l1')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal host did not answer spawn within 20 seconds; it may have acted on it.' });
 
     holder.spawn = () => Promise.reject(new HolderError('Session vc-1 is already held.', true));
     expect(await runner().resumeHeld(session(), 'auto', 'label', 'l2')).toEqual({ error: 'Session vc-1 is already held.' });
 
-    holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
-    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l3')).toEqual({ error: 'The terminal holder closed the connection.' });
+    holder.spawn = () => Promise.reject(new HolderError('The terminal host closed the connection.', false, true));
+    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l3')).toEqual({ error: 'The terminal host closed the connection.' });
 
 
   });
@@ -960,10 +960,10 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
   it('keeps a start pending when the holder lists it but its screen read is never sent, as from a holder of another protocol', async () => {
     holder.entries = [entry('vc-1')];
-    holder.screen = () => Promise.reject(new HolderError('The terminal holder speaks protocol 9, not 2.', false, true));
+    holder.screen = () => Promise.reject(new HolderError('The terminal host speaks protocol 9, not 2.', false, true));
     clock = 5_000;
 
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal holder speaks protocol 9, not 2.' }]);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal host speaks protocol 9, not 2.' }]);
   });
 
   it('settles a starting session without Code Mode on its marker alone', async () => {
@@ -980,8 +980,8 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     lookup = { gone: true };
     expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', failed: 'The server stopped while the session was starting.' }]);
 
-    lookup = { error: 'The terminal holder did not answer.' };
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal holder did not answer.' }]);
+    lookup = { error: 'The terminal host did not answer.' };
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal host did not answer.' }]);
   });
 });
 

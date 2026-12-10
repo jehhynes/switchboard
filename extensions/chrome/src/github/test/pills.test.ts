@@ -139,7 +139,7 @@ describe('applyPills', () => {
     expect(pills()).toEqual([
       { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr', group: 'blocked', title: 'Volant Code: Blocked on you. Click to open in Volant Code.' },
       { card: '94970044', after: 'board-card-header-title-94970044', namespace: 'dev:', text: 'dev:new-dev', group: 'progress', title: 'Volant Code: In progress. Click to open in Volant Code.' },
-      { card: '126571572', after: 'board-card-header-title-126571572', namespace: '', text: 'Unstarted', group: 'snoozed', title: 'Volant Code: Snoozed. Click to open in Volant Code.' },
+      { card: '126571572', after: 'board-card-header-title-126571572', namespace: '', text: 'Not started', group: 'snoozed', title: 'Volant Code: Snoozed. Click to open in Volant Code.' },
     ]);
   });
 
@@ -222,7 +222,7 @@ describe('applyPills', () => {
     expect([...document.querySelectorAll('.volant-pill')].map((pill) => pill.getAttribute('aria-label'))).toEqual([
       'dev:develop, Blocked on you, Failed, open in Volant Code',
       'dev:new-dev, In progress, open in Volant Code',
-      'Unstarted, Snoozed, Triaging, open in Volant Code',
+      'Not started, Snoozed, Triaging, open in Volant Code',
     ]);
   });
 
@@ -271,7 +271,7 @@ describe('applyPills', () => {
 
     expect(marks).toEqual([
       ['SPAN', 'volant-mark', 'question', 'true', '\u{eb32}dev:review-pr', 'Volant Code: Blocked on you · Answer a question. Click to open in Volant Code.'],
-      ['SPAN', 'volant-mark', 'queued', 'true', '\u{ea82}dev:new-dev', 'Volant Code: Unstarted · Queued. Click to open in Volant Code.'],
+      ['SPAN', 'volant-mark', 'queued', 'true', '\u{ea82}dev:new-dev', 'Volant Code: Not started · Queued. Click to open in Volant Code.'],
       ['SPAN', 'volant-mark', 'blocked', 'true', '\u{ead1}dev:plan-feature', 'Volant Code: Snoozed · Blocked. Click to open in Volant Code.'],
     ]);
   });

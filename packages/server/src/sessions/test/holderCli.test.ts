@@ -42,11 +42,11 @@ function cli(reply: Reply | ((path: string, body: unknown) => Reply), entries: S
 
       // As the holder client fails a request at its deadline.
       if (state.shutdownHangs) {
-        throw new HolderError('The terminal holder did not answer shutdown within 5 seconds; it may have acted on it.');
+        throw new HolderError('The terminal host did not answer shutdown within 5 seconds; it may have acted on it.');
       }
 
       if (state.shutdownRefused) {
-        throw new Error('The terminal holder holds 1 live session.');
+        throw new Error('The terminal host holds 1 live session.');
       }
 
       state.alive = !state.exitsOnShutdown;
@@ -89,9 +89,9 @@ describe('held session IDs and labels', () => {
     expect(findHeld(held, CLAUDE, retired)).toBe(held[0]);
     expect(findHeld(held, 'old-id', retired)).toBe(held[0]);
     expect(findHeld(held, 'aaaabbbb', retired)).toBe(held[1]);
-    expect(findHeld(held, 'session-', retired)).toEqual({ refused: 'No held session session-.', status: 404 });
-    expect(findHeld(held, '9273f59', retired)).toEqual({ refused: 'No held session 9273f59.', status: 404 });
-    expect(findHeld([...held, serverSession('s3', { nativeSessionId: `${CLAUDE.slice(0, 8)}-x` })], CLAUDE.slice(0, 8))).toEqual({ refused: `${CLAUDE.slice(0, 8)} matches more than one held session: s1, s3.`, status: 409 });
+    expect(findHeld(held, 'session-', retired)).toEqual({ refused: 'No open session session-.', status: 404 });
+    expect(findHeld(held, '9273f59', retired)).toEqual({ refused: 'No open session 9273f59.', status: 404 });
+    expect(findHeld([...held, serverSession('s3', { nativeSessionId: `${CLAUDE.slice(0, 8)}-x` })], CLAUDE.slice(0, 8))).toEqual({ refused: `${CLAUDE.slice(0, 8)} matches more than one open session: s1, s3.`, status: 409 });
   });
 });
 
@@ -119,7 +119,7 @@ describe('server.js holder', () => {
         '',
       ].join('\n'),
     );
-    expect(heldTable([], NOW)).toBe('No held sessions.\n');
+    expect(heldTable([], NOW)).toBe('No open sessions.\n');
   });
 
   it("lists the holder's own view while the server is down, and says when no holder runs", async () => {
@@ -128,7 +128,7 @@ describe('server.js holder', () => {
     expect(await down.run('list')).toBe(0);
     expect(down.state.out).toBe(
       [
-        "The Volant Code server is not running, so this is the terminal holder's own list.",
+        "The Volant Code server is not running, so this is the terminal host's own list.",
         'Work item  Volant Code ID  Agent ID                              Folder       State   Idle  Memory  Terminals',
         `adhoc 1    s1              ${CLAUDE}  D:/git/acme  live    1m    -       0`,
         `adhoc 1    s2              ${CLAUDE}  D:/git/acme  exited  -     -       0`,
@@ -140,19 +140,19 @@ describe('server.js holder', () => {
     const none = cli('The Volant Code server is not running', null);
 
     expect(await none.run('list')).toBe(0);
-    expect(none.state.out).toBe('No terminal holder is running.\n');
+    expect(none.state.out).toBe('No terminal host is running.\n');
   });
 
   it('stops through the server, printing its refusal with exit code 3, or 1 for a bad request', async () => {
     const stopped = cli({ status: 200, error: null, body: { stopped: 's1' } }, [entry('s1')]);
 
     expect(await stopped.run('stop', CLAUDE.slice(0, 8))).toBe(0);
-    expect(stopped.state).toMatchObject({ out: 'Stopped held session s1.\n', posts: [{ path: '/holder/stop', body: { id: CLAUDE.slice(0, 8) } }], kills: [] });
+    expect(stopped.state).toMatchObject({ out: 'Stopped open session s1.\n', posts: [{ path: '/holder/stop', body: { id: CLAUDE.slice(0, 8) } }], kills: [] });
 
-    const refused = cli({ status: 404, error: 'No held session nope.', body: null }, [entry('s1')]);
+    const refused = cli({ status: 404, error: 'No open session nope.', body: null }, [entry('s1')]);
 
     expect(await refused.run('stop', 'nope')).toBe(3);
-    expect(refused.state.err).toBe('Refused: No held session nope.\n');
+    expect(refused.state.err).toBe('Refused: No open session nope.\n');
 
     const bad = cli({ status: 400, error: null, body: null }, null);
 
@@ -165,7 +165,7 @@ describe('server.js holder', () => {
       const { state, run } = cli('The Volant Code server is not running', [entry('s1'), entry('s2', { owner: null })]);
 
       expect(await run('stop', id)).toBe(0);
-      expect(state).toMatchObject({ out: 'Stopped held session s1.\n', kills: ['s1'], closed: true });
+      expect(state).toMatchObject({ out: 'Stopped open session s1.\n', kills: ['s1'], closed: true });
     }
   });
 
@@ -181,16 +181,16 @@ describe('server.js holder', () => {
       const stopping = cli('The Volant Code server is not running', [owned, entry('s2', { owner: null })]);
 
       expect(await stopping.run('stop', id)).toBe(0);
-      expect(stopping.state).toMatchObject({ out: `Stopped held session ${session}.\n`, kills: [session] });
+      expect(stopping.state).toMatchObject({ out: `Stopped open session ${session}.\n`, kills: [session] });
     }
   });
 
   it('refuses through the holder an unknown ID, an ambiguous prefix, an exited session and a failed kill, and exits 2 when nothing answers', async () => {
     const entries = [entry('s1'), entry('s2', { label: `x ${CLAUDE.slice(0, 8)}-other` }), entry('s3', { owner: null, exitedAt: NOW })];
     const cases: Array<[string, string]> = [
-      ['nope', 'Refused: No held session nope.\n'],
-      [CLAUDE.slice(0, 8), `Refused: ${CLAUDE.slice(0, 8)} matches more than one held session: s1, s2.\n`],
-      ['s3', 'Refused: Held session s3 has exited.\n'],
+      ['nope', 'Refused: No open session nope.\n'],
+      [CLAUDE.slice(0, 8), `Refused: ${CLAUDE.slice(0, 8)} matches more than one open session: s1, s2.\n`],
+      ['s3', 'Refused: Open session s3 has exited.\n'],
     ];
 
     for (const [id, error] of cases) {
@@ -203,12 +203,12 @@ describe('server.js holder', () => {
     const failed = cli('The Volant Code server is not running', entries, async () => Promise.reject(new Error('No session s1 is held.')));
 
     expect(await failed.run('stop', 's1')).toBe(3);
-    expect(failed.state).toMatchObject({ err: 'The terminal holder failed: No session s1 is held.\n', closed: true });
+    expect(failed.state).toMatchObject({ err: 'The terminal host failed: No session s1 is held.\n', closed: true });
 
     const nothing = cli('The Volant Code server (pid 7) did not answer', null);
 
     expect(await nothing.run('stop', 's1')).toBe(2);
-    expect(nothing.state.err).toBe('The Volant Code server (pid 7) did not answer, and no terminal holder is running.\n');
+    expect(nothing.state.err).toBe('The Volant Code server (pid 7) did not answer, and no terminal host is running.\n');
   });
 
   it('marks a holder from an older build in the list, from the server or the holder, and names no current one', async () => {
@@ -216,18 +216,18 @@ describe('server.js holder', () => {
 
     expect(await fromServer.run('list')).toBe(0);
     expect(fromServer.state.out).toBe(
-      'Terminal holder: pid 34000, build 61663226176fa458, protocol 1; it is from an older build than the installed aaaaaaaaaaaaaaaa and cannot type into sessions, and `holder stop --all` ends it so the next session starts the installed build.\nNo held sessions.\n',
+      'Terminal host: pid 34000, build 61663226176fa458, protocol 1; it is from an older build than the installed aaaaaaaaaaaaaaaa and cannot type into sessions, and `holder stop --all` ends it so the next session starts the installed build.\nNo open sessions.\n',
     );
 
     const current = cli({ status: 200, error: null, body: { sessions: [], holder: CURRENT } }, null);
 
     expect(await current.run('list')).toBe(0);
-    expect(current.state.out).toBe('No held sessions.\n');
+    expect(current.state.out).toBe('No open sessions.\n');
 
     const down = cli('The Volant Code server is not running', [entry('s1')], undefined, OLDER);
 
     expect(await down.run('list')).toBe(0);
-    expect(down.state.out).toMatch(/^The Volant Code server is not running, so this is the terminal holder's own list\.\nTerminal holder: pid 34000, build 61663226176fa458, protocol 1; it is from an older build .*\nWork item +Volant Code ID/);
+    expect(down.state.out).toMatch(/^The Volant Code server is not running, so this is the terminal host's own list\.\nTerminal host: pid 34000, build 61663226176fa458, protocol 1; it is from an older build .*\nWork item +Volant Code ID/);
   });
 
   it('marks a holder whose build is not the installed one, by the server\'s installed build or its own, and none when no build is installed', async () => {
@@ -236,7 +236,7 @@ describe('server.js holder', () => {
 
     expect(await fromServer.run('list')).toBe(0);
     expect(fromServer.state.out).toBe(
-      'Terminal holder: pid 34000, build bbbbbbbbbbbbbbbb, protocol 3; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo held sessions.\n',
+      'Terminal host: pid 34000, build bbbbbbbbbbbbbbbb, protocol 3; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo open sessions.\n',
     );
 
     // A server from before `installed` sends none, so the CLI reads the Volant Code folder's.
@@ -253,7 +253,7 @@ describe('server.js holder', () => {
     const notInstalled = cli({ status: 200, error: null, body: { sessions: [], holder: otherBuild, installed: null } }, null);
 
     expect(await notInstalled.run('list')).toBe(0);
-    expect(notInstalled.state.out).toBe('No held sessions.\n');
+    expect(notInstalled.state.out).toBe('No open sessions.\n');
   });
 
   it('stop --all names the holder and the live sessions that end with it, and ends nothing without --yes', async () => {
@@ -261,7 +261,7 @@ describe('server.js holder', () => {
     const { state, run } = cli({ status: 200, error: null, body: { sessions, holder: OLDER } }, [entry('s1')], undefined, OLDER);
 
     expect(await run('stop', '--all')).toBe(0);
-    expect(state.out).toMatch(/^Terminal holder: pid 34000, build 61663226176fa458, protocol 1; it is from an older build[^\n]*\nThis held session ends with it; each can be resumed afterwards:\nWork item +Volant Code ID[^\n]*\nadhoc 1 +s1 [^\n]*\nRun `holder stop --all --yes` to end them and the terminal holder\.\n$/);
+    expect(state.out).toMatch(/^Terminal host: pid 34000, build 61663226176fa458, protocol 1; it is from an older build[^\n]*\nThis open session ends with it; each can be resumed afterwards:\nWork item +Volant Code ID[^\n]*\nadhoc 1 +s1 [^\n]*\nRun `holder stop --all --yes` to end them and the terminal host\.\n$/);
     expect(state).toMatchObject({ posts: [{ path: '/holder/list', body: {} }], kills: [], shutdowns: 0, killedTrees: [], closed: true });
   });
 
@@ -270,7 +270,7 @@ describe('server.js holder', () => {
     const up = cli((path, body) => (path === '/holder/list' ? { status: 200, error: null, body: { sessions: [serverSession('s1', { workItemId: 1 }), console1], holder: OLDER } } : { status: 200, error: null, body: { stopped: (body as { id: string }).id } }), [entry('s1')], undefined, OLDER);
 
     expect(await up.run('stop', '--all')).toBe(0);
-    expect(up.state.out).toMatch(/\nThis held session ends with it; each can be resumed afterwards:\nWork item[^\n]*\nadhoc 1 +s1 [^\n]*\nThis Console terminal ends with it; its session keeps running:\nWork item[^\n]*\nadhoc 3 +s3 [^\n]*\nRun /);
+    expect(up.state.out).toMatch(/\nThis open session ends with it; each can be resumed afterwards:\nWork item[^\n]*\nadhoc 1 +s1 [^\n]*\nThis Console terminal ends with it; its session keeps running:\nWork item[^\n]*\nadhoc 3 +s3 [^\n]*\nRun /);
 
     const yes = cli((path, body) => (path === '/holder/list' ? { status: 200, error: null, body: { sessions: [console1], holder: OLDER } } : { status: 200, error: null, body: { stopped: (body as { id: string }).id } }), [], undefined, OLDER);
 
@@ -298,7 +298,7 @@ describe('server.js holder', () => {
       { path: '/holder/stop', body: { id: 'o1' } },
     ]);
     expect(state).toMatchObject({ kills: [], shutdowns: 1, killedTrees: [], err: '' });
-    expect(state.out).toContain('Stopped held session s1.\nStopped held session o1.\nEnded the terminal holder (pid 34000). The next held session starts the installed build.\n');
+    expect(state.out).toContain('Stopped open session s1.\nStopped open session o1.\nEnded the terminal host (pid 34000). The next open session starts the installed build.\n');
   });
 
   it('stop --all --yes kills through the holder while the server is down, and ends its process tree when it does not exit', async () => {
@@ -307,15 +307,15 @@ describe('server.js holder', () => {
     state.shutdownRefused = true;
 
     expect(await run('stop', '--all', '--yes')).toBe(0);
-    expect(state).toMatchObject({ kills: ['s1'], shutdowns: 1, killedTrees: [34000], err: 'Held session s1 did not stop: No session s1 is held.\n' });
-    expect(state.out).toContain('The terminal holder did not exit, so its process tree was ended.\nEnded the terminal holder (pid 34000).');
+    expect(state).toMatchObject({ kills: ['s1'], shutdowns: 1, killedTrees: [34000], err: 'Open session s1 did not stop: No session s1 is held.\n' });
+    expect(state.out).toContain('The terminal host did not exit, so its process tree was ended.\nEnded the terminal host (pid 34000).');
 
     const stuck = cli('The Volant Code server is not running', [], undefined, OLDER);
 
     stuck.state.exitsOnShutdown = false;
     stuck.state.treeError = 'Access is denied.';
     expect(await stuck.run('stop', '--all', '--yes')).toBe(3);
-    expect(stuck.state.err).toBe('The terminal holder (pid 34000) did not exit and could not be ended: Access is denied.\n');
+    expect(stuck.state.err).toBe('The terminal host (pid 34000) did not exit and could not be ended: Access is denied.\n');
 
     // A holder that stops answering `shutdown` is ended once the client's deadline passes rather than hang the command.
     const silent = cli('The Volant Code server is not running', [], undefined, OLDER);
@@ -328,7 +328,7 @@ describe('server.js holder', () => {
     const none = cli('The Volant Code server is not running', null);
 
     expect(await none.run('stop', '--all', '--yes')).toBe(0);
-    expect(none.state.out).toBe('No terminal holder is running.\n');
+    expect(none.state.out).toBe('No terminal host is running.\n');
   });
 
   it('refuses usage errors with exit code 1 before asking anything', async () => {

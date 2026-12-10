@@ -165,7 +165,7 @@ describe('built holder', () => {
     client.close();
     client = await HolderClient.connect({ port: found.port, token: found.token });
     expect((await client.list()).map((entry) => [entry.session, entry.pid, entry.exitedAt])).toEqual([['s1', pid, null]]);
-    await expect(client.shutdown()).rejects.toThrow('The terminal holder holds 1 live session.');
+    await expect(client.shutdown()).rejects.toThrow('The terminal host holds 1 live session.');
     expect(await client.kill('s1')).not.toBeUndefined();
     expect(alive(pid)).toBe(false);
     await until(() => !alive(child), 'the child to end', 5_000);

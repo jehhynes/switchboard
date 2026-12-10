@@ -27,11 +27,11 @@
           "mark": {
             "kind": "finished",
             "glyph": "",
-            "title": "Review the turn"
+            "title": "Review the work"
           },
           "details": [
             {
-              "text": "Review the turn",
+              "text": "Review the work",
               "title": null,
               "tone": null
             }
@@ -59,7 +59,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -132,11 +132,11 @@
           "mark": {
             "kind": "finished",
             "glyph": "",
-            "title": "Review the turn"
+            "title": "Review the work"
           },
           "details": [
             {
-              "text": "Review the turn",
+              "text": "Review the work",
               "title": null,
               "tone": null
             }
@@ -164,7 +164,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -283,7 +283,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -402,7 +402,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -475,7 +475,7 @@
           "workItemId": 1,
           "ticketId": null,
           "title": "Fix the badge",
-          "priority": "Immediacy: BLOCKING   Severity: HIGH",
+          "priority": "Urgency: BLOCKING   Severity: HIGH",
           "time": {
             "text": "1h",
             "title": "Started working 2026-11-19 16:00 UTC"
@@ -560,7 +560,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -681,7 +681,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -751,7 +751,7 @@
     },
     {
       "key": "unstarted",
-      "title": "Unstarted",
+      "title": "Not started",
       "glyph": "",
       "empty": "Nothing to start. New work items wait here until their session starts.",
       "rows": [
@@ -801,7 +801,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -811,7 +811,7 @@
           ],
           "main": null,
           "opens": [],
-          "search": "Pool triaging · gh 121 · dev:triage · Unstarted",
+          "search": "Pool triaging · gh 121 · dev:triage · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -826,7 +826,7 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "Yours since 2026-11-17 17:00 UTC"
+            "title": "In your queue since 2026-11-17 17:00 UTC"
           },
           "ticket": "scratch 1",
           "sourceKind": "adhoc",
@@ -887,7 +887,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -931,7 +931,7 @@
           ],
           "main": "Start with prompt…",
           "opens": [],
-          "search": "Tidy the docs · scratch 1 · ad-hoc · Unstarted",
+          "search": "Tidy the docs · scratch 1 · ad-hoc · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -946,7 +946,7 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "Yours since 2026-11-17 17:00 UTC"
+            "title": "In your queue since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 110",
           "ticketNumber": "110",
@@ -1003,7 +1003,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -1047,7 +1047,7 @@
           ],
           "main": "Retry",
           "opens": [],
-          "search": "Triage failed · gh 110 · Unstarted",
+          "search": "Triage failed · gh 110 · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -1062,7 +1062,7 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "Yours since 2026-11-17 17:00 UTC"
+            "title": "In your queue since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 106",
           "ticketNumber": "106",
@@ -1108,7 +1108,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -1152,7 +1152,7 @@
           ],
           "main": null,
           "opens": [],
-          "search": "Waits for a slot · gh 106 · dev:fix · Unstarted",
+          "search": "Waits for a slot · gh 106 · dev:fix · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -1167,7 +1167,7 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "Yours since 2026-11-17 17:00 UTC"
+            "title": "In your queue since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 102",
           "ticketNumber": "102",
@@ -1241,7 +1241,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -1285,7 +1285,7 @@
           ],
           "main": "Start",
           "opens": [],
-          "search": "Badge again · gh 102 · dev:fix · Unstarted",
+          "search": "Badge again · gh 102 · dev:fix · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -1377,7 +1377,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -1387,7 +1387,7 @@
           ],
           "main": "Start",
           "opens": [],
-          "search": "Pool pick · gh 120 · PR #19100 · dev:fix · Unstarted",
+          "search": "Pool pick · gh 120 · PR #19100 · dev:fix · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -1410,7 +1410,7 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "Yours since 2026-11-17 17:00 UTC"
+            "title": "In your queue since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 109",
           "ticketNumber": "109",
@@ -1424,7 +1424,7 @@
           "mark": {
             "kind": "finished",
             "glyph": "",
-            "title": "Review the turn"
+            "title": "Review the work"
           },
           "details": [
             {
@@ -1456,7 +1456,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -1557,7 +1557,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -1597,7 +1597,7 @@
           "priority": null,
           "time": {
             "text": "10:00",
-            "title": "Done 2026-11-19 15:00 UTC; yours from 2026-11-18 17:00 UTC"
+            "title": "Done 2026-11-19 15:00 UTC; in your queue from 2026-11-18 17:00 UTC"
           },
           "ticket": "gh 102",
           "ticketNumber": "102",
@@ -1744,7 +1744,7 @@
     {
       "id": "orphans:8xnr0d",
       "class": "action",
-      "text": "1 held session without a work item.",
+      "text": "1 open session without a work item.",
       "dismiss": "kept",
       "action": {
         "kind": "held",
@@ -1928,7 +1928,7 @@
         "priority": null,
         "time": {
           "text": "10/30",
-          "title": "Done 2026-10-30 17:00 UTC; yours from 2026-11-18 17:00 UTC"
+          "title": "Done 2026-10-30 17:00 UTC; in your queue from 2026-11-18 17:00 UTC"
         },
         "ticket": "gh 102",
         "ticketNumber": "102",
@@ -2015,7 +2015,7 @@
         "priority": null,
         "time": {
           "text": "10/10",
-          "title": "Done 2026-10-10 17:00 UTC; yours from 2026-11-18 17:00 UTC"
+          "title": "Done 2026-10-10 17:00 UTC; in your queue from 2026-11-18 17:00 UTC"
         },
         "ticket": "gh 130",
         "ticketNumber": "130",

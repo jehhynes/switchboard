@@ -10,7 +10,7 @@ export const START_PROMPT = 'start-prompt';
 export const PERMISSION_PROMPT = 'permission-prompt';
 
 /** Why a Claude session an earlier server ran outside the terminal holder takes no messages and has no console. */
-export const NOT_HELD = 'Volant Code did not hold this session in its terminal holder, so it cannot reach it.';
+export const NOT_HELD = 'Volant Code did not hold this session in its terminal host, so it cannot reach it.';
 
 /**
  * A Claude session as the server shows it. Every session Volant Code starts is held in the terminal holder, where the page's

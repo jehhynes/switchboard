@@ -168,13 +168,13 @@ describe('server entry point', () => {
 
   it('lists and stops held sessions through the server, with exit codes for usage, refusal and nothing answering', async () => {
     expect(await start('holder').exited).toMatchObject({ code: 1, stderr: expect.stringContaining('Usage:\n  holder list\n') });
-    expect(await start('holder', 'list').exited).toMatchObject({ code: 0, stdout: 'No terminal holder is running.\n' });
-    expect(await start('holder', 'stop', 's1').exited).toMatchObject({ code: 2, stderr: 'The Volant Code server is not running, and no terminal holder is running.\n' });
+    expect(await start('holder', 'list').exited).toMatchObject({ code: 0, stdout: 'No terminal host is running.\n' });
+    expect(await start('holder', 'stop', 's1').exited).toMatchObject({ code: 2, stderr: 'The Volant Code server is not running, and no terminal host is running.\n' });
 
     const bodies: unknown[] = [];
     const replies = [
       { status: 200, body: { sessions: [{ session: 's1', label: 'l', workItemId: 1, key: 'gh 7', nativeSessionId: 'n1', cwd: 'D:/git/widgets', state: 'idle', idleSince: Date.now(), memoryBytes: null, clients: 1, exitedAt: null, exitCode: null, orphan: false }] } },
-      { status: 404, body: { error: 'No held session nope.' } },
+      { status: 404, body: { error: 'No open session nope.' } },
       { status: 200, body: { stopped: 's1' } },
     ];
     const httpServer = createServer((req, res) => {
@@ -199,8 +199,8 @@ describe('server entry point', () => {
 
     try {
       expect(await start('holder', 'list').exited).toMatchObject({ code: 0, stdout: expect.stringMatching(/^Work item +Volant Code ID.*\ngh 7 +s1 +n1 +D:\/git\/widgets +idle +0m +- +1\n$/) });
-      expect(await start('holder', 'stop', 'nope').exited).toMatchObject({ code: 3, stderr: 'Refused: No held session nope.\n' });
-      expect(await start('holder', 'stop', 's1').exited).toMatchObject({ code: 0, stdout: 'Stopped held session s1.\n' });
+      expect(await start('holder', 'stop', 'nope').exited).toMatchObject({ code: 3, stderr: 'Refused: No open session nope.\n' });
+      expect(await start('holder', 'stop', 's1').exited).toMatchObject({ code: 0, stdout: 'Stopped open session s1.\n' });
       expect(bodies).toEqual([
         { path: '/holder/list', body: {} },
         { path: '/holder/stop', body: { id: 'nope' } },

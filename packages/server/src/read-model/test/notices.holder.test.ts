@@ -33,14 +33,14 @@ describe('readModel holder notice', () => {
     expect(holderOf(view)).toEqual({
       id: 'holder-older:bbbbbbbbbbbbbbbb',
       class: 'action',
-      text: 'Volant Code runs held sessions on an older build. Restart to update; the 3 sessions stop and resume.',
+      text: 'Volant Code runs open sessions on an older build. Restart to update; the 3 sessions stop and resume.',
       dismiss: 'kept',
       action: {
         kind: 'holder-restart',
         label: 'Restart and resume',
         confirm: {
-          question: 'Restart held sessions on the installed build?',
-          detail: 'Restarting stops the 3 held sessions and resumes them on the installed build. These sessions are not idle, so the restart interrupts their turns: Issue <8> (gh 108), Issue <9> (gh 109). 2 other held sessions end and are not resumed.',
+          question: 'Restart open sessions on the installed build?',
+          detail: 'Restarting stops the 3 open sessions and resumes them on the installed build. These sessions are not idle, so the restart interrupts their turns: Issue <8> (gh 108), Issue <9> (gh 109). 2 other open sessions end and are not resumed.',
           action: 'Restart and resume',
         },
       },
@@ -50,14 +50,14 @@ describe('readModel holder notice', () => {
 
     const one = readModel(snapshot([items[1]!], { holder: older, held: [held('s2', { key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(one)?.text).toBe('Volant Code runs held sessions on an older build. Restart to update; the session stops and resumes.');
-    expect(confirmOf(holderOf(one))?.detail).toBe('Restarting stops the held session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).');
+    expect(holderOf(one)?.text).toBe('Volant Code runs open sessions on an older build. Restart to update; the session stops and resumes.');
+    expect(confirmOf(holderOf(one))?.detail).toBe('Restarting stops the open session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).');
 
     const none = readModel(snapshot([], { holder: older }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(none)?.text).toBe('Volant Code runs held sessions on an older build. Restart to update.');
-    expect(confirmOf(holderOf(none))?.detail).toBe('No held session is running.');
-    expect(confirmOf(holderOf(readModel(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W, LINK_KINDS, WORK_ACTIONS)))?.detail).toBe('1 held session ends and is not resumed.');
+    expect(holderOf(none)?.text).toBe('Volant Code runs open sessions on an older build. Restart to update.');
+    expect(confirmOf(holderOf(none))?.detail).toBe('No open session is running.');
+    expect(confirmOf(holderOf(readModel(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W, LINK_KINDS, WORK_ACTIONS)))?.detail).toBe('1 open session ends and is not resumed.');
     expect(holderOf(readModel(snapshot([], { holder: { ...older, installed: 'cccccccccccccccc' } }), NOW, W, LINK_KINDS, WORK_ACTIONS))?.id).toBe('holder-older:cccccccccccccccc');
   });
 
@@ -65,36 +65,36 @@ describe('readModel holder notice', () => {
     const items = [item(7, { sessions: [session({ id: 's1', state: 'idle' })] }), item(8, { sessions: [session({ id: 's2', workItemId: 8, state: 'running' })] })];
     const view = readModel(snapshot(items, { holder: older, held: [held('s1'), held('s2/console', { session: 's2', role: 'console', workItemId: 8, key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(view)?.text).toBe('Volant Code runs held sessions on an older build. Restart to update; the session stops and resumes.');
-    expect(confirmOf(holderOf(view))?.detail).toBe('Restarting stops the held session and resumes it on the installed build. 1 Console terminal ends; its session keeps running.');
+    expect(holderOf(view)?.text).toBe('Volant Code runs open sessions on an older build. Restart to update; the session stops and resumes.');
+    expect(confirmOf(holderOf(view))?.detail).toBe('Restarting stops the open session and resumes it on the installed build. 1 Console terminal ends; its session keeps running.');
 
     const consoles = readModel(snapshot([items[1]!], { holder: older, held: [held('s2/console', { session: 's2', role: 'console', workItemId: 8 }), held('s3/console', { session: 's3', role: 'console', workItemId: 9 })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(consoles)?.text).toBe('Volant Code runs held sessions on an older build. Restart to update.');
+    expect(holderOf(consoles)?.text).toBe('Volant Code runs open sessions on an older build. Restart to update.');
     expect(confirmOf(holderOf(consoles))?.detail).toBe('2 Console terminals end; their sessions keep running.');
   });
 
   it('offers no restart while one runs, sends a restart that went well once as a toast, and keeps a failed one until dismissed', () => {
     const running = readModel(snapshot([], { holder: { ...older, restart: { state: 'running', at: NOW } } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(running.notices).toEqual([{ id: 'holder-restarting', class: 'transient', text: 'Restarting held sessions on the installed build…', dismiss: null }]);
+    expect(running.notices).toEqual([{ id: 'holder-restarting', class: 'transient', text: 'Restarting open sessions on the installed build…', dismiss: null }]);
 
     const done = { state: 'done' as const, at: NOW, resumed: 2, failed: [], error: null };
     const well = readModel(snapshot([], { holder: { ...older, older: false, restart: done } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(well.info).toEqual([{ id: `holder-restarted:${NOW}`, text: 'Held sessions restarted and 2 sessions resumed.', at: NOW }]);
+    expect(well.info).toEqual([{ id: `holder-restarted:${NOW}`, text: 'Open sessions restarted and 2 sessions resumed.', at: NOW }]);
     expect(holderOf(well)).toBeUndefined();
-    expect(readModel(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 0 } } }), NOW, W, LINK_KINDS, WORK_ACTIONS).info[0]?.text).toBe('Held sessions restarted.');
+    expect(readModel(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 0 } } }), NOW, W, LINK_KINDS, WORK_ACTIONS).info[0]?.text).toBe('Open sessions restarted.');
 
     const partly = readModel(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 1, failed: [{ session: 's2', key: 'gh 108', error: 'Claude Code did not start.' }] } } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(partly.info).toEqual([]);
-    expect(holderOf(partly)).toEqual({ id: `holder-result:${NOW}`, class: 'action', text: 'Held sessions restarted and 1 session resumed. 1 session did not resume: gh 108: Claude Code did not start.', dismiss: 'memory' });
+    expect(holderOf(partly)).toEqual({ id: `holder-result:${NOW}`, class: 'action', text: 'Open sessions restarted and 1 session resumed. 1 session did not resume: gh 108: Claude Code did not start.', dismiss: 'memory' });
 
     // A failed restart leaves the old holder, so the notice offers it again beside the result.
-    const failed = readModel(snapshot([], { holder: { ...older, restart: { ...done, resumed: 1, error: 'The terminal holder (pid 4) did not exit and could not be ended: Access is denied.' } } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const failed = readModel(snapshot([], { holder: { ...older, restart: { ...done, resumed: 1, error: 'The terminal host (pid 4) did not exit and could not be ended: Access is denied.' } } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(failed.notices.find((one) => one.id.startsWith('holder-result:'))?.text).toBe('Held sessions did not restart: The terminal holder (pid 4) did not exit and could not be ended: Access is denied. 1 session resumed.');
+    expect(failed.notices.find((one) => one.id.startsWith('holder-result:'))?.text).toBe('Open sessions did not restart: The terminal host (pid 4) did not exit and could not be ended: Access is denied. 1 session resumed.');
     expect(confirmOf(failed.notices.find((one) => one.id.startsWith('holder-older:')))).toBeDefined();
   });
 });

@@ -719,12 +719,12 @@ describe('SessionInput', () => {
           cleared = true;
 
           if (fails === 'write') {
-            throw new Error('The terminal holder closed the connection.');
+            throw new Error('The terminal host closed the connection.');
           }
 
           return session.write(data);
         },
-        snapshot: async () => (cleared && fails === 'read' ? Promise.reject(new Error('The terminal holder did not answer.')) : base.snapshot()),
+        snapshot: async () => (cleared && fails === 'read' ? Promise.reject(new Error('The terminal host did not answer.')) : base.snapshot()),
       }).send('Hello', (outcome) => outcomes.push(outcome));
     }
 
@@ -849,14 +849,14 @@ describe('SessionInput', () => {
         const written = reached.write(data);
 
         if (data === '\r') {
-          throw new Error('The terminal holder closed the connection.');
+          throw new Error('The terminal host closed the connection.');
         }
 
         return written;
       },
     });
     // A lost paste with no Enter after it was submitted by nothing.
-    const lostPaste = new FakeSession().deps({ write: async () => Promise.reject(new Error('The terminal holder closed the connection.')) });
+    const lostPaste = new FakeSession().deps({ write: async () => Promise.reject(new Error('The terminal host closed the connection.')) });
 
     reached.saves = false;
     await new SessionInput('s1', broken.deps).send('Hello', (outcome) => failed.push(outcome));
@@ -868,7 +868,7 @@ describe('SessionInput', () => {
       { delivery: 'not-sent', error: 'Session s1 has ended.' },
       { delivery: 'not-sent', error: 'No session s1 is held.' },
       { delivery: 'sent' },
-      { delivery: 'not-sent', error: 'The terminal holder closed the connection.' },
+      { delivery: 'not-sent', error: 'The terminal host closed the connection.' },
     ]);
     expect(failing.box).toBe('Hello');
     expect([gone.reservations, lostEnter.reservations, lostPaste.reservations]).toEqual([{ taken: 1, released: 1 }, { taken: 1, released: 1 }, { taken: 1, released: 1 }]);
@@ -1064,11 +1064,11 @@ describe('SessionInput.resolve', () => {
     const lateDeps = late.deps();
 
     late.box = 'Hello';
-    await new SessionInput('s1', { ...lateDeps.deps, snapshot: async () => (++reads < 3 ? Promise.reject(new Error('The terminal holder is not connected.')) : lateDeps.deps.snapshot()) }).resolve('Hello', T0, (outcome) => outcomes.push(outcome), UNREADABLE, ANY_LAUNCH);
+    await new SessionInput('s1', { ...lateDeps.deps, snapshot: async () => (++reads < 3 ? Promise.reject(new Error('The terminal host is not connected.')) : lateDeps.deps.snapshot()) }).resolve('Hello', T0, (outcome) => outcomes.push(outcome), UNREADABLE, ANY_LAUNCH);
 
     const never = new FakeSession();
 
-    await new SessionInput('s1', { ...never.deps().deps, snapshot: async () => Promise.reject(new Error('The terminal holder is not connected.')) }).resolve('Hello', T0, (outcome) => outcomes.push(outcome), 'Restarted.', ANY_LAUNCH, 1_000);
+    await new SessionInput('s1', { ...never.deps().deps, snapshot: async () => Promise.reject(new Error('The terminal host is not connected.')) }).resolve('Hello', T0, (outcome) => outcomes.push(outcome), 'Restarted.', ANY_LAUNCH, 1_000);
 
     expect(outcomes).toEqual([{ delivery: 'not-sent', error: NOT_TAKEN }, { delivery: 'not-sent', error: 'Restarted.' }]);
     expect(never.writes).toEqual([]);
@@ -1113,7 +1113,7 @@ describe('SessionInput against a session that changes', () => {
     const session = new FakeSession();
     let reads = 0;
     const { deps, reservations } = session.deps();
-    const failing = { ...deps, snapshot: async () => (++reads > 1 ? Promise.reject(new Error('The terminal holder did not answer.')) : deps.snapshot()) };
+    const failing = { ...deps, snapshot: async () => (++reads > 1 ? Promise.reject(new Error('The terminal host did not answer.')) : deps.snapshot()) };
     const input = new SessionInput('s1', failing);
     const outcomes: InputOutcome[] = [];
     const sending = input.send('Hello', (outcome) => outcomes.push(outcome));
@@ -1121,7 +1121,7 @@ describe('SessionInput against a session that changes', () => {
     expect(input.pending).toBe(1);
     await sending;
     expect(input.pending).toBe(0);
-    expect(outcomes).toEqual([{ delivery: 'not-sent', error: 'The terminal holder did not answer.' }]);
+    expect(outcomes).toEqual([{ delivery: 'not-sent', error: 'The terminal host did not answer.' }]);
     expect(reservations).toEqual({ taken: 1, released: 1 });
     expect(session.writes).toEqual([]);
   });

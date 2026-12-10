@@ -33,7 +33,7 @@ export const github: SourceGroup = { kind: 'github', icon: GITHUB_ICON, enabled:
 export const zoho: SourceGroup = { kind: 'zoho', label: 'Zoho Desk', icon: ZOHO_ICON, enabled: true, title: 'desk: on\nhelp: off\nClick to choose', sources: [{ name: 'desk', enabled: true }, { name: 'help', enabled: false }] };
 export const header = (patch: Partial<PageHeader> = {}): PageHeader => ({ notices: [], sources: [github, zoho], repos: [{ name: 'w1', folder: 'D:/w1' }], schedules: [], providers: PROVIDERS, ...patch });
 export const notice = (id: string, patch: Partial<PageNotice> = {}): PageNotice => ({ id, class: 'action', text: `Notice ${id}`, at: 10_000 - 8 * 60_000, dismissible: false, ...patch });
-export const orphans = notice('orphans:1', { text: '1 held session without a work item.', dismissible: true, action: { kind: 'held', label: 'Review' } });
+export const orphans = notice('orphans:1', { text: '1 open session without a work item.', dismissible: true, action: { kind: 'held', label: 'Review' } });
 
   export let posts: Array<{ url: string; body: Record<string, unknown> }>;
   export let answers: Record<string, { status: number; body: unknown; wait?: Promise<void> }>;

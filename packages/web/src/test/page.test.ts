@@ -626,11 +626,11 @@ describe('drawing', () => {
     expect(line2!.querySelector('.row-links .issue .codicon')).toBeNull();
     // Returned shows count when > 1, and omits count when === 1 while keeping tooltip and aria-label.
     expect(line2!.querySelector('.returned .returned-count')!.textContent).toBe('2');
-    expect(line2!.querySelector('.returned')!.getAttribute('aria-label')).toBe('Returned 2 times');
+    expect(line2!.querySelector('.returned')!.getAttribute('aria-label')).toBe('Rework: 2 earlier work items');
     const once = root.querySelector<HTMLElement>('[data-work-item="3"] .returned')!;
     expect(once.querySelector('.returned-count')).toBeNull();
-    expect(once.getAttribute('aria-label')).toBe('Returned 1 time');
-    expect(once.getAttribute('title')).toContain('Returned 1 time:');
+    expect(once.getAttribute('aria-label')).toBe('Rework: 1 earlier work item');
+    expect(once.getAttribute('title')).toContain('Rework: 1 earlier work item for this ticket');
 
     // With showItemNumbers = true: ticket number and link numbers appear on line 2.
     root.innerHTML = html(renderList([listGroup('progress', [full])], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }, undefined, true));
@@ -790,12 +790,12 @@ describe('drawing', () => {
     expect(root.querySelector('.header > .codicon')).toBeNull();
     // The provider's mark after the state codicon on the button and every row, the current session's and the earlier ones', each named as its CLI
     // names it; the button shows the work item's title over the session's name, both in its tooltip.
-    const workItem = { ...scope.workItem!, provider: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, provider: 'claude' }, { sessionId: 'e0', title: 'Setup session', state: 'ended' as const, startedAt: 0 }] };
+    const workItem = { ...scope.workItem!, provider: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, provider: 'claude' }, { sessionId: 'e0', title: 'Worktree setup session', state: 'ended' as const, startedAt: 0 }] };
     root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], schedules: [], providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }), 'button.picker');
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]).slice(0, 3), row.querySelector('.provider')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
       [['codicon', 'provider', 'title'], 'Codex', 'Review PR 21576'],
       [['codicon', 'provider', 'title'], 'Claude', 'Fix the badge'],
-      [['codicon', 'provider', 'title'], null, 'Setup session'],
+      [['codicon', 'provider', 'title'], null, 'Worktree setup session'],
     ]);
     // A provider's mark is never on a background of its own, and an unknown provider's empty mark is hidden from a reader.
     expect(root.querySelector('.session-row[data-session="e0"] .provider')!.getAttribute('aria-hidden')).toBe('true');

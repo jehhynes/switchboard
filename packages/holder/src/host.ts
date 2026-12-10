@@ -466,7 +466,7 @@ export class Host {
 
   #spawn(connection: Connection, id: number, request: SpawnRequest): void {
     if (this.#exiting) {
-      this.#send(connection, { type: 'error', re: id, message: 'The terminal holder is exiting.' });
+      this.#send(connection, { type: 'error', re: id, message: 'The terminal host is exiting.' });
       return;
     }
 
@@ -1017,12 +1017,12 @@ export class Host {
     const live = this.live() - this.#starting.size;
 
     if (live > 0) {
-      this.#send(connection, { type: 'error', re: id, message: `The terminal holder holds ${live} live session${live === 1 ? '' : 's'}.` });
+      this.#send(connection, { type: 'error', re: id, message: `The terminal host holds ${live} live session${live === 1 ? '' : 's'}.` });
       return;
     }
 
     if (this.#starting.size > 0) {
-      this.#send(connection, { type: 'error', re: id, message: `The terminal holder is starting ${this.#starting.size === 1 ? 'a session' : `${this.#starting.size} sessions`}.` });
+      this.#send(connection, { type: 'error', re: id, message: `The terminal host is starting ${this.#starting.size === 1 ? 'a session' : `${this.#starting.size} sessions`}.` });
       return;
     }
 

@@ -31,7 +31,7 @@ export function outcomeText(detail: string): string {
 export type Category = HistoryCategory;
 
 export const CATEGORIES: readonly { key: Category; label: string; icon: string }[] = [
-  { key: 'state', label: 'States', icon: 'pulse' },
+  { key: 'state', label: 'Progress updates', icon: 'pulse' },
   { key: 'you', label: 'You', icon: 'account' },
   { key: 'session', label: 'Sessions', icon: 'terminal' },
   { key: 'report', label: 'Reports', icon: 'comment' },
@@ -104,9 +104,9 @@ export interface HistoryView {
 
 export const STATUS_WORDS: Record<WorkItemStatus, string> = {
   triaging: 'Triaging',
-  unstarted: 'Unstarted',
+  unstarted: 'Not started',
   queued: 'Queued',
-  setup: 'Setting up',
+  setup: 'Preparing worktree',
   running: 'Running',
   'awaiting-approval': 'Awaiting approval',
   finished: 'Finished its turn',
@@ -360,7 +360,7 @@ class Builder {
       case 'work-item-added':
         return all ? [] : [`Work item created: ${STATUS_WORDS[change.status] ?? change.status}${change.playbook ? `, ${change.playbook}` : ''}`];
       case 'session-added':
-        return [`${change.kind === 'setup' ? 'Setup' : 'Task'} session starting in ${change.cwd}`];
+        return [`${change.kind === 'setup' ? 'Worktree setup' : 'Task'} session starting in ${change.cwd}`];
       case 'triage-added':
         return all ? [] : [change.workItemId === null ? 'Pool triage started' : 'Triage started'];
       case 'worktree-added':
@@ -694,7 +694,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
   const facts: string[] = [];
 
   if (ticket.arrivedAt !== null) {
-    facts.push(`${ticket.pool ? 'In the pool since' : 'Yours since'} ${timeText(ticket.arrivedAt, now)}`);
+    facts.push(`${ticket.pool ? 'In the pool since' : 'In your queue since'} ${timeText(ticket.arrivedAt, now)}`);
   }
 
   const waited = [...waiting.values()].reduce((total, time) => total + time, 0);

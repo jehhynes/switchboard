@@ -1,6 +1,6 @@
 # Volant Code
 
-Volant Code is a control plane for one developer's coding agents. Its server runs on the operator's machine, and its web page is accessible locally or remotely from paired devices. It ingests tickets assigned to the operator from GitHub, Zoho Desk, source plugins and ad-hoc prompts, triages each into a playbook, launches and observes background sessions in the provider CLIs (Claude Code and Codex — the agent harnesses), and shows the work on the web page, its only interface. See [product.md](docs/product.md).
+Volant Code is a control plane for one developer's coding agents. Its server runs on the operator's machine, and its web UI is accessible locally or remotely from paired devices. It ingests tickets assigned to the operator from GitHub, Zoho Desk, source plugins and ad-hoc prompts, triages each into a playbook, launches and observes background sessions in the provider CLIs (Claude Code and Codex — the agent harnesses), and shows the work on the web UI, its only interface. See [product.md](docs/product.md).
 
 ## Workflow
 

@@ -306,7 +306,7 @@ function sessionRun(): Run {
   run.send({ type: 'limit-found', sessionId: 's1', limit: USAGE });
   run.send({ type: 'roster', checked: ['s1'], sessions: [{ sessionId: 's1', state: 'idle', detail: null }], identities: [{ sessionId: 's1', nativeSessionId: 'fork-native', shortId: 'fff00000', state: 'idle', detail: null }] });
   run.send({ type: 'idle-release', sessionId: 's1' });
-  run.send({ type: 'stop-failed', sessionId: 's1', reason: 'release', message: 'The terminal holder did not answer.', shortId: 'fff00000' });
+  run.send({ type: 'stop-failed', sessionId: 's1', reason: 'release', message: 'The terminal host did not answer.', shortId: 'fff00000' });
   run.send({ type: 'idle-release', sessionId: 's1' });
   run.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'release', shortId: 'fff00000' });
   run.send({ type: 'resuming', sessionId: 's1', launchId: 'launch-2' });

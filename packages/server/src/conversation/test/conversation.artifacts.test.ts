@@ -419,7 +419,7 @@ describe('the web page in the window scope rule', () => {
     expect(entry()).toMatchObject({ workItemId: 3, sessionId: 's5' });
     expect(entry().sessions).toEqual([
       { sessionId: 's4', title: 'fix the badge count', state: 'idle', startedAt: NOW - 2_000, provider: 'claude' },
-      { sessionId: 's3', title: 'Setup session', state: 'ended', startedAt: NOW - 3_000, provider: 'claude' },
+      { sessionId: 's3', title: 'Worktree setup session', state: 'ended', startedAt: NOW - 3_000, provider: 'claude' },
     ]);
     // The current session is named as the earlier ones are, by its CLI's name for it.
     expect(entry().sessionTitle).toBe('Badge fix');
@@ -437,12 +437,12 @@ describe('the web page in the window scope rule', () => {
 
     await service.poll();
     expect(named()).toBe(before + 1);
-    expect(entry()).toMatchObject({ sessionTitle: 'Badge fix', sessions: [{ sessionId: 's4', title: 'Fix the badge', provider: 'codex' }, { sessionId: 's3', title: 'Setup session' }] });
+    expect(entry()).toMatchObject({ sessionTitle: 'Badge fix', sessions: [{ sessionId: 's4', title: 'Fix the badge', provider: 'codex' }, { sessionId: 's3', title: 'Worktree setup session' }] });
     appendFileSync(transcript, JSON.stringify({ type: 'custom-title', customTitle: 'Badge count, renamed' }) + '\n');
     appendFileSync(codexIndex, JSON.stringify({ id: 'n-s4', thread_name: 'Badge, take two', updated_at: '' }) + '\n');
     await service.poll();
     expect(named()).toBe(before + 2);
-    expect(page.frames.at(-1)).toMatchObject({ type: 'work-item', workItem: { sessionTitle: 'Badge count, renamed', sessions: [{ title: 'Badge, take two' }, { title: 'Setup session' }] } });
+    expect(page.frames.at(-1)).toMatchObject({ type: 'work-item', workItem: { sessionTitle: 'Badge count, renamed', sessions: [{ title: 'Badge, take two' }, { title: 'Worktree setup session' }] } });
     // Nothing renamed, nothing sent.
     await service.poll();
     expect(named()).toBe(before + 2);

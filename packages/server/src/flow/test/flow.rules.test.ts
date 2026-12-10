@@ -232,7 +232,7 @@ describe('operator actions', () => {
     h.poll(issue('1'));
 
     expect(h.send({ type: 'approve', workItemId: 1 }).refused).toBe('The work item is not awaiting approval.');
-    expect(h.send({ type: 'start', workItemId: 1 }).refused).toBe('The work item is not unstarted.');
+    expect(h.send({ type: 'start', workItemId: 1 }).refused).toBe('The work item is not waiting for Start.');
     expect(h.send({ type: 'approve', workItemId: 7 }).refused).toBe('Unknown work item 7.');
   });
 

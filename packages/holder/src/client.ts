@@ -17,7 +17,7 @@ export class HolderError extends Error {
 }
 
 function otherProtocol(protocol: number): string {
-  return `The terminal holder speaks protocol ${protocol}, not ${PROTOCOL}.`;
+  return `The terminal host speaks protocol ${protocol}, not ${PROTOCOL}.`;
 }
 
 export interface Welcome {
@@ -50,7 +50,7 @@ function open(options: ConnectOptions, onMessage: (message: HostMessage) => void
     const reader = new LineReader(MAX_HOST_LINE_BYTES);
     let welcome: Welcome | null = null;
     let closed = false;
-    const timer = setTimeout(() => fail(new HolderError('The terminal holder did not answer.')), options.timeoutMs ?? 5_000);
+    const timer = setTimeout(() => fail(new HolderError('The terminal host did not answer.')), options.timeoutMs ?? 5_000);
 
     function fail(error: HolderError): void {
       if (closed) {
@@ -69,8 +69,8 @@ function open(options: ConnectOptions, onMessage: (message: HostMessage) => void
     }
 
     socket.on('connect', () => socket.write(encode({ type: 'hello', token: options.token })));
-    socket.on('error', (error) => fail(new HolderError(`The terminal holder could not be reached: ${error.message}`)));
-    socket.on('close', () => fail(new HolderError('The terminal holder closed the connection.')));
+    socket.on('error', (error) => fail(new HolderError(`The terminal host could not be reached: ${error.message}`)));
+    socket.on('close', () => fail(new HolderError('The terminal host closed the connection.')));
     socket.on('data', (chunk: Buffer) => {
       const lines = reader.push(chunk);
 
@@ -83,13 +83,13 @@ function open(options: ConnectOptions, onMessage: (message: HostMessage) => void
         const message = parseHostMessage(line);
 
         if (message === null) {
-          fail(new HolderError('The terminal holder sent a malformed message.'));
+          fail(new HolderError('The terminal host sent a malformed message.'));
           return;
         }
 
         if (welcome === null) {
           if (message.type !== 'welcome') {
-            fail(new HolderError(message.type === 'error' ? message.message : 'The terminal holder did not welcome the connection.'));
+            fail(new HolderError(message.type === 'error' ? message.message : 'The terminal host did not welcome the connection.'));
             return;
           }
 
@@ -232,7 +232,7 @@ export class HolderClient {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.#pending.delete(id);
-        reject(new HolderError(`The terminal holder did not answer ${request.type} within ${ms / 1000} seconds; it may have acted on it.`));
+        reject(new HolderError(`The terminal host did not answer ${request.type} within ${ms / 1000} seconds; it may have acted on it.`));
       }, ms);
 
       this.#pending.set(id, {
@@ -242,7 +242,7 @@ export class HolderClient {
           if (message.type === expected) {
             resolve(message as Extract<HostMessage, { type: T }>);
           } else {
-            reject(new HolderError(`The terminal holder answered ${message.type} to ${request.type}.`));
+            reject(new HolderError(`The terminal host answered ${message.type} to ${request.type}.`));
           }
         },
         reject: (error) => {

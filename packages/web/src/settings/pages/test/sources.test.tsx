@@ -52,7 +52,7 @@ describe('source fields', () => {
     const state = new EditorState(parseConfig(config(value, { namesRepository: { github: true, zoho: false } })));
     const paths = (name: string) => sourceFields(state, name).flatMap(section => section.fields.map(field => field.path));
 
-    expect(sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.label))).toEqual(expect.arrayContaining(['Kind', 'Explore folders', 'Poll every', 'Namespace', 'Triage playbook', 'Setup prompt']));
+    expect(sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.label))).toEqual(expect.arrayContaining(['Kind', 'Ignored folders to show', 'Poll every', 'Namespace', 'Triage playbook', 'Worktree setup prompt']));
     // GitHub's tickets name their repository, so it takes none.
     expect(paths('github')).not.toContain('sources.github.repository');
     expect(sourceFields(state, 'zoho').find(section => section.heading === 'Work')!.fields[0]).toMatchObject({
@@ -168,7 +168,7 @@ describe('Settings sources', () => {
 
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('GitHub');
     expect(headings()).toEqual(['Connection', 'Work', 'Advanced']);
-    expect(texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)')).toEqual(['Repository', 'Logins', 'Require assignee', 'Wait for blockers', 'Include closed issues', 'Project owner', 'Project number', 'Status field', 'Assigned statuses', 'Namespace', 'Triage playbook', 'Setup prompt', 'Explore folders', 'Poll every']);
+    expect(texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)')).toEqual(['Repository', 'Logins', 'Require assignee', 'Wait for blockers', 'Include closed issues', 'Project owner', 'Project number', 'Status field', 'Assigned statuses', 'Namespace', 'Triage playbook', 'Worktree setup prompt', 'Ignored folders to show', 'Poll every']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Roles file, Branch pattern, gh path, Page limit');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();

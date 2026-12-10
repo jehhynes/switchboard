@@ -92,7 +92,7 @@ describe('the status icon strip', () => {
     const { host } = draw([
       { ...listGroup('review', [listRow(1), listRow(2)]), title: 'Ready for review' },
       { ...listGroup('progress', []), title: 'In progress' },
-      { ...listGroup('unstarted', [listRow(3)]), title: 'Unstarted' },
+      { ...listGroup('unstarted', [listRow(3)]), title: 'Not started' },
     ]);
 
     for (const [key, title] of [['blocked', 'Blocked on you'], ['progress', 'In progress'], ['snoozed', 'Snoozed']] as const) {

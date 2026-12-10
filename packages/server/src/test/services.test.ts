@@ -413,7 +413,7 @@ describe('Services', () => {
   it('keeps a start the runner reports unconfirmed starting, and settles it at the next check with the runner', async () => {
     const reconciled: string[][] = [];
     const codeMode = fakeRunner({
-      start: async (action) => ({ shortId: 'short', nativeSessionId: action.nativeSessionId!, launchId: action.launchId!, pending: 'The terminal holder did not confirm the start: The connection closed.' }),
+      start: async (action) => ({ shortId: 'short', nativeSessionId: action.nativeSessionId!, launchId: action.launchId!, pending: 'The terminal host did not confirm the start: The connection closed.' }),
       reconcile: async (sessions) => {
         reconciled.push(sessions.map((session) => session.id));
         return sessions.map((session) => ({ sessionId: session.id, failed: 'The server stopped while the session was starting.' }));
@@ -426,7 +426,7 @@ describe('Services', () => {
     await activity.settled();
 
     expect(store.sessions.session('s1')?.state).toBe('starting');
-    expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: 'The terminal holder did not confirm the start: The connection closed.' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: 'The terminal host did not confirm the start: The connection closed.' });
     // A restart does not wait for it: the next server settles it when it starts, as this one does at its next check.
     expect(busyWith(activity)).toEqual([]);
 
@@ -443,7 +443,7 @@ describe('Services', () => {
       historyView(JSON.parse(JSON.stringify(store.ticketHistory(ticketId))) as TicketHistory, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, detail, tone }) => ({ text, detail, tone })));
 
     it('shows why a start the runner reports unconfirmed stays starting', async () => {
-      const why = 'The terminal holder did not confirm the start: The connection closed.';
+      const why = 'The terminal host did not confirm the start: The connection closed.';
       const codeMode = fakeRunner({ start: async (action) => ({ shortId: 'short', nativeSessionId: action.nativeSessionId!, launchId: action.launchId!, pending: why }) });
       const { store, source, services, activity } = setup(config(), () => T0, { codeMode });
       source.result = { tickets: [issue('8')] };
@@ -956,8 +956,8 @@ describe('Services', () => {
 
     expect(store.sessions.session('s1')?.state).toBe('running');
     expect(logs).toEqual([
-      'sessions: could not list running Code Mode sessions: The terminal holder did not answer list within 5 seconds; it may have acted on it; trying again',
-      'held session list failed: The terminal holder did not answer list within 5 seconds; it may have acted on it.',
+      'sessions: could not list running Code Mode sessions: The terminal host did not answer list within 5 seconds; it may have acted on it; trying again',
+      'open session list failed: The terminal host did not answer list within 5 seconds; it may have acted on it.',
     ]);
   });
 

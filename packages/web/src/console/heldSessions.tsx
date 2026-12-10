@@ -156,7 +156,7 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
       return;
     }
 
-    update('value' in answer ? { rows: answer.value.held, listError: null } : { listError: String(answer.failed.body['error'] ?? 'Held sessions could not be listed.') });
+    update('value' in answer ? { rows: answer.value.held, listError: null } : { listError: String(answer.failed.body['error'] ?? 'Open sessions could not be listed.') });
     timer = setTimeout(() => {
       if (slice.get().stopping === null && slice.get().tab === 'sessions') void refresh();
     }, HELD_REFRESH_MS);
@@ -238,7 +238,7 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
 
       if (!live(opened)) return;
 
-      update({ busy: false, stopping: null, ...('failed' in answer ? { error: String(answer.failed.body['error'] ?? 'The server did not answer.') } : { result: `Stopped held session ${stopping.session}.` }) });
+      update({ busy: false, stopping: null, ...('failed' in answer ? { error: String(answer.failed.body['error'] ?? 'The server did not answer.') } : { result: `Stopped open session ${stopping.session}.` }) });
       await refresh();
     },
   };
@@ -361,7 +361,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem }: { held: H
           )}
           {stopping === null ? null : (
             <div class="held-confirm" role="group" aria-label="Confirm Stop">
-              <h3 class="dialog-title">{stopping.orphan ? `Stop held session ${stopping.session}?` : `Stop the held session of ${stopping.item}?`}</h3>
+              <h3 class="dialog-title">{stopping.orphan ? `Stop open session ${stopping.session}?` : `Stop the open session of ${stopping.item}?`}</h3>
               <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
               <div class="dialog-buttons">
                 <button ref={cancel} type="button" class="dialog-button secondary" data-action="list-held-cancel" disabled={state.busy} onClick={() => held.cancel()}>
@@ -380,7 +380,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem }: { held: H
               </p>
             ) : null
           ) : rows.length === 0 ? (
-            <p class="task-manager-empty">No held sessions. They appear here while they run.</p>
+            <p class="task-manager-empty">No open sessions. They appear here while they run.</p>
           ) : (
             <div class="tm-table-wrap">
               <table class="tm-table" aria-label="Task Manager">

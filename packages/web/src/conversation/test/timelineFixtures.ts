@@ -32,7 +32,7 @@ export const showing = (shown: string | null, current: { sessionStartedAt?: numb
         ...current,
         sessions: [
           { sessionId: 'e2', title: 'Task session e2', state: 'ended', startedAt: 200 },
-          { sessionId: 'e1', title: 'Setup session', state: 'ended', startedAt: 100 },
+          { sessionId: 'e1', title: 'Worktree setup session', state: 'ended', startedAt: 100 },
         ],
       },
   },

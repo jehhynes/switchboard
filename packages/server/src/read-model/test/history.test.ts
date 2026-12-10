@@ -260,7 +260,7 @@ describe('History model', () => {
 
     expect(view).toMatchObject({ key: 'gh 77', title: 'Inbox badge' });
     expect(view).toMatchObject({ status: 'Queued', tone: null, playbook: 'dev:question' });
-    expect(view.facts).toEqual([`Yours since ${timeText(T0, run.now)}`, 'Waited on you 2h 12m', '1 work item, 1 session, 2h 11m']);
+    expect(view.facts).toEqual([`In your queue since ${timeText(T0, run.now)}`, 'Waited on you 2h 12m', '1 work item, 1 session, 2h 11m']);
     expect(view.links.map((link) => link.label)).toEqual(['Open ticket']);
     expect(item).toMatchObject({ title: 'dev:question', status: 'Queued', facts: [`Created ${timeText(T0, run.now)}`, '1 session, 2h 11m', 'Waited on you 2h 12m (logged)'] });
     expect(texts(item!.entries)).toEqual([
@@ -276,8 +276,8 @@ describe('History model', () => {
     ]);
     expect(item!.entries.map((entry) => entry.category)).toEqual(['ticket', 'triage', 'you', 'session', 'state', 'session', 'session', 'report', 'you']);
     expect(item!.entries[0]!.lines).toEqual(['Triage started']);
-    expect(item!.entries[1]).toMatchObject({ detail: 'Model: claude-sonnet-5', lines: ['Status: Triaging → Unstarted'] });
-    expect(item!.entries[2]).toMatchObject({ tone: 'accent', lines: ['Status: Unstarted → Queued', 'Task prompt written', 'Task session starting in D:/git/widgets', 'Status: Queued → Running'] });
+    expect(item!.entries[1]).toMatchObject({ detail: 'Model: claude-sonnet-5', lines: ['Status: Triaging → Not started'] });
+    expect(item!.entries[2]).toMatchObject({ tone: 'accent', lines: ['Status: Not started → Queued', 'Task prompt written', 'Task session starting in D:/git/widgets', 'Status: Queued → Running'] });
     expect(item!.entries[5]).toMatchObject({ detail: 'Which branch?', tone: 'warning', shortId: 'abc12345', stateChange: true, lines: [] });
     expect(item!.entries[7]).toMatchObject({ tone: 'accent', lines: ['Status: Running → Awaiting approval'] });
     expect(item!.entries[7]!.links.map((link) => [link.label, link.open])).toEqual([['Draft', { type: 'openUrl', url: 'D:/draft.md' }]]);
@@ -508,7 +508,7 @@ describe('History model', () => {
         ]),
       ),
     ).toMatchObject({
-      text: 'Setup session starting in D:/git/widgets',
+      text: 'Worktree setup session starting in D:/git/widgets',
       lines: ['session abc12345: running → waiting, Why?', 'session abc12345: waiting → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'Background process held again', 'Reports offered: done → done, link'],
     });
 

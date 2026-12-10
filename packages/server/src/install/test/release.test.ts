@@ -147,7 +147,7 @@ describe('installRelease', () => {
     build(HOLDER_B, 'server two');
     writeRelease({ ...PARTS, holderNative: ['server.js'] });
 
-    expect(await installRelease(dist, home)).toEqual({ error: `The release in ${dist} does not carry the terminal holder's native module.` });
+    expect(await installRelease(dist, home)).toEqual({ error: `The release in ${dist} does not carry the terminal host's native module.` });
     expectFirstRelease();
   });
 

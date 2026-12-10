@@ -69,7 +69,7 @@ describe('the dialogs over the page', () => {
     draw(renderDialog(dialog, false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
     expect(host.querySelector('.dialog-title')?.textContent).toBe('Snooze');
     expect(host.querySelector('.dialog-subtitle')?.textContent).toBe('Fix it');
-    expect(host.querySelector('legend')?.textContent).toBe('Wake on');
+    expect(host.querySelector('legend')?.textContent).toBe('Snooze until');
     expect(texts('.dialog-card > .dialog-choice .dialog-choice-label')).toEqual(['Tomorrow', 'In 2 days', 'In 3 days', 'Next week', 'In 2 weeks', 'In 4 weeks', 'On', 'Never']);
     expect(texts('.dialog-card > .dialog-choice')).toContain('NeverUntil you unsnooze it');
     expect(texts('.dialog-card > .dialog-choice')[0]).toBe('TomorrowTue, Oct 6, 6:00 AM');

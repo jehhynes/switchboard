@@ -362,7 +362,7 @@ describe('the server log sheet', () => {
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     const picker = host.querySelector<HTMLSelectElement>('select[aria-label=Log]')!;
-    expect([...picker.options].map((one) => one.textContent)).toEqual(['Server', 'Terminal holder']);
+    expect([...picker.options].map((one) => one.textContent)).toEqual(['Server', 'Terminal host']);
     read.mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  Listening on 127.0.0.1:1\n', false, { file: 'h1' }));
     await act(() => { picker.value = 'holder'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
     await flush();

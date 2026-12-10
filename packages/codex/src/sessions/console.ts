@@ -82,7 +82,7 @@ export class CodexTerminals {
       sessionId,
       (operation) => this.#ensure(sessionId, operation, () => stopped),
       (deadlineMs) => {
-        throw new Error(`The terminal holder did not start the Codex terminal within ${deadlineMs / 1000} seconds; it may still start.`);
+        throw new Error(`The terminal host did not start the Codex terminal within ${deadlineMs / 1000} seconds; it may still start.`);
       },
       () => {
         stopped = true;
@@ -113,7 +113,7 @@ export class CodexTerminals {
       sessionId,
       (operation) => this.#end(sessionId, this.deps.session(sessionId)?.launchId ?? null, operation),
       (deadlineMs) => {
-        throw new Error(`The terminal holder did not end the Codex terminal within ${deadlineMs / 1000} seconds; it may still run.`);
+        throw new Error(`The terminal host did not end the Codex terminal within ${deadlineMs / 1000} seconds; it may still run.`);
       },
       () => undefined,
     );
@@ -130,7 +130,7 @@ export class CodexTerminals {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
-      throw new Error('error' in found ? found.error : 'The terminal holder did not start.');
+      throw new Error('error' in found ? found.error : 'The terminal host did not start.');
     }
 
     const terminal = consoleTerminalId(sessionId);
@@ -171,13 +171,13 @@ export class CodexTerminals {
     } catch (error) {
       if (error instanceof HolderError && !error.refused && !error.notSent) {
         this.#unconfirmed.add(sessionId);
-        this.deps.log(`session ${sessionId}: the terminal holder did not confirm its Codex terminal's start, so it may run: ${error.message}`, 'warn');
+        this.deps.log(`session ${sessionId}: the terminal host did not confirm its Codex terminal's start, so it may run: ${error.message}`, 'warn');
       }
 
       throw error;
     }
 
-    this.deps.log(`session ${sessionId}: started its Codex terminal in the terminal holder`);
+    this.deps.log(`session ${sessionId}: started its Codex terminal in the terminal host`);
 
     // An end that the session's state, or a Stop that took the lane, asked for while the spawn ran found no terminal, so this one is ended here.
     const after = this.deps.session(sessionId);

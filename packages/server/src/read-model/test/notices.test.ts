@@ -8,9 +8,9 @@ import type { InfoNotice, Notice } from '../notices.js';
 import { migrated } from '../../test/migrated.js';
 
 const error: Notice = { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } };
-const older: Notice = { id: 'holder-older:b1', class: 'action', text: 'The terminal holder is out of date.', dismiss: 'kept' };
-const result: Notice = { id: 'holder-result:5', class: 'action', text: 'The terminal holder did not restart.', dismiss: 'memory' };
-const restarting: Notice = { id: 'holder-restarting', class: 'transient', text: 'Restarting the terminal holder…', dismiss: null };
+const older: Notice = { id: 'holder-older:b1', class: 'action', text: 'The terminal host is out of date.', dismiss: 'kept' };
+const result: Notice = { id: 'holder-result:5', class: 'action', text: 'The terminal host did not restart.', dismiss: 'memory' };
+const restarting: Notice = { id: 'holder-restarting', class: 'transient', text: 'Restarting the terminal host…', dismiss: null };
 
 /** A server's notices over a store's kept dismissals, with open pages by key and sign-in, and what each page was sent. */
 function server(kept: string[] = [], start = 1000) {
@@ -39,7 +39,7 @@ describe('Notices header', () => {
 
     expect(notices.header([error, restarting])).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', at: 1000, dismissible: false, action: { kind: 'settings', label: 'Open Settings' } },
-      { id: 'holder-restarting', class: 'transient', text: 'Restarting the terminal holder…', at: 1000, dismissible: false },
+      { id: 'holder-restarting', class: 'transient', text: 'Restarting the terminal host…', at: 1000, dismissible: false },
     ]);
     at(5000);
     expect(notices.header([error, older]).map((one) => [one.id, one.at, one.dismissible])).toEqual([
@@ -146,7 +146,7 @@ describe('keptDismissals', () => {
 });
 
 describe('Notices one-time notices', () => {
-  const restarted: InfoNotice = { id: 'holder-restarted:1000', text: 'Held sessions restarted and 2 sessions resumed.', at: 1000 };
+  const restarted: InfoNotice = { id: 'holder-restarted:1000', text: 'Open sessions restarted and 2 sessions resumed.', at: 1000 };
 
   it('sends a one-time notice once to each open page, and again to none when it is announced again', () => {
     const { notices, pages, sent } = server();

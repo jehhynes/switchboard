@@ -95,7 +95,7 @@ describe('createServerApp', () => {
     await first.close();
 
     const ended = [
-      { workItemId: 1, id: 'bg', provider: 'claude', cause: 'Volant Code no longer runs Claude background sessions (claude --bg), so it ended this one. Open it in a terminal to resume it in the terminal holder.' },
+      { workItemId: 1, id: 'bg', provider: 'claude', cause: 'Volant Code no longer runs Claude background sessions (claude --bg), so it ended this one. Open it in a terminal to resume it in the terminal host.' },
       { workItemId: 3, id: 'exec', provider: 'codex', cause: 'Volant Code no longer runs codex exec, so it ended this Codex session. Open it in a terminal to resume it with codex resume.' },
     ] as const;
     const registered = { workItemId: 2, id: 'reg', provider: 'claude', cause: null } as const;

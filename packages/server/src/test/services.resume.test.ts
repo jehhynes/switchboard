@@ -135,7 +135,7 @@ describe('Code Mode sessions', () => {
       mkdirSync(join(home, '.volant'), { recursive: true });
       writeFileSync(recordPath(join(home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
-      expect(await resumeOf({ services, store }, 's1')).toEqual('The terminal holder holds its lock but does not answer.');
+      expect(await resumeOf({ services, store }, 's1')).toEqual('The terminal host holds its lock but does not answer.');
       services.stop();
     });
 
@@ -147,7 +147,7 @@ describe('Code Mode sessions', () => {
       expect(await resumeOf(context, 's1')).toBeNull();
       expect(codeMode.resumes).toEqual([{ id: 's1', permissionMode: 'auto', label: 'volant · ad-hoc · adhoc 1 s1-native' }]);
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-2' });
-      expect(context.logs).toContain('session s1 resumed in the terminal holder');
+      expect(context.logs).toContain('session s1 resumed in the terminal host');
       context.services.stop();
     });
 
@@ -416,7 +416,7 @@ describe('Code Mode sessions', () => {
         expect(await resumeOf({ services: restarted, store: context.store }, 's1')).toBeNull();
         expect(launches).toEqual(['launch-stored']);
         expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-stored' });
-        expect(context.logs).toContain('session s1 is live in the terminal holder under launch launch-stored; holding it again');
+        expect(context.logs).toContain('session s1 is live in the terminal host under launch launch-stored; holding it again');
       } finally {
         restarted.stop();
         restarted.close();
@@ -577,23 +577,23 @@ describe('Code Mode sessions', () => {
     });
 
     it('refuses with the reason a resume fails, and leaves the session ended', async () => {
-      const codeMode = resumer({ resumeHeld: async () => ({ error: 'The terminal holder did not start.' }) });
+      const codeMode = resumer({ resumeHeld: async () => ({ error: 'The terminal host did not start.' }) });
       const context = await holding(codeMode);
 
       endIt(context);
-      expect(await resumeOf(context, 's1')).toEqual('The terminal holder did not start.');
+      expect(await resumeOf(context, 's1')).toEqual('The terminal host did not start.');
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
       context.services.stop();
     });
 
     it('resumes a session whose spawn answer was lost, and logs that the next roster read decides whether it runs', async () => {
-      const codeMode = resumer({ resumeHeld: async () => ({ launchId: 'launch-2', unconfirmed: 'The terminal holder did not answer spawn within 20 seconds; it may have acted on it.' }) });
+      const codeMode = resumer({ resumeHeld: async () => ({ launchId: 'launch-2', unconfirmed: 'The terminal host did not answer spawn within 20 seconds; it may have acted on it.' }) });
       const context = await holding(codeMode);
 
       endIt(context);
       expect(await resumeOf(context, 's1')).toBeNull();
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2' });
-      expect(context.logs).toContain('session s1 resumed, but the terminal holder did not confirm it, so the next roster read decides whether it runs: The terminal holder did not answer spawn within 20 seconds; it may have acted on it.');
+      expect(context.logs).toContain('session s1 resumed, but the terminal host did not confirm it, so the next roster read decides whether it runs: The terminal host did not answer spawn within 20 seconds; it may have acted on it.');
       context.services.stop();
     });
 
@@ -722,7 +722,7 @@ describe('Code Mode sessions', () => {
       const launchId = context.store.sessions.session('s1')!.launchId;
 
       spawn.resolve();
-      await vi.waitFor(() => expect(context.logs).toContain('session s1 resumed in the terminal holder'));
+      await vi.waitFor(() => expect(context.logs).toContain('session s1 resumed in the terminal host'));
       expect(codeMode.stops).toEqual([]);
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId });
       expect(context.services.held.guarded()).toEqual([]);
@@ -924,7 +924,7 @@ describe('Code Mode sessions', () => {
 
           expect(context.services.held.state()).toEqual({ build: 'b', installed: INSTALLED, older: true, restart: null });
           expect(context.services.held.restart()).toBeNull();
-          expect(context.services.held.restart()).toBe('The terminal holder is already restarting.');
+          expect(context.services.held.restart()).toBe('The terminal host is already restarting.');
           expect(context.services.snapshot().holder?.restart).toEqual({ state: 'running', at: T0 });
           await context.activity.settled();
 
@@ -932,7 +932,7 @@ describe('Code Mode sessions', () => {
           expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 's1-new' });
           expect(context.store.sessions.session('s2')).toMatchObject({ state: 'ended', outcome: 'stopped' });
           expect(context.services.snapshot().holder?.restart).toEqual({ state: 'done', at: T0, resumed: 1, failed: [{ session: 's2', key: 'adhoc 2', error: 'Claude Code did not start.' }], error: null });
-          expect(context.logs).toContain('holder restart: session s2 did not resume: Claude Code did not start.');
+          expect(context.logs).toContain('terminal host restart: session s2 did not resume: Claude Code did not start.');
           context.services.stop();
         });
       });
@@ -946,7 +946,7 @@ describe('Code Mode sessions', () => {
         expect(await context.services.held.stop('o1')).toEqual({ stopped: 'o1' });
         expect(context.kills).toEqual(['o1']);
         expect(codeMode.stops).toEqual([]);
-        expect(context.logs).toContain(`stopped orphaned held session o1: ${label('gh 7', 'n')}`);
+        expect(context.logs).toContain(`stopped orphaned open session o1: ${label('gh 7', 'n')}`);
         expect(context.store.sessions.session('s1')).toMatchObject({ state: 'running' });
         context.services.stop();
       });

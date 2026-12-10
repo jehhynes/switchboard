@@ -15,8 +15,8 @@ export const RELEASE_FILE = 'release.json';
 /** The parts a release must carry, each with what an error calls it and whether a part's files hold what it needs. */
 const REQUIRED_PARTS: Record<string, { title: string; holds(files: string[]): boolean }> = {
   server: { title: 'the server bundle', holds: (files) => files.includes('server.js') },
-  holder: { title: 'the terminal holder', holds: (files) => files.includes('holder/holder.js') && files.includes('holder/manifest.json') },
-  holderNative: { title: "the terminal holder's native module", holds: (files) => files.some((file) => file.startsWith('holder/') && file.endsWith('.node')) },
+  holder: { title: 'the terminal host', holds: (files) => files.includes('holder/holder.js') && files.includes('holder/manifest.json') },
+  holderNative: { title: "the terminal host's native module", holds: (files) => files.some((file) => file.startsWith('holder/') && file.endsWith('.node')) },
   mermaid: { title: 'Mermaid', holds: (files) => files.includes('mermaid/mermaid.min.js') },
   diffViewer: { title: 'the diff viewer', holds: (files) => files.includes('diff/manifest.json') },
   browserExtension: { title: 'the browser extension', holds: (files) => files.includes('chrome/manifest.json') },

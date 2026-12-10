@@ -165,8 +165,8 @@ describe('Codex terminals in the holder', () => {
     t.sessions.set('s1', codex());
     t.noTurns();
     await expect(t.terminals.ensure('s1')).rejects.toThrow(NO_FIRST_TURN);
-    t.lookup({ error: 'The terminal holder did not start: see holder.log' });
-    await expect(t.terminals.ensure('s1')).rejects.toThrow('The terminal holder did not start: see holder.log');
+    t.lookup({ error: 'The terminal host did not start: see holder.log' });
+    await expect(t.terminals.ensure('s1')).rejects.toThrow('The terminal host did not start: see holder.log');
     expect(t.spawns).toEqual([]);
     expect(noCodexTerminal(codex())).toBeNull();
   });
@@ -188,12 +188,12 @@ describe('Codex terminals in the holder', () => {
     t.failKill('No session s1/console is held.');
     await t.terminals.end('s1');
     expect(t.terminals.unended()).toEqual([]);
-    t.failKill('The terminal holder did not answer within 5 seconds.');
+    t.failKill('The terminal host did not answer within 5 seconds.');
     await t.terminals.end('s1');
-    expect(t.logs.slice(1)).toEqual(['session s1: ending its Codex terminal failed, so it may still run: The terminal holder did not answer within 5 seconds.']);
+    expect(t.logs.slice(1)).toEqual(['session s1: ending its Codex terminal failed, so it may still run: The terminal host did not answer within 5 seconds.']);
     // A failed end is remembered until one succeeds, so a later end can end the terminal again.
     expect(t.terminals.unended()).toEqual(['s1']);
-    t.lookup({ error: 'The terminal holder closed the connection.' });
+    t.lookup({ error: 'The terminal host closed the connection.' });
     await t.terminals.end('s1');
     expect(t.terminals.unended()).toEqual(['s1']);
     t.lookup(null);
@@ -206,7 +206,7 @@ describe('Codex terminals in the holder', () => {
     const t = setup();
     const holder: HolderAccess = {
       spawn: async () => {
-        throw new HolderError('The terminal holder did not answer spawn within 20 seconds; it may have acted on it.');
+        throw new HolderError('The terminal host did not answer spawn within 20 seconds; it may have acted on it.');
       },
       list: async () => t.entries.map((one) => ({ ...one })),
       kill: async (session) => {
@@ -219,7 +219,7 @@ describe('Codex terminals in the holder', () => {
 
     t.lookup({ holder });
     await expect(t.terminals.ensure('s1')).rejects.toThrow('may have acted on it');
-    expect(t.logs).toEqual(['session s1: the terminal holder did not confirm its Codex terminal\'s start, so it may run: The terminal holder did not answer spawn within 20 seconds; it may have acted on it.']);
+    expect(t.logs).toEqual(['session s1: the terminal host did not confirm its Codex terminal\'s start, so it may run: The terminal host did not answer spawn within 20 seconds; it may have acted on it.']);
 
     // An end before the terminal shows finds none, and still counts it as possibly running.
     await t.terminals.end('s1');
@@ -237,9 +237,9 @@ describe('Codex terminals in the holder', () => {
 
     // A spawn the client never sent started nothing either.
     holder.spawn = async () => {
-      throw new HolderError('The terminal holder closed the connection.', false, true);
+      throw new HolderError('The terminal host closed the connection.', false, true);
     };
-    await expect(t.terminals.ensure('s1')).rejects.toThrow('The terminal holder closed the connection.');
+    await expect(t.terminals.ensure('s1')).rejects.toThrow('The terminal host closed the connection.');
     expect(t.terminals.unended()).toEqual([]);
   });
 

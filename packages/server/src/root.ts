@@ -377,7 +377,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   let services: Services;
 
   if (options.idleReleaseMs !== undefined) {
-    log(`Idle release limit: ${options.idleReleaseMs} ms`);
+    log(`Idle timeout: ${options.idleReleaseMs} ms`);
   }
 
   try {

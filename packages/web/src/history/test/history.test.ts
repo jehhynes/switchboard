@@ -48,7 +48,7 @@ const view = (patch: Partial<HistoryView> = {}): HistoryView => ({
   status: 'Running',
   tone: 'accent',
   playbook: 'dev:build',
-  facts: ['Yours since 2026-10-07 09:00'],
+  facts: ['In your queue since 2026-10-07 09:00'],
   links: [{ label: 'Open ticket', icon: 'link-external', title: 'https://github.com/o/r/issues/77', open: { type: 'openUrl', url: 'https://github.com/o/r/issues/77' } }],
   sections: [
     {
@@ -96,7 +96,7 @@ describe("the page's History", () => {
     expect(root.querySelector('.hist-key')?.textContent).toBe('gh 77');
     expect(root.querySelector('.hist-key svg.source-logo.source-color path')?.getAttribute('d')).toBe(GITHUB_ICON.path);
     expect(root.querySelector('.hist-repo')?.textContent).toBe('r');
-    expect(texts(root, '.hist-meta > *')).toEqual(['Running', 'dev:build', 'Yours since 2026-10-07 09:00']);
+    expect(texts(root, '.hist-meta > *')).toEqual(['Running', 'dev:build', 'In your queue since 2026-10-07 09:00']);
     expect(root.querySelector('.hist-head-links button.hist-link')?.getAttribute('data-url')).toBe('https://github.com/o/r/issues/77');
   });
 
@@ -666,7 +666,7 @@ describe("the page's History tab in use", () => {
     await rendered();
     expect(root.querySelector('.hist-state-dialog')).not.toBeNull();
     // A notice in the toast, which stays live over the dialog, takes the focus; Escape there still closes the dialog.
-    source.emit('notice', { notice: { id: 'n1', text: 'Held sessions restarted.', at: T0 } });
+    source.emit('notice', { notice: { id: 'n1', text: 'Open sessions restarted.', at: T0 } });
     await rendered();
     const dismiss = root.querySelector<HTMLElement>('#toast [data-action="toast-dismiss"]')!;
 

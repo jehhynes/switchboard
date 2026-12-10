@@ -9,7 +9,7 @@ export const STRIP_GROUPS = [
   { key: 'review', title: 'Ready for review', glyph: '\u{ea70}' },
   { key: 'blocked', title: 'Blocked on you', glyph: '\u{eaa2}' },
   { key: 'progress', title: 'In progress', glyph: '\u{eba6}' },
-  { key: 'unstarted', title: 'Unstarted', glyph: '\u{eb09}' },
+  { key: 'unstarted', title: 'Not started', glyph: '\u{eb09}' },
   { key: 'snoozed', title: 'Snoozed', glyph: '\u{ec75}' },
 ] as const;
 

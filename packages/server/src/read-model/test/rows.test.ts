@@ -322,13 +322,13 @@ describe('clockOf', () => {
     expect(clockOf(arrived({ status: 'running', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
     expect(clockOf(arrived({ status: 'running' }))).toEqual({ since: 3, label: 'Started working' });
     expect(clockOf(arrived({ status: 'setup', runStartedAt: null }))).toEqual({ since: 2, label: 'Started working' });
-    expect(clockOf(arrived({ status: 'queued' }))).toEqual({ since: 5, label: 'Yours since' });
-    expect(clockOf(arrived({ status: 'unstarted' }))).toEqual({ since: 5, label: 'Yours since' });
-    expect(clockOf(arrived({ status: 'unstarted' }, null))).toEqual({ since: 1, label: 'Yours since' });
-    expect(clockOf(arrived({ status: 'blocked' }, 5, true))).toEqual({ since: 5, label: 'Yours since' });
+    expect(clockOf(arrived({ status: 'queued' }))).toEqual({ since: 5, label: 'In your queue since' });
+    expect(clockOf(arrived({ status: 'unstarted' }))).toEqual({ since: 5, label: 'In your queue since' });
+    expect(clockOf(arrived({ status: 'unstarted' }, null))).toEqual({ since: 1, label: 'In your queue since' });
+    expect(clockOf(arrived({ status: 'blocked' }, 5, true))).toEqual({ since: 5, label: 'In your queue since' });
     // Done keeps the scope entry the work item had, not the ticket's later one.
-    expect(clockOf(arrived({ status: 'done', doneAt: 9, arrivedAt: 4 }, 8))).toEqual({ since: 4, label: 'Yours from' });
-    expect(clockOf(arrived({ status: 'done', doneAt: 9 }, 8))).toEqual({ since: 1, label: 'Yours from' });
+    expect(clockOf(arrived({ status: 'done', doneAt: 9, arrivedAt: 4 }, 8))).toEqual({ since: 4, label: 'In your queue from' });
+    expect(clockOf(arrived({ status: 'done', doneAt: 9 }, 8))).toEqual({ since: 1, label: 'In your queue from' });
   });
 });
 
@@ -482,14 +482,14 @@ describe('rowTime', () => {
     expect(rowTime(item(1, { status: 'blocked', statusAt: NOW - 3 * 3_600_000 }), NOW)).toEqual({ text: '3h', title: 'Blocked since 2026-10-03 09:00 UTC' });
     expect(rowTime(item(1, { status: 'done', doneAt: NOW - 2 * 86_400_000, arrivedAt: NOW - 5 * 86_400_000 }), NOW)).toEqual({
       text: `${new Date(NOW - 2 * 86_400_000).getMonth() + 1}/${new Date(NOW - 2 * 86_400_000).getDate()}`,
-      title: 'Done 2026-10-01 12:00 UTC; yours from 2026-09-28 12:00 UTC',
+      title: 'Done 2026-10-01 12:00 UTC; in your queue from 2026-09-28 12:00 UTC',
     });
   });
 });
 
 describe('priorityTitle', () => {
   it('names the rating of a priority ticket only', () => {
-    expect(priorityTitle(triage({ immediacy: 'BLOCKING', severity: null }))).toBe('Immediacy: BLOCKING   Severity: ?');
+    expect(priorityTitle(triage({ immediacy: 'BLOCKING', severity: null }))).toBe('Urgency: BLOCKING   Severity: ?');
     expect(priorityTitle(triage({ immediacy: 'NON-BLOCKING', severity: 'LOW' }))).toBeNull();
     expect(priorityTitle(null)).toBeNull();
   });
@@ -571,7 +571,7 @@ describe('limitTexts', () => {
   it('tells the operator to retry a setup blocked at a limit after the reset', () => {
     const setup = item(1, { status: 'blocked', error: SETUP_AT_LIMIT, sessions: [session({ kind: 'setup', provider: 'codex', state: 'ended', released: true, rateLimit: limit })] });
 
-    expect(limitTexts(setup, NOW)).toEqual([{ text: `Usage limit · resets ${time(RESET)}`, title: `${limit.message}\nRetry setup after the reset.` }]);
+    expect(limitTexts(setup, NOW)).toEqual([{ text: `Usage limit · resets ${time(RESET)}`, title: `${limit.message}\nRetry worktree setup after the reset.` }]);
   });
 
   it('shows a setup blocked at a limit as a wait on the operator, in Blocked on you with a warning stripe, and offers Retry as its main control', () => {

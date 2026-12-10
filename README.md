@@ -25,7 +25,7 @@ Volant Code started as a way to switch between those VS Code windows, which is w
 
 1. **Assigned.** A bug, *POST /links with invalid JSON never responds*, is assigned to you.
 2. **Triaged.** A one-shot classifier reads the ticket and picks a playbook: `dev:fix-bug`, which runs your `/fix-bug` skill. In this example, that skill tests and commits the fix, then asks for approval to push.
-3. **Set up.** A setup session creates a worktree and a branch for the ticket.
+3. **Prepare the worktree.** A worktree setup session creates a worktree and a branch for the ticket.
 4. **Worked.** The task session writes a failing test, fixes the bug, runs the tests and commits. It doesn't push.
 5. **Your turn.** The row moves to **Ready for review**. You read the agent's summary and the diff side by side, then press **Approve**, and Volant Code runs the step the session asked approval for: push the branch and open the pull request.
 
@@ -36,7 +36,7 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 ## Highlights
 
 - **Starts work on its own, when you let it.** You choose which playbooks start right after triage. Let the ones that only read, draft or commit locally start themselves, and have the ones that push, post or comment wait for your Start, or stop for your Approve before that step.
-- **One list of what needs you.** Work items fall into Ready for review, Blocked on you, In progress, Unstarted, Snoozed and Done. A failed or blocked item says why.
+- **One list of what needs you.** Work items fall into Ready for review, Blocked on you, In progress, Not started, Snoozed and Done. A failed or blocked item says why.
 - **Real sessions, never cut off.** Each Claude Code session runs in a terminal Volant Code holds, so it survives a closed browser and a server restart. Open its console on the page at any time. A session that hits a usage limit waits for the reset and carries on, and says so if it can't.
 - **Questions as cards.** A session asks numbered questions with lettered options, and you answer them one at a time. The work item shows it's waiting on your answer.
 - **Artifacts and diffs beside the conversation.** Plans, reviews, clickable HTML mockups and demo videos that a session shares as artifacts open as tabs next to the chat, with the worktree's changes in a Changes tab and the session's live terminal in a Console tab.
@@ -140,7 +140,7 @@ A minimal setup for one GitHub project:
 }
 ```
 
-`/fix-bug` and `/plan-feature` are your own Claude Code skills, such as ones in the repository's `.claude/skills`; Volant Code only sends the command. The triage playbook picks among the task playbooks in the source's `namespace` by their descriptions, and `dev:other` catches anything unclear without starting. This source lists the open issues on project 1 that are assigned to `my-login` with status Todo or In Progress; replace the placeholders with your own checkout, login, project and status names. Edit the file by hand or in the web page's Settings; the server reloads it either way. Sources for GitHub and Zoho Desk are built in, and a plugin module can add any other tracker.
+`/fix-bug` and `/plan-feature` are your own Claude Code skills, such as ones in the repository's `.claude/skills`; Volant Code only sends the command. The triage playbook picks among the task playbooks in the source's `namespace` by their descriptions, and `dev:other` catches anything unclear without starting. This source lists the open issues on project 1 that are assigned to `my-login` with status Todo or In Progress; replace the placeholders with your own checkout, login, project and status names. Edit the file by hand or in the web UI's Settings; the server reloads it either way. Sources for GitHub and Zoho Desk are built in, and a plugin module can add any other tracker.
 
 ## Get started
 
@@ -154,7 +154,7 @@ npm run install-local                       # builds and installs into ~/.volant
 mkdir ~/volant-config                       # your settings.json goes here
 node ~/.volant/server.js config set configDir ~/volant-config
 node ~/.volant/server.js start
-node ~/.volant/server.js web              # prints a sign-in link to the web page
+node ~/.volant/server.js web              # prints a sign-in link to the web UI
 ```
 
 To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. `node ~/.volant/server.js autostart on` starts the server at login and restarts it after a crash.

@@ -526,7 +526,7 @@ describe('Code Mode sessions', () => {
   });
 
   it('changes no held session when the holder read fails, and logs the failure', async () => {
-    const codeMode = fakeRunner({ observe: async () => ({ error: 'The terminal holder did not answer.' }) });
+    const codeMode = fakeRunner({ observe: async () => ({ error: 'The terminal host did not answer.' }) });
     const { services, store, logs } = await twoSessions(codeMode);
 
     await services.roster.read();
@@ -535,7 +535,7 @@ describe('Code Mode sessions', () => {
     // No runner reads a session Volant Code does not hold, so the read ends it whatever the holder answers, without a failure.
     expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: null });
     expect(store.sessions.session('s2')).toMatchObject({ state: 'running', released: false });
-    expect(logs).toContain('sessions: could not list running Code Mode sessions: The terminal holder did not answer; trying again');
+    expect(logs).toContain('sessions: could not list running Code Mode sessions: The terminal host did not answer; trying again');
     services.stop();
   });
 
@@ -562,7 +562,7 @@ describe('Code Mode sessions', () => {
 
     expect(store.sessions.session('s2')).toMatchObject({ state: 'idle', releasing: true, released: false });
     expect(codeMode.stops).toEqual([]);
-    expect(logs).toContain('end of held session s2 deferred: 1 terminal is attached');
+    expect(logs).toContain('end of open session s2 deferred: 1 terminal is attached');
 
     clients = 0;
     await services.roster.read();
@@ -589,7 +589,7 @@ describe('Code Mode sessions', () => {
 
     expect(store.sessions.session('s2')).toMatchObject({ state: 'running', releasing: true, released: false });
     expect(codeMode.stops).toEqual([]);
-    expect(logs.filter((line) => line.startsWith('end of held session s2'))).toEqual(['end of held session s2 deferred: 1 terminal is attached']);
+    expect(logs.filter((line) => line.startsWith('end of open session s2'))).toEqual(['end of open session s2 deferred: 1 terminal is attached']);
     services.stop();
   });
 
@@ -604,7 +604,7 @@ describe('Code Mode sessions', () => {
 
     expect(store.sessions.session('s2')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'The terminal holder stopped.' });
     expect(store.sessions.session('s1')).toMatchObject({ state: 'starting' });
-    expect(logs).toContain('session s2 ended: the terminal holder stopped');
+    expect(logs).toContain('session s2 ended: the terminal host stopped');
     services.stop();
   });
 
@@ -622,7 +622,7 @@ describe('Code Mode sessions', () => {
     await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
-    expect(context.logs).toContain('end of held session s1 deferred: input arrived after its turn');
+    expect(context.logs).toContain('end of open session s1 deferred: input arrived after its turn');
 
     // Input a minute old is no longer a prompt on its way, but the operator was there: the end waits for the idle limit from it.
     now = T0 + 1_000 + INPUT_SETTLE_MS;
@@ -659,7 +659,7 @@ describe('Code Mode sessions', () => {
     await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
-    expect(context.logs).toContain('end of held session s1 deferred: input arrived after its turn');
+    expect(context.logs).toContain('end of open session s1 deferred: input arrived after its turn');
 
     marker = { at: T0 + 1_500, observed: { state: 'running', detail: null } as never };
     now = T0 + 1_000 + INPUT_SETTLE_MS;
@@ -667,7 +667,7 @@ describe('Code Mode sessions', () => {
     await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
-    expect(context.logs).toContain('end of held session s1 skipped: its last marker is not a turn end');
+    expect(context.logs).toContain('end of open session s1 skipped: its last marker is not a turn end');
     context.services.stop();
   });
 
@@ -716,7 +716,7 @@ describe('Code Mode sessions', () => {
     await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
-    expect(context.logs).toContain('end of held session s1 deferred: it was active within the idle limit');
+    expect(context.logs).toContain('end of open session s1 deferred: it was active within the idle limit');
 
     now = marker.at + CODE_MODE_IDLE_MS;
     await context.services.roster.read();
@@ -743,7 +743,7 @@ describe('Code Mode sessions', () => {
     await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
-    expect(context.logs).toContain('end of held session s1 deferred: it waits on its usage limit');
+    expect(context.logs).toContain('end of open session s1 deferred: it waits on its usage limit');
     context.services.stop();
   });
 
@@ -761,7 +761,7 @@ describe('Code Mode sessions', () => {
     await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
-    expect(context.logs).toContain('end of held session s1 skipped: its last marker is not a turn end');
+    expect(context.logs).toContain('end of open session s1 skipped: its last marker is not a turn end');
     context.services.stop();
   });
 
@@ -901,7 +901,7 @@ describe('Code Mode sessions', () => {
       return { ...(await start(action)), launchId: action.launchId! };
     };
     codeMode.reconcile = async (sessions) =>
-      sessions.map((one) => (live.has(one.launchId ?? '') ? { sessionId: one.id, started: { shortId: `${one.id}-short`, nativeSessionId: `${one.id}-native`, launchId: one.launchId! } } : { sessionId: one.id, failed: 'The terminal holder does not hold the session.' }));
+      sessions.map((one) => (live.has(one.launchId ?? '') ? { sessionId: one.id, started: { shortId: `${one.id}-short`, nativeSessionId: `${one.id}-native`, launchId: one.launchId! } } : { sessionId: one.id, failed: 'The terminal host does not hold the session.' }));
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
     expect(store.sessions.session('s1')).toMatchObject({ state: 'starting' });
@@ -1008,7 +1008,7 @@ describe('Code Mode sessions', () => {
     await activity.settled();
     codeMode.stop = async () => {
       await answered.promise;
-      return { error: 'The terminal holder runs session s1 under another launch than launch-1, so it was not stopped.' };
+      return { error: 'The terminal host runs session s1 under another launch than launch-1, so it was not stopped.' };
     };
     expect(services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
     await activity.settled();

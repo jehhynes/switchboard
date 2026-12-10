@@ -315,7 +315,7 @@ describe('ending a session by closing its terminal', () => {
 
     await other.spawn(spawnRequest('s1'));
     await failing.host.endAll();
-    await expect(other.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal holder is exiting.');
+    await expect(other.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal host is exiting.');
     expect(failing.ptys).toHaveLength(1);
     expect(logs).toEqual(['The terminal of session s1 cannot be closed; ending its process tree.', 'Session s1 could not be ended: Access is denied.']);
     other.close();
@@ -563,7 +563,7 @@ describe('view', () => {
   it('refuses a view on a holder of another protocol', async () => {
     const state = await started({ protocol: 1 });
 
-    await expect(Viewer.open({ port: state.port, token: TOKEN, session: 's1', onSize: () => undefined, onData: () => undefined })).rejects.toThrow('The terminal holder speaks protocol 1, not 3.');
+    await expect(Viewer.open({ port: state.port, token: TOKEN, session: 's1', onSize: () => undefined, onData: () => undefined })).rejects.toThrow('The terminal host speaks protocol 1, not 3.');
   });
 });
 

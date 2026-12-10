@@ -1,6 +1,6 @@
 # Volant Code
 
-Volant Code is a control plane for one developer's coding agents. Its server runs on the operator's machine, while its web page can be accessed locally or remotely from paired devices. It ingests tickets assigned to the operator (and unclaimed tickets from configured pools), triages each into a playbook, launches and observes background sessions in the provider CLIs (the agent harnesses), and presents all work on one web page.
+Volant Code is a control plane for one developer's coding agents. Its server runs on the operator's machine, while its web UI can be accessed locally or remotely from paired devices. It ingests tickets assigned to the operator (and unclaimed tickets from configured pools), triages each into a playbook, launches and observes background sessions in the provider CLIs (the agent harnesses), and presents all work on one web UI.
 
 ## Scope
 
@@ -24,7 +24,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 - Inferring state it did not observe (such as stuck-session heuristics) or silently retrying failed work.
 - Reproducing a source's full ticket UI; Volant Code links out or embeds it alongside the conversation.
 - Built-in playbooks or workflows; the operator supplies their own.
-- Spoken output or local speech recognition. Dictation uses the browser's speech recognition; the only sound is the needs-you alert.
+- Spoken output or local speech recognition. Dictation uses the browser's speech recognition; the only sound is the alert sound.
 - Heavy machinery for rare edge cases; show the failure clearly and let the operator resume, retry, mark done, or fix configuration.
 
 ## Design rules
@@ -35,7 +35,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 - **Work item first, sessions second.** The operator manages work items; sessions are how work runs.
 - **Observed state only.** Show what sources, providers, and session reports actually state. A failed or incomplete source poll changes nothing.
 - **Visible failure, no silent retries.** Every failure appears on its work item with its cause.
-- **Never cut off work.** Stop a session only when the operator asks or when idle-release rules allow. Never kill a session for hitting a usage or rate limit.
+- **Never cut off work.** Stop a session only when the operator asks or when the idle timeout allows. Never kill a session for hitting a usage or rate limit.
 - **Simple first.** Prefer the simplest behavior that keeps common work correct.
 - **Show each fact once, with one word per concept.** Avoid repeating group info on rows or icon meaning in text. Use consistent terms across the product (sentence case, no contractions).
 
@@ -53,13 +53,13 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 | Session | One agent conversation for a work item. |
 | Report | A structured signal a session sends Volant Code (progress, links, worktrees, questions, approval requests, or completion). |
 | State | A session's reported status summary describing what it is doing. |
-| Web page | The responsive interface — Volant Code's only primary UI. |
+| Web UI | The responsive interface — Volant Code's only primary UI. |
 | Artifact | A file a session publishes to view beside the conversation (plans, reviews, HTML mockups, media). |
 
 ## How it works
 
 - **Sources and pools:** Enabled sources poll on an interval. Tickets entering the assigned state create work items; pool tickets are triaged and wait to be picked. Ad-hoc prompts and calendar schedules create work items without an external ticket.
-- **Triage and playbooks:** A one-shot classifier reads the ticket context and chooses a playbook. Playbooks either auto-start or wait in Unstarted, subject to concurrency limits and open blockers.
-- **Sessions and providers:** Each playbook picks an agent provider and model. If a playbook requires a worktree and none is linked, a setup session runs first. Sessions report progress, artifacts, links, questions, and approval requests back to Volant Code.
-- **One page, any device:** The web page groups work items by what needs attention (Ready for review, Blocked on you, In progress, Unstarted, Snoozed, Done) and shows the conversation, question cards, artifacts, git changes, files, history, and live console side by side. It adapts for desktop, tablet, and phone, and supports browser dictation and optional Open in VS Code.
+- **Triage and playbooks:** A one-shot classifier reads the ticket context and chooses a playbook. Playbooks either auto-start or wait in Not started, subject to concurrency limits and open blockers.
+- **Sessions and providers:** Each playbook picks an agent provider and model. If a playbook requires a worktree and none is linked, a worktree setup session runs first. Sessions report progress, artifacts, links, questions, and approval requests back to Volant Code.
+- **One page, any device:** The web UI groups work items by what needs attention (Ready for review, Blocked on you, In progress, Not started, Snoozed, Done) and shows the conversation, question cards, artifacts, git changes, files, history, and live console side by side. It adapts for desktop, tablet, and phone, and supports browser dictation and optional Open in VS Code.
 - **Browser extension:** An optional extension marks GitHub project boards with Volant Code status, hides snoozed cards, manages a Volant Code tab group, and hosts embedded link tabs alongside conversations.

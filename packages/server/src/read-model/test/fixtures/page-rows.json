@@ -26,11 +26,11 @@
         "mark": {
           "kind": "finished",
           "glyph": "",
-          "title": "Review the turn"
+          "title": "Review the work"
         },
         "details": [
           {
-            "text": "Review the turn",
+            "text": "Review the work",
             "title": null,
             "tone": null
           }
@@ -58,7 +58,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -131,11 +131,11 @@
         "mark": {
           "kind": "finished",
           "glyph": "",
-          "title": "Review the turn"
+          "title": "Review the work"
         },
         "details": [
           {
-            "text": "Review the turn",
+            "text": "Review the work",
             "title": null,
             "tone": null
           }
@@ -163,7 +163,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -236,11 +236,11 @@
         "mark": {
           "kind": "finished",
           "glyph": "",
-          "title": "Review the turn"
+          "title": "Review the work"
         },
         "details": [
           {
-            "text": "Review the turn",
+            "text": "Review the work",
             "title": null,
             "tone": null
           }
@@ -268,7 +268,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -380,7 +380,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -510,7 +510,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -629,7 +629,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -759,7 +759,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -880,7 +880,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1007,7 +1007,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1135,7 +1135,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1249,7 +1249,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1300,7 +1300,7 @@
   },
   {
     "key": "unstarted",
-    "title": "Unstarted",
+    "title": "Not started",
     "glyph": "",
     "empty": "Nothing to start. New work items wait here until their session starts.",
     "rows": [
@@ -1311,7 +1311,7 @@
         "priority": null,
         "time": {
           "text": "0m",
-          "title": "Yours since 2026-10-03 12:00 UTC"
+          "title": "In your queue since 2026-10-03 12:00 UTC"
         },
         "ticket": "gh 121",
         "ticketNumber": "121",
@@ -1384,7 +1384,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1433,7 +1433,7 @@
             "icon": "vscode"
           }
         ],
-        "search": "Issue <21> · gh 121 · dev:develop · Unstarted · 121-fix",
+        "search": "Issue <21> · gh 121 · dev:develop · Not started · 121-fix",
         "band": null,
         "questions": 0,
         "history": {
@@ -1448,7 +1448,7 @@
         "priority": null,
         "time": {
           "text": "0m",
-          "title": "Yours since 2026-10-03 12:00 UTC"
+          "title": "In your queue since 2026-10-03 12:00 UTC"
         },
         "ticket": "adhoc 22",
         "sourceKind": "adhoc",
@@ -1509,7 +1509,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1553,7 +1553,7 @@
         ],
         "main": "Start with prompt…",
         "opens": [],
-        "search": "Issue <22> · adhoc 22 · ad-hoc · Unstarted",
+        "search": "Issue <22> · adhoc 22 · ad-hoc · Not started",
         "band": null,
         "questions": 0,
         "history": {
@@ -1631,7 +1631,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1641,7 +1641,7 @@
         ],
         "main": "Start",
         "opens": [],
-        "search": "Issue <40> · gh 140 · dev:develop · Unstarted",
+        "search": "Issue <40> · gh 140 · dev:develop · Not started",
         "band": null,
         "questions": 0,
         "history": {
@@ -1699,7 +1699,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1709,7 +1709,7 @@
         ],
         "main": "Triage again",
         "opens": [],
-        "search": "Issue <41> · gh 141 · Unstarted",
+        "search": "Issue <41> · gh 141 · Not started",
         "band": null,
         "questions": 0,
         "history": {
@@ -1760,7 +1760,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1770,7 +1770,7 @@
         ],
         "main": null,
         "opens": [],
-        "search": "Issue <43> · gh 143 · dev:triage · Unstarted",
+        "search": "Issue <43> · gh 143 · dev:triage · Not started",
         "band": null,
         "questions": 0,
         "history": {
@@ -1793,7 +1793,7 @@
         "priority": null,
         "time": {
           "text": "0m",
-          "title": "Yours since 2026-10-03 12:00 UTC"
+          "title": "In your queue since 2026-10-03 12:00 UTC"
         },
         "ticket": "gh 128",
         "ticketNumber": "128",
@@ -1841,7 +1841,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -1966,7 +1966,7 @@
                 {
                   "kind": "wake",
                   "key": "until",
-                  "label": "Wake on"
+                  "label": "Snooze until"
                 }
               ],
               "question": "Snooze",
@@ -2006,7 +2006,7 @@
         "priority": null,
         "time": {
           "text": "11:59",
-          "title": "Done 2026-10-03 11:59 UTC; yours from 2026-10-03 12:00 UTC"
+          "title": "Done 2026-10-03 11:59 UTC; in your queue from 2026-10-03 12:00 UTC"
         },
         "ticket": "gh 126",
         "ticketNumber": "126",
@@ -2100,7 +2100,7 @@
         "priority": null,
         "time": {
           "text": "11:58",
-          "title": "Done 2026-10-03 11:58 UTC; yours from 2026-10-03 12:00 UTC"
+          "title": "Done 2026-10-03 11:58 UTC; in your queue from 2026-10-03 12:00 UTC"
         },
         "ticket": "gh 127",
         "ticketNumber": "127",

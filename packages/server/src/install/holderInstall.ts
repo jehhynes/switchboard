@@ -102,12 +102,12 @@ async function withInstallLock<T>(volantFolder: string, work: () => T, waitMs = 
     lock = await takeLock(volantFolder, 'holder-install', waitMs);
 
     if (lock === null) {
-      return { error: 'Another window is installing the terminal holder.' };
+      return { error: 'Another window is installing the terminal host.' };
     }
 
     return work();
   } catch (error) {
-    return { error: `The install lock of the terminal holder could not be taken: ${(error as Error).message}` };
+    return { error: `The install lock of the terminal host could not be taken: ${(error as Error).message}` };
   } finally {
     if (lock !== null) {
       await lock.release();
@@ -166,7 +166,7 @@ export async function installHolder(source: string, volantFolder: string, runnin
         writeFileSync(`${pointer}.${process.pid}.tmp`, JSON.stringify({ build: manifest.build }));
         renameSync(`${pointer}.${process.pid}.tmp`, pointer);
       } catch (error) {
-        return { error: `The terminal holder could not be installed in ${target}: ${(error as Error).message}` };
+        return { error: `The terminal host could not be installed in ${target}: ${(error as Error).message}` };
       }
 
       try {

@@ -24,7 +24,7 @@ export function heldRoutes({ held, buildNow, current }: HeldRoutesDeps): RouteHa
    */
   const restartHolder = (detail: string): ReplyTo<typeof HOLDER_RESTART> => {
     const asked = current().model.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
-    const refused = detail !== asked ? 'The held sessions changed since you were asked. Press Restart and resume again to see them.' : held.restart();
+    const refused = detail !== asked ? 'The open sessions changed since you were asked. Press Restart and resume again to see them.' : held.restart();
 
     return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
   };

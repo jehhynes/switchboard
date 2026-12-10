@@ -184,7 +184,7 @@ describe('Code Mode sessions in the flow', () => {
     const second = held(h, h.act({ type: 'approve', workItemId: 1 })[1], 'launch-2');
 
     // The first release failed, so the first session is still held and idle.
-    h.act({ type: 'stop-failed', sessionId: first, reason: 'release', message: 'The terminal holder did not answer.', shortId: `${first}-short` });
+    h.act({ type: 'stop-failed', sessionId: first, reason: 'release', message: 'The terminal host did not answer.', shortId: `${first}-short` });
     expect(h.store.sessions.session(first)).toMatchObject({ state: 'idle', releasing: false, released: false });
 
     expect(h.report(second, { kind: 'done' })).toEqual({ actions: [release(first)], refused: null });
@@ -212,7 +212,7 @@ describe('Code Mode sessions in the flow', () => {
 
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     h.act({ type: 'idle-release', sessionId: id });
-    h.act({ type: 'stop-failed', sessionId: id, reason: 'release', message: 'The terminal holder did not answer.', shortId: `${id}-short` });
+    h.act({ type: 'stop-failed', sessionId: id, reason: 'release', message: 'The terminal host did not answer.', shortId: `${id}-short` });
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'idle', releasing: false, released: false });
     expect(h.act({ type: 'idle-release', sessionId: id })).toEqual([release(id)]);
   });
@@ -224,7 +224,7 @@ describe('Code Mode sessions in the flow', () => {
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     h.act({ type: 'idle-release', sessionId: id });
     h.act({ type: 'stop-succeeded', sessionId: id, reason: 'release', shortId: `${id}-short` });
-    h.act({ type: 'stop-failed', sessionId: id, reason: 'release', message: 'The terminal holder did not answer.', shortId: `${id}-short` });
+    h.act({ type: 'stop-failed', sessionId: id, reason: 'release', message: 'The terminal host did not answer.', shortId: `${id}-short` });
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', released: true, releasing: false });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
   });
@@ -350,8 +350,8 @@ describe('Code Mode sessions in the flow', () => {
     expect(h.store.sessions.session(second)).toMatchObject({ state: 'running' });
     expect(h.status(1)).toBe('running');
 
-    expect(h.send({ type: 'stop', workItemId: 1, sessionId: first }).refused).toBe(`Session ${first} is not a running held session of the work item.`);
-    expect(h.send({ type: 'stop', workItemId: 1, sessionId: 'nope' }).refused).toBe('Session nope is not a running held session of the work item.');
+    expect(h.send({ type: 'stop', workItemId: 1, sessionId: first }).refused).toBe(`Session ${first} is not a running open session of the work item.`);
+    expect(h.send({ type: 'stop', workItemId: 1, sessionId: 'nope' }).refused).toBe('Session nope is not a running open session of the work item.');
     expect(h.act({ type: 'stop', workItemId: 1, sessionId: second })).toEqual([{ type: 'stop-session', sessionId: second, provider: 'claude', shortId: `${second}-short`, reason: 'operator' }]);
   });
 

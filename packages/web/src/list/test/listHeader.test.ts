@@ -83,7 +83,7 @@ describe('the list header', () => {
     expect(root.querySelector('.notice-bell')?.getAttribute('aria-expanded')).toBe('true');
     expect([...root.querySelectorAll('.notice-panel .notice')].map((one) => [one.getAttribute('data-id'), one.querySelector('.notice-text')?.textContent, one.querySelector('time')?.textContent, one.querySelector('[data-action="list-notice-action"]')?.textContent ?? null, one.querySelector('[data-action="list-notice-dismiss"]') !== null])).toEqual([
       ['settings', 'Settings: bad JSON', '8 min ago', 'Open Settings', false],
-      ['orphans:1', '1 held session without a work item.', '8 min ago', 'Review', true],
+      ['orphans:1', '1 open session without a work item.', '8 min ago', 'Review', true],
       ['holder-restarting', 'Restarting…', '2 h ago', null, false],
     ]);
     expect(root.querySelector('.notice-panel [data-action="list-notice-dismiss-all"]')?.textContent).toBe('Dismiss all');
@@ -580,9 +580,9 @@ describe('the list header', () => {
   it('gives the focus back to the bell when a dialog a notice opened closes', async () => {
     const { page, source } = start(true);
     const older = notice('holder-older:b1', {
-      text: 'The terminal holder that runs held sessions is out of date.',
+      text: 'The terminal host that runs open sessions is out of date.',
       dismissible: true,
-      action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart held sessions on the installed build?', detail: 'No session is interrupted.', action: 'Restart and resume' } },
+      action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart open sessions on the installed build?', detail: 'No session is interrupted.', action: 'Restart and resume' } },
     });
     const press = async (selector: string) => {
       act(() => void root.querySelector(selector)!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
@@ -594,7 +594,7 @@ describe('the list header', () => {
     await press('.notice-bell');
     await press('[data-action="list-notice-action"][data-kind="holder-restart"]');
     await flush();
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Restart held sessions on the installed build?');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Restart open sessions on the installed build?');
     await press('#list-dialog [data-dismiss]');
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
@@ -725,8 +725,8 @@ describe('the list header', () => {
 
   it("asks before the holder notice's Restart and resume, posts the detail it showed, and keeps a refusal in the sheet", async () => {
     const { page, source } = start();
-    const confirm = { question: 'Restart held sessions on the installed build?', detail: 'This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).', action: 'Restart and resume' };
-    const older = notice('holder-older:b1', { text: 'The terminal holder that runs held sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm } });
+    const confirm = { question: 'Restart open sessions on the installed build?', detail: 'This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).', action: 'Restart and resume' };
+    const older = notice('holder-older:b1', { text: 'The terminal host that runs open sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm } });
     const restart = async () => {
       await click('.notice-bell');
       await click('[data-action="list-notice-action"][data-kind="holder-restart"]');
@@ -734,7 +734,7 @@ describe('the list header', () => {
 
     await hello(source, { header: header({ notices: [older] }) });
     await restart();
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Restart held sessions on the installed build?');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Restart open sessions on the installed build?');
     expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toBe(confirm.detail);
     expect(document.activeElement?.textContent).toBe('Cancel');
     await click('#list-dialog [data-action="list-dialog-cancel"].dialog-button');
@@ -742,12 +742,12 @@ describe('the list header', () => {
     expect(posts.filter((one) => one.url.endsWith('/page-holder-restart'))).toEqual([]);
 
     // A refusal stays in the dialog; a start closes it.
-    answers['/page-holder-restart'] = { status: 409, body: { error: 'The terminal holder is already restarting.' } };
+    answers['/page-holder-restart'] = { status: 409, body: { error: 'The terminal host is already restarting.' } };
     await restart();
     await click('#list-dialog [data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('The terminal holder is already restarting.');
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('The terminal host is already restarting.');
     answers['/page-holder-restart'] = { status: 200, body: { started: true } };
     await click('#list-dialog [data-action="list-dialog-go"]');
     await flush();
@@ -756,7 +756,7 @@ describe('the list header', () => {
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
 
     // While it runs there is nothing to press: a restart begun meanwhile leaves the dialog nothing to confirm.
-    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings'), notice('holder-restarting', { class: 'transient', text: 'Restarting held sessions on the installed build…' })] }) });
+    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings'), notice('holder-restarting', { class: 'transient', text: 'Restarting open sessions on the installed build…' })] }) });
     await rendered();
     await click('.notice-bell');
     expect(root.querySelector('[data-action="list-notice-action"]')).toBeNull();
@@ -765,7 +765,7 @@ describe('the list header', () => {
 
   it('lists the holder notice on a paired device without Restart and resume', async () => {
     const { page, source } = start(false);
-    const older = notice('holder-older:b1', { text: 'The terminal holder that runs held sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart held sessions on the installed build?', detail: 'No session is interrupted.', action: 'Restart and resume' } } });
+    const older = notice('holder-older:b1', { text: 'The terminal host that runs open sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart open sessions on the installed build?', detail: 'No session is interrupted.', action: 'Restart and resume' } } });
 
     await hello(source, { header: header({ notices: [older] }) });
     await click('.notice-bell');
@@ -779,9 +779,9 @@ describe('the list header', () => {
     const { page, source } = start();
 
     await hello(source);
-    source.emit('notice', { notice: { id: 'holder-restarted:5', text: 'Held sessions restarted and 2 sessions resumed.', at: 5 } });
+    source.emit('notice', { notice: { id: 'holder-restarted:5', text: 'Open sessions restarted and 2 sessions resumed.', at: 5 } });
     await rendered();
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Held sessions restarted and 2 sessions resumed.');
+    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Open sessions restarted and 2 sessions resumed.');
     expect(root.querySelector('.notice-bell')).toBeNull();
     page.close();
   });
@@ -941,7 +941,7 @@ describe('the list header', () => {
     // One provider installed: no switch, and that provider.
     expect(root.querySelector('.provider-switch')).toBeNull();
     await change('[data-field="prompt"]', '  Find why the inbox badge counts archived threads.  ');
-    expect([...root.querySelectorAll('.run-as .dialog-choice')].map((one) => one.textContent)).toEqual(['Interactive, start now', 'Task, start when there is room', 'Task, wait for me to start it']);
+    expect([...root.querySelectorAll('.run-as .dialog-choice')].map((one) => one.textContent)).toEqual(['Interactive, start now', 'Task, queue to start', 'Task, wait for me to start it']);
     expect(root.querySelector<HTMLInputElement>('[data-field="run"][value="now"]')!.checked).toBe(true);
     await change('[data-field="run"][value="wait"]', true);
     expect(go().textContent).toBe('Add');

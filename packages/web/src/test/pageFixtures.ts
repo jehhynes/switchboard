@@ -91,7 +91,7 @@ export const pageForm = (question: string, action: string, patch: Partial<PageFo
 /** A form's main text box, holding `text` at first. */
 export const mainText = (text: string | null = null): FormField => ({ kind: 'text', key: 'text', text });
 /** Snooze…'s form over the row titled `title`, as the server sends it (builtInActions.ts). */
-export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }] });
+export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'wake', key: 'until', label: 'Snooze until' }] });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 /** What the timeline draws beside the page's state: the folds open and what the interactions draw, none at first. */
 export interface TimelineUi {
@@ -113,7 +113,7 @@ export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), 
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
 /** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts CATEGORIES). */
 const HISTORY_CATEGORIES = [
-  { key: 'state', label: 'States', icon: 'pulse' },
+  { key: 'state', label: 'Progress updates', icon: 'pulse' },
   { key: 'you', label: 'You', icon: 'account' },
   { key: 'session', label: 'Sessions', icon: 'terminal' },
   { key: 'report', label: 'Reports', icon: 'comment' },

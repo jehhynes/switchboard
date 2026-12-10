@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Terminal holder: holds programs in hidden pseudo-terminals and lets clients attach over loopback. Depends only on core's lock check; the client entry imports no native module.",
+  "description": "Terminal host: holds programs in hidden pseudo-terminals and lets clients attach over loopback. Depends only on core's lock check; the client entry imports no native module.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

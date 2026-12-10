@@ -558,7 +558,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
                 return null;
               } catch (error) {
                 if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || Date.now() >= deadline) {
-                  pageNotice = `The web page is not on port ${wanted} (${String(error)}), so this link names the control port, which changes at each server start, and an installed page cannot reach it. Free port ${wanted} or set web.port in settings.json, then restart the server.`;
+                  pageNotice = `The web UI is not on port ${wanted} (${String(error)}), so this link names the local control port, which changes at each server start, and an installed page cannot reach it. Free port ${wanted} or set web.port in settings.json, then restart the server.`;
                   return String(error);
                 }
 

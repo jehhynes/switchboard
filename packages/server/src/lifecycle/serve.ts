@@ -230,7 +230,7 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
   if (app?.page !== undefined && pagePort > 0) {
     // A taken port leaves the page on the control port, whose links then say so.
     void http.listenPage(pagePort).then((error) =>
-      log(error === null ? `page: served on http://127.0.0.1:${pagePort}/page/` : `page: not served on 127.0.0.1:${pagePort}: ${error}; it is on the control port ${http.port}, which changes at each start`, error === null ? 'debug' : 'warn'),
+      log(error === null ? `page: served on http://127.0.0.1:${pagePort}/page/` : `page: not served on 127.0.0.1:${pagePort}: ${error}; it is on the local control port ${http.port}, which changes at each start`, error === null ? 'debug' : 'warn'),
     );
   }
 
@@ -375,7 +375,7 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
     return stopping;
   };
 
-  log(`server: started on build ${build}, control port on 127.0.0.1:${http.port} as pid ${process.pid}`);
+  log(`server: started on build ${build}, local control port on 127.0.0.1:${http.port} as pid ${process.pid}`);
 
   return { served: { record, stop } };
 }

@@ -152,11 +152,11 @@ export function clockOf(item: WorkItemView): Clock {
 
   if (group === 'done') {
     // Never the ticket's arrivedAt: a ticket that returned after the work item was done has a later one.
-    return { since: item.arrivedAt ?? item.createdAt, label: 'Yours from' };
+    return { since: item.arrivedAt ?? item.createdAt, label: 'In your queue from' };
   }
 
   if (item.ticket.snoozed || group === 'unstarted') {
-    return { since: item.ticket.arrivedAt ?? item.createdAt, label: 'Yours since' };
+    return { since: item.ticket.arrivedAt ?? item.createdAt, label: 'In your queue since' };
   }
 
   if (group === 'blocked') {
@@ -259,7 +259,7 @@ export function isPriority(triage: Rating): boolean {
 
 /** The priority dot's tooltip on a priority ticket, or null. */
 export function priorityTitle(triage: Rating): string | null {
-  return isPriority(triage) ? `Immediacy: ${triage!.immediacy ?? '?'}   Severity: ${triage!.severity ?? '?'}` : null;
+  return isPriority(triage) ? `Urgency: ${triage!.immediacy ?? '?'}   Severity: ${triage!.severity ?? '?'}` : null;
 }
 
 /** The playbook a row names: `<namespace>:triage` while triage runs, else the chosen playbook, an ad-hoc work item's origin, or empty before triage. */
@@ -423,7 +423,7 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
   // A session Volant Code does not hold, such as one an earlier server ran outside the holder, has nothing to continue; its blocked setup shows the
   // reset until it passes, while Retry is offered.
   if (!session.view.held) {
-    return session.kind !== 'setup' || limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' || !retryOffered(item) ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, 'Retry setup after the reset.'].join('\n') }];
+    return session.kind !== 'setup' || limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' || !retryOffered(item) ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, 'Retry worktree setup after the reset.'].join('\n') }];
   }
 
   if (!waitsOnLimit(session)) {
@@ -535,7 +535,7 @@ export const GROUP_TITLES: Record<RowGroup, string> = {
   blocked: 'Blocked on you',
   review: 'Ready for review',
   progress: 'In progress',
-  unstarted: 'Unstarted',
+  unstarted: 'Not started',
   done: 'Done',
   snoozed: 'Snoozed',
 };

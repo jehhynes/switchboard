@@ -113,7 +113,7 @@ describe('HeldResume resume', () => {
     expect(await new HeldResume(h.ports).resume('s1')).toBeNull();
     expect(h.events).toEqual([{ type: 'resumed', sessionId: 's1', launchId: 'launch-1' }]);
     expect(h.guarded.get('s1')).toBeNull();
-    expect(h.logs).toContain('session s1 is live in the terminal holder under launch launch-1; holding it again');
+    expect(h.logs).toContain('session s1 is live in the terminal host under launch launch-1; holding it again');
   });
 
   it("resumes an ended session with its work item's launch under a launch stored before the spawn, once for resumes asked together", async () => {
@@ -144,10 +144,10 @@ describe('HeldResume resume', () => {
     const gone = ports(session());
 
     gone.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _label, launchId) => {
-      gone.holderIs({ error: 'The terminal holder holds its lock but does not answer.' });
+      gone.holderIs({ error: 'The terminal host holds its lock but does not answer.' });
       return { launchId: launchId!, unconfirmed: 'The connection closed.' };
     });
-    expect(await new HeldResume(gone.ports).resume('s1')).toBe('The terminal holder holds its lock but does not answer.');
+    expect(await new HeldResume(gone.ports).resume('s1')).toBe('The terminal host holds its lock but does not answer.');
     // It is held under its new launch for the next roster read to decide, as any unconfirmed spawn.
     expect(gone.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2' }]);
 
@@ -162,8 +162,8 @@ describe('HeldResume resume', () => {
 
     const gone = ports(session());
 
-    gone.holderIs({ error: 'The terminal holder holds its lock but does not answer.' });
-    expect(await new HeldResume(gone.ports).resume('s1')).toEqual('The terminal holder holds its lock but does not answer.');
+    gone.holderIs({ error: 'The terminal host holds its lock but does not answer.' });
+    expect(await new HeldResume(gone.ports).resume('s1')).toEqual('The terminal host holds its lock but does not answer.');
 
     expect(await new HeldResume(ports(session(), { hooks: () => false }).ports).resume('s1')).toEqual(HOOKS_REQUIRED);
     expect(await new HeldResume(ports(session(), { launch: () => null }).ports).resume('s1')).toEqual('No work item holds session native-1.');

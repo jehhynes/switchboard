@@ -113,7 +113,7 @@ describe('HolderLink', () => {
   it('refuses to start a holder that is not installed', async () => {
     const volantFolder = newVolantFolder(false);
 
-    expect(await link(volantFolder).link.find(true)).toEqual({ error: `The terminal holder is not installed in ${join(volantFolder, 'holder')}; run server.js install (npm run install-local) to install it.` });
+    expect(await link(volantFolder).link.find(true)).toEqual({ error: `The terminal host is not installed in ${join(volantFolder, 'holder')}; run server.js install (npm run install-local) to install it.` });
   });
 
   it('starts the installed build detached, and a later server finds the same holder with its sessions', async () => {
@@ -129,7 +129,7 @@ describe('HolderLink', () => {
 
     pids.push(record.pid);
     expect(started.holder.welcome).toMatchObject({ build: BUILD, pid: record.pid });
-    expect(first.logs).toEqual([`started the terminal holder ${BUILD}`]);
+    expect(first.logs).toEqual([`started the terminal host ${BUILD}`]);
     expect(existsSync(join(volantFolder, 'holder', BUILD, 'in-use'))).toBe(true);
 
     const pid = await startProgram(started.holder, 's1');
@@ -221,7 +221,7 @@ describe('HolderLink', () => {
 
       recorded(volantFolder);
       expect(await holder.find(false)).toMatchObject({ holder: old });
-      expect(await holder.find(true)).toEqual({ error: 'The terminal holder is from another version of Volant Code; it is replaced once its 2 sessions end.' });
+      expect(await holder.find(true)).toEqual({ error: 'The terminal host is from another version of Volant Code; it is replaced once its 2 sessions end.' });
       expect(old.shutdowns).toBe(0);
       expect(launched).toEqual([]);
     });
@@ -235,7 +235,7 @@ describe('HolderLink', () => {
       holder.onGone(() => events.push('gone'));
 
       await holder.find(false);
-      expect(await holder.find(true)).toEqual({ error: `The terminal holder did not start within 10 seconds. Log: ${join(volantFolder, 'holder.log')}` });
+      expect(await holder.find(true)).toEqual({ error: `The terminal host did not start within 10 seconds. Log: ${join(volantFolder, 'holder.log')}` });
 
       expect(events.slice(0, 3)).toEqual(['gone', 'gone', 'launch']);
     });
@@ -264,7 +264,7 @@ describe('HolderLink', () => {
       expect(await holder.find(true)).toMatchObject({ holder: current });
       expect(old.shutdowns).toBe(1);
       expect(launched).toEqual([[join(volantFolder, 'holder', BUILD, 'holder.js'), `--volant-folder=${volantFolder}`, `--build=${BUILD}`]]);
-      expect(logs).toEqual(['terminal holder of protocol 1 replaced by protocol 3', `started the terminal holder ${BUILD}`]);
+      expect(logs).toEqual(['terminal host of protocol 1 replaced by protocol 3', `started the terminal host ${BUILD}`]);
     });
   });
 
@@ -342,7 +342,7 @@ describe('HolderLink', () => {
       expect(await start).toMatchObject({ holder: current });
       expect(old.shutdowns).toBe(1);
       expect(state.launched).toEqual([[join(volantFolder, 'holder', BUILD, 'holder.js'), `--volant-folder=${volantFolder}`, `--build=${BUILD}`]]);
-      expect(logs).toEqual(['terminal holder aaaaaaaaaaaaaaaa ended to start the installed build', `started the terminal holder ${BUILD}`]);
+      expect(logs).toEqual(['terminal host aaaaaaaaaaaaaaaa ended to start the installed build', `started the terminal host ${BUILD}`]);
     });
 
     it('names a session that started before the shutdown, which the holder refused, and ends nothing', async () => {
@@ -353,7 +353,7 @@ describe('HolderLink', () => {
 
       old.list = async () => (lists++ === 0 ? [] : [{ session: 'late-1', label: '', pid: 9, cwd: '', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }]);
       old.shutdown = async () => {
-        throw new Error('The terminal holder holds 1 live session.');
+        throw new Error('The terminal host holds 1 live session.');
       };
 
       expect(await holder.restart()).toEqual({ live: ['late-1'] });
@@ -362,7 +362,7 @@ describe('HolderLink', () => {
       expect(await holder.find(false)).toMatchObject({ holder: old });
     });
 
-    const starting = (): HolderError => new HolderError('The terminal holder is starting a session.', true);
+    const starting = (): HolderError => new HolderError('The terminal host is starting a session.', true);
 
     it('asks again while the holder is starting a session, never ending it, and names the session once it is held', async () => {
       const old = fakeHolder('aaaaaaaaaaaaaaaa', 4242, 0);
@@ -418,7 +418,7 @@ describe('HolderLink', () => {
       old.list = async () => (old.shutdowns >= 2 ? [{ session: 'b', label: '', pid: 9, cwd: '', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }] : []);
       old.shutdown = async () => {
         old.shutdowns += 1;
-        throw old.shutdowns === 1 ? new HolderError('The terminal holder holds 1 live session.', true) : new HolderError('The terminal holder is starting a session.', true);
+        throw old.shutdowns === 1 ? new HolderError('The terminal host holds 1 live session.', true) : new HolderError('The terminal host is starting a session.', true);
       };
 
       expect(await holder.restart()).toEqual({ live: ['b'] });
@@ -435,7 +435,7 @@ describe('HolderLink', () => {
         old.shutdowns += 1;
 
         if (old.shutdowns === 1) {
-          throw new HolderError('The terminal holder holds 1 live session.', true);
+          throw new HolderError('The terminal host holds 1 live session.', true);
         }
 
         state.held = false;
@@ -454,10 +454,10 @@ describe('HolderLink', () => {
 
       old.shutdown = async () => {
         old.shutdowns += 1;
-        throw new HolderError('The terminal holder holds 1 live session.', true);
+        throw new HolderError('The terminal host holds 1 live session.', true);
       };
 
-      expect(await holder.restart()).toEqual({ error: 'The terminal holder did not exit: The terminal holder holds 1 live session.' });
+      expect(await holder.restart()).toEqual({ error: 'The terminal host did not exit: The terminal host holds 1 live session.' });
       expect(old.shutdowns).toBeGreaterThan(5);
       expect(killed).toEqual([]);
       expect(state.launched).toEqual([]);
@@ -474,13 +474,13 @@ describe('HolderLink', () => {
         old.shutdowns += 1;
 
         if (old.shutdowns === 1) {
-          throw new HolderError('The terminal holder is starting a session.', true);
+          throw new HolderError('The terminal host is starting a session.', true);
         }
 
-        throw new HolderError('The terminal holder did not answer shutdown within 5 seconds; it may have acted on it.');
+        throw new HolderError('The terminal host did not answer shutdown within 5 seconds; it may have acted on it.');
       };
 
-      expect(await holder.restart()).toEqual({ error: 'The terminal holder did not exit: The terminal holder is starting a session.' });
+      expect(await holder.restart()).toEqual({ error: 'The terminal host did not exit: The terminal host is starting a session.' });
       expect(old.shutdowns).toBe(2);
       expect(killed).toEqual([]);
       expect(state.launched).toEqual([]);
@@ -502,7 +502,7 @@ describe('HolderLink', () => {
 
       old.shutdown = async () => {
         old.shutdowns += 1;
-        throw new HolderError('The terminal holder did not answer shutdown within 5 seconds; it may have acted on it.');
+        throw new HolderError('The terminal host did not answer shutdown within 5 seconds; it may have acted on it.');
       };
 
       expect(await holder.restart()).toMatchObject({ holder: current });
@@ -540,7 +540,7 @@ describe('HolderLink', () => {
       const stuck = fakeHolder('aaaaaaaaaaaaaaaa', 4242, 0);
       const failing = restarting(stuck, { now: () => (clock += 1_000), sleep: async () => {}, killTree: async () => ({ error: 'Access is denied.' }) });
 
-      expect(await failing.link.restart()).toEqual({ error: 'The terminal holder (pid 4242) did not exit and could not be ended: Access is denied.' });
+      expect(await failing.link.restart()).toEqual({ error: 'The terminal host (pid 4242) did not exit and could not be ended: Access is denied.' });
       expect(failing.state.launched).toEqual([]);
     });
   });
@@ -583,6 +583,6 @@ describe('HolderLink', () => {
     const volantFolder = newVolantFolder();
     const { link: holder } = link(volantFolder, { lockHeld: async () => true });
 
-    expect(await holder.find(false)).toEqual({ error: 'The terminal holder holds its lock but does not answer.' });
+    expect(await holder.find(false)).toEqual({ error: 'The terminal host holds its lock but does not answer.' });
   });
 });

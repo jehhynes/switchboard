@@ -65,9 +65,9 @@ describe("Claude's stop", () => {
 
     const b = claude(held);
 
-    b.held.stop.mockResolvedValueOnce({ error: 'The terminal holder did not answer.' });
+    b.held.stop.mockResolvedValueOnce({ error: 'The terminal host did not answer.' });
     await b.stop(action(held));
-    expect(b.settled).toEqual([{ error: 'The terminal holder did not answer.' }]);
+    expect(b.settled).toEqual([{ error: 'The terminal host did not answer.' }]);
   });
 
   it('stops a held session Delete removed, from the stop target alone', async () => {
@@ -103,7 +103,7 @@ describe("Claude's release", () => {
 
   it.each([
     ['a terminal is attached', { clients: 1, lastInputAt: null }, '1 terminal is attached'],
-    ['the attached terminals cannot be read', { error: 'The terminal holder did not answer.' }, 'The terminal holder did not answer.'],
+    ['the attached terminals cannot be read', { error: 'The terminal host did not answer.' }, 'The terminal host did not answer.'],
     ['input arrived after its turn', { clients: 0, lastInputAt: NOW - INPUT_SETTLE_MS + 1 }, 'input arrived after its turn'],
   ] as const)('defers the end while %s, and logs why once', async (_name, activity, why) => {
     const releasing = session({ releasing: true, stateAt: NOW - 2 * INPUT_SETTLE_MS });
@@ -113,7 +113,7 @@ describe("Claude's release", () => {
     await c.stop(action(releasing, 'release'));
     expect(c.held.stop).not.toHaveBeenCalled();
     expect(c.settled).toEqual([]);
-    expect(c.logs).toEqual([`end of held session s1 deferred: ${why}`]);
+    expect(c.logs).toEqual([`end of open session s1 deferred: ${why}`]);
   });
 
   it('keeps a session waiting on its usage limit, and one active within the idle limit', async () => {
@@ -121,7 +121,7 @@ describe("Claude's release", () => {
     const c = claude(limited);
 
     await c.stop(action(limited, 'release'));
-    expect(c.logs).toEqual(['end of held session s1 deferred: it waits on its usage limit']);
+    expect(c.logs).toEqual(['end of open session s1 deferred: it waits on its usage limit']);
 
     const recent = session({ releasing: true });
     const r = claude(recent, { clients: 0, lastInputAt: null, lastOutputAt: NOW - 2 * INPUT_SETTLE_MS });
@@ -129,7 +129,7 @@ describe("Claude's release", () => {
     r.markers.set('native-1', { at: NOW - 2 * INPUT_SETTLE_MS, observed: { state: 'idle', detail: null }, compacted: true });
     await r.stop(action(recent, 'release'));
     expect(r.held.stop).not.toHaveBeenCalled();
-    expect(r.logs).toEqual(['end of held session s1 deferred: it was active within the idle limit']);
+    expect(r.logs).toEqual(['end of open session s1 deferred: it was active within the idle limit']);
   });
 
   it('ends without waiting for the idle limit a release that says now, still deferred by an attached terminal', async () => {
@@ -138,7 +138,7 @@ describe("Claude's release", () => {
 
     await c.stop(action(releasing, 'release'));
     expect(c.held.stop).not.toHaveBeenCalled();
-    expect(c.logs).toEqual(['end of held session s1 deferred: it was active within the idle limit']);
+    expect(c.logs).toEqual(['end of open session s1 deferred: it was active within the idle limit']);
 
     await c.stop({ ...action(releasing, 'release'), now: true });
     expect(c.held.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'native-1' }, 'release');
@@ -148,7 +148,7 @@ describe("Claude's release", () => {
 
     await attached.stop({ ...action(releasing, 'release'), now: true });
     expect(attached.held.stop).not.toHaveBeenCalled();
-    expect(attached.logs).toEqual(['end of held session s1 deferred: 1 terminal is attached']);
+    expect(attached.logs).toEqual(['end of open session s1 deferred: 1 terminal is attached']);
   });
 
   it('skips the end when the session no longer waits to end or its marker shows a new turn', async () => {
@@ -156,14 +156,14 @@ describe("Claude's release", () => {
     const c = claude(live);
 
     await c.stop(action(live, 'release'));
-    expect(c.logs).toEqual(['end of held session s1 skipped: it no longer waits to end']);
+    expect(c.logs).toEqual(['end of open session s1 skipped: it no longer waits to end']);
 
     const releasing = session({ releasing: true });
     const m = claude(releasing);
 
     m.markers.set('native-1', { at: NOW, observed: { state: 'running', detail: null } });
     await m.stop(action(releasing, 'release'));
-    expect(m.logs).toEqual(['end of held session s1 skipped: its last marker is not a turn end']);
+    expect(m.logs).toEqual(['end of open session s1 skipped: its last marker is not a turn end']);
 
     for (const one of [c, m]) {
       expect(one.held.stop).not.toHaveBeenCalled();

@@ -62,7 +62,7 @@ Test behavior that types cannot prove: parsing and malformed inputs, state trans
 Run live acceptance on demand after changing a runner, source fetch, or report path:
 
 1. Start an isolated server with `--home=<repo>/.wip/acceptance-home`, a separate `--config` folder, and `CODEX_HOME=<repo>/.wip/acceptance-home/.codex` (with a temporary copy of `~/.codex/auth.json` removed afterwards). Never touch the operator's running server or daemon.
-2. Open its web page via `server.js web --home=...` in a separate browser profile.
+2. Open its web UI via `server.js web --home=...` in a separate browser profile.
 3. Verify read-only source polling (every playbook set to `autoStart: false`; **never** pick, approve, or run a skill that writes to a real source).
-4. Run an ad-hoc Claude session and a Codex thread in a scratch git repo under `.wip/`: verify reporting (`stage`, `worktree`, `done`), question cards, resume/stop, console replay, idle release, and server restart recovery.
+4. Run an ad-hoc Claude session and a Codex thread in a scratch git repo under `.wip/`: verify reporting (`stage`, `worktree`, `done`), question cards, resume/stop, console replay, idle timeout, and server restart recovery.
 5. Remove the acceptance server's temporary hook entries when finished and record the date, CLI/browser versions, and results in [docs/research/acceptance-runs.md](research/acceptance-runs.md).

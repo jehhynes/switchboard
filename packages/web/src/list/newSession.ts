@@ -24,7 +24,7 @@ export type RunAs = 'now' | 'queue' | 'wait';
 /** The Run as choices, in the form's order. */
 export const RUN_AS: ReadonlyArray<{ value: RunAs; label: string }> = [
   { value: 'now', label: 'Interactive, start now' },
-  { value: 'queue', label: 'Task, start when there is room' },
+  { value: 'queue', label: 'Task, queue to start' },
   { value: 'wait', label: 'Task, wait for me to start it' },
 ];
 

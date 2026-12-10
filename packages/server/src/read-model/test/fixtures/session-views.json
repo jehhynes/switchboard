@@ -727,7 +727,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
+    "console": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "claude",
@@ -739,7 +739,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -753,7 +753,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -785,7 +785,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
+    "console": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "claude",
@@ -797,7 +797,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -811,7 +811,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -843,7 +843,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
+    "console": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "claude",
@@ -855,7 +855,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -869,7 +869,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
         "limit": null,
         "background": null
       },

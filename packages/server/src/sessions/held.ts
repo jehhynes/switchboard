@@ -82,8 +82,8 @@ export function findHeld<T extends Pick<HeldSession, 'terminal' | 'session' | 'n
   }
 
   if (prefixed.length > 1) {
-    return { refused: `${id} matches more than one held session: ${prefixed.map((entry) => entry.terminal).join(', ')}.`, status: 409 };
+    return { refused: `${id} matches more than one open session: ${prefixed.map((entry) => entry.terminal).join(', ')}.`, status: 409 };
   }
 
-  return { refused: `No held session ${id}.`, status: 404 };
+  return { refused: `No open session ${id}.`, status: 404 };
 }

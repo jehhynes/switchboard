@@ -20,11 +20,11 @@ import type { SessionLanes } from './lanes.js';
 
 /** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`server.js holder stop --all`). */
 export function holderCannotType(stopAll: string): string {
-  return `The terminal holder is from an older build and cannot accept messages from Volant Code. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
+  return `The terminal host is from an older build and cannot accept messages from Volant Code. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
 /** Why the web page's console cannot show a held session: its holder is from an older build; `stopAll` replaces it, as for `holderCannotType`. */
 export function holderCannotView(stopAll: string): string {
-  return `The terminal holder is from an older build and cannot show the session's console here. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
+  return `The terminal host is from an older build and cannot show the session's console here. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
 
 /** How long a refused write waits for the roster read it starts, which a slow provider's read could otherwise hold for its own deadline. */
@@ -126,22 +126,22 @@ export class HeldSessions {
    */
   restart(): string | null {
     if (this.restarted?.state === 'running') {
-      return 'The terminal holder is already restarting.';
+      return 'The terminal host is already restarting.';
     }
 
     const welcome = this.deps.holder.connected()?.welcome ?? null;
 
     if (welcome === null) {
-      return 'No terminal holder is running.';
+      return 'No terminal host is running.';
     }
 
     if (!olderHolder(welcome, this.deps.holder.installed())) {
-      return 'The terminal holder already runs the installed build.';
+      return 'The terminal host already runs the installed build.';
     }
 
-    this.deps.track('the terminal holder is restarting', () => {
+    this.deps.track('the terminal host is restarting', () => {
       this.restarted = { state: 'running', at: this.deps.now() };
-      this.deps.log(`restarting the terminal holder ${welcome.build} to start the installed build`);
+      this.deps.log(`restarting the terminal host ${welcome.build} to start the installed build`);
       this.deps.changed();
 
       return this.runRestart();
@@ -177,7 +177,7 @@ export class HeldSessions {
           const stopped = await this.stop(one.terminal);
 
           if ('refused' in stopped) {
-            this.deps.log(`holder restart: held session ${one.terminal} did not stop: ${stopped.refused}`, 'warn');
+            this.deps.log(`terminal host restart: open session ${one.terminal} did not stop: ${stopped.refused}`, 'warn');
           }
         }
 
@@ -193,7 +193,7 @@ export class HeldSessions {
         }
 
         if (round === 3) {
-          error = `The terminal holder still holds ${restarted.live.length} live ${restarted.live.length === 1 ? 'session' : 'sessions'} (${restarted.live.join(', ')}), so it was not ended.`;
+          error = `The terminal host still holds ${restarted.live.length} live ${restarted.live.length === 1 ? 'session' : 'sessions'} (${restarted.live.join(', ')}), so it was not ended.`;
           break;
         }
       }
@@ -202,7 +202,7 @@ export class HeldSessions {
     }
 
     if (error !== null) {
-      this.deps.log(`holder restart failed: ${error}`, 'warn');
+      this.deps.log(`terminal host restart failed: ${error}`, 'warn');
     }
 
     // A session whose process exited before its stop is still active; a resume, which roster reads leave out, refuses it until a read ends it.
@@ -214,10 +214,10 @@ export class HeldSessions {
     for (const [session, key] of keys) {
       const stored = store.sessions.session(session);
       const resumed = stored === null ? undefined : resumeOf(this.deps.ops(stored), stored, this.deps.checkFolder);
-      const refused = resumed === undefined ? `No held session ${session}.` : await resumed.catch((failure: Error) => failure.message);
+      const refused = resumed === undefined ? `No open session ${session}.` : await resumed.catch((failure: Error) => failure.message);
 
       if (refused !== null) {
-        this.deps.log(`holder restart: session ${session} did not resume: ${refused}`, 'warn');
+        this.deps.log(`terminal host restart: session ${session} did not resume: ${refused}`, 'warn');
         failed.push({ session, key, error: refused });
       }
     }
@@ -272,7 +272,7 @@ export class HeldSessions {
     const record = this.deps.holder.record();
 
     if (!('holder' in found) || record === null) {
-      throw new Error('The terminal holder is not running, so the session has no console. Resume the session to see it.');
+      throw new Error('The terminal host is not running, so the session has no console. Resume the session to see it.');
     }
 
     if (!found.holder.compatible) {
@@ -286,7 +286,7 @@ export class HeldSessions {
       onData: (data) => handlers.onData(data),
       onReplayed: () => handlers.onReplayed(),
       onExit: (exitCode) => handlers.onExit(exitCode),
-      onClose: (error) => handlers.onClose(error === null ? null : /^No session .* is held\.$/.test(error.message) ? 'The terminal holder no longer holds this session. Resume the session to see it.' : error.message),
+      onClose: (error) => handlers.onClose(error === null ? null : /^No session .* is held\.$/.test(error.message) ? 'The terminal host no longer holds this session. Resume the session to see it.' : error.message),
     });
   }
 
@@ -295,7 +295,7 @@ export class HeldSessions {
     const holder = this.deps.holder.connected();
 
     if (holder === null || !holder.compatible) {
-      throw new NotWritten(holder === null ? 'The terminal holder is not connected.' : holderCannotView(this.stopCommand));
+      throw new NotWritten(holder === null ? 'The terminal host is not connected.' : holderCannotView(this.stopCommand));
     }
 
     try {
@@ -325,7 +325,7 @@ export class HeldSessions {
     const holder = this.deps.holder.connected();
 
     if (holder === null) {
-      throw new NotWritten('The terminal holder is not connected.');
+      throw new NotWritten('The terminal host is not connected.');
     }
 
     if (!holder.compatible) {
@@ -372,7 +372,7 @@ export class HeldSessions {
 
     if (error !== null) {
       if (error !== this.error) {
-        this.deps.log(`held session list failed: ${error}`, 'warn');
+        this.deps.log(`open session list failed: ${error}`, 'warn');
       }
 
       this.error = error;
@@ -397,7 +397,7 @@ export class HeldSessions {
 
     for (const held of this.sessions().filter((one) => one.orphan && !this.orphansLogged.has(one.terminal))) {
       this.orphansLogged.add(held.terminal);
-      this.deps.log(`held session ${held.session} has no work item: ${held.label}`, 'warn');
+      this.deps.log(`open session ${held.session} has no work item: ${held.label}`, 'warn');
     }
 
     const holder = this.state();
@@ -531,7 +531,7 @@ export class HeldSessions {
     }
 
     if (found.exitedAt !== null) {
-      return { refused: `Held session ${found.session} has exited.`, status: 409 };
+      return { refused: `Open session ${found.session} has exited.`, status: 409 };
     }
 
     // A terminal spawned without owner data belongs to no session, so it is never stopped as one, whatever its ID.
@@ -546,7 +546,7 @@ export class HeldSessions {
       await this.read();
 
       // Its provider logs an end that failed and ends it again later; this Stop reports it.
-      return this.entries.some((entry) => entry.session === found.terminal && entry.exitedAt === null) ? { refused: `Stop of held terminal ${found.terminal} failed; it is still held.`, status: 409 } : { stopped: found.session };
+      return this.entries.some((entry) => entry.session === found.terminal && entry.exitedAt === null) ? { refused: `Stop of open terminal ${found.terminal} failed; it is still open.`, status: 409 } : { stopped: found.session };
     }
 
     // A session the server is resuming is still ended in the store; the flow stops it as a live one, taking the lane from the resume.
@@ -568,11 +568,11 @@ export class HeldSessions {
         await this.read();
 
         if (this.error !== null) {
-          return { refused: `Stop of held session ${session.id} was sent, but the terminal holder's list could not be read to confirm it: ${this.error}`, status: 409 };
+          return { refused: `Stop of open session ${session.id} was sent, but the terminal host's list could not be read to confirm it: ${this.error}`, status: 409 };
         }
 
         return this.entries.some((entry) => entry.session === found.terminal && entry.exitedAt === null)
-          ? { refused: error()?.startsWith('Stop failed') ? error()! : `Stop of held session ${session.id} failed; it is still held.`, status: 409 }
+          ? { refused: error()?.startsWith('Stop failed') ? error()! : `Stop of open session ${session.id} failed; it is still open.`, status: 409 }
           : { stopped: session.id };
       }
 
@@ -584,7 +584,7 @@ export class HeldSessions {
 
       const failed = error();
 
-      return { refused: failed?.startsWith('Stop failed') ? failed : `Stop of held session ${session.id} failed; it is still held.`, status: 409 };
+      return { refused: failed?.startsWith('Stop failed') ? failed : `Stop of open session ${session.id} failed; it is still open.`, status: 409 };
     }
 
     // A resume of the session waits for the kill of its own process, as for any stop of a held session.
@@ -594,7 +594,7 @@ export class HeldSessions {
       return { refused: `Stop failed: ${failure.error}`, status: 409 };
     }
 
-    this.deps.log(`stopped orphaned held session ${found.session}: ${found.label}`);
+    this.deps.log(`stopped orphaned open session ${found.session}: ${found.label}`);
     await this.read();
 
     return { stopped: found.session };

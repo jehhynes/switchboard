@@ -88,7 +88,7 @@ export class TriageRunner {
     const classified = leftMs <= 0
       ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
       : kind === undefined
-        ? Promise.resolve({ error: `Triage needs a provider, and ${provider} is not one. Change Settings › Sessions › Provider.` })
+        ? Promise.resolve({ error: `Triage needs a provider, and ${provider} is not one. Change Settings › Sessions › Default agent.` })
         : kind.classify(input, providerValues(deps.sessions(), kind.settings));
     const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
 

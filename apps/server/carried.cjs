@@ -35,7 +35,7 @@ function copyNodePty(holderDir) {
     source = path.dirname(require.resolve('node-pty/package.json'));
   } catch {
     // An optional dependency npm could not build here; the release then lacks the holder's native module, and server.js install refuses it.
-    console.warn('node-pty is not installed, so the release has no terminal holder native module and cannot be installed.');
+    console.warn('node-pty is not installed, so the release has no terminal host native module and cannot be installed.');
     return;
   }
 

@@ -322,7 +322,7 @@ describe('the web page routes', () => {
     for (const name of ['', 'Server', 'voice', '../server', 'C:/private/server.log', 'toString', '__proto__']) {
       const refused = await get(`?log=${encodeURIComponent(name)}`);
       expect(refused.status).toBe(400);
-      expect(JSON.parse(refused.body)).toEqual({ error: 'Choose the server or holder log.', code: REFUSAL.invalidInput });
+      expect(JSON.parse(refused.body)).toEqual({ error: 'Choose the server or terminal host log.', code: REFUSAL.invalidInput });
     }
     // A read only: a post is not found, as for any route by another method.
     expect((await send(http.port, 'POST', '/v1/page/server-log', { Cookie: cookie })).status).toBe(404);

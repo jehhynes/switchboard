@@ -31,7 +31,7 @@ describe('pageList', () => {
     const projection = readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS);
     const list = pageList(projection, view);
 
-    expect(list.map((group) => [group.key, group.title])).toEqual([['review', 'Ready for review'], ['progress', 'In progress'], ['unstarted', 'Unstarted'], ['done', 'Done']]);
+    expect(list.map((group) => [group.key, group.title])).toEqual([['review', 'Ready for review'], ['progress', 'In progress'], ['unstarted', 'Not started'], ['done', 'Done']]);
     expect(list.map((group) => group.glyph)).toEqual(projection.groups.map((group) => group.glyph));
     const shown = list.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
 

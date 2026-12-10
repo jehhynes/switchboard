@@ -69,7 +69,7 @@ export function stop({ item, latest, named }: StopRecords, event: StopEvent): Ou
 
   if (event.sessionId !== undefined && event.sessionId !== active?.session.id) {
     if (named === null || named.session.workItemId !== item.id || !live(named) || (named.target === null && named.resuming !== true)) {
-      return { refused: `Session ${event.sessionId} is not a running held session of the work item.` };
+      return { refused: `Session ${event.sessionId} is not a running open session of the work item.` };
     }
 
     return { changes: { stop: stopSession(named, 'operator') } };

@@ -30,7 +30,7 @@ Volant Code is an npm workspace monorepo in strict TypeScript on Node >= 26.
 | `packages/core` | `core` | Shared Node utilities: process runner, logging, Volant Code folder paths, server config, answer lock, icon assets, and a root entry re-exporting the source-plugin contract for external plugins. |
 | `packages/claude`, `packages/codex` | `module` | Agent provider implementations: runners, classifiers, conversation adapters, and hooks. |
 | `packages/github`, `packages/zoho` | `module` | Built-in ticket source (and GitHub code host / link kind) implementations. |
-| `packages/holder` | `holder` | Persistent terminal holder host (with `node-pty`) and native-free client/protocol. |
+| `packages/holder` | `holder` | Persistent terminal host (with `node-pty`) and native-free client/protocol. |
 | `packages/web` | `web` | Preact SPA front end and theme served by the server. |
 | `packages/server` | `server` | Core runtime: SQLite store (`db/`), flow and event log (`flow/`), transitions, source polling, HTTP/SSE server, conversation service, read-model snapshot worker, and holder supervision. |
 | `apps/server` | `app` | Composition root and CLI (`server.js`): wires built-in modules into `packages/server` and builds the standalone installable bundle. |
@@ -59,7 +59,7 @@ Extension points use two patterns: **interfaces** declared in `packages/domain/s
 ### Loaded modules and security
 
 - External modules are currently loaded for **source plugins** only (via module paths in `settings.json`). Code hosts, link kinds, and providers follow the same `Contribution` + port-injection design so they can become dynamically loadable without changing their interfaces.
-- The web page and browser extension never execute externally loaded plugin code. Everything a plugin renders in the UI is data sent by the server (labels, icons, colours, field schemas, links).
+- The web UI and browser extension never execute externally loaded plugin code. Everything a plugin renders in the UI is data sent by the server (labels, icons, colours, field schemas, links).
 
 ### Adding capabilities
 
@@ -75,9 +75,9 @@ Because modules register into composition roots rather than shared switches:
 - **Server (`apps/server`, `packages/server`):** Single Node process per Volant Code folder (`~/.volant`). Runs source polling, the flow/transition engine, triage, session lifecycle, HTTP/SSE endpoints, and a snapshot worker thread that builds the read model off the main thread.
 - **Store (`packages/server/src/db/`):** Single SQLite database (`volant.db`) in WAL mode via Node's built-in `node:sqlite`. One write transaction per flow step; the snapshot worker reads via a read-only connection. Schema is one current definition (`schema.ts`) checked against `PRAGMA user_version` (older databases migrate via the `last-migrations` tag).
 - **Providers (`packages/claude`, `packages/codex`):** Each provider manages its own CLI/daemon mechanics and stores provider-private recovery state in `Session.providerRecord`, which shared code stores opaquely.
-- **Terminal holder (`packages/holder`):** Separate Node process per Volant Code folder that holds pseudo-terminals (`node-pty`) for Claude sessions and Codex consoles. Sessions outlive browser closes and server restarts, replaying their screens to reattaching consoles.
+- **Terminal host (`packages/holder`):** Separate Node process per Volant Code folder that holds pseudo-terminals (`node-pty`) for Claude sessions and Codex consoles. Sessions outlive browser closes and server restarts, replaying their screens to reattaching consoles.
 - **Conversation service:** Follows live sessions through each provider's `ConversationAdapter`, persists messages/replies/questions/unread state, and streams updates to connected pages.
-- **Web page (`packages/web`):** Responsive Preact SPA served by the server over HTTP/SSE. Renders work item rows from the server's read model so list rules live in one place. Supports local loopback access and paired remote devices over Tailscale.
+- **Web UI (`packages/web`):** Responsive Preact SPA served by the server over HTTP/SSE. Renders work item rows from the server's read model so list rules live in one place. Supports local loopback access and paired remote devices over Tailscale.
 - **Browser extension (`extensions/chrome`, `extensions/firefox`):** Manifest V3 extension talking to the server via the fixed loopback extension port (or the paired HTTPS origin on another device). Adds status pills, snooze toggles, and quick-open menus to GitHub boards; on Chromium, also manages a Volant Code tab group and hosts embedded link tabs.
 
 ## State ownership
@@ -89,7 +89,7 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 | Tickets, work items, approvals, triages, links, worktrees, comments, claims, snoozes, schedules, and History facts | Flow transitions in the SQLite store |
 | Common session record (kind, provider, status, outcome) | Flow transitions from provider observations and server operations |
 | Provider-private session recovery data | `Session.providerRecord` (owned by its provider) |
-| Live agent processes and threads | Provider CLI / Codex app-server / terminal holder (failed reads never imply exit) |
+| Live agent processes and threads | Provider CLI / Codex app-server / terminal host (failed reads never imply exit) |
 | Messages, replies, states, unread counts, questions, and delivery | Conversation service |
 | Command idempotency (`opId`) | `operations` table (recorded atomically with the transition) |
 | Source enabled/disabled toggles | `sourceStates` table (kept out of `settings.json`) |
@@ -101,16 +101,16 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 ## Server lifecycle and security boundaries
 
 - **Single instance and config folder:** One server runs per Volant Code folder (`~/.volant`), guarded by an OS lock (named pipe on Windows, socket on Linux) and described by `server.json`. `config.json` in the Volant Code folder points to the config folder holding `settings.json`, so settings can live in a separate git repo. `--home=<dir>` isolates the entire Volant Code folder for tests and acceptance runs.
-- **Install and handover restart:** `npm run install-local` stages verified release files (checked by SHA-256) and installs the holder before the server bundle. A running server watches its bundle and hands over cleanly to the new build once quiet, without dropping held sessions. An optional supervisor (`server.js autostart on`) restarts crashed servers while respecting intentional stops.
+- **Install and handover restart:** `npm run install-local` stages verified release files (checked by SHA-256) and installs the holder before the server bundle. A running server watches its bundle and hands over cleanly to the new build once quiet, without dropping open sessions. An optional supervisor (`server.js autostart on`) restarts crashed servers while respecting intentional stops.
 - **Three network surfaces:**
-  - **Control port (ephemeral loopback):** Authenticated with a bearer token from `server.json` (used by CLI commands, hooks, and session reports).
-  - **Page port (configured):** Serves the web page and its authenticated API/SSE streams, locally or over Tailscale for paired devices. Every state-mutating request is authorized against the page's sign-in and current `scopeGen`, with `opId` idempotency.
+  - **Local control port (ephemeral loopback):** Authenticated with a bearer token from `server.json` (used by CLI commands, hooks, and session reports).
+  - **Web UI port (configured):** Serves the web UI and its authenticated API/SSE streams, locally or over Tailscale for paired devices. Every state-mutating request is authorized against the page's sign-in and current `scopeGen`, with `opId` idempotency.
   - **Extension port (fixed loopback `127.0.0.1:47615`):** Read-only routes for the local browser extension, with no CORS headers and strict loopback `Host` checks against DNS rebinding.
 - **Shutdown and cleanup:** Stopping the server pauses new work, waits boundedly for in-flight operations under an activity tracker, and closes the conversation service, snapshot worker, and store in order.
 
 ## Theme variables
 
-The web page's styles take every size and colour from `--vc-*` custom properties in three tiers, so a theme changes a few bases and everything derived from them follows. A theme is a stylesheet loaded after `page.css` that overrides variables on `:root`.
+The web UI's styles take every size and colour from `--vc-*` custom properties in three tiers, so a theme changes a few bases and everything derived from them follows. A theme is a stylesheet loaded after `page.css` that overrides variables on `:root`.
 
 | Tier | Where | Examples | A theme changes it to |
 |---|---|---|---|
@@ -129,6 +129,6 @@ The web page's styles take every size and colour from `--vc-*` custom properties
 ## Core contracts
 
 - **Flow and transitions:** External events (source polls, operator actions, session reports, provider observations, timers) enter the flow, execute pure domain transitions paired with atomic SQLite writes, record typed History facts, and trigger side effects (triage, session starts/stops, snapshot rebuilds). Deleting a work item cascades to all work-item-owned rows while preserving ticket links and worktrees.
-- **Session reports:** Sessions communicate back to Volant Code through `server.js report` against the control port. Every session has a contract declaring which reports its playbook permits; malformed or unauthorized reports are rejected and logged.
+- **Session reports:** Sessions communicate back to Volant Code through `server.js report` against the local control port. Every session has a contract declaring which reports its playbook permits; malformed or unauthorized reports are rejected and logged.
 - **Settings and playbooks:** Settings and playbooks are validated on load and reload before taking effect; invalid edits are refused without disturbing active configuration or loaded plugins.
 - **External tool mechanics:** Version-sensitive details of Claude Code, Codex, terminals, browsers, and OS integrations are documented in [docs/research/](research/README.md).

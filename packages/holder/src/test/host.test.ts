@@ -44,11 +44,11 @@ describe('handshake', () => {
 
     expect(client.compatible).toBe(false);
     expect((await client.list()).map((entry) => entry.session)).toEqual(['s1']);
-    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal holder speaks protocol 1, not 3.');
-    await expect(client.screen('s1')).rejects.toThrow('The terminal holder speaks protocol 1, not 3.');
+    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal host speaks protocol 1, not 3.');
+    await expect(client.screen('s1')).rejects.toThrow('The terminal host speaks protocol 1, not 3.');
     expect(await client.kill('s1')).toBe(1);
     await client.shutdown();
-    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal holder speaks protocol 1, not 3.');
+    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal host speaks protocol 1, not 3.');
     client.close();
   });
 
@@ -347,7 +347,7 @@ describe('sessions', () => {
     const client = await HolderClient.connect({ port: state.port, token: TOKEN });
 
     await client.spawn(spawnRequest('s1'));
-    await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder holds 1 live session.' });
+    await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal host holds 1 live session.' });
     expect(state.shutdowns).toBe(0);
     state.ptys[0]!.exit(0);
     await client.shutdown();
@@ -415,7 +415,7 @@ describe('sessions', () => {
       await until(() => expect(starts).toHaveLength(1));
       expect(state.host.live()).toBe(1);
       expect(state.live).toEqual([1]);
-      await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder is starting a session.', refused: true });
+      await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal host is starting a session.', refused: true });
       expect(state.shutdowns).toBe(0);
       starts[0]!.reject(new Error('The program did not start within 15 seconds.'));
       await expect(spawned).rejects.toThrow('could not be started: The program did not start within 15 seconds.');
@@ -437,7 +437,7 @@ describe('sessions', () => {
       const second = client.spawn(spawnRequest('b'));
 
       await until(() => expect(starts).toHaveLength(2));
-      await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder holds 1 live session.', refused: true });
+      await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal host holds 1 live session.', refused: true });
       starts[1]!.resolve(starts[1]!.pty);
       await second;
       client.close();
@@ -554,8 +554,8 @@ describe('sessions', () => {
 
     client.onClose((error) => closed.push(error));
     await state.host.close();
-    await until(() => expect(closed.map((error) => error.message)).toEqual(['The terminal holder closed the connection.']));
-    await expect(client.list()).rejects.toThrow('The terminal holder closed the connection.');
+    await until(() => expect(closed.map((error) => error.message)).toEqual(['The terminal host closed the connection.']));
+    await expect(client.list()).rejects.toThrow('The terminal host closed the connection.');
     current = null;
   });
 
@@ -576,9 +576,9 @@ describe('sessions', () => {
       (error: unknown) => error,
     )) as HolderError;
 
-    expect(sentFailure).toMatchObject({ message: 'The terminal holder closed the connection.', refused: false, notSent: false });
+    expect(sentFailure).toMatchObject({ message: 'The terminal host closed the connection.', refused: false, notSent: false });
     expect(unsent).toBeInstanceOf(HolderError);
-    expect(unsent).toMatchObject({ message: 'The terminal holder closed the connection.', refused: false, notSent: true });
+    expect(unsent).toMatchObject({ message: 'The terminal host closed the connection.', refused: false, notSent: true });
     current = null;
   });
 

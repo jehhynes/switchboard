@@ -55,7 +55,7 @@ export class ClaudeStop {
 
     if (waiting() === null) {
       this.#deferred.delete(action.sessionId);
-      log(`end of held session ${action.sessionId} skipped: it no longer waits to end`, 'debug');
+      log(`end of open session ${action.sessionId} skipped: it no longer waits to end`, 'debug');
       return false;
     }
 
@@ -65,7 +65,7 @@ export class ClaudeStop {
 
     if (session === null) {
       this.#deferred.delete(action.sessionId);
-      log(`end of held session ${action.sessionId} skipped: it no longer waits to end`, 'debug');
+      log(`end of open session ${action.sessionId} skipped: it no longer waits to end`, 'debug');
       return false;
     }
 
@@ -77,7 +77,7 @@ export class ClaudeStop {
     const compacted = reading?.compacted === true;
 
     if (reading !== undefined && !compacted && reading.observed?.state !== 'idle' && reading.observed?.state !== 'failed') {
-      log(`end of held session ${action.sessionId} skipped: its last marker is not a turn end`, 'debug');
+      log(`end of open session ${action.sessionId} skipped: its last marker is not a turn end`, 'debug');
       return false;
     }
 
@@ -103,7 +103,7 @@ export class ClaudeStop {
       this.#deferred.add(action.sessionId);
       const why = 'error' in activity ? activity.error : activity.clients > 0 ? `${activity.clients} terminal${activity.clients === 1 ? ' is' : 's are'} attached` : limited ? 'it waits on its usage limit' : typed ? 'input arrived after its turn' : 'it was active within the idle limit';
 
-      log(`end of held session ${action.sessionId} deferred: ${why}`, 'debug');
+      log(`end of open session ${action.sessionId} deferred: ${why}`, 'debug');
     }
 
     return false;

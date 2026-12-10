@@ -228,7 +228,7 @@ export class Roster {
     }
 
     for (const sessionId of lost.filter((id) => !stale.has(id))) {
-      this.deps.log(`session ${sessionId} ended: the terminal holder stopped`);
+      this.deps.log(`session ${sessionId} ended: the terminal host stopped`);
       this.deps.send({ type: 'session-ended', sessionId, cause: MESSAGES.holderStopped });
     }
 

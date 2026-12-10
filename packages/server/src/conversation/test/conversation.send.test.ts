@@ -289,7 +289,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(await refused({ text: '  \n ' })).toEqual({ status: 400, body: { error: 'The message is empty.', code: 'invalid-input' } });
     expect(await refused({ text: 'x'.repeat(10_001) })).toEqual({ status: 400, body: { error: 'The message is longer than 10,000 characters.', code: 'invalid-input' } });
     expect(await refused({ launch: 'launch-0' })).toEqual({ status: 409, body: { error: 'The session restarted while you typed. Send the message again.' } });
-    held.cannotType_ = 'The terminal holder is from an older build and cannot type. To switch to this build, run server.js holder stop --all.';
+    held.cannotType_ = 'The terminal host is from an older build and cannot type. To switch to this build, run server.js holder stop --all.';
     expect(await refused({})).toEqual({ status: 409, body: { error: held.cannotType_ } });
     held.cannotType_ = null;
     setHooks(false);
@@ -491,18 +491,18 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const write = held.write.bind(held);
 
     // The paste's answer did not come and no Enter followed it, so nothing submitted the message: it is not sent.
-    held.write = () => Promise.reject(new HolderError('The terminal holder did not answer write within 5 seconds; it may have acted on it.'));
+    held.write = () => Promise.reject(new HolderError('The terminal host did not answer write within 5 seconds; it may have acted on it.'));
     await sendVia(service, body(key));
     await settled(() => expect(store.conversations.message('m-1')).toBeNull());
-    expect(logs).toContain('session s2: message m-1 not-sent: The terminal holder did not answer write within 5 seconds; it may have acted on it.');
+    expect(logs).toContain('session s2: message m-1 not-sent: The terminal host did not answer write within 5 seconds; it may have acted on it.');
     expect(held.released).toBe(1);
 
     // A screen read that was not answered: nothing was typed.
     held.write = write;
-    held.screen = () => Promise.reject(new HolderError('The terminal holder did not answer snapshot within 5 seconds; it may have acted on it.'));
+    held.screen = () => Promise.reject(new HolderError('The terminal host did not answer snapshot within 5 seconds; it may have acted on it.'));
     await sendVia(service, body(key, { opId: 'op-2' }));
     await settled(() => expect(store.conversations.message('m-2')).toBeNull());
-    expect(logs).toContain('session s2: message m-2 not-sent: The terminal holder did not answer snapshot within 5 seconds; it may have acted on it.');
+    expect(logs).toContain('session s2: message m-2 not-sent: The terminal host did not answer snapshot within 5 seconds; it may have acted on it.');
   });
 
   it('keeps a queue that holds a message after its session leaves the live list, so a second message waits behind the first', async () => {

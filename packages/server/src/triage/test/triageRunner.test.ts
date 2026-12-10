@@ -68,6 +68,6 @@ describe('running a triage', () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) });
 
     await t.runner.run(ACTION);
-    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a provider, and acme is not one. Change Settings › Sessions › Provider.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
+    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a provider, and acme is not one. Change Settings › Sessions › Default agent.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
   });
 });

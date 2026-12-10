@@ -320,7 +320,7 @@ describe('a prompt key whose page moves while it waits for the session’s lane'
 
     t.held.screen = async () => {
       await gate;
-      throw new Error('The terminal holder closed the connection.');
+      throw new Error('The terminal host closed the connection.');
     };
 
     const pressed = promptKeyVia(t.prompts, { pageKey: page.key, scopeGen: 1, opId: 'k', sessionId: 's3', launch: null, prompt: shown.id, key: '1' });

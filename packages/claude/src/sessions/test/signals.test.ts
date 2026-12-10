@@ -144,7 +144,7 @@ describe("Claude's signals", () => {
       { type: 'session-ended', sessionId: 's1', cause: HOLDER_STOPPED },
       { type: 'session-ended', sessionId: 's2', cause: HOLDER_STOPPED },
     ]);
-    expect(s.logs).toEqual(['session s1 ended: the terminal holder stopped', 'session s2 ended: the terminal holder stopped']);
+    expect(s.logs).toEqual(['session s1 ended: the terminal host stopped', 'session s2 ended: the terminal host stopped']);
   });
 
   it("reads held sessions from the holder's list and no other, and skips the holder read when every held session has ended", async () => {

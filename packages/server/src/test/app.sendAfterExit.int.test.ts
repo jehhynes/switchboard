@@ -52,7 +52,7 @@ describe('a message sent after the held process exited, through the page with th
       // The resume a resend starts: the holder refuses to spawn it, so nothing runs.
       spawn: async () => {
         spawns++;
-        throw new HolderError('The terminal holder refused the spawn.', true);
+        throw new HolderError('The terminal host refused the spawn.', true);
       },
       write: async (_session: string, data: string) => {
         writes.push(data);
@@ -132,7 +132,7 @@ describe('a message sent after the held process exited, through the page with th
 
     const resent = (resend.body as { message: { id: string } }).message.id;
 
-    await vi.waitFor(() => expect(frames.find((frame) => frame.event === 'message' && (frame.data['message'] as { id?: string; delivery?: string }).id === resent && (frame.data['message'] as { delivery?: string }).delivery === 'not-sent')?.data['message']).toMatchObject({ error: 'The terminal holder refused the spawn.' }), { timeout: 5_000 });
+    await vi.waitFor(() => expect(frames.find((frame) => frame.event === 'message' && (frame.data['message'] as { id?: string; delivery?: string }).id === resent && (frame.data['message'] as { delivery?: string }).delivery === 'not-sent')?.data['message']).toMatchObject({ error: 'The terminal host refused the spawn.' }), { timeout: 5_000 });
     expect(spawns).toBe(1);
     expect(writes).toHaveLength(typed);
   });

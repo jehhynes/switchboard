@@ -172,8 +172,8 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
       <span
         class="returned"
         role="img"
-        title={`Returned ${row.returned} ${row.returned === 1 ? 'time' : 'times'}: this ticket's work with this playbook was done before`}
-        aria-label={`Returned ${row.returned} ${row.returned === 1 ? 'time' : 'times'}`}
+        title={`Rework: ${row.returned} earlier ${row.returned === 1 ? 'work item' : 'work items'} for this ticket started a session using this playbook or a playbook listed in Rework of`}
+        aria-label={`Rework: ${row.returned} earlier ${row.returned === 1 ? 'work item' : 'work items'}`}
       >
         <span class="codicon" aria-hidden="true">{RETURNED_GLYPH}</span>
         {row.returned > 1 ? <span class="returned-count">{row.returned}</span> : null}

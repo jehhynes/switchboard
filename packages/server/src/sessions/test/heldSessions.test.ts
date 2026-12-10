@@ -190,7 +190,7 @@ describe('held sessions', () => {
       { terminal: 'gone-1', session: 'gone-1', role: 'agent', label: 'Display text', workItemId: null, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', cwd: 'D:/git/widgets', state: 'live', idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: true },
       { terminal: 's1', session: 's1', role: 'agent', label: label('adhoc 1', 'old-native'), workItemId: 1, key: 'adhoc 1', nativeSessionId: CLAUDE, cwd: 'D:/git/widgets', state: 'running', idleSince: T0 + 9, memoryBytes: 300 * 1024 * 1024, clients: 2, exitedAt: null, exitCode: null, orphan: false },
     ]);
-    expect(h.logs.filter((line) => line.startsWith('held session'))).toEqual(['held session gone-1 has no work item: Display text']);
+    expect(h.logs.filter((line) => line.startsWith('open session'))).toEqual(['open session gone-1 has no work item: Display text']);
   });
 
   it("shows the idle time the roster read measured for a known session, and the holder's own activity for an orphan", async () => {
@@ -227,11 +227,11 @@ describe('held sessions', () => {
     await h.held.read();
     expect(h.held.sessions().map((one) => one.session)).toEqual(['s9']);
 
-    fail = 'The terminal holder did not answer.';
+    fail = 'The terminal host did not answer.';
     await h.held.read();
     await h.held.read();
     expect(h.held.sessions().map((one) => one.session)).toEqual(['s9']);
-    expect(h.logs.filter((line) => line.startsWith('held session list failed'))).toEqual(['held session list failed: The terminal holder did not answer.']);
+    expect(h.logs.filter((line) => line.startsWith('open session list failed'))).toEqual(['open session list failed: The terminal host did not answer.']);
 
     h.link.found = { gone: true };
     await h.held.read();
@@ -296,15 +296,15 @@ describe('held sessions', () => {
 
       expect(h.held.state()).toEqual({ build: 'b', installed: INSTALLED, older: true, restart: null });
       expect(h.held.restart()).toBeNull();
-      expect(h.held.restart()).toBe('The terminal holder is already restarting.');
+      expect(h.held.restart()).toBe('The terminal host is already restarting.');
       expect(h.held.state()?.restart).toEqual({ state: 'running', at: T0 });
       await Promise.all(h.tracked.map((one) => one.done));
 
-      expect(h.tracked.map((one) => one.reason)).toEqual(['the terminal holder is restarting']);
+      expect(h.tracked.map((one) => one.reason)).toEqual(['the terminal host is restarting']);
       expect(order).toEqual(['stop o1', 'stop s1', 'stop s2', 'restart']);
       expect(h.resumed).toEqual(['s1', 's2']);
       expect(h.held.state()?.restart).toEqual({ state: 'done', at: T0, resumed: 1, failed: [{ session: 's2', key: 'adhoc 2', error: 'Claude Code did not start.' }], error: null });
-      expect(h.logs).toContain('holder restart: session s2 did not resume: Claude Code did not start.');
+      expect(h.logs).toContain('terminal host restart: session s2 did not resume: Claude Code did not start.');
     });
 
     it('reports a session whose folder is gone as not resumed, without asking its provider to resume it', async () => {
@@ -368,19 +368,19 @@ describe('held sessions', () => {
       expect(restarts).toBe(3);
       expect(h.flowStops).toEqual(['s1']);
       expect(h.resumed).toEqual(['s1']);
-      expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [], error: 'The terminal holder still holds 1 live session (late-1), so it was not ended.' });
+      expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [], error: 'The terminal host still holds 1 live session (late-1), so it was not ended.' });
     });
 
     it('refuses with no holder connected, and for a holder of the installed build', () => {
       const h = older();
 
       h.link.connected = null;
-      expect(h.held.restart()).toBe('No terminal holder is running.');
+      expect(h.held.restart()).toBe('No terminal host is running.');
       expect(h.held.state()).toBeNull();
 
       h.link.connected = connection(h.entries, INSTALLED);
       expect(h.held.state()).toEqual({ build: INSTALLED, installed: INSTALLED, older: false, restart: null });
-      expect(h.held.restart()).toBe('The terminal holder already runs the installed build.');
+      expect(h.held.restart()).toBe('The terminal host already runs the installed build.');
       expect(h.tracked).toEqual([]);
     });
   });
@@ -411,9 +411,9 @@ describe('held sessions', () => {
     h.deps.kill = async () => ({ error: 'The process did not exit.' });
     h.entries.push(entry('s1'), { ...entry('o1'), owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: `${CLAUDE.slice(0, 8)}-other`, role: 'agent' } }, entry('x1', true));
 
-    expect(await h.held.stop('nope')).toEqual({ refused: 'No held session nope.', status: 404 });
-    expect(await h.held.stop(CLAUDE.slice(0, 8))).toEqual({ refused: `${CLAUDE.slice(0, 8)} matches more than one held session: o1, s1.`, status: 409 });
-    expect(await h.held.stop('x1')).toEqual({ refused: 'Held session x1 has exited.', status: 409 });
+    expect(await h.held.stop('nope')).toEqual({ refused: 'No open session nope.', status: 404 });
+    expect(await h.held.stop(CLAUDE.slice(0, 8))).toEqual({ refused: `${CLAUDE.slice(0, 8)} matches more than one open session: o1, s1.`, status: 409 });
+    expect(await h.held.stop('x1')).toEqual({ refused: 'Open session x1 has exited.', status: 409 });
     expect(await h.held.stop('s1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
     expect(await h.held.stop('o1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
   });
@@ -426,7 +426,7 @@ describe('held sessions', () => {
     expect(await h.held.stop('o1')).toEqual({ stopped: 'o1' });
     expect(h.kills).toEqual(['o1']);
     expect(h.flowStops).toEqual([]);
-    expect(h.logs).toContain(`stopped orphaned held session o1: ${label('gh 7', 'n')}`);
+    expect(h.logs).toContain(`stopped orphaned open session o1: ${label('gh 7', 'n')}`);
     expect(h.held.sessions().map((one) => one.session)).toEqual(['s1']);
   });
 
@@ -449,7 +449,7 @@ describe('held sessions', () => {
     h.entries.push(entry('s1'), { ...entry('o1'), label: ' aaaabbbb-0000', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'ccccdddd-0000', role: 'agent' } });
 
     expect((await h.held.list()).find((one) => one.session === 'o1')).toMatchObject({ key: 'gh 7', nativeSessionId: 'ccccdddd-0000', orphan: true });
-    expect(await h.held.stop('aaaabbbb')).toEqual({ refused: 'No held session aaaabbbb.', status: 404 });
+    expect(await h.held.stop('aaaabbbb')).toEqual({ refused: 'No open session aaaabbbb.', status: 404 });
   });
 
   it('stops a session whose resume runs through the flow at once, and reports the stop by whether its terminal still runs', async () => {
@@ -471,7 +471,7 @@ describe('held sessions', () => {
     expect(h.flowStops).toEqual(['s1']);
     expect(h.kills).toEqual([]);
     expect(await resume).toBe('stopped');
-    expect(h.logs.some((line) => line.startsWith('stopped orphaned held session'))).toBe(false);
+    expect(h.logs.some((line) => line.startsWith('stopped orphaned open session'))).toBe(false);
     spawned();
   });
 
@@ -504,7 +504,7 @@ describe('held sessions', () => {
       return null;
     };
 
-    expect(await h.held.stop('s1')).toEqual({ refused: 'Stop of held session s1 failed; it is still held.', status: 409 });
+    expect(await h.held.stop('s1')).toEqual({ refused: 'Stop of open session s1 failed; it is still open.', status: 409 });
 
     h.stored.set('s1', session({ state: 'ended', released: true }));
     void h.lanes.run('s1', 'resume', () => new Promise<string>(() => {}), () => 'late', () => 'stopped');
@@ -516,7 +516,7 @@ describe('held sessions', () => {
       return null;
     };
 
-    expect(await h.held.stop('s1')).toEqual({ refused: "Stop of held session s1 was sent, but the terminal holder's list could not be read to confirm it: connection reset", status: 409 });
+    expect(await h.held.stop('s1')).toEqual({ refused: "Stop of open session s1 was sent, but the terminal host's list could not be read to confirm it: connection reset", status: 409 });
   });
 });
 
@@ -532,7 +532,7 @@ describe("a held session in the page's console", () => {
 
     const cannotType = h.held.cannotType();
 
-    expect(cannotType).toMatch(/^The terminal holder is from an older build and cannot accept messages from Volant Code\. To update it, run \S+ "[^"]+\/\.volant\/server\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
+    expect(cannotType).toMatch(/^The terminal host is from an older build and cannot accept messages from Volant Code\. To update it, run \S+ "[^"]+\/\.volant\/server\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
     expect(h.held.holder()).toMatchObject({ protocol: 1 });
     await expect(h.held.write('s1', 'x')).rejects.toThrow(new NotWritten(cannotType!));
   });
@@ -545,7 +545,7 @@ describe("a held session in the page's console", () => {
     h.link.found = { holder: h.link.connected };
     h.link.record = { port: 4100, token: TOKEN };
 
-    await expect(h.held.view('s1', handlers)).rejects.toThrow(/^The terminal holder is from an older build and cannot show the session's console here\. To update it, run .* holder stop --all/);
+    await expect(h.held.view('s1', handlers)).rejects.toThrow(/^The terminal host is from an older build and cannot show the session's console here\. To update it, run .* holder stop --all/);
     await expect(h.held.size('s1', 100, 30)).rejects.toBeInstanceOf(NotWritten);
   });
 
@@ -622,9 +622,9 @@ describe("a held session in the page's console", () => {
     const reads = vi.fn(async () => {});
 
     h.deps.readRoster = reads;
-    holder.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
+    holder.write = () => Promise.reject(new HolderError('The terminal host closed the connection.', false, true));
     await expect(h.held.write('s1', 'k')).rejects.toBeInstanceOf(NotWritten);
-    holder.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.'));
+    holder.write = () => Promise.reject(new HolderError('The terminal host closed the connection.'));
     await expect(h.held.write('s1', 'k')).rejects.not.toBeInstanceOf(NotWritten);
     expect(reads).not.toHaveBeenCalled();
 
@@ -722,9 +722,9 @@ describe('a Console terminal through its provider', () => {
       return h.link.found;
     };
 
-    await expect(h.held.view('s1', handlers)).rejects.toThrow('The terminal holder is not running, so the session has no console. Resume the session to see it.');
+    await expect(h.held.view('s1', handlers)).rejects.toThrow('The terminal host is not running, so the session has no console. Resume the session to see it.');
     expect(found).toBe(1);
-    await expect(h.held.view('s2', handlers)).rejects.toThrow('The terminal holder is not running');
+    await expect(h.held.view('s2', handlers)).rejects.toThrow('The terminal host is not running');
     expect(ops.opened).toEqual(['s1']);
   });
 
@@ -828,7 +828,7 @@ describe('terminals of their own', () => {
     h.ops.set('s1', { terminal: () => ({ kind: 'client', id: consoleOf('s1'), open: async () => {}, close: async () => {} }) });
     h.entries.push(entry(consoleOf('s1'), false, 'console', 's1'));
 
-    expect(await h.held.stop('s1')).toEqual({ refused: `Stop of held terminal ${consoleOf('s1')} failed; it is still held.`, status: 409 });
+    expect(await h.held.stop('s1')).toEqual({ refused: `Stop of open terminal ${consoleOf('s1')} failed; it is still open.`, status: 409 });
     expect(h.flowStops).toEqual([]);
     expect(h.stored.get('s1')).toMatchObject({ state: 'running' });
   });

@@ -169,7 +169,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since Wed, Oct 7, 9:00 AM",
+        "In your queue since Wed, Oct 7, 9:00 AM",
         "0 work items, 0 sessions"
       ],
       "links": [
@@ -238,11 +238,11 @@
       "title": "Fix the flaky test",
       "url": "",
       "repo": "app",
-      "status": "Unstarted",
+      "status": "Not started",
       "tone": "accent",
       "playbook": null,
       "facts": [
-        "Yours since Wed, Oct 7, 9:04 AM",
+        "In your queue since Wed, Oct 7, 9:04 AM",
         "Waited on you 1d 3h",
         "1 work item, 0 sessions"
       ],
@@ -252,7 +252,7 @@
           "key": "w2",
           "workItemId": 2,
           "title": "Ad-hoc prompt",
-          "status": "Unstarted",
+          "status": "Not started",
           "tone": "accent",
           "facts": [
             "Created Wed, Oct 7, 9:04 AM",
@@ -267,7 +267,7 @@
               "icon": "tasklist",
               "text": "A session queued this follow-up",
               "lines": [
-                "Work item created: Unstarted"
+                "Work item created: Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -324,7 +324,7 @@
       "tone": null,
       "playbook": "dev:fix",
       "facts": [
-        "Yours since Wed, Oct 7, 9:06 AM",
+        "In your queue since Wed, Oct 7, 9:06 AM",
         "1 work item, 1 session, 1d 3h"
       ],
       "links": [
@@ -465,7 +465,7 @@
       "tone": null,
       "playbook": "ops:cleanup",
       "facts": [
-        "Yours since 12:02 PM",
+        "In your queue since 12:02 PM",
         "2 work items, 1 session, 1d 0h"
       ],
       "links": [],
@@ -681,7 +681,7 @@
       "tone": null,
       "playbook": "ops:review",
       "facts": [
-        "Yours since 12:04 PM",
+        "In your queue since 12:04 PM",
         "1 work item, 1 session, 5m"
       ],
       "links": [],
@@ -780,7 +780,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since 12:05 PM",
+        "In your queue since 12:05 PM",
         "1 work item, 1 session, 4m"
       ],
       "links": [],
@@ -856,11 +856,11 @@
       "title": "Tidy the docs",
       "url": "",
       "repo": "scratch",
-      "status": "Unstarted",
+      "status": "Not started",
       "tone": "accent",
       "playbook": null,
       "facts": [
-        "Yours since 12:06 PM",
+        "In your queue since 12:06 PM",
         "Waited on you 3m",
         "1 work item, 0 sessions"
       ],
@@ -870,7 +870,7 @@
           "key": "w8",
           "workItemId": 8,
           "title": "Ad-hoc prompt",
-          "status": "Unstarted",
+          "status": "Not started",
           "tone": "accent",
           "facts": [
             "Created 12:06 PM",
@@ -885,7 +885,7 @@
               "icon": "add",
               "text": "You created a new session",
               "lines": [
-                "Work item created: Unstarted"
+                "Work item created: Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -942,7 +942,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since 12:07 PM",
+        "In your queue since 12:07 PM",
         "1 work item, 0 sessions"
       ],
       "links": [],

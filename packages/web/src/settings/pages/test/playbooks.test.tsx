@@ -145,8 +145,8 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve sends the work', 'Agent', 'Permission mode', 'Model', 'Prompt']);
-    expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Return of, Focus page');
+    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Start automatically', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes the work', 'Agent', 'Permission mode', 'Model', 'Prompt']);
+    expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Sessions: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
@@ -181,7 +181,7 @@ describe('Settings playbooks', () => {
     await open();
     entry('triage').click();
     await settle();
-    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Rates importance', 'Classifier instructions']);
+    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Rate priority', 'Classifier instructions']);
 
     entry('build').click();
     await settle();
@@ -201,7 +201,7 @@ describe('Settings playbooks', () => {
     await open();
     entry('sort').click();
     await settle();
-    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Rates importance', 'Classifier instructions']);
+    expect(texts('.settings-caption > :is(label, span):not(.settings-help)')).toEqual(['Description', 'Rate priority', 'Classifier instructions']);
     control<HTMLInputElement>('rates').click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:sort']).toEqual({ description: 'Sort', kind: 'triage', rates: true, template: 'Classify.' });
@@ -261,21 +261,21 @@ describe('Settings playbooks', () => {
 
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev playbooks');
     expect(texts('.settings-table thead tr:first-child th')).toEqual(['', 'Start', 'Reports', '']);
-    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto', 'Needs worktree', 'Done', 'Approval', 'Sends', 'Worktree', 'Playbook', 'Rates']);
+    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto', 'Needs worktree', 'Done', 'Approval', 'Publishes', 'Worktree', 'Playbook', 'Rate priority']);
 
     const row = (name: string) => host.querySelector(`tbody[data-playbook="${name}"]`)!;
     const box = (name: string, label: string) => row(name).querySelector<HTMLInputElement>(`input[aria-label$=": ${label}"]`);
 
     expect(box('dev:triage', 'Auto')).toBeNull();
-    expect(box('dev:build', 'Rates')).toBeNull();
-    expect(box('dev:build', 'Sends')!.checked).toBe(true);
+    expect(box('dev:build', 'Rate priority')).toBeNull();
+    expect(box('dev:build', 'Publishes')!.checked).toBe(true);
 
     box('dev:build', 'Approval')!.click();
     await settle();
-    expect(box('dev:build', 'Sends')!.checked).toBe(false);
-    expect(box('dev:build', 'Sends')!.disabled).toBe(true);
+    expect(box('dev:build', 'Publishes')!.checked).toBe(false);
+    expect(box('dev:build', 'Publishes')!.disabled).toBe(true);
     box('dev:build', 'Needs worktree')!.click();
-    box('dev:triage', 'Rates')!.click();
+    box('dev:triage', 'Rate priority')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toMatchObject({ reports: ['done'], requiresWorktree: true });
     expect(row('dev:build').querySelector('.settings-dirty')).not.toBeNull();

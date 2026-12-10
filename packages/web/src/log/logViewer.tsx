@@ -13,7 +13,7 @@ const COPIED_MS = 3_000;
 type Tail = { text: string; more: boolean; limited: boolean; missing: boolean; file?: string; size?: number };
 
 /** The logs the view can show, each read through the same route. */
-export const LOG_SOURCES = [{ value: 'server', label: 'Server', writer: 'the server' }, { value: 'holder', label: 'Terminal holder', writer: 'the terminal holder' }] as const;
+export const LOG_SOURCES = [{ value: 'server', label: 'Server', writer: 'the server' }, { value: 'holder', label: 'Terminal host', writer: 'the terminal host' }] as const;
 type Source = (typeof LOG_SOURCES)[number]['value'];
 
 /** A read's lines without their line endings, and whether the last one has no newline yet. */

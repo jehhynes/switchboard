@@ -67,7 +67,7 @@ describe('readModel', () => {
       ['review', 'Ready for review', 'Nothing to review. Finished work appears here for you to check.', []],
       ['blocked', 'Blocked on you', null, [1]],
       ['progress', 'In progress', 'Nothing in progress. Work appears here while its session runs.', [2]],
-      ['unstarted', 'Unstarted', 'Nothing to start. New work items wait here until their session starts.', [3, 'ticket 4']],
+      ['unstarted', 'Not started', 'Nothing to start. New work items wait here until their session starts.', [3, 'ticket 4']],
       ['done', 'Done', null, []],
     ]);
     // Blocked on you is left out when empty, as Snoozed is.
@@ -137,7 +137,7 @@ describe('readModel', () => {
     expect(waiting).toMatchObject({
       workItemId: 7,
       title: 'Issue <7>',
-      priority: 'Immediacy: URGENT   Severity: HIGH',
+      priority: 'Urgency: URGENT   Severity: HIGH',
       time: { text: '25m', title: 'Waiting since 2026-10-03 11:35 UTC' },
       playbook: 'dev:develop',
       ticket: 'gh 107',
@@ -229,7 +229,7 @@ describe('readModel', () => {
 
     // Warnings on non-blocked marks (setup/running) surface a warning icon/attention tone rather than hiding behind a muted icon.
     const setupWarn = row(item(9, { status: 'setup', warning: 'Session start pending.', state: workState('creating worktree', NOW - 60_000), sessions: [session()] }));
-    expect(setupWarn.mark).toEqual({ kind: 'setup', glyph: '\u{ea6c}', icon: 'warning', title: 'Setting up\nSession start pending.', tone: 'attention' });
+    expect(setupWarn.mark).toEqual({ kind: 'setup', glyph: '\u{ea6c}', icon: 'warning', title: 'Preparing worktree\nSession start pending.', tone: 'attention' });
     expect(setupWarn.details).toEqual([{ text: 'creating worktree · 1m', title: null, tone: null }]);
     expect(setupWarn.issue).toEqual({ tone: 'attention', text: 'Session start pending.' });
 
@@ -300,8 +300,8 @@ describe('readModel', () => {
   });
 
   it('names the mark in words on line 3 when nothing else is there', () => {
-    expect(row(item(1, { status: 'setup' })).details).toEqual([{ text: 'Setting up', title: null, tone: null }]);
-    expect(row(item(1, { status: 'finished' })).details).toEqual([{ text: 'Review the turn', title: null, tone: null }]);
+    expect(row(item(1, { status: 'setup' })).details).toEqual([{ text: 'Preparing worktree', title: null, tone: null }]);
+    expect(row(item(1, { status: 'finished' })).details).toEqual([{ text: 'Review the work', title: null, tone: null }]);
     expect(row(item(1, { status: 'setup', state: workState('creating the worktree', NOW - 60_000), sessions: [session()] })).details).toEqual([
       { text: 'creating the worktree · 1m', title: null, tone: null },
     ]);
@@ -605,8 +605,8 @@ describe('readModel held sessions', () => {
     const notice = (held: HeldSession[]) => readModel(snapshot([], { held }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices.find((one) => one.id.startsWith('orphans:'));
 
     expect(view.held?.[0]).toMatchObject({ session: 'o1', item: 'No work item', nativeSessionId: '-', idle: '-', memory: '-', orphan: true, exited: true });
-    expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 held session without a work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
-    expect(notice([orphan, { ...orphan, session: 'o2' }])?.text).toBe('2 held sessions without a work item.');
+    expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 open session without a work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
+    expect(notice([orphan, { ...orphan, session: 'o2' }])?.text).toBe('2 open sessions without a work item.');
     // The same orphans in another order keep the ID, so a dismissal holds; a new orphan gives a new one, so it shows again.
     expect(notice([{ ...orphan, session: 'o2' }, orphan])?.id).toBe(notice([orphan, { ...orphan, session: 'o2' }])?.id);
     expect(notice([orphan, { ...orphan, session: 'o3' }])?.id).not.toBe(notice([orphan, { ...orphan, session: 'o2' }])?.id);

@@ -6,7 +6,7 @@ The priority is simplicity. A simpler design that meets the goals replaces this 
 
 ## Goals
 
-- One web page works with several environments that each run Volant Code.
+- One web UI works with several environments that each run Volant Code.
 - Work is grouped into projects. The page shows one project's work items at a time, from every environment that runs the project, and nothing of one project shows in another.
 - A project's work items can run in different environments, for more capacity and for work only one environment can do, such as work that needs its computer's operating system or a local checkout.
 - The operator's tailnet stays the boundary (R115). Nothing is reachable from outside it.
@@ -124,7 +124,7 @@ The choice defaults to the environment where the ticket was last worked, because
 
 The choice and its default exist only for a work item the operator starts. A work item that starts by `autoStart` always runs in the managing environment, the only one that starts work by itself, until [delegation](#later-delegation) exists.
 
-One case is held back. When a ticket returns, its playbook has `autoStart`, and the ticket was last worked in another environment, the managing environment does not start the new work item. It stays unstarted, and its row names that environment and says the work would have started automatically and waits only for the operator's Start, which defaults to that environment.
+One case is held back. When a ticket returns, its playbook has `autoStart`, and the ticket was last worked in another environment, the managing environment does not start the new work item. It stays not started, and its row names that environment and says the work would have started automatically and waits only for the operator's Start, which defaults to that environment.
 
 ### Starting a ticket in another environment
 
@@ -138,7 +138,7 @@ The merged list shows one row per work item, from the environment that runs it. 
 
 This needs the chosen environment to have the project's source configured and signed in, and the source to have the ticket lookup.
 
-## The web page
+## The web UI
 
 With one environment and one project, the page is as it is today: nothing below shows.
 
@@ -149,7 +149,7 @@ With one environment and one project, the page is as it is today: nothing below 
 | Row | The environment that runs the work item, shown when the project has more than one. Queue reasons name the environment whose slots they wait for. A held automatic start says so and names where the ticket was last worked. |
 | Start | Start keeps one press and uses the default environment, named in its tooltip. Start in… in the row's menu chooses another, on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows. |
 | New session | An environment and a project. The folders, recent folders, providers and models the form offers are those of the chosen environment. |
-| Dialogs of one environment | Held sessions, the log, the terminal holder's notice and the update card each belong to one environment, and each has an environment switcher. |
+| Dialogs of one environment | Open sessions, the log, the terminal host's notice and the update card each belong to one environment, and each has an environment switcher. |
 | Open in VS Code (R126) | Offered only on a page opened on the computer of the environment that holds the work item, since it opens there. |
 | Settings | A Projects page: key, name, managing environment and sources. Pairing an environment, on both sides. Settings stay local to an environment, and the page says which environment's it edits. |
 
@@ -163,7 +163,7 @@ The conversation, Changes, Files, History and Console tabs do not change: each t
 
 ## What stays as it is
 
-The domain's transitions, providers, the terminal holder, the source and code host interfaces, the conversation service and the store need no change in kind. Each environment remains a complete Volant Code.
+The domain's transitions, providers, the terminal host, the source and code host interfaces, the conversation service and the store need no change in kind. Each environment remains a complete Volant Code.
 
 ## Known gaps
 
@@ -199,7 +199,7 @@ The managing environment may later hand work to other environments without the o
 | The managing state kept in each environment's store | Nothing then prevents two managing environments or none, and no environment knows where the managing one is. |
 | A master that holds the list of environments a device uses | The device must hold a token per environment anyway, so a second list could only disagree with it. |
 | A master that merges the list or relays requests | The page already reaches every environment directly; merging on a server adds traffic and trust between servers for one view. |
-| Every environment polls every source for new work | Each ticket is triaged once per environment, and its unstarted copies and their snoozes and comments diverge. |
+| Every environment polls every source for new work | Each ticket is triaged once per environment, and its not-started copies and their snoozes and comments diverge. |
 
 ## Build order
 

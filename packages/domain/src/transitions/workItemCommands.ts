@@ -90,7 +90,7 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
   }
 
   if (item.status !== 'unstarted') {
-    return { refused: 'The work item is not unstarted.' };
+    return { refused: 'The work item is not waiting for Start.' };
   }
 
   const prompt = editedPrompt(item, event.prompt);
@@ -123,7 +123,7 @@ export interface RetryRecords {
 export type RetryNext = { next: 'start' | 'triage' | 'queue' } | { next: 'setup'; provider: Provider };
 
 /** Why Retry in another provider is refused: only setup, whose session takes none of its playbook's launch options, runs in another provider. */
-export const SETUP_ONLY = 'Only setup retries in another provider.';
+export const SETUP_ONLY = 'Only worktree setup retries in another provider.';
 
 /**
  * a work item that failed at triage triages again; any other failure, or a blocked setup, queues it, so its next start runs setup, the

@@ -16,5 +16,5 @@ export function consoleNote(session: SessionView | null): string | null {
   }
 
   // The server says why, such as for a session whose start failed.
-  return session.conversation === 'none' ? (session.reason ?? "This session is not a held session, so it has no console here.") : null;
+  return session.conversation === 'none' ? (session.reason ?? 'No console is available for this session.') : null;
 }

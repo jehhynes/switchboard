@@ -35,7 +35,7 @@ describe('Stop', () => {
     // Naming the active session stops it as Stop does.
     expect(stop({ item: { id: 4 }, latest: candidate('s2'), named: candidate('s2') }, { ...STOP, sessionId: 's2' })).toMatchObject({ changes: { stop: { sessionId: 's2' } } });
 
-    const refused = { refused: 'Session s1 is not a running held session of the work item.' };
+    const refused = { refused: 'Session s1 is not a running open session of the work item.' };
     expect(stop({ item: { id: 4 }, latest: candidate('s2'), named: candidate('s1', { state: 'ended' }) }, named)).toEqual(refused);
     expect(stop({ item: { id: 4 }, latest: candidate('s2'), named: candidate('s1', { workItemId: 9 }) }, named)).toEqual(refused);
     expect(stop({ item: { id: 4 }, latest: candidate('s2'), named: candidate('s1', {}, null) }, named)).toEqual(refused);

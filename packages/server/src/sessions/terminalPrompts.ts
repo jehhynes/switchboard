@@ -64,7 +64,7 @@ export class PagePrompts {
     }
 
     if (screen === null) {
-      return { refused: { status: 409, body: { error: 'The terminal holder did not show the screen. Answer in the terminal.' } } };
+      return { refused: { status: 409, body: { error: 'The terminal host did not show the screen. Answer in the terminal.' } } };
     }
 
     return { session, prompts, ...screen };

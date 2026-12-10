@@ -7,7 +7,7 @@ import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/server.js'
 import type { FetchWithSignal, ServerRoutes } from '../bridge/server.js';
 
 export const PILL = 'volant-pill';
-const GROUPS: Record<Group, string> = { blocked: 'Blocked on you', review: 'Ready for review', progress: 'In progress', unstarted: 'Unstarted', done: 'Done' };
+const GROUPS: Record<Group, string> = { blocked: 'Blocked on you', review: 'Ready for review', progress: 'In progress', unstarted: 'Not started', done: 'Done' };
 
 /**
  * The server's board tickets (`GET /cards`), or null when the server does not answer by the route's deadline or answers with something else, such

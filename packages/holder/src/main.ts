@@ -97,7 +97,7 @@ async function main(): Promise<void> {
   }
 
   if (lock === null) {
-    log('Another terminal holder holds the lock of this Volant Code folder; exiting.');
+    log('Another terminal host holds the lock of this Volant Code folder; exiting.');
     process.exit(0);
   }
 
@@ -116,7 +116,7 @@ async function main(): Promise<void> {
     log(`Exiting: ${reason}`);
     sampler.stop();
     await host?.endAll();
-    await removeRecord(volantFolder, process.pid).catch((error: unknown) => log(`The holder record could not be removed: ${error instanceof Error ? error.message : String(error)}`, 'warn'));
+    await removeRecord(volantFolder, process.pid).catch((error: unknown) => log(`The terminal host record could not be removed: ${error instanceof Error ? error.message : String(error)}`, 'warn'));
     await host?.close();
     lock.close();
     process.exit(0);
@@ -171,6 +171,6 @@ process.on('uncaughtException', (error) => log(`Unexpected error: ${error.stack 
 process.on('unhandledRejection', (error) => log(`Unexpected rejection: ${String(error)}`, 'error'));
 
 main().catch((error: unknown) => {
-  log(`The terminal holder could not start: ${(error as Error).stack ?? String(error)}`, 'error');
+  log(`The terminal host could not start: ${(error as Error).stack ?? String(error)}`, 'error');
   process.exit(1);
 });

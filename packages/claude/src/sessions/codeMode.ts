@@ -360,7 +360,7 @@ export class CodeModeRunner implements SessionRunner {
     const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
     const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);
     // The process may run, so the start stays unconfirmed until the server's next check with the holder (reconcile).
-    const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal holder did not confirm the start: ${why}` });
+    const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal host did not confirm the start: ${why}` });
 
     if ('error' in spawned) {
       return spawned.mayRun === true ? unconfirmed(spawned.error) : { error: spawned.error };
@@ -416,7 +416,7 @@ export class CodeModeRunner implements SessionRunner {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
-      return { error: 'error' in found ? found.error : 'The terminal holder did not start.' };
+      return { error: 'error' in found ? found.error : 'The terminal host did not start.' };
     }
 
     const claudePath = this.deps.claudePath();
@@ -738,7 +738,7 @@ export class CodeModeRunner implements SessionRunner {
     try {
       const runs = (await holder.list()).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
 
-      return runs ? { error: `The terminal holder runs session ${target.sessionId} under another launch than ${target.launchId}, so it was not stopped.` } : null;
+      return runs ? { error: `The terminal host runs session ${target.sessionId} under another launch than ${target.launchId}, so it was not stopped.` } : null;
     } catch (error) {
       return { error: (error as Error).message };
     }
@@ -794,7 +794,7 @@ export class CodeModeRunner implements SessionRunner {
         const held = await found.holder.list().then((entries) => entries.some((one) => one.session === session.id), () => null);
 
         if (held === null) {
-          return { sessionId: session.id, pending: 'The terminal holder did not answer.' };
+          return { sessionId: session.id, pending: 'The terminal host did not answer.' };
         }
 
         if (!held || session.nativeSessionId === null || session.launchId == null) {

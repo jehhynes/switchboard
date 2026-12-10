@@ -1,8 +1,8 @@
 # Installing the browser extension on another computer
 
-The browser extension shows Volant Code on GitHub project boards, opens a card's work item on the web page from Open in Volant Code or its pill, and keeps the links the web page opens in a Volant Code tab group, one tab per kind. On the computer that runs Volant Code, load `extensions/chrome/dist` from the repository. On another computer that uses the web page over Tailscale, install it from the page:
+The browser extension shows Volant Code on GitHub project boards, opens a card's work item on the web UI from Open in Volant Code or its pill, and keeps the links the web UI opens in a Volant Code tab group, one tab per kind. On the computer that runs Volant Code, load `extensions/chrome/dist` from the repository. On another computer that uses the web UI over Tailscale, install it from the page:
 
-1. Pair the computer's browser with the web page, if it is not paired yet: on the computer that runs Volant Code, open More Actions › Pair a device…, choose Pair a device… on the Devices page it opens, and open the link or type the code in that browser.
+1. Pair the computer's browser with the web UI, if it is not paired yet: on the computer that runs Volant Code, open More Actions › Pair a device…, choose Pair a device… on the Devices page it opens, and open the link or type the code in that browser.
 2. In the paired page, open More Actions › Get the browser extension… and select Download.
 3. Extract `volant-extension.zip`.
 4. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge and turn on Developer mode.
@@ -12,7 +12,7 @@ Load it in the same browser and profile as the paired page: the extension reache
 
 ## Troubleshooting
 
-- **No pills on the board:** open the web page in the same browser. A page that asks for a pairing code means the browser is not signed in; pair it again.
+- **No pills on the board:** open the web UI in the same browser. A page that asks for a pairing code means the browser is not signed in; pair it again.
 - **The download answers that the server has no browser extension:** the installed build was made without `extensions/chrome`. Run `npm run install-local` in the repository.
 - **After a Volant Code update:** download the extension again, replace the folder's files and select the extension's reload button in `chrome://extensions`. An unpacked extension does not update itself.
 - **Extension tab says “127.0.0.1 refused to connect”:** update the server, then reload that tab. If the refusal remains, hard-reload the ordinary Volant Code page with Ctrl+Shift+R and reload the extension tab. An older cached framing policy can cause this refusal.
@@ -32,7 +32,7 @@ A missing extension offers Retry; reload after changing the setting. Turning it 
 
 On the computer where you want the shortcut:
 
-1. Open the signed-in Volant Code web page, including its paired HTTPS page on a remote computer.
+1. Open the signed-in Volant Code web UI, including its paired HTTPS page on a remote computer.
 2. Choose More Actions → Download app shortcut….
 3. Select Chrome or Edge and its profile directory, then Download shortcut. Use the last folder in Profile Path on `chrome://version` or `edge://version`, such as `Default` or `Profile 1`. Choose the profile with the extension and Volant Code sign-in.
 4. Extract `volant-shortcut.zip` and move its `Volant Code.lnk` to your desktop. Then right-click the shortcut, choose Properties, select Unblock on the General tab and choose OK, or run `Unblock-File "$HOME\Desktop\Volant Code.lnk"` in PowerShell. Windows shows a blank page instead of the Volant Code icon on a shortcut it marks as downloaded.
@@ -49,7 +49,7 @@ The shortcut has Volant Code's icon and a Windows app identity matched to the se
 
 On a Linux computer with GNOME on Wayland and Google Chrome:
 
-1. Open the signed-in Volant Code web page in Chrome, in the profile with the extension.
+1. Open the signed-in Volant Code web UI in Chrome, in the profile with the extension.
 2. Choose More Actions → Download app shortcut…, select Linux, enter the profile directory as for Windows and select Download shortcut.
 3. Extract `volant-shortcut.zip` and move `volant.desktop` to `~/.local/share/applications`.
 4. Keep `Volant Code/volant.png` in your Downloads folder; the launcher names its actual location.

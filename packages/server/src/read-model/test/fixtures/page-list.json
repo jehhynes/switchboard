@@ -73,7 +73,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -174,11 +174,11 @@
           "mark": {
             "kind": "finished",
             "glyph": "",
-            "title": "Review the turn"
+            "title": "Review the work"
           },
           "details": [
             {
-              "text": "Review the turn",
+              "text": "Review the work",
               "title": null,
               "tone": null
             }
@@ -206,7 +206,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -327,7 +327,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -465,7 +465,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -584,7 +584,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -712,7 +712,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -784,7 +784,7 @@
     },
     {
       "key": "unstarted",
-      "title": "Unstarted",
+      "title": "Not started",
       "glyph": "",
       "empty": "Nothing to start. New work items wait here until their session starts.",
       "rows": [
@@ -792,10 +792,10 @@
           "workItemId": 9,
           "ticketId": null,
           "title": "Issue <9>",
-          "priority": "Immediacy: BLOCKING   Severity: MED",
+          "priority": "Urgency: BLOCKING   Severity: MED",
           "time": {
             "text": "0m",
-            "title": "Yours since 2026-10-03 12:00 UTC"
+            "title": "In your queue since 2026-10-03 12:00 UTC"
           },
           "ticket": "gh 109",
           "ticketNumber": "109",
@@ -868,7 +868,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -912,7 +912,7 @@
           ],
           "main": "Start",
           "opens": [],
-          "search": "Issue <9> · gh 109 · dev:develop · Unstarted",
+          "search": "Issue <9> · gh 109 · dev:develop · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -980,7 +980,7 @@
                   {
                     "kind": "wake",
                     "key": "until",
-                    "label": "Wake on"
+                    "label": "Snooze until"
                   }
                 ],
                 "question": "Snooze",
@@ -990,7 +990,7 @@
           ],
           "main": "Start",
           "opens": [],
-          "search": "Issue <4> · gh 104 · dev:develop · Unstarted",
+          "search": "Issue <4> · gh 104 · dev:develop · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -1013,7 +1013,7 @@
           "priority": null,
           "time": {
             "text": "11:59",
-            "title": "Done 2026-10-03 11:59 UTC; yours from 2026-10-03 12:00 UTC"
+            "title": "Done 2026-10-03 11:59 UTC; in your queue from 2026-10-03 12:00 UTC"
           },
           "ticket": "gh 111",
           "ticketNumber": "111",
@@ -1098,7 +1098,7 @@
           "priority": null,
           "time": {
             "text": "9/3",
-            "title": "Done 2026-09-03 12:00 UTC; yours from 2026-10-03 12:00 UTC"
+            "title": "Done 2026-09-03 12:00 UTC; in your queue from 2026-10-03 12:00 UTC"
           },
           "ticket": "gh 112",
           "ticketNumber": "112",
@@ -1240,7 +1240,7 @@
     {
       "id": "orphans:8xnr0d",
       "class": "action",
-      "text": "1 held session without a work item.",
+      "text": "1 open session without a work item.",
       "dismiss": "kept",
       "action": {
         "kind": "held",
@@ -1250,14 +1250,14 @@
     {
       "id": "holder-older:bbbbbbbbbbbbbbbb",
       "class": "action",
-      "text": "Volant Code runs held sessions on an older build. Restart to update; the session stops and resumes.",
+      "text": "Volant Code runs open sessions on an older build. Restart to update; the session stops and resumes.",
       "dismiss": "kept",
       "action": {
         "kind": "holder-restart",
         "label": "Restart and resume",
         "confirm": {
-          "question": "Restart held sessions on the installed build?",
-          "detail": "Restarting stops the held session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <15> (gh 115). 1 other held session ends and is not resumed.",
+          "question": "Restart open sessions on the installed build?",
+          "detail": "Restarting stops the open session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <15> (gh 115). 1 other open session ends and is not resumed.",
           "action": "Restart and resume"
         }
       }
@@ -1265,7 +1265,7 @@
     {
       "id": "holder-result:1791028740000",
       "class": "action",
-      "text": "Held sessions restarted and 1 session resumed. 1 session did not resume: gh 109: Claude Code did not start.",
+      "text": "Open sessions restarted and 1 session resumed. 1 session did not resume: gh 109: Claude Code did not start.",
       "dismiss": "memory"
     }
   ],

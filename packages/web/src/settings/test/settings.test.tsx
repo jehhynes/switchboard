@@ -106,7 +106,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
     expect(host.querySelector('.settings-lede')?.textContent).toBe('How playbook and ad-hoc sessions run. A playbook can set its own agent, model and permission mode.');
     expect(headings()).toEqual(['All agents', 'Claude', 'Codex']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Default agent', 'Sessions at once', 'Model', 'Permission mode', 'Model', 'Permission mode']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Default agent', 'Session concurrency', 'Model', 'Permission mode', 'Model', 'Permission mode']);
     // A clean file has nothing to say, so the bar and its Save and Discard do not show.
     expect(host.querySelector('.settings-bar')).toBeNull();
     expect(button('Save')).toBeUndefined();
@@ -127,13 +127,13 @@ describe('Settings on the web page', () => {
       return { title: host.querySelector('.settings-page-title h2')?.textContent, headings: headings(), labels: texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)') };
     };
 
-    expect(await shown('triage')).toEqual({ title: 'Triage', headings: ['Classifier', 'Advanced'], labels: ['Model', 'Triages at once'] });
-    expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Give up after');
+    expect(await shown('triage')).toEqual({ title: 'Triage', headings: ['Classifier', 'Advanced'], labels: ['Model', 'Triage concurrency'] });
+    expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Triage timeout');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
-    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Embedded browser'], labels: ['Show alerts in', 'Needs-you sound', 'Show message times and notes', 'Fold reply details', 'Hold to talk (experimental)', 'Embedded browser tabs'] });
+    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Embedded browser'], labels: ['Show alerts in', 'Alert sound', 'Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Embedded browser tabs'] });
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
@@ -866,7 +866,7 @@ describe('Settings on the web page', () => {
     const help = host.querySelector('[data-path="sessions.concurrency"] .settings-help')!;
 
     expect(help.textContent).toBe('1 to 10. A start waits as queued while this many sessions run.');
-    expect(help.closest('.settings-caption')?.querySelector('label')?.textContent).toBe('Sessions at once');
+    expect(help.closest('.settings-caption')?.querySelector('label')?.textContent).toBe('Session concurrency');
     expect(field<HTMLInputElement>('sessions.concurrency').getAttribute('aria-describedby')).toBe(help.id);
     await go('triage');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();

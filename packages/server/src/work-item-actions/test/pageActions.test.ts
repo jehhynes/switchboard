@@ -60,7 +60,7 @@ describe('pageActions', () => {
     const workItem = item(1, { status: 'unstarted' });
     const snooze = rowOf(workItem).actions.find((one) => one.id === 'snooze')!;
 
-    expect(snooze.form).toEqual({ question: 'Snooze', subtitle: workItem.ticket.title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }] });
+    expect(snooze.form).toEqual({ question: 'Snooze', subtitle: workItem.ticket.title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'wake', key: 'until', label: 'Snooze until' }] });
     expect(sendsOn(workItem, 'snooze', { until: null, text: 'not a field' })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: null } });
   });
 
@@ -136,9 +136,9 @@ describe('pageActions', () => {
 
     expect(row.actions.slice(0, 2).map((one) => [one.id, one.label, one.group])).toEqual([['retry', 'Retry', 'main'], ['retry-in', 'Retry in…', 'work']]);
     expect(row.actions.find((one) => one.id === 'retry-in')!.form).toEqual({
-      question: 'Retry setup in another provider',
+      question: 'Retry worktree setup in another provider',
       subtitle: null,
-      detail: "Setup starts now in the provider you choose. The task session that follows runs in the playbook's provider.",
+      detail: "Worktree setup starts now in the provider you choose. The task session that follows runs in the playbook's provider.",
       action: 'Retry',
       danger: false,
       fields: [{ kind: 'choice', key: 'choice', label: 'Provider', value: 'Claude', values: ['Claude', 'Codex'] }],

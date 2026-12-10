@@ -328,7 +328,7 @@ export class FakeHolder implements HolderConnection {
 
   async list(): Promise<SessionEntry[]> {
     if (this.listFails) {
-      throw new HolderError('The terminal holder did not answer list within 5 seconds; it may have acted on it.');
+      throw new HolderError('The terminal host did not answer list within 5 seconds; it may have acted on it.');
     }
 
     const listed = this.entries.map((one) => ({ ...one }));

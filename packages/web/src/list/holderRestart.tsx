@@ -67,8 +67,8 @@ export function RestartHolderDialog({ restart, header }: { restart: RestartHolde
   const refusal = error === null ? null : <p class="dialog-error" role="alert">{error}</p>;
 
   return confirm === null ? (
-    <Frame title="Restart held sessions" close dismiss={dismiss} focus=".dialog-button">
-      <p class="dialog-detail">{header?.notices.find((one) => one.id === 'holder-restarting')?.text ?? 'Held sessions run the installed build.'}</p>
+    <Frame title="Restart open sessions" close dismiss={dismiss} focus=".dialog-button">
+      <p class="dialog-detail">{header?.notices.find((one) => one.id === 'holder-restarting')?.text ?? 'Open sessions run the installed build.'}</p>
       {refusal}
     </Frame>
   ) : (

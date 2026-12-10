@@ -482,13 +482,13 @@ describe('the console', () => {
     await rendered();
     expect(FakeSource.all).toHaveLength(2);
     expect(term.calls.filter((call) => call === 'reset')).toHaveLength(2);
-    source().emit('unavailable', { reason: 'The terminal holder is not running.' });
+    source().emit('unavailable', { reason: 'The terminal host is not running.' });
     await rendered();
-    expect(host.querySelector('.console-note')!.textContent).toBe('The terminal holder is not running.');
+    expect(host.querySelector('.console-note')!.textContent).toBe('The terminal host is not running.');
     // The error the closed stream raises afterwards keeps the reason.
     source().emit('error', {});
     await rendered();
-    expect(host.querySelector('.console-note')!.textContent).toBe('The terminal holder is not running.');
+    expect(host.querySelector('.console-note')!.textContent).toBe('The terminal host is not running.');
     reconnect.click();
     await rendered();
     source().emit('error', {});
@@ -499,9 +499,9 @@ describe('the console', () => {
     expect(FakeSource.all).toHaveLength(3);
     reconnect.click();
     await rendered();
-    source().emit('closed', { error: 'The terminal holder closed the connection.' });
+    source().emit('closed', { error: 'The terminal host closed the connection.' });
     await rendered();
-    expect(host.querySelector('.console-note')!.textContent).toBe('The terminal holder closed the connection.');
+    expect(host.querySelector('.console-note')!.textContent).toBe('The terminal host closed the connection.');
   });
 
   it('closes its stream and its terminal when disposed', () => {

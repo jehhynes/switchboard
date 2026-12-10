@@ -129,15 +129,15 @@ function retryInForm(item: WorkItemView): ActionForm | null {
   }
 
   return form({
-    question: 'Retry setup in another provider',
-    detail: "Setup starts now in the provider you choose. The task session that follows runs in the playbook's provider.",
+    question: 'Retry worktree setup in another provider',
+    detail: "Worktree setup starts now in the provider you choose. The task session that follows runs in the playbook's provider.",
     action: 'Retry',
     fields: [{ kind: 'choice', key: 'choice', sets: 'provider', label: 'Provider', value: item.providerLabels[item.latestProvider] ?? item.latestProvider, values: labels }],
   });
 }
 
 /** Snooze…'s form over the ticket's title: the wake time, which the snoozed row shows. */
-const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Wake on' }] });
+const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Snooze until' }] });
 
 /** Whether a pool ticket's row offers Start: once triage chose a playbook, unless triage failed. */
 const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in row;

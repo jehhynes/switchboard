@@ -22,15 +22,15 @@ export type SchedulePeriod = (typeof SCHEDULE_PERIODS)[number];
 /** The `sessions` keys every agent shares; each provider declares its own. `provider`'s choices are the registered providers. */
 export const SESSIONS_FIELDS: readonly Field[] = [
   { key: 'provider', label: 'Default agent', type: 'select', help: 'The agent playbook and ad-hoc sessions run in.' },
-  { key: 'concurrency', label: 'Sessions at once', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', default: 2, min: 1, max: 10 },
+  { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', default: 2, min: 1, max: 10 },
   { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },
   { key: 'installHooks', label: 'Install hooks', type: 'boolean', help: 'Add Volant Code’s hooks to each agent’s settings, so the list shows when a session waits for you.', default: true },
 ];
 
 export const TRIAGE_FIELDS: readonly Field[] = [
   { key: 'model', label: 'Model', type: 'text', help: 'Triage runs in the default agent, with its default model when this names another agent’s model.', default: '', hint: "Agent's default" },
-  { key: 'concurrency', label: 'Triages at once', type: 'integer', default: 2, min: 1 },
-  { key: 'timeoutSeconds', label: 'Give up after', type: 'integer', help: 'A triage that takes longer fails, and its ticket waits for the next poll.', default: 180, min: 1, unit: 's' },
+  { key: 'concurrency', label: 'Triage concurrency', type: 'integer', default: 2, min: 1 },
+  { key: 'timeoutSeconds', label: 'Triage timeout', type: 'integer', help: 'A triage that takes longer fails, and its ticket waits for the next poll.', default: 180, min: 1, unit: 's' },
 ];
 
 export const ALERTS_FIELDS: readonly Field[] = [
@@ -43,12 +43,12 @@ export const ALERTS_FIELDS: readonly Field[] = [
     options: ALERT_SURFACES,
     optionLabels: { auto: 'Installed app, else a notification', web: 'Any open page, else a notification', system: 'Notifications only' },
   },
-  { key: 'needsYouSound', label: 'Needs-you sound', type: 'boolean', help: 'A short sound when another work item starts needing you.', default: true },
+  { key: 'needsYouSound', label: 'Alert sound', type: 'boolean', help: 'A short sound when another work item starts needing you.', default: true },
 ];
 
 /** `web`; `remoteHosts` and `remoteLogins` also hold only host names and logins. */
 export const WEB_FIELDS: readonly Field[] = [
-  { key: 'port', label: 'Page port', type: 'integer', help: 'The port the page is served on, read at server start; 0 serves it only on the control port.', default: 47616, min: 0, max: 65535 },
+  { key: 'port', label: 'Web UI port', type: 'integer', help: 'The port the web UI is served on, read at server start; 0 serves it only on the local control port.', default: 47616, min: 0, max: 65535 },
   {
     key: 'iframeBrowser',
     label: 'Embedded browser tabs',
@@ -82,7 +82,7 @@ export const WEB_FIELDS: readonly Field[] = [
     help: "Every message shows its time and its marks, such as dictated. When off, only the first message after each day's divider shows its time.",
     default: false,
   },
-  { key: 'foldReplyDetails', label: 'Fold reply details', type: 'boolean', help: "Fold a reply's details under a fade until you open it; the newest reply shows in full.", default: false },
+  { key: 'foldReplyDetails', label: 'Collapse reply details', type: 'boolean', help: "Collapse a reply's details under a fade until you open it; the newest reply shows in full.", default: false },
   {
     key: 'holdToTalk',
     label: 'Hold to talk (experimental)',
@@ -107,11 +107,11 @@ export const SOURCE_FIELDS: readonly Field[] = [
   { key: 'kind', label: 'Kind', type: 'text', help: "The plugin that reads the source. Changing it drops the old plugin's settings.", default: '' },
   { key: 'pollIntervalSeconds', label: 'Poll every', type: 'integer', help: 'At least 10.', default: 300, min: 10, unit: 's' },
   { key: 'triagePlaybook', label: 'Triage playbook', type: 'text', default: '' },
-  { key: 'setupPrompt', label: 'Setup prompt', type: 'text', help: 'Runs before a playbook that requires a worktree, when the ticket has none.', default: '' },
+  { key: 'setupPrompt', label: 'Worktree setup prompt', type: 'text', help: 'Runs before a playbook that requires a worktree, when the ticket has none.', default: '' },
   { key: 'namespace', label: 'Namespace', type: 'text', help: 'Triage chooses among this namespace’s task playbooks.', default: '' },
   {
     key: 'explorerFolders',
-    label: 'Explore folders',
+    label: 'Ignored folders to show',
     type: 'list',
     help: "One per line, relative to the worktree, such as out/reports: folders git ignores that the Changes tab's Explore still shows, muted. .wip always shows, and so does a folder a session named an artifact in; .git and node_modules never do.",
   },

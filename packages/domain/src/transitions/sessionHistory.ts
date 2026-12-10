@@ -99,7 +99,7 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
     case 'stop-failed':
       return { category: 'session', icon: 'error', text: fact.reason === 'release' ? 'Ending the session after its turn failed' : 'Stopping the session failed', detail: fact.message, tone: 'error', says: ['error'] };
     case 'held-resumed':
-      return { category: 'session', icon: 'terminal', text: `${capital(name)} resumed as a held session`, says: ['state', 'released', 'endedAt'] };
+      return { category: 'session', icon: 'terminal', text: `${capital(name)} resumed as an open session`, says: ['state', 'released', 'endedAt'] };
     case 'limit-found':
       return { category: 'session', icon: MARK_ICONS.limited, text: `${capital(name)} stopped at a usage limit`, detail: limitText(fact.limit, session.continues, now), tone: 'warning' };
     case 'limit-attempted':

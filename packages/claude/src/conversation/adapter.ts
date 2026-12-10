@@ -449,7 +449,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
           const screen = await this.deps.screen(id, 0);
 
           if (screen === null) {
-            throw new Error('The terminal holder is not connected.');
+            throw new Error('The terminal host is not connected.');
           }
 
           return screen;

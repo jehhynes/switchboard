@@ -9,7 +9,7 @@
       "tone": "success",
       "playbook": "dev:question",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 14m",
         "1 work item, 1 session, 12m"
       ],
@@ -83,7 +83,7 @@
               "icon": "filter",
               "text": "Triage chose dev:question (URGENT · HIGH)",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": "Model: claude-sonnet-5",
               "shortId": null,
@@ -136,7 +136,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -499,7 +499,7 @@
       "tone": "success",
       "playbook": "dev:question",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 7m",
         "1 work item, 2 sessions, 19m"
       ],
@@ -555,7 +555,7 @@
               "icon": "filter",
               "text": "Triage chose dev:question",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -574,7 +574,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -893,7 +893,7 @@
       "tone": "accent",
       "playbook": "dev:question",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 18m",
         "1 work item, 1 session, 6m"
       ],
@@ -948,7 +948,7 @@
               "icon": "filter",
               "text": "Triage chose dev:question",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -967,7 +967,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -1132,7 +1132,7 @@
       "tone": null,
       "playbook": "dev:fix",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 1m",
         "1 work item, 1 session, 9m"
       ],
@@ -1187,7 +1187,7 @@
               "icon": "filter",
               "text": "Triage chose dev:handoff",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -1206,7 +1206,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -1410,11 +1410,11 @@
       "title": "Fix the flaky test",
       "url": "",
       "repo": "app",
-      "status": "Unstarted",
+      "status": "Not started",
       "tone": "accent",
       "playbook": null,
       "facts": [
-        "Yours since 9:06 AM",
+        "In your queue since 9:06 AM",
         "Waited on you 5m",
         "1 work item, 0 sessions"
       ],
@@ -1424,7 +1424,7 @@
           "key": "w2",
           "workItemId": 2,
           "title": "Ad-hoc prompt",
-          "status": "Unstarted",
+          "status": "Not started",
           "tone": "accent",
           "facts": [
             "Created 9:06 AM",
@@ -1439,7 +1439,7 @@
               "icon": "tasklist",
               "text": "A session queued this follow-up",
               "lines": [
-                "Work item created: Unstarted"
+                "Work item created: Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -1492,11 +1492,11 @@
       "title": "Docs",
       "url": "",
       "repo": "app",
-      "status": "Unstarted",
+      "status": "Not started",
       "tone": "accent",
       "playbook": null,
       "facts": [
-        "Yours since 9:09 AM",
+        "In your queue since 9:09 AM",
         "Waited on you 2m",
         "1 work item, 0 sessions"
       ],
@@ -1506,7 +1506,7 @@
           "key": "w3",
           "workItemId": 3,
           "title": "Ad-hoc prompt",
-          "status": "Unstarted",
+          "status": "Not started",
           "tone": "accent",
           "facts": [
             "Created 9:09 AM",
@@ -1521,7 +1521,7 @@
               "icon": "tasklist",
               "text": "A session queued this follow-up",
               "lines": [
-                "Work item created: Unstarted"
+                "Work item created: Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -1580,7 +1580,7 @@
       "tone": "error",
       "playbook": null,
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 6m",
         "1 work item, 0 sessions"
       ],
@@ -1691,7 +1691,7 @@
       "tone": "error",
       "playbook": null,
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 5m",
         "1 work item, 0 sessions"
       ],
@@ -1800,7 +1800,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "1 work item, 0 sessions"
       ],
       "links": [
@@ -1903,11 +1903,11 @@
       "title": "Issue 4",
       "url": "https://example.com/acme/app/issues/4",
       "repo": null,
-      "status": "Unstarted",
+      "status": "Not started",
       "tone": "accent",
       "playbook": "dev:fix",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 3m",
         "1 work item, 0 sessions"
       ],
@@ -1927,7 +1927,7 @@
           "key": "w4",
           "workItemId": 4,
           "title": "dev:fix",
-          "status": "Unstarted",
+          "status": "Not started",
           "tone": "accent",
           "facts": [
             "Created 9:00 AM",
@@ -1961,7 +1961,7 @@
               "icon": "filter",
               "text": "Triage chose dev:fix (NON-BLOCKING); it waits for Start, because nothing is newer than the earlier work item",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": "Model: claude-haiku-5",
               "shortId": null,
@@ -2018,7 +2018,7 @@
       "tone": null,
       "playbook": "dev:fix",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "1 work item, 1 session, 10m"
       ],
       "links": [
@@ -2425,7 +2425,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "0 work items, 0 sessions"
       ],
       "links": [
@@ -2521,7 +2521,7 @@
       "tone": null,
       "playbook": "dev:fix",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "1 work item, 1 session, 5m"
       ],
       "links": [],
@@ -2784,7 +2784,7 @@
       "tone": "warning",
       "playbook": "dev:close",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 13m",
         "1 work item, 1 session, 14m"
       ],
@@ -2839,7 +2839,7 @@
               "icon": "filter",
               "text": "Triage chose dev:close",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -2858,7 +2858,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -2983,7 +2983,7 @@
       "tone": "accent",
       "playbook": "dev:close",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 13m",
         "1 work item, 1 session, 9m"
       ],
@@ -3038,7 +3038,7 @@
               "icon": "filter",
               "text": "Triage chose dev:close",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -3057,7 +3057,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -3182,7 +3182,7 @@
       "tone": "success",
       "playbook": "dev:close",
       "facts": [
-        "Yours since 9:00 AM",
+        "In your queue since 9:00 AM",
         "Waited on you 11m",
         "1 work item, 1 session, 4m"
       ],
@@ -3238,7 +3238,7 @@
               "icon": "filter",
               "text": "Triage chose dev:close",
               "lines": [
-                "Status: Triaging → Unstarted"
+                "Status: Triaging → Not started"
               ],
               "detail": null,
               "shortId": null,
@@ -3257,7 +3257,7 @@
               "icon": "play",
               "text": "You started it",
               "lines": [
-                "Status: Unstarted → Queued",
+                "Status: Not started → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"

@@ -173,7 +173,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
 
     now.session = session({ conversation: 'none' });
     draw(one);
-    expect(one.textContent).toContain('is not a held session');
+    expect(one.textContent).toContain('No console is available for this session.');
     expect(loads()).toBe(0);
     now.session = session();
     draw(one);

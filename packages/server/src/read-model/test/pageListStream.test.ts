@@ -46,7 +46,7 @@ describe('PageListStream', () => {
     expect(other.at(-1)).toMatchObject({ type: 'list', header: { sources: [{ enabled: false }] } });
 
     // A dismissal changes only the bell's notices, which still reach the page.
-    const notice = { id: 'holder', class: 'action' as const, text: 'The terminal holder stopped.', at: 1, dismissible: false };
+    const notice = { id: 'holder', class: 'action' as const, text: 'The terminal host stopped.', at: 1, dismissible: false };
 
     setHeader({ ...HEADER, notices: [notice] });
     list.changed();

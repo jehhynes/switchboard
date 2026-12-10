@@ -31,7 +31,7 @@ const tailQuery: Schema<{ lines: number; name: LogName }> = {
       return { error: `Choose 1 to ${SERVER_LOG_MAX_LINES} lines.` };
     }
 
-    return LOG_NAMES.some((one) => one === name) ? { value: { lines, name: name as LogName } } : { error: 'Choose the server or holder log.' };
+    return LOG_NAMES.some((one) => one === name) ? { value: { lines, name: name as LogName } } : { error: 'Choose the server or terminal host log.' };
   },
 };
 

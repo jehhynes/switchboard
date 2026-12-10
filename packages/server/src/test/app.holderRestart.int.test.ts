@@ -20,7 +20,7 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 useAppHome();
 useServicesHome();
 
-const CHANGED = 'The held sessions changed since you were asked. Press Restart and resume again to see them.';
+const CHANGED = 'The open sessions changed since you were asked. Press Restart and resume again to see them.';
 
 describe('Restart and resume, through the page with the snapshot worker', () => {
   it('refuses a confirmation that leaves out a turn started after the last worker build, and accepts the one that names it', async () => {

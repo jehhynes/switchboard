@@ -112,7 +112,7 @@ export class HeldResume {
       }
 
       if (!('holder' in found)) {
-        return 'error' in found ? found.error : 'The terminal holder did not start.';
+        return 'error' in found ? found.error : 'The terminal host did not start.';
       }
 
       let live: boolean;
@@ -191,7 +191,7 @@ export class HeldResume {
     const session = this.ports.session(sessionId);
 
     if (session !== null && isHeld(session) && session.state === 'ended' && session.launchId != null) {
-      this.ports.log(`session ${sessionId} is live in the terminal holder under launch ${session.launchId}; holding it again`);
+      this.ports.log(`session ${sessionId} is live in the terminal host under launch ${session.launchId}; holding it again`);
       this.ports.guard(sessionId, null);
       this.ports.send({ type: 'resumed', sessionId, launchId: session.launchId });
     }
@@ -262,9 +262,9 @@ export class HeldResume {
     }
 
     if (resumed.unconfirmed === undefined) {
-      this.ports.log(`session ${sessionId} resumed in the terminal holder`);
+      this.ports.log(`session ${sessionId} resumed in the terminal host`);
     } else {
-      this.ports.log(`session ${sessionId} resumed, but the terminal holder did not confirm it, so the next roster read decides whether it runs: ${resumed.unconfirmed}`, 'warn');
+      this.ports.log(`session ${sessionId} resumed, but the terminal host did not confirm it, so the next roster read decides whether it runs: ${resumed.unconfirmed}`, 'warn');
     }
 
     this.ports.guard(sessionId, null);
@@ -277,6 +277,6 @@ export class HeldResume {
     // A spawn the holder did not confirm is refused once the holder is gone, as its process cannot run; the next roster read ends the session.
     const holder = await this.ports.holder(false);
 
-    return 'holder' in holder ? null : 'error' in holder ? holder.error : 'The terminal holder closed the connection.';
+    return 'holder' in holder ? null : 'error' in holder ? holder.error : 'The terminal host closed the connection.';
   }
 }

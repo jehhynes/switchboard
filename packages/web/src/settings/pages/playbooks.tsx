@@ -60,12 +60,12 @@ const REPORT_FIELDS: ReadonlyArray<{ kind: string; label: string; help: string }
 /** The reports a task playbook can list. */
 const REPORT_KINDS = REPORT_FIELDS.map((report) => report.kind);
 
-const AUTO_START_HELP = 'Start the session after triage, unless nothing is newer than the ticket’s earlier work item. When off, the work item waits in Unstarted for you to start it.';
-const REQUIRES_WORKTREE_HELP = 'Run in the ticket’s worktree. If it has none, run the source’s setup prompt first. When off, run in the folder of the ticket’s repository.';
+const AUTO_START_HELP = 'Start the session after triage, unless nothing is newer than the ticket’s earlier work item. When off, the work item waits in Not started for you to start it.';
+const REQUIRES_WORKTREE_HELP = 'Run in the ticket’s worktree. If it has none, run the source’s worktree setup prompt first. When off, run in the folder of the ticket’s repository.';
 const FOCUS_HELP = 'The page an item window opens for this playbook’s work, at the earliest comment there that asks for it.';
-const RETURN_OF_HELP = 'One playbook per line, such as dev:review-pr for dev:review-pr-followup. Returned also counts the ticket’s earlier work items with these playbooks.';
-const APPROVAL_SENDS_HELP = 'Approve posts or pushes the session’s work. When off, you send it yourself, such as by pasting a reply, and Approve finishes up.';
-const RATES_HELP = 'Triage stores immediacy and severity, which these instructions must define. When off, it stores neither.';
+const RETURN_OF_HELP = 'One playbook per line, such as dev:review-pr for dev:review-pr-followup. Rework also counts the ticket’s earlier work items with these playbooks.';
+const APPROVAL_SENDS_HELP = 'Approve posts or pushes the session’s work. When off, you publish it yourself, such as by pasting a reply, and Approve finishes up.';
+const RATES_HELP = 'Triage stores urgency (its immediacy field) and severity, which these instructions must define. When off, it stores neither.';
 
 /** Every field of its kind with its value, in one order, for reading one by key and comparing playbooks. */
 function playbookJson(playbook: PlaybookFields): JsonObject {
@@ -194,13 +194,13 @@ function tableColumns(playbooks: readonly PlaybookFields[]): TableColumn[] {
       columns.push({ path: `reports.${report.kind}`, label: report.label, help: report.help, group: 'Reports' });
 
       if (report.kind === 'approval') {
-        columns.push({ path: 'approvalSends', label: 'Sends', help: APPROVAL_SENDS_HELP, group: 'Reports' });
+        columns.push({ path: 'approvalSends', label: 'Publishes', help: APPROVAL_SENDS_HELP, group: 'Reports' });
       }
     }
   }
 
   if (kinds.has('triage')) {
-    columns.push({ path: 'rates', label: 'Rates', help: RATES_HELP, group: null });
+    columns.push({ path: 'rates', label: 'Rate priority', help: RATES_HELP, group: null });
   }
 
   return columns;
@@ -328,7 +328,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   ];
 
   if (playbook.kind === 'triage') {
-    fields.push({ path: 'rates', label: 'Rates importance', kind: 'boolean', help: RATES_HELP });
+    fields.push({ path: 'rates', label: 'Rate priority', kind: 'boolean', help: RATES_HELP });
     fields.push({ path: 'template', label: 'Classifier instructions', kind: 'prompt', help: 'The classifier’s system prompt. {{playbooks}} inserts the task playbooks as “- name: description” lines; without it, triage appends them.' });
     return fields;
   }
@@ -364,7 +364,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   fields.push(...REPORT_FIELDS.map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
 
   if (playbook.reports.includes('approval')) {
-    fields.push({ path: 'approvalSends', label: 'Approve sends the work', kind: 'boolean', help: APPROVAL_SENDS_HELP });
+    fields.push({ path: 'approvalSends', label: 'Approve publishes the work', kind: 'boolean', help: APPROVAL_SENDS_HELP });
   }
 
   fields.push({
@@ -382,10 +382,10 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     options: withCurrent([{ value: '', label: `From Sessions: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
   });
   fields.push({ path: 'model', label: 'Model', kind: 'text', help: '', hint: `From Sessions: ${model ?? `${providerName(state, runs)}’s default`}` });
-  fields.push({ path: 'returnOf', label: 'Return of', kind: 'list', help: RETURN_OF_HELP });
+  fields.push({ path: 'returnOf', label: 'Rework of', kind: 'list', help: RETURN_OF_HELP });
   fields.push({
     path: 'focus',
-    label: 'Focus page',
+    label: 'Page to open',
     kind: 'select',
     help: FOCUS_HELP,
     options: withCurrent(

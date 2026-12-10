@@ -94,7 +94,7 @@ describe('heldSessions (Task Manager)', () => {
     await click('[data-action="list-held-stop"][data-id="exited"]');
     expect(root.querySelector('.held-confirm')).toBeNull();
     await click('[data-action="list-held-stop"][data-id="orphan"]');
-    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop held session orphan?');
+    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop open session orphan?');
     expect(root.querySelector('.held-confirm .dialog-detail')?.textContent).toBe('Session orphan in D:/scratch/<folder>. Its process ends and anything it is doing stops.');
     expect(document.activeElement?.textContent).toBe('Cancel');
     // Escape cancels the inline Stop confirmation.
@@ -103,17 +103,17 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.querySelector('.held-confirm')).toBeNull();
     expect(posts.some((post) => post.url.endsWith('/held-stop'))).toBe(false);
     await click('[data-action="list-held-stop"][data-id="owned"]');
-    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop the held session of gh 8 · Fix login?');
-    answers['/held-stop'] = { status: 404, body: { error: 'No held session owned.' } };
+    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop the open session of gh 8 · Fix login?');
+    answers['/held-stop'] = { status: 404, body: { error: 'No open session owned.' } };
     await click('[data-action="list-held-confirm"]');
-    await vi.waitFor(() => expect(root.querySelector('.dialog-error')?.textContent).toBe('No held session owned.'));
+    await vi.waitFor(() => expect(root.querySelector('.dialog-error')?.textContent).toBe('No open session owned.'));
     await click('[data-action="list-held-stop"][data-id="orphan"]');
     answers['/held-stop'] = { status: 200, body: { stopped: 'orphan' } };
     answers['/held-list'] = { status: 200, body: { held: [] } };
     await click('[data-action="list-held-confirm"]');
-    await vi.waitFor(() => expect(root.querySelector('.task-manager')?.textContent).toContain('No held sessions. They appear here while they run.'));
+    await vi.waitFor(() => expect(root.querySelector('.task-manager')?.textContent).toContain('No open sessions. They appear here while they run.'));
     expect(posts.filter((post) => post.url.endsWith('/held-stop')).map((post) => post.body['id'])).toEqual(['owned', 'orphan']);
-    expect(root.querySelector('.task-manager')?.textContent).toContain('Stopped held session orphan.');
+    expect(root.querySelector('.task-manager')?.textContent).toContain('Stopped open session orphan.');
     await click('[data-action="task-manager-back"]');
     expect(root.querySelector('.task-manager')).toBeNull();
     await review();
@@ -275,14 +275,14 @@ describe('heldSessions (Task Manager)', () => {
     await click('[data-action="list-held-confirm"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    expect(root.querySelector('.task-manager')?.textContent).toContain('Stopped held session s.');
+    expect(root.querySelector('.task-manager')?.textContent).toContain('Stopped open session s.');
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"]')!.disabled).toBe(false);
     answers['/held-list'] = { status: 200, body: { held: [] } };
     release();
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
     expect(root.querySelector('tr.held-row')).toBeNull();
-    expect(root.querySelector('.task-manager')?.textContent).toContain('No held sessions.');
+    expect(root.querySelector('.task-manager')?.textContent).toContain('No open sessions.');
     page.close();
   });
 

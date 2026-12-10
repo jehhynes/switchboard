@@ -335,7 +335,7 @@ describe('SessionStarts.start', () => {
   it('leaves a start that answered unconfirmed to the reads after a Stop that failed, so a read that finds no process fails it', async () => {
     const acme = provider({
       start: vi.fn(async () => ({ shortId: 'short-1', nativeSessionId: 'native-1', pending: 'The holder did not confirm the start.' })),
-      reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'The terminal holder does not hold the session.' }))),
+      reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'The terminal host does not hold the session.' }))),
     });
     const lanes = new SessionLanes();
     const { subject, sent } = starts([session('s1')], { acme: acme.kind }, lanes);
@@ -345,7 +345,7 @@ describe('SessionStarts.start', () => {
     await lanes.run('s1', 'stop', async () => {}, () => {});
     await subject.retry();
 
-    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: 'The terminal holder does not hold the session.' }]);
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: 'The terminal host does not hold the session.' }]);
   });
 
   it('ends what a late start started when a roster read failed the start meanwhile, and ignores a late result for a session it started', async () => {

@@ -31,7 +31,7 @@ export interface TaskPlaybook extends PlaybookBase {
   reports: string[];
   /** Approve sends the session's work, such as posting a reply or pushing a branch; the list marks the approval row `send`, else `review`. */
   approvalSends: boolean;
-  /** Playbooks whose work this one's work comes back to, such as `dev:review-pr` for `dev:review-pr-followup`; Returned counts them too. */
+  /** Playbooks whose work this one's work comes back to, such as `dev:review-pr` for `dev:review-pr-followup`; Rework counts them too. */
   returnOf: string[];
   /** The page its focus must be on; null lets triage choose any page or comment. */
   focus: FocusPage | null;
