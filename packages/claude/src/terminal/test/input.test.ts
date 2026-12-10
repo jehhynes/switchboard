@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import { NotWritten, SUPERSEDED } from '@volant/domain/providers/sessionWrites';
-import { CLEAR_LINE, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
+import { CLEAR_LINE, INPUT_BOX_MISSING, INPUT_BOX_WAIT_MS, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
 import { TranscriptFile, TranscriptLine } from '../../transcript/file.js';
 
 const sentInTranscript = (lines: string[], text: string, since: number): boolean => sentIn(lines.map((line) => new TranscriptLine(line)), text, since);
@@ -438,6 +438,145 @@ describe('SessionInput', () => {
 
     await new SessionInput('s1', guarded.deps).send('Fix the build', () => undefined, { steps: (reported) => void (steps = reported) });
     expect(steps!.waited).toBe('a menu is open');
+  });
+
+  describe('the first message to a launch', () => {
+    /** A session whose screen is blank (`drawn` false), as a resumed process's is before it draws its input box. */
+    function launched() {
+      const session = new FakeSession();
+      const state = { launch: 'launch-1', drawn: false, blankReads: 0, blankAtWrite: [] as boolean[] };
+      const { deps, logs } = session.deps({
+        launch: () => state.launch,
+        snapshot: async () => {
+          if (!state.drawn) {
+            state.blankReads += session.menu ? 0 : 1;
+            // A start prompt, as Claude Code shows it before its input box.
+            return { data: session.menu ? 'Do you trust this folder?\r\nEnter to confirm · Esc to cancel' : '\r\n', cols: 40, rows: 8, rev: session.rev, keyAt: null };
+          }
+
+          return { data: drawn(session.box, session.menu), cols: 40, rows: 8, rev: session.rev, keyAt: null };
+        },
+        write: async (data: string) => {
+          state.blankAtWrite.push(!state.drawn);
+          return session.write(data);
+        },
+      });
+
+      return { session, state, deps, logs, input: new SessionInput('s1', deps) };
+    }
+
+    it('waits until its input box shows, and the next message to that launch does not wait again', async () => {
+      const { session, state, deps, logs, input } = launched();
+      const outcomes: InputOutcome[] = [];
+      const sleep = deps.sleep;
+
+      // The box shows after three polls.
+      deps.sleep = async (ms) => {
+        await sleep(ms);
+        state.drawn ||= state.blankReads >= 3;
+      };
+      await input.send('First', (outcome) => outcomes.push(outcome));
+      expect(outcomes).toEqual([{ delivery: 'sent' }]);
+      expect(state.blankAtWrite).toEqual([false, false]);
+      expect(logs).toContain("session s1: your message waits: Claude Code has not shown its input box yet");
+
+      // A blank screen read later, as while Claude Code redraws, does not hold a message for the same launch.
+      state.drawn = false;
+      state.blankReads = 0;
+      deps.sleep = async (ms) => {
+        await sleep(ms);
+        state.drawn = true;
+      };
+      const steps: InputSteps[] = [];
+
+      await input.send('Second', (outcome) => outcomes.push(outcome), { steps: (one) => steps.push(one) });
+      expect(outcomes.at(-1)).toEqual({ delivery: 'sent' });
+      expect(steps[0]!.waited).toBeNull();
+      expect(state.blankAtWrite[2]).toBe(true);
+    });
+
+    it('waits again for a new launch, as after a resume', async () => {
+      const { state, deps, input } = launched();
+      const outcomes: InputOutcome[] = [];
+      const sleep = deps.sleep;
+
+      state.drawn = true;
+      await input.send('First', (outcome) => outcomes.push(outcome));
+
+      // The session resumes under a new launch, whose process has drawn nothing yet.
+      state.launch = 'launch-2';
+      state.drawn = false;
+      state.blankReads = 0;
+      deps.sleep = async (ms) => {
+        await sleep(ms);
+        state.drawn ||= state.blankReads >= 2;
+      };
+      await input.send('Second', (outcome) => outcomes.push(outcome));
+      expect(outcomes).toEqual([{ delivery: 'sent' }, { delivery: 'sent' }]);
+      expect(state.blankReads).toBeGreaterThanOrEqual(2);
+      expect(state.blankAtWrite).toEqual([false, false, false, false]);
+    });
+
+    it("counts no input box from a screen read that began under an older launch, so the new launch's first message still waits", async () => {
+      const { state, deps, input } = launched();
+      const outcomes: InputOutcome[] = [];
+      const snapshot = deps.snapshot;
+      const sleep = deps.sleep;
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let gated = true;
+
+      // The old launch's message reads its box; Stop and a resume change the launch while that read is in flight.
+      state.drawn = true;
+      deps.snapshot = async () => {
+        if (gated) {
+          gated = false;
+          const old = await snapshot();
+          await gate;
+          return old;
+        }
+
+        return snapshot();
+      };
+      const old = input.send('Old', (outcome) => outcomes.push(outcome), { check: () => (state.launch === 'launch-1' ? null : 'The session was relaunched.') });
+
+      await vi.waitFor(() => expect(gated).toBe(false));
+      state.launch = 'launch-2';
+      state.drawn = false;
+      release();
+      await old;
+
+      // The new process draws its box after two blank reads.
+      deps.sleep = async (ms) => {
+        await sleep(ms);
+        state.drawn ||= state.blankReads >= 2;
+      };
+      await input.send('New', (outcome) => outcomes.push(outcome));
+
+      expect(outcomes).toEqual([{ delivery: 'not-sent', error: 'The session was relaunched.' }, { delivery: 'sent' }]);
+      expect(state.blankReads).toBeGreaterThanOrEqual(2);
+      expect(state.blankAtWrite).toEqual([false, false]);
+    });
+
+    it('gives up after INPUT_BOX_WAIT_MS without its input box, typing nothing, but waits on a menu as long as it shows', async () => {
+      const { session, state, deps, input } = launched();
+      const outcomes: InputOutcome[] = [];
+      const sleep = deps.sleep;
+
+      // A menu shows for longer than the box wait, then goes, and the box never shows.
+      session.menu = true;
+      deps.sleep = async (ms) => {
+        await sleep(ms);
+        session.menu &&= session.clock < T0 + 2 * INPUT_BOX_WAIT_MS;
+      };
+      await input.send('Fix the build', (outcome) => outcomes.push(outcome));
+
+      expect(outcomes).toEqual([{ delivery: 'not-sent', error: INPUT_BOX_MISSING }]);
+      expect(session.writes).toEqual([]);
+      expect(state.blankReads).toBeGreaterThan(0);
+      // The wait counted from the menu's end, about INPUT_BOX_WAIT_MS before it gave up.
+      expect(session.clock).toBeGreaterThan(T0 + 2.5 * INPUT_BOX_WAIT_MS);
+    });
   });
 
   it('waits for the pause after a key typed in a terminal, pastes, presses Enter separately, and counts the message sent from the transcript', async () => {

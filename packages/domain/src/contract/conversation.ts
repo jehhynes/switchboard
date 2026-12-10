@@ -11,7 +11,7 @@ export type ReplyBlock = { uuid: string | null; text: string };
 export interface ConversationStore {
   /** Adds a message to a session's conversation; false, storing nothing, for a session no longer stored. */
   addMessage(message: Omit<ConversationMessage, 'ord'>): boolean;
-  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt'>>): void;
+  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt' | 'launch'>>): void;
   message(id: string): ConversationMessage | null;
   /** The message a transcript line added; of messages typed as one, which share the line, the last. */
   messageByTranscriptUuid(sessionId: string, uuid: string): ConversationMessage | null;

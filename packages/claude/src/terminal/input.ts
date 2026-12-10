@@ -5,7 +5,7 @@ import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/provider
 /**
  * Typing a message into a held session: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds
- * no draft and no key was typed in a terminal for `TYPING_PAUSE_MS`; takes the server's input reservation; pastes the text as a bracketed paste,
+ * no draft and no key was typed in a terminal for `TYPING_PAUSE_MS`, and the first message to a launch until its input box shows; takes the server's input reservation; pastes the text as a bracketed paste,
  * waits `PASTE_SETTLE_MS`, and presses Enter as a separate write, retrying Enter alone while the paste sits unsent; and counts the message sent
  * once the transcript has it. A message the transcript does not confirm is settled from the screen: still in the input box, it is cleared from
  * there and not sent; gone from it, it was sent.
@@ -39,6 +39,15 @@ export const NOT_TAKEN = 'Claude Code did not take the message, so Volant Code c
 export const NOT_CLEARED = 'Claude Code did not take the message, and it is still in the input box: send or clear it in the terminal.';
 /** How long a new server waits for the holder to show a session's screen before it settles a message a stopped server left being typed. */
 export const RESOLVE_WAIT_MS = 30_000;
+/**
+ * How long the first message to a launch waits for Claude Code to draw its input box, while no menu shows: a resumed session's process is
+ * spawned before it draws anything, and a paste written before its input box shows can be lost. As long as a session's start may take.
+ */
+export const INPUT_BOX_WAIT_MS = 60_000;
+/** What the first message to a launch waits on until Claude Code draws its input box. */
+export const NO_INPUT_BOX = 'Claude Code has not shown its input box yet';
+/** A first message to a launch whose input box never showed. */
+export const INPUT_BOX_MISSING = `Claude Code did not show its input box within ${INPUT_BOX_WAIT_MS / 1000} seconds, so the message was not sent. Check the session's Console and send it again.`;
 /** A typed message the transcript has not confirmed while the input box cannot be read. */
 export const UNREADABLE = 'Volant Code could not confirm that Claude Code received the message. Check the terminal before sending it again.';
 /** How much of the transcript's end the confirmation reads: the message was written moments ago. */
@@ -479,6 +488,8 @@ export interface SessionInputDeps {
   check(): string | null;
   /** The server's input reservation, the session's lane, held from just before the paste to the outcome. A message can give its own. */
   reserve(): Promise<Reservation>;
+  /** The session's launch now: the first message to each launch waits for its input box. Without it every message is for one launch. */
+  launch?(): string | null;
   now(): number;
   sleep(ms: number): Promise<void>;
   log(line: string, level?: LogLevel): void;
@@ -550,6 +561,8 @@ export class SessionInput {
   #open: Transaction | null = null;
   /** The last screen read and what it showed, since polling while a message waits mostly reads an unchanged screen, and each replay waits on a timer. */
   #lastScreen: { data: string; cols: number; rows: number; screen: InputScreen } | null = null;
+  /** The launch whose input box a screen read has shown; null before any did. */
+  #boxShown: { launch: string | null } | null = null;
 
   constructor(
     readonly sessionId: string,
@@ -781,9 +794,28 @@ export class SessionInput {
     return { screen: this.#lastScreen!.screen, rev: snapshot.rev, keyAt: snapshot.keyAt };
   }
 
-  /** Waits until typing would disturb nothing, then holds the reservation; a refusal or an ended session means nothing was typed. */
+  /**
+   * Why typing for the session's current launch waits on its input box: until a screen read begun and ended in that launch shows it, as a resumed process
+   * draws it only once it reads its input; null once one has.
+   */
+  #awaitsBox(screen: InputScreen, readIn: string | null): string | null {
+    const launch = this.deps.launch?.() ?? null;
+
+    // A read that began under another launch may show that launch's box, so it counts for no launch.
+    if (screen.box !== '' && readIn === launch) {
+      this.#boxShown = { launch };
+    }
+
+    return this.#boxShown?.launch === launch ? null : NO_INPUT_BOX;
+  }
+
+  /**
+   * Waits until typing would disturb nothing, then holds the reservation; a refusal or an ended session means nothing was typed. The first
+   * message to a launch also waits for its input box, for at most `INPUT_BOX_WAIT_MS` while no menu shows, as a menu waits on the operator.
+   */
   async #ready(check: () => string | null, reserve: SessionInputDeps['reserve'], steps: InputSteps): Promise<Reservation> {
     let logged: string | null = null;
+    let boxSince = this.deps.now();
 
     for (;;) {
       const why = check();
@@ -792,8 +824,18 @@ export class SessionInput {
         return { refused: why };
       }
 
+      const readIn = this.deps.launch?.() ?? null;
       const { screen, keyAt } = await this.#screen(steps);
-      const blocked = blockedBy(screen, keyAt, this.deps.now());
+      const now = this.deps.now();
+      const box = this.#awaitsBox(screen, readIn);
+      const blocked = blockedBy(screen, keyAt, now) ?? box;
+
+      if (screen.menu) {
+        boxSince = now;
+      } else if (box !== null && now - boxSince >= INPUT_BOX_WAIT_MS) {
+        this.deps.log(`session ${this.sessionId}: a message was not typed: Claude Code did not show its input box within ${INPUT_BOX_WAIT_MS / 1000} seconds`, 'warn');
+        return { refused: INPUT_BOX_MISSING };
+      }
 
       if (blocked === null) {
         const reservation = await reserve();
@@ -806,9 +848,10 @@ export class SessionInput {
         let still: string | null;
 
         try {
+          const againIn = this.deps.launch?.() ?? null;
           const again = await this.#screen(steps);
 
-          still = check() ?? blockedBy(again.screen, again.keyAt, this.deps.now());
+          still = check() ?? blockedBy(again.screen, again.keyAt, this.deps.now()) ?? this.#awaitsBox(again.screen, againIn);
         } catch (error) {
           reservation.release();
           throw error;

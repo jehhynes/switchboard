@@ -681,7 +681,9 @@ describe('sessionView', () => {
   });
 
   it('names what the view can do with each kind of session', () => {
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'ended' })), true, true)).toMatchObject({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
+    // An ended held session takes a message, which resumes it, unless the server cannot track it.
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'ended' })), true, true)).toMatchObject({ state: 'ended', conversation: 'full', reason: null });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'ended' })), true, false)).toMatchObject({ state: 'ended', conversation: 'read-only', reason: 'Volant Code cannot track this session while Install hooks is off.' });
     expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle' })), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Volant Code cannot track this session while Install hooks is off.' });
     expect(sessionView(session({ state: 'waiting', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'waiting', stateDetail: null })), false, true)).toMatchObject({ waitingFor: 'question', conversation: 'none', current: false });
     expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed' })), true, true)).toMatchObject({ state: 'idle', conversation: 'full' });

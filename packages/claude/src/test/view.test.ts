@@ -13,10 +13,14 @@ function session(patch: Partial<Session> = {}): Session {
 }
 
 describe("a Claude session's view", () => {
-  it('gives a held session its own process as its console, and takes messages in its terminal, not by resuming', () => {
+  it('gives a held session its own process as its console, and takes messages in its terminal, which resume it once it has ended', () => {
     expect(claudeView(session())).toEqual({
-      displayId: 'native-1', console: { ...CLAUDE_TERMINAL, session: { mode: 'Code Mode' } }, messageResumes: false, waitsOn: null, pending: [], held: true, noMessages: null, noConsole: null,
+      displayId: 'native-1', console: { ...CLAUDE_TERMINAL, session: { mode: 'Code Mode' } }, messageResumes: true, waitsOn: null, pending: [], held: true, noMessages: null, noConsole: null,
     });
+    expect(claudeView(session({ state: 'ended', endedAt: 1 })).messageResumes).toBe(true);
+    // A session its start never gave a Claude session ID has nothing to resume.
+    expect(claudeView(session({ state: 'ended', endedAt: 1, nativeSessionId: null })).messageResumes).toBe(false);
+    expect(claudeView(session({ state: 'ended', providerRecord: null })).messageResumes).toBe(false);
   });
 
   it('names Code Mode in its console only for a held session that runs in it', () => {

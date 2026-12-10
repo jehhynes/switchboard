@@ -147,7 +147,7 @@ function sessionType(kind: Session['kind'], interactive: boolean): string {
 export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean, interactive = false): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
-  // A message to an ended session may resume it first; an ended session the terminal holder held resumes through the page's Resume.
+  // A message to an ended session resumes it first when its provider can (`messageResumes`).
   const resumable = shown.messageResumes;
   // An ended session its start never gave an ID has nothing to resume, so the page offers no Resume.
   const noMessages = shown.noMessages ?? (session.state === 'ended' && session.nativeSessionId === null ? NEVER_STARTED : null);
@@ -156,10 +156,7 @@ export function sessionView(session: Session, shown: ProviderSessionView, curren
     noMessages !== null
       ? noMessages
       : session.state === 'ended' && !resumable
-        ? // The page's Resume resumes a session the terminal holder held; any other has nothing to resume.
-          shown.console?.session !== undefined
-          ? 'The session has ended. Resume it to send a message.'
-          : SESSION_ENDED
+        ? SESSION_ENDED
         : conversation === 'read-only'
           ? 'Volant Code cannot track this session while Install hooks is off.'
           : null;
@@ -1135,7 +1132,8 @@ export class ConversationService {
   continueAfterLimit(sessionId: string, text: string, guard: () => string | null = () => null): string | null {
     const session = this.deps.sessions.session(sessionId);
 
-    if (session === null) {
+    // The continue text never resumes an ended session, as a message does.
+    if (session === null || session.state === 'ended') {
       return SESSION_ENDED;
     }
 
@@ -1145,7 +1143,7 @@ export class ConversationService {
       return refusesMessages;
     }
 
-    const cannotType = session.state === 'ended' ? null : (this.#adapter(session)?.cannotSend(session) ?? null);
+    const cannotType = this.#adapter(session)?.cannotSend(session) ?? null;
 
     if (cannotType !== null) {
       return cannotType;
@@ -1219,7 +1217,8 @@ export class ConversationService {
           if (session.state !== 'ended') {
             deliver(session, launch);
           } else {
-            // An ended app-server session resumes under a new launch, which the message is then sent to.
+            // An ended session resumes under a new launch, which the message is then sent to; its provider waits until the resumed session
+            // can take it. The message names that launch, so a server that restarts while it is typed settles it in that launch.
             void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
               const resumed = this.deps.sessions.session(sessionId);
 
@@ -1228,6 +1227,7 @@ export class ConversationService {
                 return;
               }
 
+              this.deps.conversations.updateMessage(message.id, { launch: resumed.launchId ?? null });
               deliver(resumed, resumed.launchId ?? null);
             }, (error: unknown) => this.#delivered(message.id, { delivery: 'not-sent', error: String(error) }));
           }

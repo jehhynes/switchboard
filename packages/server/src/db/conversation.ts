@@ -252,7 +252,7 @@ export class ConversationQueries implements ConversationStore {
     return true;
   }
 
-  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt'>>): void {
+  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt' | 'launch'>>): void {
     const params = writeRow('messages', MESSAGE, given(patch));
 
     if (Object.keys(params).length > 0) {

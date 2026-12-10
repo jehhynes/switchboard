@@ -659,8 +659,8 @@
         "waitingFor": null,
         "launch": null,
         "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
+        "conversation": "full",
+        "reason": null,
         "limit": null,
         "background": null
       },
@@ -674,7 +674,7 @@
         "launch": null,
         "current": true,
         "conversation": "read-only",
-        "reason": "The session has ended. Resume it to send a message.",
+        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null
       },

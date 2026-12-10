@@ -33,13 +33,14 @@ function parse(frame: string): Frame {
 }
 
 describe('a message sent after the held process exited, through the page with the snapshot worker', () => {
-  it('ends the session before the draft comes back, so the page offers Resume at once and never a Send that every resend is refused', async () => {
+  it('ends the session before the draft comes back, so a resend resumes the session rather than typing into the exited process', async () => {
     writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
 
     // Claude's process in the holder, live until `/exit` is typed in the page's Console; then the holder lists it exited and refuses input to it.
     let exitedAt: number | null = null;
     const entry = (): SessionEntry => ({ session: 's1', label: 'l', pid: 900, cwd: temp.home, startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt, exitCode: exitedAt === null ? null : 0, clients: 1, memoryBytes: null, owner: { session: 's1', workItemId: 1, key: null, nativeSessionId: 's1-native', role: 'agent' }, starting: false });
     const writes: string[] = [];
+    let spawns = 0;
     const connection = {
       welcome: { protocol: 3, build: 'b', pid: 4243 },
       compatible: true,
@@ -48,6 +49,11 @@ describe('a message sent after the held process exited, through the page with th
       // The screen the exited Claude left: its empty input box, still drawn.
       snapshot: async () => ({ data: ['', RULE, '❯ ', RULE].join('\r\n'), cols: 40, rows: 5, rev: 1, keyAt: null }),
       screen: async () => ({ head: '', text: '' }),
+      // The resume a resend starts: the holder refuses to spawn it, so nothing runs.
+      spawn: async () => {
+        spawns++;
+        throw new HolderError('The terminal holder refused the spawn.', true);
+      },
       write: async (_session: string, data: string) => {
         writes.push(data);
 
@@ -112,16 +118,22 @@ describe('a message sent after the held process exited, through the page with th
     await vi.waitFor(() => expect(giveBack()).not.toBe(-1), { timeout: 5_000 });
     expect(store.sessions.session('s1')).toMatchObject({ state: 'ended' });
 
-    // When the draft comes back, the page already shows the session ended with Resume, its composer read-only: no Send stays enabled.
+    // When the draft comes back, the page already shows the session ended, its composer taking a message that resumes it.
     const before = frames.slice(0, giveBack()).filter((frame) => frame.event === 'session').at(-1)?.data['session'];
 
-    expect(before).toMatchObject({ id: 's1', state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
+    expect(before).toMatchObject({ id: 's1', state: 'ended', conversation: 'full', reason: null });
     expect(frames[giveBack()]!.data['message']).toMatchObject({ error: 'Session s1 has ended.' });
 
-    // A resend, as the page's every 3 s, is refused by the route with that reason, and nothing more is typed.
+    // A resend resumes the session first; the holder refuses the spawn, so the draft comes back with why, and nothing more is typed.
     const typed = writes.length;
+    const resend = await routeOf(app, SEND.path)({ pageKey: page, opId: 'send-2', scopeGen, sessionId: 's1', launch: 'launch-1', text: 'Reply with the word OK and nothing else.' });
 
-    expect(await routeOf(app, SEND.path)({ pageKey: page, opId: 'send-2', scopeGen, sessionId: 's1', launch: 'launch-1', text: 'Reply with the word OK and nothing else.' })).toMatchObject({ status: 409 });
+    expect(resend.status).toBe(200);
+
+    const resent = (resend.body as { message: { id: string } }).message.id;
+
+    await vi.waitFor(() => expect(frames.find((frame) => frame.event === 'message' && (frame.data['message'] as { id?: string; delivery?: string }).id === resent && (frame.data['message'] as { delivery?: string }).delivery === 'not-sent')?.data['message']).toMatchObject({ error: 'The terminal holder refused the spawn.' }), { timeout: 5_000 });
+    expect(spawns).toBe(1);
     expect(writes).toHaveLength(typed);
   });
 });

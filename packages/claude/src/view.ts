@@ -14,7 +14,7 @@ export const NOT_HELD = 'Volant Code did not hold this session in its terminal h
 
 /**
  * A Claude session as the server shows it. Every session Volant Code starts is held in the terminal holder, where the page's
- * Console shows it; one an earlier server did not hold shows in History and takes nothing here.
+ * Console shows it, and takes messages once it has ended too; one an earlier server did not hold shows in History and takes nothing here.
  */
 export function claudeView(session: Session): ProviderSessionView {
   const record = heldOf(session);
@@ -26,7 +26,8 @@ export function claudeView(session: Session): ProviderSessionView {
   return {
     displayId: session.shortId,
     ...(held ? { console: { ...CLAUDE_TERMINAL, session: { mode } } } : {}),
-    messageResumes: false,
+    // A message to an ended held session resumes it in the terminal holder first; one its start never gave an ID has nothing to resume.
+    messageResumes: held && session.nativeSessionId !== null,
     waitsOn,
     pending: waitsOn === null ? [] : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? 'Claude asks for permission' : 'Claude asks you', asks: asks(waitsOn, mode) }],
     held,

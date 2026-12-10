@@ -187,8 +187,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.writes).toEqual(['\u001b[200~Continue.\u001b[201~', '\r']);
     expect(held.reservations).toEqual([{ sessionId: 's2', launch: 'launch-1' }]);
 
+    // The continue text never resumes an ended session, though a message does.
     store.sessions.updateSession('s2', { state: 'ended' });
-    expect(service.continueAfterLimit('s2', 'Continue.')).toBe('The session has ended. Resume it to send a message.');
+    expect(service.continueAfterLimit('s2', 'Continue.')).toBe('The session has ended.');
     expect(service.continueAfterLimit('nope', 'Continue.')).toBe('The session has ended.');
     expect(held.writes).toHaveLength(2);
   });
@@ -294,11 +295,121 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     setHooks(false);
     expect(await refused({})).toEqual({ status: 409, body: { error: 'Volant Code cannot track this session while Install hooks is off.' } });
     setHooks(true);
-    store.sessions.updateSession('s2', { state: 'ended' });
-    expect(await refused({})).toEqual({ status: 409, body: { error: 'The session has ended. Resume it to send a message.' } });
 
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
     expect(held.writes).toEqual([]);
+  });
+
+  describe('to an ended held session', () => {
+    /** A held process whose screen stays blank for `blank` more reads, as a resumed process is before it draws its input box. */
+    class Resumed extends FakeHeld {
+      blank = 0;
+      /** How many blank reads were left at each write. */
+      readonly blankAtWrite: number[] = [];
+
+      override async screen(session: string) {
+        if (this.blank > 0) {
+          this.blank--;
+          return { data: '\r\n', cols: 40, rows: 5, rev: this.rev, keyAt: null };
+        }
+
+        return super.screen(session);
+      }
+
+      override async write(session: string, data: string) {
+        this.blankAtWrite.push(this.blank);
+        return super.write(session, data);
+      }
+    }
+
+    /** A send setup whose `resume` holds s2 again under launch-2 once `go` is called, its new process blank for `blank` screen reads. */
+    function resumable(refusal: string | null = null, blank = 3) {
+      const held = new Resumed();
+      const resumes: string[] = [];
+      let go!: () => void;
+      const gate = new Promise<void>((resolve) => (go = resolve));
+      let resumed = false;
+      const setup = setupSend(held, {
+        resume: async (sessionId) => {
+          resumes.push(sessionId);
+          await gate;
+
+          if (refusal !== null) {
+            return refusal;
+          }
+
+          // A later resume, as HeldResume's lane runs it, finds the session live and spawns nothing.
+          if (!resumed) {
+            resumed = true;
+            held.blank = blank;
+            setup.store.sessions.updateSession(sessionId, { state: 'idle', endedAt: null, released: false, launchId: 'launch-2' });
+          }
+
+          return null;
+        },
+      });
+
+      setup.store.sessions.updateSession('s2', { state: 'ended', endedAt: NOW, released: true });
+
+      return { ...setup, held, resumes, go };
+    }
+
+    it('takes a message, resumes the session, waits for its input box, and types the message once under the new launch', async () => {
+      const { service, held, open, body, store, resumes, go, logs } = resumable();
+      const mine = open(2);
+
+      expect(mine.frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', state: 'ended', conversation: 'full', reason: null }] });
+      expect(await sendVia(service, body(mine.key))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: 'Fix the build' } } });
+      expect(resumes).toEqual(['s2']);
+      go();
+      await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
+      expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r']);
+      // Nothing was written until the input box showed.
+      expect(held.blankAtWrite).toEqual([0, 0]);
+      expect(logs).toContain('session s2: your message waits: Claude Code has not shown its input box yet');
+      expect(held.reservations.map((one) => one.launch)).toEqual(['launch-2']);
+      // A server that restarts while the message is typed settles it in the launch it was typed into.
+      expect(store.conversations.message('m-1')?.launch).toBe('launch-2');
+    });
+
+    it('types a second message sent while the resume runs once, after the first', async () => {
+      const { service, held, open, body, store, resumes, go } = resumable();
+      const mine = open(2);
+
+      expect(await sendVia(service, body(mine.key, { text: 'First' }))).toMatchObject({ status: 200 });
+      expect(await sendVia(service, body(mine.key, { opId: 'op-2', text: 'Second' }))).toMatchObject({ status: 200 });
+      go();
+      await settled(() => expect([store.conversations.message('m-1')?.delivery, store.conversations.message('m-2')?.delivery]).toEqual(['sent', 'sent']));
+      expect(resumes).toEqual(['s2', 's2']);
+
+      const pasted = held.writes.filter((data) => data !== '\r').join('');
+
+      expect(pasted.split('First')).toHaveLength(2);
+      expect(pasted.split('Second')).toHaveLength(2);
+      expect(pasted.indexOf('First')).toBeLessThan(pasted.indexOf('Second'));
+      expect(held.blankAtWrite.every((left) => left === 0)).toBe(true);
+    });
+
+    it('gives the message back with why when the resume is refused, typing nothing', async () => {
+      const { service, held, open, body, store, go } = resumable('Session n2 still has 1 process from its previous run (pid 42). Stop them or wait for them to end.');
+      const mine = open(2);
+
+      expect(await sendVia(service, body(mine.key))).toMatchObject({ status: 200 });
+      go();
+      await settled(() => expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', delivery: 'not-sent', error: 'Session n2 still has 1 process from its previous run (pid 42). Stop them or wait for them to end.' } }));
+      expect(store.conversations.message('m-1')).toBeNull();
+      expect(held.writes).toEqual([]);
+    });
+
+    it('gives the message back when the resumed session never shows its input box, typing nothing', async () => {
+      const { service, held, open, body, go } = resumable(null, Infinity);
+      const mine = open(2);
+
+      expect(await sendVia(service, body(mine.key))).toMatchObject({ status: 200 });
+      go();
+      await settled(() => expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', delivery: 'not-sent', error: expect.stringMatching(/did not show its input box/) } }));
+      expect(held.writes).toEqual([]);
+    });
   });
 
   it('types a slash command chosen from the list as it is, refuses one that is not a single /name line, and escapes a message that starts with a slash', async () => {

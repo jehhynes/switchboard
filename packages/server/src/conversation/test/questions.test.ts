@@ -96,7 +96,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(listed()).toEqual([2, 3, 2, 1, 0]);
     });
 
-    it('counts no waiting questions on a done work item or for a session the page cannot answer, but does for an ended thread a message resumes', () => {
+    it('counts no waiting questions on a done work item or for a session the page cannot answer, but does for an ended session a message resumes', () => {
       const { service, questions, store } = setupCards();
       const running = { status: 'running', sessions: [{ id: 's2' }] };
 
@@ -104,11 +104,13 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.waiting({ status: 'done', sessions: [{ id: 's2' }] })).toBe(0);
       expect(questions.waiting({ status: 'running', sessions: [] })).toBe(0);
 
-      // An ended Code Mode session is read-only until Resume; an ended app-server thread takes a message, which resumes it.
+      // An ended held session and an ended app-server thread take a message, which resumes them; one whose start gave it no ID takes none.
       store.sessions.updateSession('s2', { state: 'ended' });
-      expect(questions.waiting(running)).toBe(0);
+      expect(questions.waiting(running)).toBe(2);
       store.sessions.updateSession('s2', { providerRecord: threadRecord(null), provider: 'codex' });
       expect(questions.waiting(running)).toBe(2);
+      store.sessions.updateSession('s2', { nativeSessionId: null });
+      expect(questions.waiting(running)).toBe(0);
     });
 
     it("reads the transcript of an ended session a page selects before its hello, so its hello carries the list and the questions as they stand after the read", async () => {
