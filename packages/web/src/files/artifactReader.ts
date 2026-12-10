@@ -130,22 +130,26 @@ export function artifactReader(
 
   /** Whether an artifact's text is read for the file viewer: Markdown and code; the viewer loads anything else by its address. */
   const read = (artifact: ArtifactView): boolean => artifact.type === 'markdown' || artifactKind(artifact) === 'code';
+  const code = (artifact: ArtifactView): boolean => views.code(`artifact:${artifact.path}`, artifactKind(artifact));
 
   const Pane = ({ chosen, workItemId }: { chosen: ArtifactView | undefined; workItemId: number | null }): ComponentChild => {
     const { box } = usePanePlace();
     const kept = useSlice(docs);
+
+    useSlice(views.choices);
     const key = link.key();
     const doc = chosen === undefined ? undefined : kept.get(docKey(chosen.path));
     const current = chosen !== undefined && doc?.updatedAt === chosen.updatedAt;
+    const asCode = chosen !== undefined && code(chosen);
 
     // A new version replaces the one shown; the document keeps the reader's place while it is read.
     useLayoutEffect(() => {
       if (chosen !== undefined && key !== null && read(chosen) && !current) void fill(key, chosen);
     });
     useScrollPlace(
-      chosen === undefined || key === null || workItemId === null ? null : `${workItemId} artifact:${chosen.path}`,
-      () => box.querySelector<HTMLElement>('.artifact-doc'),
-      chosen !== undefined && (!read(chosen) || (current && doc?.html !== undefined)),
+      chosen === undefined || key === null || workItemId === null || asCode ? null : `${workItemId} artifact:${chosen.path}`,
+      () => box.querySelector<HTMLElement>('.artifact-doc') ?? box.querySelector<HTMLElement>(':scope > .file-viewer > .file-body'),
+      chosen !== undefined && !asCode && (!read(chosen) || (current && doc?.html !== undefined)),
     );
 
     if (chosen === undefined || key === null) {
@@ -161,7 +165,7 @@ export function artifactReader(
 
   return {
     Pane,
-    code: (artifact) => views.code(`artifact:${artifact.path}`, artifactKind(artifact)),
+    code,
     drop,
     subscribe: docs.subscribe,
   };

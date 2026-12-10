@@ -109,7 +109,7 @@ function FilePane({ input, workItemId }: { input: FileTabInput; workItemId: numb
 
   useScrollPlace(
     tab === null || workItemId === null || files.codeShown() ? null : `${workItemId} file:${tab.target}`,
-    () => box.querySelector<HTMLElement>(':scope > .file-viewer > .file-body > .artifact-doc') ?? host,
+    () => box.querySelector<HTMLElement>(':scope > .file-viewer > .file-body > .artifact-doc') ?? box.querySelector<HTMLElement>(':scope > .file-viewer > .file-body') ?? host,
     tab !== null && tab.entry.state !== 'loading',
   );
 

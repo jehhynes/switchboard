@@ -1089,7 +1089,8 @@ describe("the list's CSS", () => {
     expect(detail.join(' ')).toContain(`flex: 1 1 ${DETAIL_MIN}px`);
     expect(detail.join(' ')).toContain(`min-width: ${DETAIL_MIN}px`);
     expect(detail.join(' ')).not.toMatch(/(?<![-\w])width:|clamp\(|max-width: (?!none)/);
-    expect(declarationsOf((selector) => ['.detail .state-view', '.detail .artifact-list', '.detail .artifact-doc'].includes(unprefixed(selector)))).toEqual(['max-width: none;']);
+    expect(declarationsOf((selector) => ['.detail .state-view', '.detail .artifact-list'].includes(unprefixed(selector)))).toEqual(['max-width: none;']);
+    expect(declarationsOf((selector) => unprefixed(selector) === '.detail .artifact-doc')).toEqual(['--vc-doc-width: 100%;']);
   });
 });
 

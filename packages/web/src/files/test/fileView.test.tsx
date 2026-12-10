@@ -1,4 +1,7 @@
 // The file viewer (fileView.tsx): one head and one body for every file the page shows, in a file tab, an artifact's tab or the Changes tab.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FileHead, FileViewer, FileViews } from '../fileView.js';
 import type { FileSpec, FileViewPorts } from '../fileView.js';
@@ -6,7 +9,10 @@ import { Store } from '../../shell/store.js';
 import type { DiffModule, FileMountOptions, LineRange } from '../../diff/types.js';
 import { mount } from '../../shell/island.js';
 import { renderMarkdown } from '../../markdown/markdown.js';
+import { stylesheet } from '../../test/css.js';
 import { scope, showPane } from '../../test/pageFixtures.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -168,5 +174,38 @@ describe('the file viewer', () => {
     draw(pane, spec());
     pane.querySelector<HTMLElement>('[data-action="viewer-copy-path"] .codicon')!.click();
     expect(writeText).toHaveBeenCalledWith('D:/w/docs/plan.md');
+  });
+
+  it('constrains code and Markdown file views to full-width flex scroll containers with edge-aligned scrollbars', async () => {
+    const pane = document.body.appendChild(document.createElement('div'));
+    const { draw } = viewer();
+    const json = spec({ id: 'file:D:/w/data.json', kind: 'code', title: 'data.json', path: 'D:/w/data.json', shown: 'data.json', contents: '{\n  "a": 1\n}', markdown: undefined, open: null });
+
+    draw(pane, json);
+    await flush();
+    expect(pane.querySelector('.artifact-view.file-viewer > .file-body[data-mode="code"] > .diff-view.local-code > .diff-host.file-view')).not.toBeNull();
+
+    const filesCss = stylesheet(readFileSync(join(here, '../files.css'), 'utf8'));
+    const changesCss = stylesheet(readFileSync(join(here, '../../changes/changes.css'), 'utf8'));
+
+    // Code file tabs sit inside .diff-pane, which must be a flex column so .artifact-view shrinks and .diff-host scrolls.
+    expect(changesCss).toMatch(/\.diff-pane \{[^}]*display: flex; flex-direction: column;[^}]*overflow: hidden !important;/);
+    expect(changesCss).toMatch(/\.diff-host \{[^}]*flex: 1; min-height: 0; overflow: auto;/);
+    expect(filesCss).toMatch(/\.artifact-view \{[^}]*flex: 1; min-height: 0; display: flex; flex-direction: column;/);
+    expect(filesCss).toMatch(/\.file-viewer > \.file-body \{[^}]*flex: 1; min-height: 0; display: flex; flex-direction: column;[^}]*overflow: hidden;/);
+    expect(filesCss).toMatch(/\.file-body > \.diff-view\.local-code \{[^}]*flex: 1; height: auto; min-height: 0;/);
+
+    // Markdown preview scrolls in a full-width .artifact-doc (no max-width on the scroller) so its scrollbar sits at the pane edge.
+    const docRule = filesCss.match(/\.artifact-doc \{[^}]*\}/)?.[0] ?? '';
+
+    expect(docRule).toContain('flex: 1; min-height: 0; overflow-y: auto;');
+    expect(docRule).toContain('width: 100%;');
+    expect(docRule).not.toContain('max-width:');
+    expect(docRule).not.toContain('margin: 0 auto');
+    expect(filesCss).toContain(':where(html:not(.phone)) .detail .artifact-doc { --vc-doc-width: 100%; }');
+
+    // Non-code file tabs keep the header pinned and scroll media and notes inside .file-body rather than .scroll.framed.
+    expect(filesCss).toMatch(/\.scroll\.framed \{[^}]*overflow: hidden;/);
+    expect(filesCss).toMatch(/\.file-viewer > \.file-body:is\(\[data-mode="image"\], \[data-mode="audio"\], \[data-mode="video"\], \[data-mode="note"\]\) \{[^}]*overflow-y: auto;/);
   });
 });

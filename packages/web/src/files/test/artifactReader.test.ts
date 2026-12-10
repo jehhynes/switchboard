@@ -114,6 +114,31 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
     host.remove();
   });
 
+  it('keeps the Markdown scroll place across switching to Source and back', async () => {
+    const { host, tree, show } = build({ [artifactUrl('pk', 'chat/plan.md')]: '# Plan\n\nBody' });
+
+    show(artifact('chat/plan.md'));
+    await flush();
+    show(artifact('chat/plan.md'));
+    const doc = host.querySelector<HTMLElement>('.artifact-doc')!;
+
+    doc.scrollTop = 260;
+    doc.dispatchEvent(new Event('scroll'));
+
+    // Switching to Source disables Markdown scroll tracking instead of recording .file-body's 0 scrollTop.
+    host.querySelector<HTMLElement>('[data-action="viewer-source"]')!.click();
+    await flush();
+    expect(host.querySelector('.file-body')!.getAttribute('data-mode')).toBe('code');
+    expect(places()['1 artifact:chat/plan.md']).toEqual({ id: null, offset: 0, pinned: false, top: 260 });
+
+    // Switching back to preview restores the Markdown scroll position.
+    host.querySelector<HTMLElement>('[data-action="viewer-source"]')!.click();
+    await flush();
+    expect(host.querySelector<HTMLElement>('.artifact-doc')!.scrollTop).toBe(260);
+    mount(tree, null);
+    host.remove();
+  });
+
   it('says a document could not be read, shows text artifacts as code, and lists the artifacts before the page has a key', async () => {
     const { reader, now, host, tree, show } = build({});
 

@@ -58,14 +58,14 @@ describe('the page on a phone', () => {
     expect(css).toMatch(/#list \{[^}]*padding-bottom: calc\(12px \+ var\(--vc-end\)\);/);
     expect(css).toMatch(/(^|\n)\.scroll \{ --vc-scroll-pad: 20px;[^}]*padding: 20px var\(--vc-scroll-pad\) calc\(16px \+ var\(--vc-end\) \+ var\(--vc-update-space, 0px\)\);/);
     expect(phone).toContain('.scroll { --vc-scroll-pad: 12px; padding: 12px var(--vc-scroll-pad) calc(12px + var(--vc-end) + var(--vc-update-space, 0px)); }');
-    expect(css).toMatch(/\.artifact-doc \{[^}]*padding: 8px 20px calc\(48px \+ var\(--vc-end\)\);/);
+    expect(css).toMatch(/\.artifact-doc \{[^}]*padding: 8px max\(20px, calc\(\(100% - var\(--vc-doc-width\)\) \/ 2 \+ 20px\)\) calc\(48px \+ var\(--vc-end\)\);/);
     expect(css).toMatch(/\.hist-body \{[^}]*padding: 24px 24px calc\(48px \+ var\(--vc-end\)\);/);
     expect(css).toMatch(/\.hist-body \{[^}]*padding: 16px 14px calc\(48px \+ var\(--vc-end\)\);/);
     expect(css).toMatch(/\.changes-rows \{[^}]*padding: 0 0 var\(--vc-end\);/);
     expect(css).toMatch(/\.diff-host \{[^}]*padding-bottom: var\(--vc-end\);/);
     expect(css).toMatch(/\.scroll\.console-pane \{[^}]*padding: 0 0 var\(--vc-end\);/);
     // A framed HTML or PDF artifact scrolls inside its frame, so the frame ends above the inset.
-    expect(css).toContain('.scroll.framed { display: flex; flex-direction: column; padding: 0 0 var(--vc-end); }');
+    expect(css).toContain('.scroll.framed { display: flex; flex-direction: column; overflow: hidden; padding: 0 0 var(--vc-end); }');
     // Where the composer hides off the Chat tab, by the same condition, the other tabs keep the inset.
     expect(css).toContain('#root.off-conversation #note, #root.off-conversation #composer { display: none; }');
     expect(css).toContain('\n#root.off-conversation > .main { --vc-end: env(safe-area-inset-bottom); }\n');

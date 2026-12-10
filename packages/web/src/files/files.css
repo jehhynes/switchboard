@@ -8,7 +8,9 @@
   & > * { direction: ltr; }
 }
 .file-tools { flex: none; display: inline-flex; align-items: center; gap: var(--vc-space-2); }
-.file-viewer > .file-body { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.file-viewer > .file-body { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden;
+  &:is([data-mode="image"], [data-mode="audio"], [data-mode="video"], [data-mode="note"]) { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+}
 .file-body > .diff-view.local-code { flex: 1; height: auto; min-height: 0; }
 .file-body > .empty { padding: 0 var(--vc-space-12); }
 /* Why a file does not show, such as a paired device's refusal, in line with the head. */
@@ -32,15 +34,16 @@
      typeset in the theme's colours. */
   & .artifact-title { font-weight: 600; }
 }
-.artifact-frame { flex: 1; width: 100%; border: 0; background: var(--vc-artifact-background);
+.artifact-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--vc-artifact-background);
   /* Text, data and code shown as they are, wrapped at the pane's width. */
   &.artifact-pdf { background: none; }
 }
-.artifact-doc { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-space-8) var(--vc-space-20) calc(var(--vc-space-48) + var(--vc-end)); max-width: 900px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+.artifact-doc { --vc-doc-width: 900px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; width: 100%; box-sizing: border-box; padding: var(--vc-space-8) max(var(--vc-space-20), calc((100% - var(--vc-doc-width)) / 2 + var(--vc-space-20))) calc(var(--vc-space-48) + var(--vc-end)); }
 /* A Markdown artifact opened in a window of its own. */
 body.artifact-window { display: flex; flex-direction: column; background: var(--vc-chrome);
   & > .artifact-view { height: 100%; }
 }
 .media { display: block; max-width: 100%; margin: var(--vc-space-16) auto; }
-:where(html:not(.phone)) .detail .artifact-list, :where(html:not(.phone)) .detail .artifact-doc { max-width: none; }
-.scroll.framed { display: flex; flex-direction: column; padding: 0 0 var(--vc-end); }
+:where(html:not(.phone)) .detail .artifact-list { max-width: none; }
+:where(html:not(.phone)) .detail .artifact-doc { --vc-doc-width: 100%; }
+.scroll.framed { display: flex; flex-direction: column; overflow: hidden; padding: 0 0 var(--vc-end); }

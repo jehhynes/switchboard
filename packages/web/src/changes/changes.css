@@ -90,7 +90,7 @@
 }
 /* The Changes tab's pane: the diff viewer alone, which scrolls itself, in VS Code's editor font and diff editor colours; each file's own header
    names it and holds the page's controls for it (.diff-slot). A file view lies over the diffs, so they keep their place for Back. */
-.diff-pane { padding: 0 !important; overflow: hidden !important; }
+.diff-pane { display: flex; flex-direction: column; padding: 0 !important; overflow: hidden !important; }
 .diff-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
   &:focus { outline: none; }
   &:focus-visible { outline: none; }
