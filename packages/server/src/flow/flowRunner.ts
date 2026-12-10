@@ -169,7 +169,7 @@ export class FlowRunner {
 
   /**
    * Runs a stop or release in the session's lane, a stop ahead of the operations waiting there. A release while an end runs or waits is left to
-   * it. A stop past its deadline fails as one that may not have ended the session; its late result applies only while no later operation started.
+   * it, except one with `now`, which waits behind it, since that end may wait for the idle limit. A stop past its deadline fails as one that may not have ended the session; its late result applies only while no later operation started.
    */
   private stop(action: StopSession): Promise<void> {
     const provider = this.deps.providers.get(action.provider);
@@ -178,7 +178,7 @@ export class FlowRunner {
       return this.settleStop(action, { error: `${action.provider} is not a provider.` });
     }
 
-    if (action.reason === 'release' && this.deps.lanes.pending(action.sessionId, ENDS)) {
+    if (action.reason === 'release' && action.now !== true && this.deps.lanes.pending(action.sessionId, ENDS)) {
       return Promise.resolve();
     }
 

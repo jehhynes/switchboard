@@ -15,7 +15,7 @@ export interface MinuteTimerDeps {
 }
 
 /**
- * The minute timer: ends due snoozes and gives up on limits in the flow, runs the providers' own timed work, then continues sessions whose limit
+ * The minute timer: ends due snoozes and timed-out limit waits in the flow, runs the providers' own timed work, then continues sessions whose limit
  * has reset. A settings reload and a source turned on wake it at once.
  */
 export class MinuteTimer {

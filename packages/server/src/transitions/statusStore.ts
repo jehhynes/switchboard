@@ -117,15 +117,16 @@ export function stopOf(context: Pick<StatusContext, 'stopTarget'>, session: Sess
 
 /**
  * Ends a held session, or releases an app-server thread's subscription, once. The session is `released` only once its runner
- * confirms the end, so no observation takes a pending end for an ended session.
+ * confirms the end, so no observation takes a pending end for an ended session. `now`: a held session's end does not wait for the idle limit, also
+ * for a session whose earlier release its provider deferred.
  */
-export function release(store: Pick<StatusStore, 'sessions'>, context: StatusContext, session: Session): void {
-  if (session.released || session.releasing) {
+export function release(store: Pick<StatusStore, 'sessions'>, context: StatusContext, session: Session, now?: true): void {
+  if (session.released || (session.releasing && now !== true)) {
     return;
   }
 
   store.sessions.updateSession(session.id, { releasing: true });
-  context.actions.push(stopOf(context, session, 'release'));
+  context.actions.push({ ...stopOf(context, session, 'release'), ...(now === true ? { now } : {}) });
 }
 
 /**

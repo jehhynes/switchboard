@@ -10,10 +10,10 @@ export const RESET_MARGIN_MS = 60_000;
 export const TEXT_MARGIN_MS = 60_000;
 /** The waits between attempts when no reset time is known, and after an attempt that did not start a turn. */
 export const BACKOFF_MS = [5, 10, 20, 40, 60].map((minutes) => minutes * 60_000);
-/** The server gives up after this many attempts without a new turn. */
+/** The server's wait on a limit times out after this many attempts without a new turn. */
 export const MAX_ATTEMPTS = 6;
 /** Or this long after the first attempt was due. */
-export const GIVE_UP_MS = 26 * 3_600_000;
+export const LIMIT_TIMEOUT_MS = 26 * 3_600_000;
 
 /** Why a setup session that ended at a usage limit blocks its work item, a wait rather than a failure, which Retry runs again. */
 export const SETUP_AT_LIMIT = 'Setup stopped at a usage limit. Retry it after the reset.';
@@ -55,9 +55,9 @@ export function limitUntil(limit: Pick<SessionLimit, 'resetsAt' | 'nextAt'>): nu
   return limit.resetsAt ?? limit.nextAt;
 }
 
-/** Whether the server should stop trying: the last attempt's wait passed with no new turn, or the first attempt was due too long ago. */
-export function givesUp(limit: SessionLimit, now: number): boolean {
-  return (limit.attempts >= MAX_ATTEMPTS && now >= limit.nextAt) || now - firstAttemptAt(limit, limit.since) > GIVE_UP_MS;
+/** Whether the server's wait on the limit has timed out: the last attempt's wait passed with no new turn, or the first attempt was due too long ago. */
+export function timedOut(limit: SessionLimit, now: number): boolean {
+  return (limit.attempts >= MAX_ATTEMPTS && now >= limit.nextAt) || now - firstAttemptAt(limit, limit.since) > LIMIT_TIMEOUT_MS;
 }
 
 /** The latest time a live session of the provider stopped at a usage limit holds new starts until, or null when none does. */

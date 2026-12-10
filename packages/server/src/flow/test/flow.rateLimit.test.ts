@@ -4,7 +4,7 @@ import { MESSAGES } from '../flow.js';
 import { markOf } from '../../../../domain/src/list/group.js';
 import { sessionViewOf } from '../../../../domain/src/providers/provider.js';
 import { PROVIDERS, heldRecord } from '../../../../domain/src/providers/test/providers.js';
-import { BACKOFF_MS, CLI_MARGIN_MS, givesUp, limitFor, MAX_ATTEMPTS, RESET_MARGIN_MS, TEXT_MARGIN_MS, waitsOnLimit } from '../../../../domain/src/transitions/limit.js';
+import { BACKOFF_MS, CLI_MARGIN_MS, limitFor, MAX_ATTEMPTS, RESET_MARGIN_MS, TEXT_MARGIN_MS, timedOut, waitsOnLimit } from '../../../../domain/src/transitions/limit.js';
 import type { LimitReading } from '../../../../domain/src/model.js';
 import { queueWaits } from '../../../../domain/src/transitions/starts.js';
 import { queueRecords, queuedItem } from '../../transitions/startsStore.js';
@@ -63,14 +63,14 @@ describe('the limit policy', () => {
     expect(limitFor(USAGE, earlier, 'other', T0 + HOUR)).toMatchObject({ attempts: 0, since: T0 + HOUR });
   });
 
-  it('gives up once the last attempt waited with no new turn, or a day and two hours after the first was due', () => {
+  it('times out once the last attempt waited with no new turn, or a day and two hours after the first was due', () => {
     const limit = limitFor(USAGE, null, 'l', T0);
 
-    expect(givesUp({ ...limit, attempts: MAX_ATTEMPTS - 1, nextAt: T0 }, T0 + HOUR)).toBe(false);
-    expect(givesUp({ ...limit, attempts: MAX_ATTEMPTS, nextAt: T0 + 3 * HOUR }, T0 + 2 * HOUR)).toBe(false);
-    expect(givesUp({ ...limit, attempts: MAX_ATTEMPTS, nextAt: T0 + 3 * HOUR }, T0 + 3 * HOUR)).toBe(true);
-    expect(givesUp(limit, RESET + CLI_MARGIN_MS + 26 * HOUR)).toBe(false);
-    expect(givesUp(limit, RESET + CLI_MARGIN_MS + 26 * HOUR + 1)).toBe(true);
+    expect(timedOut({ ...limit, attempts: MAX_ATTEMPTS - 1, nextAt: T0 }, T0 + HOUR)).toBe(false);
+    expect(timedOut({ ...limit, attempts: MAX_ATTEMPTS, nextAt: T0 + 3 * HOUR }, T0 + 2 * HOUR)).toBe(false);
+    expect(timedOut({ ...limit, attempts: MAX_ATTEMPTS, nextAt: T0 + 3 * HOUR }, T0 + 3 * HOUR)).toBe(true);
+    expect(timedOut(limit, RESET + CLI_MARGIN_MS + 26 * HOUR)).toBe(false);
+    expect(timedOut(limit, RESET + CLI_MARGIN_MS + 26 * HOUR + 1)).toBe(true);
   });
 
 });
@@ -214,7 +214,7 @@ describe('a held session at a limit', () => {
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.setupAtLimit });
   });
 
-  it('does not run again a work item blocked after its turn end, as when the server gave up on the limit', () => {
+  it('does not run again a work item blocked after its turn end, as when the limit wait timed out', () => {
     const h = new Harness();
     const id = heldTask(h);
 
@@ -258,7 +258,7 @@ describe('a held session at a limit', () => {
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
   });
 
-  it('gives up on a tick after the last attempt, blocking the work item with why', () => {
+  it('times out on a tick after the last attempt, blocking the work item with why and keeping its task session', () => {
     const h = new Harness();
     const id = heldTask(h);
 
@@ -269,9 +269,9 @@ describe('a held session at a limit', () => {
     expect(h.item(1).status).toBe('running');
 
     h.now = RESET + HOUR;
-    h.act({ type: 'tick' });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitGaveUp });
-    expect(h.store.sessions.session(id)!.rateLimit).toBeNull();
+    expect(h.act({ type: 'tick' }).filter((action) => action.type === 'stop-session')).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitTimedOut });
+    expect(h.store.sessions.session(id)).toMatchObject({ rateLimit: null, releasing: false, state: 'failed' });
   });
 
   it('leaves the session to the operator when they acted in its terminal, and a resumed setup returns to setup', () => {
@@ -394,21 +394,53 @@ describe('a held setup that stopped at a limit without a worktree', () => {
     return setup;
   };
 
-  it('offers Retry once the session the server gave up on ends', () => {
+  it('releases the session at once when its limit wait times out, and offers Retry once it ends', () => {
     const h = new Harness();
     const setup = limited(h);
 
     h.store.sessions.updateSession(setup, { rateLimit: { ...h.store.sessions.session(setup)!.rateLimit!, attempts: MAX_ATTEMPTS, nextAt: RESET + HOUR } });
     h.now = RESET + HOUR;
-    h.act({ type: 'tick' });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitGaveUp });
+    expect(h.act({ type: 'tick' }).filter((action) => action.type === 'stop-session')).toEqual([expect.objectContaining({ sessionId: setup, reason: 'release', now: true })]);
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitTimedOut });
+    expect(actionIds(h, 1)).not.toContain('retry');
 
-    expect(h.act({ type: 'idle-release', sessionId: setup })).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: setup, reason: 'release' })]);
     h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'release', shortId: `${setup}-short` });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitTimedOut });
     expect(h.store.sessions.session(setup)!.state).toBe('ended');
 
     expect(rowOf(h, 1).actions[0]).toMatchObject({ id: 'retry', group: 'main', label: 'Retry' });
     expect(h.act({ type: 'retry', workItemId: 1 })).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'start-session', kind: 'setup', provider: 'claude' })]));
+  });
+
+  it('releases at once, when its limit wait times out, a setup session whose release at its turn end its limit deferred', () => {
+    const h = new Harness();
+    const setup = heldSetup(h);
+
+    expect(h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null })).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: setup, reason: 'release' })]);
+    h.now += 1000;
+    h.act({ type: 'limit-found', sessionId: setup, limit: USAGE });
+    expect(h.store.sessions.session(setup)).toMatchObject({ releasing: true, state: 'idle' });
+    expect(h.item(1)).toMatchObject({ status: 'setup' });
+
+    h.store.sessions.updateSession(setup, { rateLimit: { ...h.store.sessions.session(setup)!.rateLimit!, attempts: MAX_ATTEMPTS, nextAt: RESET + HOUR } });
+    h.now = RESET + HOUR;
+    expect(h.act({ type: 'tick' }).filter((action) => action.type === 'stop-session')).toEqual([expect.objectContaining({ sessionId: setup, reason: 'release', now: true })]);
+    h.act({ type: 'stop-succeeded', sessionId: setup, reason: 'release', shortId: `${setup}-short` });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitTimedOut });
+    expect(actionIds(h, 1)).toContain('retry');
+  });
+
+  it('keeps a setup session that linked its worktree when its limit wait times out', () => {
+    const h = new Harness();
+    const setup = heldSetup(h);
+
+    h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
+    h.act({ type: 'state-observed', sessionId: setup, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.store.sessions.updateSession(setup, { rateLimit: { ...h.store.sessions.session(setup)!.rateLimit!, attempts: MAX_ATTEMPTS, nextAt: RESET + HOUR } });
+    h.now = RESET + HOUR;
+    expect(h.act({ type: 'tick' }).filter((action) => action.type === 'stop-session')).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitTimedOut });
+    expect(h.store.sessions.session(setup)).toMatchObject({ releasing: false, state: 'failed' });
   });
 
   it('offers Retry after the operator stops the session while it waits', () => {

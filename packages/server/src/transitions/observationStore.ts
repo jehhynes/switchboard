@@ -1,13 +1,13 @@
 import type { SessionQueries } from '../db/sessions.js';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
-import { adoptIdentity, idleRelease, LIMIT_GAVE_UP, LIMIT_SKIPPED, limitAttempted, limitFound, listedSession, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
+import { adoptIdentity, idleRelease, LIMIT_SKIPPED, limitAttempted, limitFound, limitTimeout, listedSession, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
 import type { ObservedSession } from '@volant/domain/contract/provider';
 import type { FlowView, ObservationEvent, SessionChanges, SessionStep, StateRecords } from '@volant/domain/transitions/observation';
 import { sessionStarted, startFailed, startPending, startUnconfirmed } from '@volant/domain/transitions/sessionStart';
 import type { StartEvent } from '@volant/domain/transitions/sessionStart';
 import { limitFact } from '@volant/domain/transitions/sessionHistory';
 import type { ObservedFact, SessionObservation } from '@volant/domain/transitions/sessionHistory';
-import { givesUp, SETUP_AT_LIMIT, waitsOnLimit } from '@volant/domain/transitions/limit';
+import { timedOut, SETUP_AT_LIMIT, waitsOnLimit } from '@volant/domain/transitions/limit';
 import { doneChecked } from '@volant/domain/transitions/doneCheck';
 import type { DoneCheckedEvent } from '@volant/domain/transitions/doneCheck';
 import { stop, stopFailed, stopSucceeded } from '@volant/domain/transitions/sessionStop';
@@ -61,7 +61,7 @@ function write(store: ObservationStore, context: ObservationContext, steps: read
         endHeld(store, context, step.session);
         break;
       case 'release':
-        release(store, context, step.session);
+        release(store, context, step.session, step.now);
         break;
       case 'end-done-check':
         store.sessions.endDoneCheck(step.sessionId);
@@ -291,11 +291,13 @@ export function applyStart(store: ObservationStore, context: ObservationContext,
   return { fact: null };
 }
 
-/** Each tick gives up on a session whose attempts did not start a turn. */
+/** Each tick ends the wait of a session whose limit wait timed out. */
 export function applyLimitsDue(store: ObservationStore, context: ObservationContext, now: number): void {
   for (const session of store.sessions.activeSessions()) {
-    if (waitsOnLimit(session) && givesUp(session.rateLimit!, now)) {
-      write(store, context, stopWaiting(session, latest(store, session), LIMIT_GAVE_UP));
+    if (waitsOnLimit(session) && timedOut(session.rateLimit!, now)) {
+      const item = latest(store, session);
+
+      write(store, context, limitTimeout(session, item, { worktree: item !== null && store.work.worktreeFor(item.ticketId) !== null, held: context.stopTarget(session) !== null }));
     }
   }
 }

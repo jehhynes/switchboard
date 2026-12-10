@@ -12,7 +12,7 @@ import { Refusal } from '@volant/domain/transitions/domain';
 import type { Applied, Made } from '@volant/domain/transitions/domain';
 import type { ApproveEvent } from '@volant/domain/transitions/approval';
 import type { HistoryFact } from '@volant/domain/transitions/facts';
-import { HOLDER_STOPPED, LIMIT_GAVE_UP, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE } from '@volant/domain/transitions/observation';
+import { HOLDER_STOPPED, LIMIT_TIMED_OUT, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE } from '@volant/domain/transitions/observation';
 import type { FlowView, ObservationEvent } from '@volant/domain/transitions/observation';
 import { isStartEvent } from '@volant/domain/transitions/sessionStart';
 import { applyDoneChecked, applyLimitsDue, applyObservation, applyStart, applyStop, applyStopResult } from '../transitions/observationStore.js';
@@ -46,7 +46,7 @@ export const MESSAGES = {
   setupWithoutWorktree: SETUP_WITHOUT_WORKTREE,
   setupAtLimit: SETUP_AT_LIMIT,
   limitSkipped: LIMIT_SKIPPED,
-  limitGaveUp: LIMIT_GAVE_UP,
+  limitTimedOut: LIMIT_TIMED_OUT,
   turnEnded: TURN_ENDED_MESSAGE,
   sessionEnded: SESSION_ENDED_MESSAGE,
   turnEndedWithoutApproval: TURN_ENDED_WITHOUT_APPROVAL,

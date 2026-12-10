@@ -1,4 +1,4 @@
-import { givesUp, waitsOnLimit } from '@volant/domain/transitions/limit';
+import { timedOut, waitsOnLimit } from '@volant/domain/transitions/limit';
 import type { FlowEvent } from '../flow/flow.js';
 import type { Store } from '../db/store.js';
 import type { Observations } from '@volant/domain/contract/provider';
@@ -38,7 +38,7 @@ export class LimitContinue {
     for (const session of this.ports.sessions.activeSessions()) {
       const limit = session.rateLimit;
 
-      if (!waitsOnLimit(session) || limit == null || limit.nextAt > now || givesUp(limit, now) || this.#continuing.has(session.id) || !this.ports.holds(session)) {
+      if (!waitsOnLimit(session) || limit == null || limit.nextAt > now || timedOut(limit, now) || this.#continuing.has(session.id) || !this.ports.holds(session)) {
         continue;
       }
 

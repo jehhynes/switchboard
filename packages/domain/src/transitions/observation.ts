@@ -3,7 +3,7 @@ import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem
 import type { IdentityChange, LiveState, ObservedSession, ProviderEvent, ProviderSessionView } from '../contract/provider.js';
 import { returnsToApproval } from './approval.js';
 import type { StatusPatch } from './domain.js';
-import { backoff, limitFor, MAX_ATTEMPTS, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
+import { backoff, limitFor, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
 import type { SessionObservation } from './sessionHistory.js';
 
 /**
@@ -32,7 +32,7 @@ export const TURN_ENDED: readonly SessionState[] = ['idle', 'failed'];
 export const SETUP_WITHOUT_WORKTREE = 'Setup ended without a worktree.';
 export const HOLDER_STOPPED = 'The terminal holder stopped.';
 export const LIMIT_SKIPPED = 'You typed in the session during its usage-limit wait, so Volant Code did not continue it.';
-export const LIMIT_GAVE_UP = `The session stopped at a usage limit, and ${MAX_ATTEMPTS} attempts to continue it did not start a turn.`;
+export const LIMIT_TIMED_OUT = 'The usage-limit wait timed out: attempts to continue the session did not start a turn.';
 
 /** A turn that failed with `rate_limit` when the provider read nothing more about the limit. */
 const UNREAD_LIMIT: LimitReading = { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null };
@@ -56,7 +56,8 @@ export type SessionStep =
   | { type: 'session'; sessionId: string; patch: Partial<Omit<Session, 'id'>> }
   /** The end rule of a held session whose turn ended. */
   | { type: 'end-held'; session: Session }
-  | { type: 'release'; session: Session }
+  /** `now`: without waiting for the idle limit. */
+  | { type: 'release'; session: Session; now?: true }
   | { type: 'end-done-check'; sessionId: string }
   /** The session's process is gone: decide setup, or settle a task that never reported. */
   | { type: 'ended'; session: Session }
@@ -396,4 +397,15 @@ export function stopWaiting(session: Session, item: WorkItem | null, cause: stri
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { rateLimit: null } }];
 
   return item !== null && (item.status === 'running' || item.status === 'setup') ? [...steps, block(item, cause)] : steps;
+}
+
+/**
+ * The server's wait on a session's limit timed out. A held setup session that linked no worktree could no longer continue, so it is released
+ * without waiting for the idle limit and its work item offers Retry once it ends; any other session stays for the operator.
+ */
+export function limitTimeout(session: Session, item: WorkItem | null, records: { worktree: boolean; held: boolean }): SessionStep[] {
+  const ends = session.kind === 'setup' && item?.status === 'setup' && !records.worktree && records.held;
+  const steps = stopWaiting(session, item, LIMIT_TIMED_OUT);
+
+  return ends ? [...steps, { type: 'release', session: { ...session, rateLimit: null }, now: true }] : steps;
 }

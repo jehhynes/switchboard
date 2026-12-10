@@ -132,6 +132,25 @@ describe("Claude's release", () => {
     expect(r.logs).toEqual(['end of held session s1 deferred: it was active within the idle limit']);
   });
 
+  it('ends without waiting for the idle limit a release that says now, still deferred by an attached terminal', async () => {
+    const releasing = session({ releasing: true, stateAt: NOW - 2 * INPUT_SETTLE_MS });
+    const c = claude(releasing, { clients: 0, lastInputAt: NOW - 2 * INPUT_SETTLE_MS });
+
+    await c.stop(action(releasing, 'release'));
+    expect(c.held.stop).not.toHaveBeenCalled();
+    expect(c.logs).toEqual(['end of held session s1 deferred: it was active within the idle limit']);
+
+    await c.stop({ ...action(releasing, 'release'), now: true });
+    expect(c.held.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'native-1' }, 'release');
+    expect(c.settled).toEqual([null]);
+
+    const attached = claude(releasing, { clients: 1, lastInputAt: NOW - 2 * INPUT_SETTLE_MS });
+
+    await attached.stop({ ...action(releasing, 'release'), now: true });
+    expect(attached.held.stop).not.toHaveBeenCalled();
+    expect(attached.logs).toEqual(['end of held session s1 deferred: 1 terminal is attached']);
+  });
+
   it('skips the end when the session no longer waits to end or its marker shows a new turn', async () => {
     const live = session();
     const c = claude(live);

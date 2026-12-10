@@ -43,7 +43,7 @@ export class ClaudeStop {
 
   /**
    * Whether a held session's release ends it now: not when it no longer waits to end, and not while a terminal is attached, which defers it to a
-   * later roster read.
+   * later roster read. A release with `now` does not wait for the idle limit; deferred, its later read waits for it.
    */
   async #endsNow(action: StopAction): Promise<boolean> {
     const { log } = this.ports;
@@ -90,7 +90,7 @@ export class ClaudeStop {
     // The idle limit is measured again from what was read now, since a turn can begin and end, or the operator type in a terminal attached
     // meanwhile, after the read that found the session idle; until it passes again the end waits, as when deferred.
     const idleSince = 'error' in activity ? null : Math.max(activity.lastInputAt ?? 0, reading !== undefined && !compacted ? reading.at : (activity.lastOutputAt ?? 0));
-    const early = idleSince !== null && now - idleSince < this.ports.idleMs;
+    const early = action.now !== true && idleSince !== null && now - idleSince < this.ports.idleMs;
     // A usage limit read after the end was deferred keeps the session, which may be waiting for the reset itself.
     const limited = waitsOnLimit(session);
 

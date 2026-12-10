@@ -287,9 +287,10 @@ export type StopReason = 'operator' | 'release';
 
 /**
  * A session's stop or release. The stop target travels with it, because Delete removes the session's row before its stop runs. `leftovers`: ends
- * the processes of an ended Code Mode session's last process tree that still run.
+ * the processes of an ended Code Mode session's last process tree that still run. `now`: a release whose end does not wait for the idle limit,
+ * as for a setup session whose usage-limit wait timed out; an attached terminal or recent input still defers it.
  */
-export type StopAction = { reason: StopReason; leftovers?: true } & StopTarget;
+export type StopAction = { reason: StopReason; leftovers?: true; now?: true } & StopTarget;
 export interface StopFailure { error: string; cancelled?: true }
 
 /**
