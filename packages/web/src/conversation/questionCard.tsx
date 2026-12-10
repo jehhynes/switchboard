@@ -5,9 +5,11 @@
  * conversation.
  */
 import type { ComponentChild } from 'preact';
+import { GrowingText } from '../dialogs/grow.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { Menu } from '../shell/menu.js';
 import { menuPlace } from '../shell/menuPlace.js';
+import { composerMax } from './composer.js';
 import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain } from '@volant/shared/conversation/questions';
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@volant/shared/routes/questionRoutes';
@@ -320,16 +322,18 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
         <label class="qc-comment-label" for={commentId}>
           Comment
         </label>
-        <textarea
+        {/* Grows with its text from two rows up to the composer's tallest, then scrolls. */}
+        <GrowingText
           id={commentId}
           class="qc-comment"
           data-slug={slug}
           rows={2}
+          max={() => composerMax(window)}
           placeholder="Add to your choice, or answer in your own words"
           disabled={locked}
           value={pick?.other ?? ''}
           onInput={(event) => actions.comment(key, slug, event.currentTarget.value, event.currentTarget)}
-        ></textarea>
+        />
       </div>
       {later === 0 ? null : (
         <p class="qc-later">

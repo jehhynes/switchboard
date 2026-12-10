@@ -1,6 +1,6 @@
-// Text boxes in dialogs that grow with their text.
+// Text boxes that grow with their text.
 import type { ComponentProps } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 
 /**
  * Sizes `box` to its text: from its `rows` or CSS min-height up to its CSS max-height, past which it scrolls. A box not laid out, as in a
@@ -20,23 +20,48 @@ export function grow(box: HTMLTextAreaElement): void {
   box.style.height = `${box.scrollHeight + border}px`;
 }
 
-/** A textarea that grows with its text as it is drawn and as it is typed in; its other attributes and its `onInput` pass through. */
-export function GrowingText(props: ComponentProps<'textarea'>) {
+/**
+ * A textarea that grows with its text as it is drawn and as it is typed in; its other attributes and its `onInput` pass through. `max`, when
+ * given, is its tallest in pixels, read at each sizing, as a height that follows the visible viewport must be.
+ */
+export function GrowingText({ max, ...props }: ComponentProps<'textarea'> & { max?: () => number }) {
   const box = useRef<HTMLTextAreaElement>(null);
+  const size = (element: HTMLTextAreaElement) => {
+    if (max !== undefined) {
+      element.style.maxHeight = `${max()}px`;
+    }
+
+    grow(element);
+  };
+  const latest = useRef(size);
+
+  latest.current = size;
 
   // Every draw can change the text, as a redraw that restores a draft does.
   useLayoutEffect(() => {
     if (box.current !== null) {
-      grow(box.current);
+      size(box.current);
     }
   });
+  // A max that follows the viewport changes as a phone's keyboard opens or closes, which draws nothing.
+  useEffect(() => {
+    if (max === undefined) {
+      return undefined;
+    }
+
+    const view = typeof visualViewport === 'object' && visualViewport !== null ? visualViewport : window;
+    const resize = () => box.current !== null && latest.current(box.current);
+
+    view.addEventListener('resize', resize);
+    return () => view.removeEventListener('resize', resize);
+  }, [max === undefined]);
 
   return (
     <textarea
       {...props}
       ref={box}
       onInput={(event) => {
-        grow(event.currentTarget);
+        size(event.currentTarget);
         props.onInput?.(event);
       }}
     ></textarea>

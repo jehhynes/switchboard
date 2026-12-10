@@ -287,6 +287,55 @@ describe('the question card (design § 6)', () => {
     div.remove();
   });
 
+  it('sizes the Comment field to its text as it is drawn, typed in and drawn for another question, up to a third of the visible height', () => {
+    // jsdom lays nothing out: a line of text is 20 px of scroll height, with 10 px of padding.
+    const scroll = vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLTextAreaElement) {
+      return 10 + 20 * this.value.split('\n').length;
+    });
+    const height = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(420);
+    const div = document.createElement('div');
+    const draw = (step: string, other: string) =>
+      act(() =>
+        render(
+          <MarkdownLinksContext.Provider value={markdownHandlers()}>
+            <CardActionsContext.Provider value={noActions()}>
+              <QuestionCard card={card} draft={{ step, picks: { [step]: { letters: [], other } } }} render={{ canAnswer: true }} />
+            </CardActionsContext.Provider>
+          </MarkdownLinksContext.Provider>,
+          div,
+        ),
+      );
+    const field = () => div.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
+    const type = (text: string) => {
+      field().value = text;
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    try {
+      draw('source-registered', 'one\ntwo\nthree');
+      expect([field().style.height, field().style.maxHeight]).toEqual(['70px', '140px']);
+      type('one\ntwo\nthree\nfour');
+      expect(field().style.height).toBe('90px');
+      type('one');
+      expect(field().style.height).toBe('30px');
+      draw('phone-layout', 'a\nb');
+      expect(field().style.height).toBe('50px');
+      // A phone's keyboard opening shrinks the visible height without a draw.
+      height.mockReturnValue(300);
+      window.dispatchEvent(new Event('resize'));
+      expect(field().style.maxHeight).toBe('100px');
+      const gone = field();
+
+      act(() => render(null, div));
+      height.mockReturnValue(900);
+      window.dispatchEvent(new Event('resize'));
+      expect(gone.style.maxHeight).toBe('100px');
+    } finally {
+      scroll.mockRestore();
+      height.mockRestore();
+    }
+  });
+
   it('announces the step for assistive readers', () => {
     expect(stepAnnouncement(card, { step: 'phone-layout', picks: {} })).toBe('Question 2 of 3: How should the list look?');
   });
