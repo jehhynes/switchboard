@@ -65,7 +65,9 @@ describe('the list header', () => {
     expect(bell()).toBeNull();
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings'), notice('holder-restarting', { class: 'transient' }), orphans] }) });
     await rendered();
-    expect(bell()?.querySelector('.notice-count')?.textContent).toBe('2');
+    // An unread dot, not a count, on the bell; its name carries the count.
+    expect(bell()?.querySelector('.unread-dot')).not.toBeNull();
+    expect(bell()?.textContent).toBe('');
     expect(bell()?.getAttribute('aria-label')).toBe('Notices: 2');
     expect(bell()?.getAttribute('aria-expanded')).toBe('false');
     // It sits before Search, and nothing is drawn between the header and the list.
@@ -123,10 +125,10 @@ describe('the list header', () => {
     expect(sent[1]).not.toHaveProperty('id');
     expect(root.querySelector('.toast')?.textContent).toContain('That notice is gone.');
     // The page hides nothing itself: the notice goes with the server's next list.
-    expect(root.querySelector('.notice-bell .notice-count')?.textContent).toBe('2');
+    expect(root.querySelector('.notice-bell')?.getAttribute('aria-label')).toBe('Notices: 2');
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings')] }) });
     await rendered();
-    expect(root.querySelector('.notice-bell .notice-count')?.textContent).toBe('1');
+    expect(root.querySelector('.notice-bell')?.getAttribute('aria-label')).toBe('Notices: 1');
     page.close();
   });
 

@@ -52,16 +52,16 @@ describe('the marks and buttons that compete', () => {
     expect(rule).not.toContain('--vc-focus');
   });
 
-  it('draws the Blocked on you count in the warning colour', () => {
+  it('draws the Blocked on you count as the soft attention badge', () => {
     const rules = css.match(/^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/gm)!;
 
-    expect(rules.filter((rule) => rule.includes('--vc-warning'))).toEqual(['.group[data-group="blocked"] .group-count { background: var(--vc-warning); color: var(--vc-content); }']);
+    expect(rules.filter((rule) => rule.includes('--vc-attention-badge'))).toEqual(['.group[data-group="blocked"] .group-count { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }']);
   });
 
   it('draws a nonzero Ready for review count in the accent badge', () => {
     const rules = css.match(/^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/gm)!;
 
-    expect(rules.filter((rule) => rule.includes('badge'))).toEqual(['.group[data-group="review"] .group-count:not(.zero) { background: var(--vc-badge); color: var(--vc-badge-foreground); }']);
+    expect(rules.filter((rule) => rule.includes('--vc-badge'))).toEqual(['.group[data-group="review"] .group-count:not(.zero) { background: var(--vc-badge); color: var(--vc-badge-foreground); }']);
   });
 
   it('keeps the unread reply dot as the muted bullet', () => {

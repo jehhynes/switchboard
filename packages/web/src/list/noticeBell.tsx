@@ -35,7 +35,7 @@ export interface NoticeBellProps {
 }
 
 /**
- * The bell, with the count of action notices; it opens the notices, then Dismiss all, as a menu (menu.tsx) that holds no menu rows. Nothing while
+ * The bell, with the unread dot while an action notice is there and their count in its name; it opens the notices, then Dismiss all, as a menu (menu.tsx) that holds no menu rows. Nothing while
  * no action notice is there.
  */
 export function NoticeBell({ header, local, now, act, dismiss }: NoticeBellProps) {
@@ -55,9 +55,7 @@ export function NoticeBell({ header, local, now, act, dismiss }: NoticeBellProps
       button={(open, toggle) => (
         <button type="button" class="icon notice-bell" data-action="list-notices" aria-haspopup="dialog" aria-expanded={open} title={label} aria-label={label} onClick={toggle}>
           <span class="codicon codicon-bell" aria-hidden="true"></span>
-          <span class="notice-count" aria-hidden="true">
-            {count}
-          </span>
+          <span class="unread-dot" aria-hidden="true"></span>
         </button>
       )}
     >

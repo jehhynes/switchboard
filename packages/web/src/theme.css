@@ -141,7 +141,8 @@
  * - artifact-background: an artifact's frame while it loads, white as a browser's page.
  * - dot-foreground: the glyph on History's dots in the focus colour.
  * - message-blue: our messages' bubble tint, the icon's cobalt, #3B6CF6, in dark and its gradient's deep end, #2F5EEA, in light.
- * - notice-count, notice-count-foreground: the bell's amber count badge.
+ * - attention-badge, attention-badge-foreground: Blocked on you's count, in its group heading and on the icon strip: a half-strength amber
+ *   with white text, so it draws the eye without a solid block of colour.
  * - review-count-foreground: the text on --vc-status-turn in the icon strip's Ready for review badge.
  */
 :root {
@@ -154,8 +155,8 @@
   --vc-artifact-background: #fff;
   --vc-dot-foreground: #fff;
   --vc-message-blue: light-dark(var(--vc-accent), var(--vc-accent-message-dark));
-  --vc-notice-count: light-dark(#8a5a00, var(--vc-status-warning));
-  --vc-notice-count-foreground: light-dark(#fff, #1f1f1f);
+  --vc-attention-badge: color-mix(in srgb, var(--vc-status-warning) 50%, var(--vc-bar-background));
+  --vc-attention-badge-foreground: #fff;
   --vc-review-count-foreground: light-dark(#fff, #1f1f1f);
 }
 /*
