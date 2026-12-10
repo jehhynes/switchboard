@@ -1,7 +1,7 @@
 // What a session asks the operator, answered on the page: the question cards of its replies, whose drafts
 // the server keeps for every page, the requests its provider asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. Its `interactions` slice holds what the page draws of them; only this module writes it.
-import type { CardDraft as SharedDraft, LedgerCard } from '@volant/shared/routes/questionRoutes';
+import type { CardDraft as SharedDraft, LedgerCard, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
@@ -16,6 +16,7 @@ import { clearToast, showToast } from '../shell/toast.js';
 import type { CardDraft } from './cardDraft.js';
 import type { ComposerFeature } from './composerFeature.js';
 import type { ComposerServer } from './composerServer.js';
+import { keepCardDraft, keepOpenCardDrafts, keptCardDraft } from './drafts.js';
 import { SEND_RETRY_MS } from './messageSends.js';
 import { cardKeyAction } from './questionCard.js';
 import { draftAnswers, moveStep, pickLetter, setComment } from './questionDisplay.js';
@@ -113,6 +114,15 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     }
 
     setCard(key, { local: null });
+
+    // Events that came while it was on its way left the device's copy alone; the server's draft shown now is kept.
+    const questions = session.get().questions;
+    const held = questions?.drafts[key];
+
+    if (questions != null && held !== undefined) {
+      keepOnDevice(questions.sessionId, key, held);
+    }
+
     return true;
   };
   /** Marks each card's last draft carried back once the server's drafts hold it; an event from before the server took it leaves this page's. */
@@ -128,6 +138,54 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
       settleCard(key);
     }
+  };
+  /** Keeps a card's draft of the session whose questions the page holds on this device, so a server restart or a reload does not lose it. */
+  const keepOnDevice = (sessionId: string, key: string, draft: SharedDraft): void => {
+    const card = cardNow(key);
+
+    if (card !== null && session.get().questions?.sessionId === sessionId) {
+      keepCardDraft(sessionId, card, draft);
+    }
+  };
+  /**
+   * Follows the server's drafts on this device: keeps each open card's draft the server holds and this page has not changed, drops those of
+   * cards with nothing open and no answer still being sent, which could come back not sent, and gives the server back the draft kept here of an
+   * open card it holds none of, as after a server restart.
+   */
+  const followKept = (questions: QuestionsView): void => {
+    const open = new Set<string>();
+    const shownId = session.session()?.id;
+
+    for (const card of pageQuestions(session.get()).cards.values()) {
+      if (cardSteps(card).length === 0) {
+        if (card.questions.some((one) => one.answer?.sending === true)) {
+          open.add(card.key);
+        }
+
+        continue;
+      }
+
+      open.add(card.key);
+
+      // The page's own draft is kept as it changes.
+      if (shownCard(card.key).local !== null || (posts.get(card.key)?.pending ?? 0) > 0) {
+        continue;
+      }
+
+      const held = questions.drafts[card.key];
+
+      if (held !== undefined) {
+        keepCardDraft(questions.sessionId, card, held);
+      } else if (questions.sessionId === shownId) {
+        const kept = keptCardDraft(questions.sessionId, card);
+
+        if (kept !== undefined) {
+          void setDraft(card.key, kept);
+        }
+      }
+    }
+
+    keepOpenCardDrafts(questions.sessionId, open);
   };
   /** A draft as text whatever its keys' order, to tell whether the server's draft is the one this page sent. */
   const sameDraft = (draft: unknown): string => JSON.stringify(draft, (_key, value: unknown) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value));
@@ -159,6 +217,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     if (target === null) {
       return Promise.resolve();
     }
+
+    keepOnDevice(target.sessionId, key, draft);
 
     const gen = (sent.gen ?? 0) + 1;
 
@@ -350,7 +410,11 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
   // The server's drafts hold what this page changed once they carry the draft it sent last; the prompt is read again for each session shown.
   const stopFollowing = session.subscribe((next, before) => {
     if (next.questions !== before.questions && next.questions !== null) {
-      takeDrafts(next.questions);
+      const questions = next.questions;
+
+      takeDrafts(questions);
+      // After the hello's handling: after an outage past the grace period, the page takes commands again only then.
+      queueMicrotask(() => session.get().questions === questions && followKept(questions));
     }
 
     if (next.session !== before.session) {
@@ -414,6 +478,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         if (target === null) {
           return;
         }
+
+        keepOnDevice(target.sessionId, key, draft);
 
         // Each card waits for its own pause and sends its newest text to the conversation it was typed in.
         const id = `${target.sessionId} ${key}`;

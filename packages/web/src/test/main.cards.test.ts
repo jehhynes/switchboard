@@ -5,6 +5,7 @@ import { parseQuestions } from '@volant/shared/conversation/questions';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';
+import { GRACE_MS } from '../connection/connection.js';
 import { rendered } from './rendered.js';
 import { act } from 'preact/test-utils';
 import { artifact, FakeSource, listGroup, listRow, message, questionsOf, reply, resizeTo, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
@@ -1066,6 +1067,163 @@ describe('the page in use', () => {
       await rendered();
       expect(posts.filter((post) => post.url.endsWith('/card-draft')).at(-1)?.body).toMatchObject({ sessionId: 's', scopeGen: 1, draft: { picks: { 'port-choice': { other: 'keep across reconnect' } } } });
       expect(field()?.value).toBe('keep across reconnect');
+    } finally {
+      page.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a card's picks, comment and question through a server restart and a reload onto the new build, and gives them back to the server", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let { page, source } = start();
+
+    try {
+      const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
+      const items = [reply('r1', 2, { opening: asked })];
+      const empty = { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {} };
+      const drafts = () => posts.filter((post) => post.url.endsWith('/card-draft')).map((post) => post.body['draft']);
+      const picked = () => [...root.querySelectorAll('.qc-option[aria-checked="true"]')].map((one) => one.getAttribute('data-letter'));
+      const step = () => root.querySelector('.question-card')!.getAttribute('data-step');
+      const comment = () => root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!.value;
+
+      await hello(source, { items, questions: empty });
+      await click('.qc-option[data-letter="B"]');
+      await click('.qc-next');
+      root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!.value = 'only on weekdays';
+      root.querySelector('textarea.qc-comment')!.dispatchEvent(new Event('input', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
+      await rendered();
+
+      const held = drafts().at(-1) as CardDraft;
+
+      expect(held).toEqual({ step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null }, 'keep-route': { letters: [], other: 'only on weekdays' } } });
+      // The server carries the draft back, so the card shows the server's draft.
+      await emitQuestions(source, { ...empty, drafts: { 'reply:r1': held } });
+
+      // The server restarts onto a new build, past the grace period: it holds no drafts, and the page's new stream says hello again.
+      source.emit('error', {});
+      await vi.advanceTimersByTimeAsync(GRACE_MS);
+      await rendered();
+      expect(root.querySelector('.conn-banner')).not.toBeNull();
+      posts.length = 0;
+      source = FakeSource.last!;
+      await hello(source, { key: 'restarted', items, questions: empty });
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect([step(), comment()]).toEqual(['keep-route', 'only on weekdays']);
+      expect(drafts()).toEqual([held]);
+
+      // Update ready's Reload: a new page on this device, while the server has not heard the draft again.
+      page.close();
+      posts.length = 0;
+      ({ page, source } = start());
+      await hello(source, { items, questions: empty });
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect([step(), comment()]).toEqual(['keep-route', 'only on weekdays']);
+      await click('.qc-back');
+      expect(picked()).toEqual(['B']);
+      expect(drafts()[0]).toEqual(held);
+
+      // A draft the server holds wins over the one kept here, as another device's.
+      const theirs: CardDraft = { step: 'port-choice', picks: { 'port-choice': { letters: ['A'], other: null } } };
+
+      await emitQuestions(source, { ...empty, drafts: { 'reply:r1': drafts().at(-1) as CardDraft } });
+      await emitQuestions(source, { ...empty, drafts: { 'reply:r1': theirs } });
+      expect(picked()).toEqual(['A']);
+      page.close();
+      posts.length = 0;
+      ({ page, source } = start());
+      await hello(source, { items, questions: empty });
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect(picked()).toEqual(['A']);
+    } finally {
+      page.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("never gives a kept draft to another card, even one with the same slugs, and forgets it once its card is answered", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let { page, source } = start();
+
+    try {
+      const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2';
+      const first = [reply('r1', 2, { opening: asked })];
+      const drafts = () => posts.filter((post) => post.url.endsWith('/card-draft'));
+      const picked = () => [...root.querySelectorAll('.qc-option[aria-checked="true"]')].map((one) => one.getAttribute('data-letter'));
+
+      await hello(source, { items: first, questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} } });
+      await click('.qc-option[data-letter="B"]');
+      await vi.advanceTimersByTimeAsync(0);
+
+      // The same reply asking another question under the same slug is another card.
+      page.close();
+      posts.length = 0;
+      ({ page, source } = start());
+      await hello(source, { items: [reply('r1', 2, { opening: '1. Which host? {#port-choice}\n   - A) 1\n   - B) 2' })] });
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect(picked()).toEqual([]);
+      expect(drafts()).toEqual([]);
+
+      // Its card answered, the draft kept for the first card goes, so a later card with the same reply and question gets none.
+      await hello(source, { items: [reply('r1', 2, { opening: asked }), message('m2', 3, { answers: [{ replyId: 'r1', slug: 'port-choice', letters: ['B'], other: '', via: 'card' }] })] });
+      await vi.advanceTimersByTimeAsync(0);
+      page.close();
+      posts.length = 0;
+      ({ page, source } = start());
+      await hello(source, { items: first });
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect(picked()).toEqual([]);
+      expect(drafts()).toEqual([]);
+    } finally {
+      page.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps another device's draft that came while this page's was on its way, and a card's draft while its answer is being sent", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let { page, source } = start();
+
+    try {
+      const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2';
+      const items = [reply('r1', 2, { opening: asked })];
+      const empty = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
+      const picked = () => [...root.querySelectorAll('.qc-option[aria-checked="true"]')].map((one) => one.getAttribute('data-letter'));
+      const reload = async (shownItems = items) => {
+        page.close();
+        ({ page, source } = start());
+        await hello(source, { items: shownItems, questions: empty });
+        await vi.advanceTimersByTimeAsync(0);
+        await rendered();
+      };
+      let release = () => {};
+
+      await hello(source, { items, questions: empty });
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>((resolve) => (release = resolve)) };
+      await click('.qc-option[data-letter="B"]');
+      const mine = posts.filter((post) => post.url.endsWith('/card-draft')).at(-1)!.body['draft'] as CardDraft;
+      const theirs: CardDraft = { step: 'port-choice', picks: { 'port-choice': { letters: ['A'], other: null } } };
+
+      await emitQuestions(source, { ...empty, drafts: { 'reply:r1': mine } });
+      await emitQuestions(source, { ...empty, drafts: { 'reply:r1': theirs } });
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect(picked()).toEqual(['A']);
+      delete answers['/card-draft'];
+      await reload();
+      expect(picked()).toEqual(['A']);
+
+      // The card's answer still being sent leaves nothing open; the draft stays, in case the answer comes back not sent.
+      await hello(source, { items: [...items, message('m2', 3, { delivery: 'open', answers: [{ replyId: 'r1', slug: 'port-choice', letters: ['A'], other: '', via: 'card' }] })], questions: { ...empty, open: 0, oldest: null } });
+      await vi.advanceTimersByTimeAsync(0);
+      await reload();
+      expect(picked()).toEqual(['A']);
     } finally {
       page.close();
       vi.useRealTimers();

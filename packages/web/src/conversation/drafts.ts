@@ -1,5 +1,7 @@
-// The composer's unsent text, kept on this device over a reload: each work item's draft, whether dictated words
-// are in it, and New session in this work item…'s draft. A device that refuses a write keeps the text for this page only.
+// The unsent text kept on this device over a reload: each work item's composer draft, whether dictated words are in it, New session
+// in this work item…'s draft, and each question card's draft. A device that refuses a write keeps the text for this page only.
+import { cardSteps } from '@volant/shared/conversation/questions';
+import type { CardDraft, CardPick, LedgerCard } from '@volant/shared/routes/questionRoutes';
 import { device } from '../shell/deviceStorage.js';
 
 /** Where the page keeps each work item's draft. */
@@ -95,4 +97,79 @@ export function keepNewDraft(workItemId: number, draft: KeptNewDraft | null): vo
   }
 
   device.writeJson(NEW_DRAFTS, all);
+}
+
+/** Where the page keeps each question card's draft, by session and card, so a server restart or a reload does not lose it. */
+const CARD_DRAFTS = 'volant.cardDrafts';
+/** How many card drafts the page keeps; the oldest go first. */
+const CARD_DRAFTS_KEPT = 50;
+
+/** A card's draft as kept: its session, its key, what its questions ask (`cardAsks`) and the draft. */
+interface KeptCard {
+  sessionId: string;
+  card: string;
+  asks: string;
+  draft: CardDraft;
+}
+
+/** What a card's questions ask, word for word, so a draft kept for one card is never given to another that reuses its key or slugs. */
+export function cardAsks(card: LedgerCard): string {
+  return JSON.stringify(card.questions.map(({ question }) => question));
+}
+
+const keptCards = (): KeptCard[] => {
+  const kept = device.readJson(CARD_DRAFTS);
+
+  return Array.isArray(kept)
+    ? kept.filter((one): one is KeptCard => {
+        const draft = (one as Partial<KeptCard> | null)?.draft as Partial<CardDraft> | undefined;
+
+        return typeof one?.sessionId === 'string' && typeof one.card === 'string' && typeof one.asks === 'string' && draft !== null && typeof draft === 'object' && draft.picks !== null && typeof draft.picks === 'object';
+      })
+    : [];
+};
+
+/**
+ * The draft kept for a card of a session, with only its open questions' picks, each letter one of their options, and its step one of them;
+ * undefined for none, one kept for a card that asks something else, or one with nothing left.
+ */
+export function keptCardDraft(sessionId: string, card: LedgerCard): CardDraft | undefined {
+  const kept = keptCards().find((one) => one.sessionId === sessionId && one.card === card.key);
+
+  if (kept === undefined || kept.asks !== cardAsks(card)) {
+    return undefined;
+  }
+
+  const picks: Record<string, CardPick> = {};
+
+  for (const { question } of cardSteps(card)) {
+    const pick = kept.draft.picks[question.slug] as Partial<CardPick> | undefined;
+    const letters = Array.isArray(pick?.letters) ? pick.letters.filter((letter) => question.options.some((option) => option.letter === letter)) : [];
+    const other = typeof pick?.other === 'string' ? pick.other : null;
+
+    if (letters.length > 0 || (other ?? '') !== '') {
+      picks[question.slug] = { letters, other };
+    }
+  }
+
+  const step = cardSteps(card).some((one) => one.question.slug === kept.draft.step) ? kept.draft.step : null;
+
+  return Object.keys(picks).length === 0 && step === null ? undefined : { step, picks };
+}
+
+/** Keeps a card's draft for a session, or with null drops it. */
+export function keepCardDraft(sessionId: string, card: LedgerCard, draft: CardDraft | null): void {
+  const others = keptCards().filter((one) => one.sessionId !== sessionId || one.card !== card.key);
+
+  device.writeJson(CARD_DRAFTS, draft === null ? others : [...others, { sessionId, card: card.key, asks: cardAsks(card), draft }].slice(-CARD_DRAFTS_KEPT));
+}
+
+/** Drops the card drafts kept for a session but those of the cards `open` names. */
+export function keepOpenCardDrafts(sessionId: string, open: ReadonlySet<string>): void {
+  const all = keptCards();
+  const left = all.filter((one) => one.sessionId !== sessionId || open.has(one.card));
+
+  if (left.length !== all.length) {
+    device.writeJson(CARD_DRAFTS, left);
+  }
 }
