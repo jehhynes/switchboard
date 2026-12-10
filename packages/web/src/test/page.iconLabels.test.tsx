@@ -111,7 +111,7 @@ describe('the tab strips', () => {
       // A link kind's glyph and its colour in each theme come from its view.
       const icon = (tab: HTMLElement) => tab.querySelector<HTMLElement>('.codicon, .source-logo')!;
       expect(tabs.map((tab) => [icon(tab).getAttribute('class'), icon(tab).dataset['glyph'] ?? null, icon(tab).style.getPropertyValue('--link-dark') || null, icon(tab).style.getPropertyValue('--link-light') || null, tab.querySelector('.tab-label')!.textContent])).toEqual([
-        ['codicon link-icon link-color', '\u{ea84}', '#f0f6fc', '#1f2328', '#21602'],
+        ['source-logo source-color link-icon', null, null, null, '#21602'],
         ['codicon link-icon link-color', '\u{ea64}', '#a371f7', '#8250df', '#22234'],
         ['source-logo source-color link-icon', null, null, null, '4521'],
         ['codicon codicon-globe', null, null, null, '9'],
@@ -120,10 +120,10 @@ describe('the tab strips', () => {
       expect(tabs.map((tab) => tab.title)).toEqual(['gh 21602', 'PR #22234', 'zoho 4521', 'plug 9', 'Docs'].map((name, index) => `${name} · ${links[index]!.url}`));
       expect(tabs[0]!.querySelector('.tab-label')!.matches(labelSelector())).toBe(true);
     }
-    // In the colours of the list's pills, which the links' views give both.
+    // In the colours of the list's links, which the links' views give both.
     expect(css).toContain('.link-icon[data-glyph]::before { content: attr(data-glyph); }');
     expect(css).toContain('.link-icon.link-color { color: var(--link-color); }');
-    expect(css).toContain('.row-line .pill.link.link-color { border-color: var(--link-color);');
+    expect(css).toContain('.row-line .row-link.link.link-color { color: var(--link-color); }');
   });
 
   it('aligns earlier sessions with the conversation dropdown\'s row edge and widens the menu', () => {

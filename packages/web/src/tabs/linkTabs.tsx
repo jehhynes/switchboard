@@ -10,9 +10,13 @@ import { FIT_REST } from './tabs.js';
 import type { StripKind, TabKind, TabPane, TabView } from './tabs.js';
 import { routeWith } from '../shell/route.js';
 
-/** A link tab's icon: its link kind's glyph in its pill's colour, the ticket's source kind's declared logo where it has one (`icons`), else the globe. */
+/** A link tab's icon: its link kind's SVG or glyph in its colour, the ticket's source kind's declared logo where it has one (`icons`), else the globe. */
 function LinkIcon({ link, icons }: { link: FrameLink; icons: Readonly<Record<string, SourceIcon>> }) {
   const { icon } = link;
+
+  if (icon !== null && 'svg' in icon) {
+    return <SourceLogo icon={icon.svg} enabled extra="link-icon" />;
+  }
 
   if (icon !== null && 'glyph' in icon) {
     return <span class={`codicon link-icon${icon.color === null ? '' : ' link-color'}`} style={linkColor(icon.color)} data-glyph={icon.glyph} aria-hidden="true" />;

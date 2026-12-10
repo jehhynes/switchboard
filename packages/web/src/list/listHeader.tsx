@@ -133,6 +133,7 @@ const Separator = ({ classes = 'menu-separator' }: { classes?: string }) => <li 
 /** What More actions' rows do. */
 interface MoreActions {
   turn(name: string): void;
+  toggleItemNumbers(): void;
   held(): void;
   poll(): void;
   reload(): void;
@@ -143,11 +144,11 @@ interface MoreActions {
 }
 
 /**
- * More actions, in groups: Task Manager; Check sources now, Reload page, Show server log and Get the browser extension…; then Pair a
+ * More actions, in groups: Task Manager; Show item numbers; Check sources now, Reload page, Show server log and Get the browser extension…; then Pair a
  * device…, which opens Settings at Devices, and Settings…, on this computer's page only. On a phone, where the header has no room for them, the
  * source icons come first as a check row per source.
  */
-function MoreMenu({ header, local, actions }: { header: PageHeader | null; local: boolean; actions: MoreActions }) {
+function MoreMenu({ header, local, showItemNumbers, actions }: { header: PageHeader | null; local: boolean; showItemNumbers: boolean; actions: MoreActions }) {
   const sources = (header?.sources ?? []).flatMap((group) =>
     group.sources.map((one) => (
       <li role="none" class="more-source">
@@ -163,6 +164,13 @@ function MoreMenu({ header, local, actions }: { header: PageHeader | null; local
     <ul class="glass menu more-menu" role="menu" aria-label="More actions">
       {sources.length === 0 ? null : [...sources, <Separator classes="menu-separator more-source" />]}
       <MoreRow action="list-later-held" icon="pulse" label="Task Manager" run={actions.held} />
+      <Separator />
+      <li role="none">
+        <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={showItemNumbers} data-action="list-item-numbers" onClick={actions.toggleItemNumbers}>
+          <Gutter checked={showItemNumbers} />
+          <span class="title">Show item numbers</span>
+        </button>
+      </li>
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label="Check sources now" run={actions.poll} />
       <MoreRow action="list-reload" icon="debug-restart" label="Reload page" run={actions.reload} />
@@ -193,6 +201,10 @@ export interface ListHeaderProps {
   pinned?: boolean | undefined;
   /** The pin button: unpins the list into the drawer if it is pinned as it is pressed, else pins it as a column. */
   togglePin(): void;
+  /** Whether the list shows ticket and link numbers on this device. */
+  showItemNumbers: boolean;
+  /** Toggles whether the list shows ticket and link numbers on this device. */
+  toggleItemNumbers(): void;
   search: ListSearch;
   dialogs: HeaderDialog;
   newSession: NewSession;
@@ -211,7 +223,7 @@ export interface ListHeaderProps {
  * actions and the pin; and the box and the searched range under it while the search is open. Each menu is a `Menu`, which holds whether it is
  * open and takes its keys.
  */
-export function ListHeader({ list, connection, now, pinned, togglePin, search, dialogs, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
+export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, dialogs, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLInputElement>(null);
   /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
@@ -315,8 +327,10 @@ export function ListHeader({ list, connection, now, pinned, togglePin, search, d
                 <MoreMenu
                   header={header}
                   local={local}
+                  showItemNumbers={showItemNumbers}
                   actions={{
                     turn,
+                    toggleItemNumbers,
                     held: then(() => held.open()),
                     poll: then(poll),
                     reload: then(connection.reload),

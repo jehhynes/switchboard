@@ -523,7 +523,7 @@ describe('drawing', () => {
     expect(html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'idle' }), items }, timelineUi()))).not.toContain('running');
   });
 
-  it("draws the groups with their counts and rows: title, mark, ticket pill and playbook, stripe and the selection", () => {
+  it("draws the groups with their counts and rows: primary source icon, title, mark, playbook without namespace, stripe and the selection", () => {
     const root = document.createElement('div');
     const groups = [
       listGroup('review', [listRow(1, { title: 'Fix <the> badge', stripe: 'turn', mark: { kind: 'review', glyph: '\u{ea70}', title: 'Review, then approve' } }), listRow(2, { dim: true, stripe: 'warning', sourceKind: 'zoho', ticket: 'zd 7', playbook: 'triage' })], { title: 'Ready for review' }),
@@ -545,22 +545,20 @@ describe('drawing', () => {
 
     expect(first.querySelector('.row-title')!.textContent).toBe('Fix <the> badge');
     expect(first.className).toBe('row stripe-turn');
-    // The mark by the shared icon name, the ticket key in its source's colour, the playbook's namespace muted.
+    // The primary ticket's source logo sits in .row-head right before .row-title; default hides ticket numbers on line 2.
+    expect(first.querySelector('.row-head > .row-source')?.nextElementSibling?.className).toBe('row-title');
+    expect(first.querySelector('.row-head > .row-source svg.source-logo path')!.getAttribute('d')).toBe(GITHUB_ICON.path);
+    expect(first.querySelector('.row-head > .row-source')!.getAttribute('title')).toBe('gh 1');
+    expect(first.querySelector('.row-link.ticket')).toBeNull();
+    // The mark by the shared icon name; playbook hides its namespace prefix while keeping it in title.
     expect(first.querySelector('.mark')!.className).toBe('codicon codicon-eye mark');
     expect(first.querySelector('.mark')!.getAttribute('aria-label')).toBe('Review, then approve');
-    expect(first.querySelector('.pill')!.className).toBe('pill ticket key-color');
-    expect([(first.querySelector('.pill') as HTMLElement).style.getPropertyValue('--key-dark'), (first.querySelector('.pill') as HTMLElement).style.getPropertyValue('--key-light')]).toEqual(['#f0f6fc', '#1f2328']);
-    // The ticket key has its source's logo to shrink to, hidden from screen readers, then its text, which stays its accessible name.
-    expect([...first.querySelector('.pill')!.children].map((child) => [child.tagName.toLowerCase(), child.getAttribute('class'), child.getAttribute('aria-hidden'), child.textContent])).toEqual([
-      ['svg', 'source-logo source-color', 'true', ''],
-      ['span', 'pill-text', null, 'gh 1'],
-    ]);
-    expect(first.querySelector('.playbook')!.innerHTML).toBe('<span class="namespace">dev:</span>build');
+    expect(first.querySelector('.playbook')!.textContent).toBe('build');
+    expect(first.querySelector('.playbook')!.getAttribute('title')).toBe('dev:build');
     expect(root.querySelector('[data-work-item="2"]')!.className).toBe('row stripe-warning dim');
     expect(root.querySelectorAll('.voice-mark')).toHaveLength(0);
-    expect(root.querySelector('[data-work-item="2"] .pill')!.className).toBe('pill ticket key-color');
-    expect(root.querySelector('[data-work-item="2"] .pill .source-logo path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
-    expect(root.querySelector('[data-work-item="2"] .playbook')!.innerHTML).toBe('triage');
+    expect(root.querySelector('[data-work-item="2"] .row-head .row-source .source-logo path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
+    expect(root.querySelector('[data-work-item="2"] .playbook')!.textContent).toBe('triage');
     // A running mark spins; a failed one is marked for the error colour, and no mark takes a tone.
     expect(root.querySelector('[data-work-item="3"] .mark')!.className).toBe('codicon codicon-loading mark codicon-modifier-spin');
     expect(root.querySelector('[data-work-item="4"] .mark')!.className).toBe('codicon codicon-error mark failed');
@@ -575,11 +573,11 @@ describe('drawing', () => {
     expect(html(renderHeader({ scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session() }), 'button.picker')).not.toContain('unread-dot');
   });
 
-  it("draws a row's three lines from the server's list row: priority, title and time; comment, playbook, ticket, links and Returned; mark and details", () => {
+  it("draws a row's three lines: source icon with priority dot, title and time; comment, playbook, links and right-aligned Returned; mark and details", () => {
     const root = document.createElement('div');
     const links: PageRow['links'] = [
       { label: 'PR #19002', url: 'https://github.com/o/r/pull/19002', kind: 'pr', badge: '19002', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
-      { label: 'gh 18800', url: 'https://github.com/o/r/issues/18800', kind: 'issue', badge: '18800', glyph: '\u{ea84}', color: null, mentioned: true },
+      { label: 'gh 18800', url: 'https://github.com/o/r/issues/18800', kind: 'issue', badge: '18800', glyph: '\u{ea84}', icon: GITHUB_ICON, color: null, mentioned: true },
     ];
     const details: PageRow['details'] = [
       { text: 'Usage limit · resumes 1:20 PM', title: 'Resets at 1:20 PM', tone: 'warning' },
@@ -587,40 +585,51 @@ describe('drawing', () => {
       { text: 'Post the reply', title: null, tone: null },
     ];
     const full = listRow(1, { priority: 'Priority: P1', time: { text: '2h', title: 'In queue since 11:40' }, url: 'https://github.com/o/r/issues/1', links, returned: 2, comment: { glyph: '\u{ea6b}', title: 'Nov 20\nWaits on Sam' }, mark: { kind: 'limited', glyph: '\u{eba2}', title: 'Usage limit' }, details });
+    const returnedOnce = listRow(3, { returned: 1 });
 
-    root.innerHTML = html(renderList([listGroup('progress', [full, listRow(2)])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON }));
+    // Default: showItemNumbers = false.
+    root.innerHTML = html(renderList([listGroup('progress', [full, listRow(2), returnedOnce])], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }));
 
     const row = root.querySelector<HTMLElement>('[data-work-item="1"]')!;
     const [head, line2, line3] = [...row.children] as HTMLElement[];
 
     expect(row.children).toHaveLength(3);
-    expect(head!.querySelector('.priority')!.getAttribute('title')).toBe('Priority: P1');
+    // Priority dot sits inside .row-source (on the primary ticket icon), right before .row-title.
+    expect(head!.querySelector('.row-source > .priority')!.getAttribute('title')).toBe('Priority: P1');
+    expect(head!.querySelector('.row-source')!.getAttribute('title')).toBe('gh 1\nhttps://github.com/o/r/issues/1');
+    expect(head!.querySelector('.row-source')!.getAttribute('aria-label')).toBe('gh 1');
+    expect(head!.querySelector('.row-source')!.getAttribute('data-link')).toBe('ticket');
     expect(head!.querySelector('.row-title')!.textContent).toBe('Item 1');
     expect(head!.querySelector('.row-time')!.textContent).toBe('2h');
     expect(head!.querySelector('.row-time')!.getAttribute('title')).toBe('In queue since 11:40');
-    // Line 2 in the row's order, each pill's whole name and URL in its tooltip.
-    expect([...line2!.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'pill ticket key-color', 'row-links']);
-    expect([...line2!.querySelectorAll('.row-links > .pill')].map((child) => child.className)).toEqual(['pill link pr link-color', 'pill link issue mentioned', 'pill returned']);
-    // A link's colour for each scheme comes with its view; a link without one keeps the plain pill.
-    expect([...line2!.querySelectorAll<HTMLElement>('.row-links .link')].map((pill) => [pill.style.getPropertyValue('--link-dark'), pill.style.getPropertyValue('--link-light')])).toEqual([
-      ['#a371f7', '#8250df'],
-      ['', ''],
+    // Line 2 in order: comment, playbook, secondary links, and Returned right-aligned at the end (no ticket number when OFF).
+    expect([...line2!.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'row-links', 'returned']);
+    expect([...line2!.querySelectorAll('.row-links > .row-link')].map((child) => child.className)).toEqual(['row-link link pr link-color', 'row-link link issue mentioned']);
+    // Secondary links are icon-only when showItemNumbers is OFF, keeping aria-label and full title; GitHub issue uses the solid SVG icon, not the outline glyph.
+    expect([...line2!.querySelectorAll('.row-links > .row-link')].map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('title')])).toEqual([
+      ['\u{ea64}', 'PR #19002', 'PR #19002\nhttps://github.com/o/r/pull/19002'],
+      ['', 'gh 18800', 'gh 18800, named in the ticket\nhttps://github.com/o/r/issues/18800'],
     ]);
-    expect(line2!.querySelector('.comment')!.getAttribute('title')).toBe('Nov 20\nWaits on Sam');
-    expect(line2!.querySelector('.ticket')!.getAttribute('title')).toBe('gh 1\nhttps://github.com/o/r/issues/1');
-    expect(line2!.querySelector('.pr')!.textContent).toBe('\u{ea64}19002');
-    // An issue's source label before its number is hidden from view, GitHub's mark representing it, but read with the number.
-    expect([...line2!.querySelectorAll('.row-links .link')].map((pill) => [pill.querySelector('.key-label')?.textContent ?? null, pill.querySelector('.pill-text')!.textContent])).toEqual([
+    expect(line2!.querySelector('.row-links .issue svg.source-logo path')!.getAttribute('d')).toBe(GITHUB_ICON.path);
+    expect(line2!.querySelector('.row-links .issue .codicon')).toBeNull();
+    // Returned shows count when > 1, and omits count when === 1 while keeping tooltip and aria-label.
+    expect(line2!.querySelector('.returned .returned-count')!.textContent).toBe('2');
+    expect(line2!.querySelector('.returned')!.getAttribute('aria-label')).toBe('Returned 2 times');
+    const once = root.querySelector<HTMLElement>('[data-work-item="3"] .returned')!;
+    expect(once.querySelector('.returned-count')).toBeNull();
+    expect(once.getAttribute('aria-label')).toBe('Returned 1 time');
+    expect(once.getAttribute('title')).toContain('Returned 1 time:');
+
+    // With showItemNumbers = true: ticket number and link numbers appear on line 2.
+    root.innerHTML = html(renderList([listGroup('progress', [full])], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }, undefined, true));
+    const shownLine2 = root.querySelector<HTMLElement>('[data-work-item="1"] .row-line:not(.row-details)')!;
+    expect([...shownLine2.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'row-link ticket key-color', 'row-links', 'returned']);
+    expect(shownLine2.querySelector('.row-link.ticket')!.textContent).toBe('gh 1');
+    expect([...shownLine2.querySelectorAll('.row-links .link')].map((link) => [link.querySelector('.key-label')?.textContent ?? null, link.querySelector('.row-link-text')!.textContent])).toEqual([
       [null, '19002'],
       ['gh ', 'gh 18800'],
     ]);
-    expect(line2!.querySelector('.pr')!.getAttribute('title')).toBe('PR #19002\nhttps://github.com/o/r/pull/19002');
-    // Every link pill has an icon to shrink to, its view's glyph.
-    expect([...line2!.querySelectorAll('.row-links .pill')].map((pill) => pill.querySelector('.codicon')?.textContent)).toEqual(['\u{ea64}', '\u{ea84}', '\u{eae2}']);
-    expect(line2!.querySelector('.issue')!.getAttribute('title')).toBe('gh 18800, named in the ticket\nhttps://github.com/o/r/issues/18800');
-    expect(line2!.querySelector('.returned .pill-text')!.textContent).toBe('2');
-    // The link pills sit straight in their box, with no unseen copies to measure them by.
-    expect([...line2!.querySelector('.row-links')!.children].map((child) => child.className)).toEqual(['pill link pr link-color', 'pill link issue mentioned', 'pill returned']);
+
     // Line 3: the mark, then each detail in its tone with a muted separator between them, never before the first.
     expect(line3!.className).toBe('row-line row-details');
     expect(line3!.firstElementChild!.className).toBe('codicon codicon-vc-hourglass mark');
@@ -631,15 +640,15 @@ describe('drawing', () => {
     ]);
     expect(line3!.querySelectorAll('.row-detail-separator')).toHaveLength(2);
     expect(line3!.children[1]!.className).toBe('row-detail warning');
-    // A row with no priority, time, comment, links, Returned, mark or details draws only its title, playbook and key, and no line 3.
+    // A bare row draws its source icon on line 1, playbook on line 2, and no line 3.
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(2)])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON }));
     const bare = root.querySelector<HTMLElement>('[data-work-item="2"]')!;
-
     expect(bare.children).toHaveLength(2);
     expect(bare.querySelector('.priority, .row-time, .comment, .row-links, .returned, .row-details')).toBeNull();
-    expect(bare.querySelector('.ticket')!.getAttribute('title')).toBe('gh 2');
+    expect(bare.querySelector('.row-source')!.getAttribute('title')).toBe('gh 2');
   });
 
-  it("shows each key's source logo, GitHub's, Zoho's or a plugin's, before its number, keeps its label for screen readers, and names the playbook whole in its tooltip", () => {
+  it("shows each source logo on line 1, ticket numbers on line 2 when enabled, and hides the playbook namespace while preserving it in title", () => {
     const root = document.createElement('div');
     const icons = { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki: { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' } };
     const rows = [
@@ -648,21 +657,21 @@ describe('drawing', () => {
       listRow(3, { ticket: 'wiki 7', ticketNumber: '7', sourceKind: 'wiki' }),
     ];
 
-    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, undefined, new Map(), false, icons));
+    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, undefined, new Map(), false, icons, undefined, true));
 
-    // The label before the number is a part of its own, which page.css hides from view, as the logo stands for it.
     const logos = [icons.github.path, icons.zoho.path, icons.wiki.path];
 
-    expect([...root.querySelectorAll('.row-line .pill.ticket')].map((pill, index) => [pill.firstElementChild?.querySelector('path')?.getAttribute('d') === logos[index], pill.querySelector('.key-label')?.textContent, pill.querySelector('.pill-text')!.textContent])).toEqual([
-      [true, 'gh ', 'gh 21517'],
-      [true, 'zd ', 'zd 7'],
-      [true, 'wiki ', 'wiki 7'],
+    expect([...root.querySelectorAll('.row-head > .row-source')].map((source, index) => source.querySelector('path')?.getAttribute('d') === logos[index])).toEqual([true, true, true]);
+    expect([...root.querySelectorAll('.row-line .row-link.ticket')].map((link) => [link.querySelector('.key-label')?.textContent, link.querySelector('.row-link-text')!.textContent])).toEqual([
+      ['gh ', 'gh 21517'],
+      ['zd ', 'zd 7'],
+      ['wiki ', 'wiki 7'],
     ]);
-    // A playbook cut where line 2 is narrow keeps its whole name in its tooltip.
+    // Playbook hides its namespace prefix in visible text while preserving the full name in its tooltip.
     expect([...root.querySelectorAll('.row-line .playbook')].map((name) => [name.textContent, name.getAttribute('title')])).toEqual([
-      ['dev:review-with-a-long-name', 'dev:review-with-a-long-name'],
+      ['review-with-a-long-name', 'dev:review-with-a-long-name'],
       ['triage', 'triage'],
-      ['dev:build', 'dev:build'],
+      ['build', 'dev:build'],
     ]);
   });
 
@@ -690,7 +699,7 @@ describe('drawing', () => {
     const root = document.createElement('div');
 
     root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { time: { text: '2h', title: 'In queue' }, questions: 2 }), listRow(2, { questions: 1 }), listRow(3, { questions: 0 }), listRow(4)])], null, new Set()));
-    expect([...root.querySelector('[data-work-item="1"] .row-head')!.children].map((child) => child.className)).toEqual(['row-title', 'questions', 'row-time']);
+    expect([...root.querySelector('[data-work-item="1"] .row-head')!.children].map((child) => child.className)).toEqual(['row-source', 'row-title', 'questions', 'row-time']);
 
     const badge = root.querySelector<HTMLElement>('[data-work-item="1"] .questions')!;
 
@@ -833,16 +842,26 @@ describe("the list's CSS", () => {
     expect(one('.row-line')).not.toMatch(/font-size/);
     expect(one('.row-time')).not.toMatch(/font-size/);
     expect(one('.rows > li:first-child > .row')).toContain('border-top: none');
-    // Pills 18 px tall with 14 px icons and 12 px text; a key's logo 14 px, a plugin's at its width's share of 14 px.
-    expect(one('.row-line .pill')).toContain('height: 18px');
-    expect(one('.row-line .pill')).toContain('font-size: 12px');
-    expect(one('.row-line .pill .codicon')).toContain('font-size: 14px');
-    expect(one('.row-line .pill .source-logo')).toContain('width: 14px');
-    expect(one('.row-line .pill .source-logo')).toContain('height: 14px');
-    expect(one('.row-line .pill svg.source-logo.wide')).toContain('width: calc(var(--source-icon-width) * 14 / 16)');
-    // A key takes at most 60% of the line, so the playbook keeps its room; a key in its kind's declared key colour, not the foreground.
-    expect(one('.row-line .pill.ticket')).toContain('max-width: 60%');
-    expect(one('.row-line .pill.ticket.key-color')).toContain('border-color: var(--key-color)');
+    // Primary source icon on line 1 with priority dot at its top-right corner.
+    expect(one('.row-head .row-source .source-logo')).toContain('width: 14px');
+    expect(one('.row-head .row-source .source-logo')).toContain('height: 14px');
+    expect(one('.row-head .row-source svg.source-logo.wide')).toContain('width: calc(var(--source-icon-width) * 14 / 16)');
+    expect(one('.row-head .priority')).toContain('position: absolute');
+    // Borderless inline links on line 2: 18 px tall with 14 px icons and 12 px text, no pill border or fill.
+    expect(one('.row-line .row-link')).toContain('height: 18px');
+    expect(one('.row-line .row-link')).toContain('font-size: 12px');
+    expect(one('.row-line .row-link')).toContain('border: none');
+    expect(one('.row-line .row-link')).toContain('background: transparent');
+    expect(one('.row-line .row-link .codicon')).toContain('font-size: 14px');
+    expect(one('.row-line .row-link .source-logo')).toContain('width: 14px');
+    expect(one('.row-line .row-link .source-logo')).toContain('height: 14px');
+    expect(one('.row-line .row-link svg.source-logo.wide')).toContain('width: calc(var(--source-icon-width) * 14 / 16)');
+    // A ticket number takes at most 60% of the line, so the playbook keeps its room; a key takes its kind's declared key colour.
+    expect(one('.row-line .row-link.ticket')).toContain('max-width: 60%');
+    expect(one('.row-line .row-link.ticket.key-color')).toContain('color: var(--key-color)');
+    // Mentioned links mute both text and SVG source logos; item numbers stay visible at all widths when enabled (no width-based hiding).
+    expect(one('.row-line .row-link.link.mentioned svg.source-logo')).toContain('color: var(--vc-row-muted)');
+    expect(css).not.toContain('@container line2');
     // Marks in the foreground at 14 px, Failed in the error colour; the muted texts in the theme's description colour, in both schemes.
     expect(one('.row-details .mark')).toContain('font-size: 14px');
     expect(one('.row-details .mark')).not.toMatch(/(^|[ ;])color:/);

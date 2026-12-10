@@ -1027,30 +1027,31 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("gives every pill on line 2 an icon to shrink to: a link its view's glyph, a key its source's logo in place of its label, and a source without a logo the plug (page.css, Line 2)", () => {
+  it("gives every row its primary source logo on line 1 and borderless links on line 2, with item numbers when enabled", () => {
     const root = document.createElement('div');
     const links = Array.from({ length: 18 }, (_, i) => ({ label: `L${i}`, url: `https://x/${i}`, kind: 'url' as const, badge: `L${i}`, glyph: '\u{eb15}', color: null, mentioned: false }));
 
     const wiki = { viewBox: '0 0 20 16', path: 'M0 0h20v16H0z', color: '#d33', width: 20 };
 
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ticketNumber: '1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ticketNumber: '4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ticketNumber: '7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ticketNumber: '311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki }));
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ticketNumber: '1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ticketNumber: '4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ticketNumber: '7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ticketNumber: '311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki }, undefined, true));
 
-    expect([...root.querySelectorAll('[data-work-item="1"] .row-links > .pill .codicon')].map((icon) => icon.textContent)).toEqual(Array(18).fill('\u{eb15}'));
-    // A key with its source's logo shows its number after it, its label hidden from view but read with it; the pill's tooltip has the whole key.
-    const key = (id: number) => root.querySelector(`[data-work-item="${id}"] .pill.ticket`)!;
-    const shown = (id: number) => [key(id).firstElementChild!.getAttribute('class'), key(id).querySelector('.key-label')?.textContent ?? null, key(id).querySelector('.pill-text')!.textContent, key(id).getAttribute('title')];
+    expect([...root.querySelectorAll('[data-work-item="1"] .row-links > .row-link .codicon')].map((icon) => icon.textContent)).toEqual(Array(18).fill('\u{eb15}'));
+    // Primary source logo sits in .row-head before .row-title; when item numbers are enabled, line 2 shows the ticket number with its label hidden from view.
+    const source = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-head > .row-source`)!;
+    const key = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-link.ticket`)!;
+    const shown = (id: number) => [source(id).firstElementChild!.getAttribute('class'), key(id).querySelector('.key-label')?.textContent ?? null, key(id).querySelector('.row-link-text')!.textContent, key(id).getAttribute('title')];
 
     expect(shown(1)).toEqual(['source-logo source-color', 'gh ', 'gh 1', 'gh 1']);
     expect(shown(3)).toEqual(['source-logo source-color', 'zoho ', 'zoho 7', 'zoho 7']);
-    expect(key(3).querySelector('svg path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
+    expect(source(3).querySelector('svg path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
     // Each kind's declared logo, in its colour and width, for a source such as Wiki.
     expect(shown(4)).toEqual(['source-logo source-color wide', 'wiki ', 'wiki 311', 'wiki 311']);
-    expect(key(4).querySelector('svg path')!.getAttribute('d')).toBe('M0 0h20v16H0z');
+    expect(source(4).querySelector('svg path')!.getAttribute('d')).toBe('M0 0h20v16H0z');
     // A source with no logo shows the plug and its whole key, and a key another repository's prefix starts, which the server sends no number for, shows whole.
     expect(shown(2)).toEqual(['codicon codicon-plug source-logo', null, 'forum 4', 'forum 4']);
     expect(shown(5)).toEqual(['source-logo source-color', null, 'dash 63', 'dash 63']);
     // A key takes its kind's declared key colour; a kind that declares none, or no logo, leaves its key plain.
-    expect([1, 2, 3, 4].map((id) => key(id).className)).toEqual(['pill ticket key-color', 'pill ticket', 'pill ticket key-color', 'pill ticket']);
+    expect([1, 2, 3, 4].map((id) => key(id).className)).toEqual(['row-link ticket key-color', 'row-link ticket', 'row-link ticket key-color', 'row-link ticket']);
     expect((key(3) as HTMLElement).style.getPropertyValue('--key-dark')).toBe(ZOHO_ICON.keyColor!.dark);
     // No unseen fit boxes: the list's width alone decides what shows.
     expect(root.querySelector('.row-links-box, .row-links-shown, .row-links-fit, .row-links-fit-text')).toBeNull();
@@ -1069,8 +1070,8 @@ describe('the page in use', () => {
 
   it("draws line 2's pills the same on every redraw, however narrow the row, without measuring them (page.css, Line 2)", async () => {
     const { page, source } = start();
-    // Widths that would not fit: a 150 px line, 80 px pills and a 100 px playbook.
-    const widths = vi.fn((element: HTMLElement): number => (element.classList.contains('row-line') ? 150 : element.classList.contains('pill') ? 80 : element.classList.contains('playbook') ? 100 : 0));
+    // Widths that would not fit: a 150 px line, 80 px links and a 100 px playbook.
+    const widths = vi.fn((element: HTMLElement): number => (element.classList.contains('row-line') ? 150 : element.classList.contains('row-link') ? 80 : element.classList.contains('playbook') ? 100 : 0));
 
     for (const property of ['clientWidth', 'offsetWidth', 'scrollWidth'] as const) {
       vi.spyOn(HTMLElement.prototype, property, 'get').mockImplementation(function (this: HTMLElement) {
@@ -1103,13 +1104,12 @@ describe('the page in use', () => {
 
     expect(changes).toEqual([]);
     expect(line()).toBe(first);
-    // Every pill whole, its text shown: the key's number, the PR's number, the link's label and Returned's count.
-    expect([...root.querySelectorAll('[data-work-item="1"] .row-line > .pill, [data-work-item="1"] .row-links > .pill')].map((pill) => [pill.className, pill.querySelector('.pill-text')!.textContent])).toEqual([
-      ['pill ticket key-color', 'gh 1'],
-      ['pill link pr', '21510'],
-      ['pill link url', 'Design notes'],
-      ['pill returned', '2'],
+    // By default (item numbers OFF), links are icon-only with accessible labels and Returned sits right-aligned on line 2.
+    expect([...root.querySelectorAll('[data-work-item="1"] .row-links > .row-link')].map((link) => [link.className, link.getAttribute('aria-label')])).toEqual([
+      ['row-link link pr', 'PR #21510'],
+      ['row-link link url', 'Design notes'],
     ]);
+    expect(root.querySelector('[data-work-item="1"] .row-line > .returned .returned-count')!.textContent).toBe('2');
     // The page reads no width of line 2: its CSS alone decides what shows.
     expect(widths.mock.calls.filter(([element]) => element.closest('.row-line') !== null)).toEqual([]);
     page.close();

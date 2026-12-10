@@ -65,7 +65,7 @@ export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload'>;
   readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked'>;
-  readonly list: Pick<List, 'drawer' | 'rowControls' | 'toggleDrawer' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit'>;
+  readonly list: Pick<List, 'drawer' | 'rowControls' | 'toggleDrawer' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
   readonly selecting: { select(workItemId: number): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
@@ -138,6 +138,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         // The pin shows only where it changes the list: with no work item open the list is a column either way.
         pinned: list.drawer.pinWorks() ? list.drawer.pinned() : undefined,
         togglePin: () => list.drawer.pin(!list.drawer.pinned()),
+        showItemNumbers: list.showItemNumbers(),
+        toggleItemNumbers: list.toggleItemNumbers,
         ...header,
       }),
       hosts.sideHead,

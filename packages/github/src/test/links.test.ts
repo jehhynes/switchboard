@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { knownLinkView, linkKindRegistry, linksIn, linkView } from '@volant/domain/links/linkKinds';
 import type { LinkContext } from '@volant/domain/contract/linkKind';
-import { githubLinkKinds } from '../links.js';
+import { GITHUB_ICON, githubLinkKinds } from '../links.js';
 
 const kinds = linkKindRegistry(githubLinkKinds);
 
@@ -54,8 +54,8 @@ describe('linkView', () => {
   });
 
   it("names an issue by the row's repository key, its badge the number in a default repository and the key elsewhere", () => {
-    expect(linkView(kinds, 'https://github.com/Acme/App/issues/12#issuecomment-3', context)).toEqual({ kind: 'issue', rowLabel: 'gh 12', badge: '12', glyph: '\u{ea84}', tabLabel: '#12', color: { dark: '#f0f6fc', light: '#1f2328' } });
-    expect(linkView(kinds, 'https://github.com/acme/tools/issues/7', context)).toEqual({ kind: 'issue', rowLabel: 'acme/tools#7', badge: 'acme/tools#7', glyph: '\u{ea84}', tabLabel: '#7', color: { dark: '#f0f6fc', light: '#1f2328' } });
+    expect(linkView(kinds, 'https://github.com/Acme/App/issues/12#issuecomment-3', context)).toEqual({ kind: 'issue', rowLabel: 'gh 12', badge: '12', glyph: '\u{ea84}', icon: GITHUB_ICON, tabLabel: '#12', color: { dark: '#f0f6fc', light: '#1f2328' } });
+    expect(linkView(kinds, 'https://github.com/acme/tools/issues/7', context)).toEqual({ kind: 'issue', rowLabel: 'acme/tools#7', badge: 'acme/tools#7', glyph: '\u{ea84}', icon: GITHUB_ICON, tabLabel: '#7', color: { dark: '#f0f6fc', light: '#1f2328' } });
   });
 
   it('shows any other URL by its label, and knows no kind for it', () => {

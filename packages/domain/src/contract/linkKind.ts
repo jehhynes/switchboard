@@ -1,3 +1,5 @@
+import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+
 /** What a link's view needs from the row that shows it. */
 export interface LinkContext {
   /** The name the link was reported or found with. */
@@ -14,8 +16,10 @@ export interface LinkView {
   rowLabel: string;
   /** The pill's text on line 2, after its glyph. */
   badge: string;
-  /** The pill's and link tab's codicon glyph. */
+  /** The link's and link tab's codicon glyph, used when `icon` is absent. */
   glyph: string;
+  /** An SVG icon, such as a source's mark, drawn in place of `glyph` when set. */
+  icon?: SourceIcon;
   /** The link tab's label, such as `#63`. */
   tabLabel: string;
   /** The pill's and link tab icon's colour in the dark and light themes; null for the page's plain pill and icon. */

@@ -14,6 +14,8 @@ export function rowKey(row: Pick<PageRow, 'workItemId' | 'ticketId'>): string {
 export const COLLAPSED_GROUPS: readonly string[] = ['done', 'snoozed'];
 /** Where the page keeps the operator's open or closed choice per group. */
 export const GROUPS_KEY = 'volant.groups';
+/** Where the page keeps whether the list shows ticket and link numbers on this device: '1'. */
+export const ITEM_NUMBERS_KEY = 'volant.showItemNumbers';
 
 /** The collapsed groups: `COLLAPSED_GROUPS`, then each choice kept under `GROUPS_KEY`, `{<group>: open}`; a kept value that does not read is ignored. */
 export function collapsedGroups(kept: string | null): Set<string> {
