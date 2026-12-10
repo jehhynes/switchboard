@@ -160,22 +160,20 @@
   :where(html.phone) .session-note { border-left: none; border-right: none; border-radius: 0; }
   :where(html.phone) .composer-sent { padding: 0 calc(var(--vc-space) * 3); }
 }
-/* The mic button, a ghost icon whose glyph is its state: slashed while off, filled in the accent colour and pulsing while it listens, ringed
-   by a turning arc while it starts. The slash is cut out of the glyph with the input's background, as a codicon mic-off would be. */
+/* The mic button, a ghost icon while off: an outlined mic. While on it takes the pressed toolbar background, on hover too, and a filled mic in
+   the accent colour, ringed by a turning arc while it starts and pulsing while it listens. */
 .composer-mic { display: flex; flex: none; }
 .composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height); height: var(--vc-control-height); padding: 0; border: none; border-radius: var(--vc-radius-control); cursor: pointer; color: var(--vc-foreground); background: transparent; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &:hover { background: var(--vc-toolbar-hover); }
   &.off { color: var(--vc-muted);
     &:hover { color: var(--vc-foreground); }
   }
-  &.listening, &.starting { color: var(--vc-active); }
+  &[aria-pressed="true"] { color: var(--vc-active); background: var(--vc-toolbar-active); }
   &.starting .codicon-mic-filled { opacity: 0.6; }
   &.listening .codicon-mic-filled { animation: mic-pulse 2s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { & .codicon { animation: none; } }
 }
-.mic-glyph { position: relative; display: inline-flex;
-  &.off::after { --vc-mic-slash: 1.5px; content: ''; position: absolute; left: 50%; top: -1px; width: var(--vc-mic-slash); height: 18px; margin-left: calc(var(--vc-mic-slash) / -2); background: currentColor; box-shadow: 0 0 0 1px var(--vc-composer-background); transform: rotate(-45deg); }
-}
+.mic-glyph { position: relative; display: inline-flex; }
 @keyframes mic-pulse { 50% { opacity: 0.45; } }
 /* The starting ring, a circle a little smaller than the mic button round its middle, turns as a spinner (shell.css). */
 .mic-ring { position: absolute; left: 50%; top: 50%; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); margin: calc(-0.5 * var(--vc-control-height-compact)) 0 0 calc(-0.5 * var(--vc-control-height-compact));

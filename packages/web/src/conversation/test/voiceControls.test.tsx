@@ -18,17 +18,20 @@ describe('MicButton', () => {
     expect(attr(off, 'aria-pressed')).toBe('false');
     expect(attr(off, 'title')).toBe(MIC_OFF_TIP);
     expect(attr(off, 'aria-label')).toBe(`Mic off. ${MIC_OFF_TIP}`);
-    expect(off).toContain('mic-glyph off');
+    expect(off).toContain('codicon codicon-mic"');
+    expect(off).not.toContain('mic-ring');
     expect(attr(starting, 'class')).toBe('mic starting');
+    expect(attr(starting, 'aria-pressed')).toBe('true');
     expect(attr(starting, 'aria-busy')).toBe('true');
+    expect(starting).toContain('codicon codicon-mic-filled"');
     expect(attr(starting, 'title')).toBe(MIC_STARTING_TIP);
     expect(starting).toContain('class="mic-ring"');
     expect(attr(listening, 'class')).toBe('mic listening');
     expect(attr(listening, 'aria-pressed')).toBe('true');
     expect(attr(listening, 'aria-label')).toBe(`Listening. ${MIC_LISTENING_TIP}`);
+    expect(listening).toContain('codicon codicon-mic-filled"');
     expect(listening).not.toContain('mic-ring');
   });
-
   it('turns dictation on with a click while off, and off with a click while it starts or listens', () => {
     const host = document.createElement('div');
     const clicks = (state: MicState) => {

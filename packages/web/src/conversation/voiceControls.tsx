@@ -20,17 +20,17 @@ const LOOK: Record<MicState, { tip: string; name: string }> = {
 };
 
 /**
- * The composer's mic button: a slashed mic while off, a filled mic in the accent colour ringed by a turning arc while it starts, and pulsing
- * while it listens. A click turns dictation on while it is off (`start`), else off (`stop`). The state's name leads the accessible name.
+ * The composer's mic button: an outlined mic while off; while on, a filled mic in the accent colour on the pressed background, ringed by a
+ * turning arc while it starts and pulsing while it listens. A click turns dictation on while it is off (`start`), else off (`stop`). The state's
+ * name leads the accessible name.
  */
 export function MicButton({ state, start, stop }: { state: MicState; start(): void; stop(): void }) {
   const { tip, name } = LOOK[state];
-  const kind = state === 'off' ? 'off' : 'filled';
 
   return (
     <button class={`mic ${state}`} type="button" title={tip} aria-label={`${name}. ${tip}`} aria-pressed={state === 'off' ? 'false' : 'true'} aria-busy={state === 'starting' ? 'true' : undefined} onClick={state === 'off' ? start : stop}>
-      <span class={`mic-glyph ${kind}`}>
-        <span class={`codicon codicon-${kind === 'filled' ? 'mic-filled' : 'mic'}`} aria-hidden="true"></span>
+      <span class="mic-glyph">
+        <span class={`codicon codicon-${state === 'off' ? 'mic' : 'mic-filled'}`} aria-hidden="true"></span>
         {state === 'starting' ? <span class="mic-ring" aria-hidden="true"></span> : null}
       </span>
     </button>
