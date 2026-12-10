@@ -53,9 +53,11 @@ export function pageLayout(store: Store, root: HTMLElement, selection: Pick<Sele
     subscribe: slice.subscribe,
 
     // ---- Commands ----
-    /** Chooses the list over the work item, or the work item, without drawing. */
+    /** Chooses the list over the work item on a phone, or the work item, without drawing. */
     chooseList: (on: boolean): void => {
-      if (slice.get().listChosen !== on) set({ listChosen: on });
+      const next = on && phone();
+
+      if (slice.get().listChosen !== next) set({ listChosen: next });
     },
     /** Pins the list as a column, or unpins it into the drawer, keeping the choice on this device; a page without local storage keeps it until it reloads. */
     pin: (on: boolean): void => {
@@ -69,16 +71,17 @@ export function pageLayout(store: Store, root: HTMLElement, selection: Pick<Sele
     },
     /**
      * Takes the columns fitted to the page and whether that is the phone's layout, giving the document its `phone` class and the root its
-     * `drawers` class outside the phone's layout while the list is a drawer; the column stays maximized only while it is a column. True when the
-     * columns or the phone's layout changed.
+     * `drawers` class outside the phone's layout while the list is a drawer; the column stays maximized only while it is a column, and the
+     * phone's list choice only while on a phone. True when the columns or the phone's layout changed.
      */
     fit: (columns: Layout, onPhone: boolean): boolean => {
       const before = slice.get();
+      const listChosen = onPhone && before.listChosen;
       const changed = before.columns === null || columns.list !== before.columns.list || columns.wide !== before.columns.wide || onPhone !== before.phone;
 
       document.documentElement.classList.toggle('phone', onPhone);
       root.classList.toggle('drawers', !onPhone && !columns.list);
-      if (changed) set({ columns, phone: onPhone });
+      if (changed || listChosen !== before.listChosen) set({ columns, phone: onPhone, listChosen });
       maximize(before.maximized && columns.wide);
       return changed;
     },

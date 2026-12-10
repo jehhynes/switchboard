@@ -459,6 +459,54 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('restores the unpinned drawer and pin button when resizing back to desktop after Back on a phone', async () => {
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+
+    await hello(source);
+    // 1. Unpin the sidebar in desktop size.
+    await click('.side-head .list-pin');
+    expect(root.classList.contains('drawers')).toBe(true);
+    expect(root.classList.contains('listing')).toBe(false);
+
+    // 2. Shrink to phone size: conversation view is shown.
+    resizeTo(700);
+    await rendered();
+    expect(document.documentElement.classList.contains('phone')).toBe(true);
+    expect(root.classList.contains('drawers')).toBe(false);
+    expect(root.classList.contains('listing')).toBe(false);
+
+    // 3. Hit Back on phone: task list is shown.
+    await click('.header > .back-toggle');
+    expect(root.classList.contains('listing')).toBe(true);
+    expect(location.hash).toBe('#list');
+
+    // 4. Resize back to desktop: unpinned drawer state, icon strip, conversation, and pin button are restored.
+    resizeTo(1440);
+    await rendered();
+    expect(document.documentElement.classList.contains('phone')).toBe(false);
+    expect(root.classList.contains('drawers')).toBe(true);
+    expect(root.classList.contains('listing')).toBe(false);
+    expect(root.classList.contains('drawer-open')).toBe(false);
+    expect(root.querySelector('.icon-strip .icon-strip-button')).not.toBeNull();
+    expect(root.querySelector('#panel .timeline')).not.toBeNull();
+    expect(location.hash).toBe('#w=1&t=changes');
+
+    await click('.header > .list-toggle');
+    expect(root.classList.contains('drawer-open')).toBe(true);
+    expect(root.querySelector('.side-head .list-pin')?.getAttribute('aria-label')).toBe('Pin list');
+
+    // Shrinking to phone again shows the conversation with no stale list choice.
+    resizeTo(700);
+    await rendered();
+    expect(document.documentElement.classList.contains('phone')).toBe(true);
+    expect(root.classList.contains('listing')).toBe(false);
+    expect(root.classList.contains('drawer-open')).toBe(false);
+    page.close();
+  });
+
   it("keeps nothing from a drag the browser cancels, on either sash", async () => {
     localStorage.setItem('volant.sideWidth', '300');
     window.innerWidth = 1440;
