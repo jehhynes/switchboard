@@ -156,12 +156,10 @@ describe("the page's History", () => {
     expect(now.querySelector('h3')?.textContent).toBe('2/5 fixing tests');
     expect(now.querySelector('.hist-now-body strong')?.textContent).toBe('left');
     expect(now.querySelector('.unread-dot')).not.toBeNull();
-    root = draw(open(), pinned({ stale: 'turn', unread: false }), {}, T0);
-    expect(root.querySelector('.hist-now')?.className).toBe('hist-now stale');
-    expect(root.querySelector('.hist-now-label')?.textContent).toBe('As of the last turn');
-    expect(root.querySelector('[data-unread]')).toBeNull();
     root = draw(open(), pinned({ stale: 'session', unread: false, endedAt: new Date(2026, 9, 7, 9, 30).getTime() }), {}, T0);
+    expect(root.querySelector('.hist-now')?.className).toBe('hist-now stale');
     expect(root.querySelector('.hist-now-label')?.textContent).toBe('Last state');
+    expect(root.querySelector('[data-unread]')).toBeNull();
     expect(root.querySelector('.hist-now-sub')?.textContent).toBe('Session abc12345 ended 9:30 AM · state from 4 min ago');
     root = draw(open(), pinned({ sessionId: 's0', shortId: '7c21', stale: 'session', unread: false }), {}, T0);
     expect(root.querySelector('.hist-now-sub')?.textContent).toBe('From session 7c21 · 4 min ago');
@@ -545,7 +543,7 @@ describe("the page's History tab in use", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await rendered();
     expect(histories()).toEqual([77, 77]);
-    source.emit('state', { state: pinned({ id: 'st-9', stale: 'turn' }) });
+    source.emit('state', { state: pinned({ id: 'st-9', stale: 'session' }) });
     await rendered();
     await vi.advanceTimersByTimeAsync(1_000);
     await rendered();

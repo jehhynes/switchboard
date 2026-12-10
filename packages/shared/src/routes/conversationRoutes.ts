@@ -47,7 +47,7 @@ export interface StateView {
   readonly at: number;
   readonly headline: string;
   readonly body: string | null;
-  readonly stale: 'turn' | 'session' | null;
+  readonly stale: 'session' | null;
   readonly unread: boolean;
   /** The short ID of the session that wrote it, and when that session ended; null without a session or before it has one. */
   readonly shortId?: string | null;

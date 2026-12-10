@@ -461,8 +461,8 @@ function commentOf(item: WorkItemView): PageRow['comment'] {
 }
 
 /**
- * The approval summary, else the state's headline, each with its age, for line 3. A state whose turn ended is dimmed; one whose
- * session ended is dimmed, and its tooltip names it the last state.
+ * The approval summary, else the state's headline, each with its age, for line 3. A state from a session before the work item's latest
+ * is dimmed, and its tooltip names it the last state.
  */
 function progress(item: WorkItemView, now: number): RowText[] {
   const summary = item.status === 'awaiting-approval' ? (item.approval?.summary ?? null) : null;
@@ -482,9 +482,9 @@ function progress(item: WorkItemView, now: number): RowText[] {
     return stale === null ? [] : [{ text: `No state · ${age(stale, now)}`, title: staleTitle, tone: 'warning' }];
   }
 
-  const old = stateStale(state, state.sessionId === null ? null : (item.sessions.find((session) => session.id === state.sessionId) ?? null));
+  const old = stateStale(state, item.sessions.at(-1)?.id ?? null);
   const { text, full } = clip(state.headline, CAPS.state);
-  const title = staleTitle ?? (old === 'session' ? `Last state: ${state.headline}` : old === 'turn' ? `${state.headline}\nAs of the last turn` : full);
+  const title = staleTitle ?? (old === 'session' ? `Last state: ${state.headline}` : full);
 
   return [{ text: `${text} · ${age(state.at, now)}`, title, tone: stale !== null ? 'warning' : old === null ? null : 'dim' }];
 }

@@ -593,8 +593,8 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
 }
 
 /**
- * The pinned state, the head of the timeline's rail: Now while current, As of the last turn once its turn ended, Last
- * state once its session ended or with none; another session's names it. Its box spans the timeline, its time and dot on the rail. Only it
+ * The pinned state, the head of the timeline's rail: Now while its session is the work item's latest, Last state once a newer
+ * session started or with none; another session's names it. Its box spans the timeline, its time and dot on the rail. Only it
  * carries `data-unread`, so only it reports seen. With earlier states in its group `section`, Earlier states opens the States dialog at it.
  */
 function Pinned({ state, head, now, section, states }: { state: StateView | null; head: HistoryHead; now: number; section: string | null; states: HistoryState[] }) {
@@ -616,7 +616,7 @@ function Pinned({ state, head, now, section, states }: { state: StateView | null
     );
   }
 
-  const label = state.stale === 'session' ? 'Last state' : state.stale === 'turn' ? 'As of the last turn' : 'Now';
+  const label = state.stale === 'session' ? 'Last state' : 'Now';
   const short = state.shortId ?? null;
   const other = state.sessionId !== null && head.sessionId !== null && state.sessionId !== head.sessionId;
   const sub =

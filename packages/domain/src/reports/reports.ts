@@ -83,7 +83,7 @@ export type ReportRecords<R extends keyof ReportReads = keyof ReportReads> = {
 
 /** What a report transition writes. */
 export interface ReportChanges {
-  state?: Omit<ConversationState, 'seenAt' | 'turnEnded'>;
+  state?: Omit<ConversationState, 'seenAt'>;
   worktree?: Omit<Worktree, 'id'>;
   link?: Omit<Link, 'id'>;
   /** The question the session waits on once its turn ends. */

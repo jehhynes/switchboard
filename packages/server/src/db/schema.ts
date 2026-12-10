@@ -259,6 +259,7 @@ export const SCHEMA = `
     at INTEGER NOT NULL,
     headline TEXT NOT NULL,
     body TEXT,
+    -- Unused: no state dims by its turn any more; kept because the schema has no migration to drop it.
     turnEnded INTEGER NOT NULL DEFAULT 0,
     seenAt INTEGER
   );

@@ -184,7 +184,7 @@ describe('readModel', () => {
     // Routine stops: muted pause icon with full stop sentence in tooltip, line 3 shows only progress (no error prose).
     const turnEnded = row(item(1, { status: 'blocked', error: TURN_ENDED_MESSAGE, state: workState('checking tests', NOW - 60_000), sessions: [session({ state: 'idle' })] }));
     expect(turnEnded.mark).toEqual({ kind: 'blocked', glyph: '\u{ead1}', title: TURN_ENDED_MESSAGE, tone: 'muted' });
-    expect(turnEnded.details).toEqual([{ text: 'checking tests · 1m', title: 'checking tests\nAs of the last turn', tone: 'dim' }]);
+    expect(turnEnded.details).toEqual([{ text: 'checking tests · 1m', title: null, tone: null }]);
     expect(turnEnded.issue).toEqual({ tone: 'muted', text: TURN_ENDED_MESSAGE });
 
     const stopped = row(item(2, { status: 'blocked', error: STOPPED }));
@@ -199,7 +199,7 @@ describe('readModel', () => {
     // Needs attention: warning icon with full sentence in tooltip, line 3 shows only progress/state (no yellow prose).
     const stillAssigned = row(item(4, { status: 'blocked', error: DONE_STILL_ASSIGNED, state: workState('opened PR', NOW - 120_000), sessions: [session({ state: 'idle' })] }));
     expect(stillAssigned.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: DONE_STILL_ASSIGNED, tone: 'attention' });
-    expect(stillAssigned.details).toEqual([{ text: 'opened PR · 2m', title: 'opened PR\nAs of the last turn', tone: 'dim' }]);
+    expect(stillAssigned.details).toEqual([{ text: 'opened PR · 2m', title: null, tone: null }]);
     expect(stillAssigned.issue).toEqual({ tone: 'attention', text: DONE_STILL_ASSIGNED });
 
     const withoutApproval = row(item(5, { status: 'blocked', error: TURN_ENDED_WITHOUT_APPROVAL }));
@@ -283,15 +283,15 @@ describe('readModel', () => {
     expect(row(item(1, { status: 'queued', waits: [{ kind: 'snoozed' }] })).details).toEqual([{ text: 'Starts after the snooze ends', title: 'The ticket is snoozed.', tone: null }]);
   });
 
-  it("dims a state whose turn ended and names one whose session ended the last state in its tooltip, so neither reads as current", () => {
+  it("keeps the latest session's state current after its turn or the session ends, and dims an older session's, naming it the last state", () => {
     const long = 'a headline that runs past the forty characters of the row';
 
-    expect(row(item(1, { state: workState('fixing tests', NOW - 60_000, { turnEnded: true }), sessions: [session()] })).details).toEqual([
-      { text: 'fixing tests · 1m', title: 'fixing tests\nAs of the last turn', tone: 'dim' },
+    expect(row(item(1, { status: 'finished', state: workState('ready for review', NOW - 60_000), sessions: [session({ state: 'idle' })] })).details).toContainEqual({ text: 'ready for review · 1m', title: null, tone: null });
+    expect(row(item(1, { status: 'finished', state: workState('done', NOW - 60_000), sessions: [session({ state: 'ended' })] })).details).toContainEqual({ text: 'done · 1m', title: null, tone: null });
+    // A newer session started after the one that wrote it, and has set no state yet.
+    expect(row(item(1, { state: workState('fixing tests', NOW - 60_000), sessions: [session({ state: 'ended' }), session({ id: 's2' })] })).details).toEqual([
+      { text: 'fixing tests · 1m', title: 'Last state: fixing tests', tone: 'dim' },
     ]);
-    // A session between turns makes its state old even before the turn end reaches the state.
-    expect(row(item(1, { status: 'finished', state: workState('ready for review', NOW - 60_000), sessions: [session({ state: 'idle' })] })).details).toContainEqual({ text: 'ready for review · 1m', title: 'ready for review\nAs of the last turn', tone: 'dim' });
-    expect(row(item(1, { status: 'finished', state: workState('done', NOW - 60_000), sessions: [session({ state: 'ended' })] })).details).toContainEqual({ text: 'done · 1m', title: 'Last state: done', tone: 'dim' });
     // A stage carried over from before states has no session; a state of a session that is gone is old too.
     expect(row(item(1, { status: 'finished', state: workState('done', NOW - 60_000, { sessionId: null }), sessions: [session()] })).details).toContainEqual({ text: 'done · 1m', title: 'Last state: done', tone: 'dim' });
     expect(row(item(1, { status: 'finished', state: workState('done', NOW - 60_000, { sessionId: 'gone' }), sessions: [session()] })).details).toContainEqual({ text: 'done · 1m', title: 'Last state: done', tone: 'dim' });

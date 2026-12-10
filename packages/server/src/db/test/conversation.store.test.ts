@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { storeOwners } from './owners.js';
-import { CONVERSATION_RETENTION, TURN_SLACK_MS } from '@volant/domain/conversation/conversation';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { Store } from '../store.js';
 import { SCHEMA_VERSION } from '../schema.js';
 import type { ConversationReply } from '@volant/domain/conversation/conversation';
@@ -146,8 +146,7 @@ describe('conversation store', () => {
     // A later line of the same reply updates its state and keeps its place.
     state('a', 's1', 'a, longer');
 
-    // No session row: its turn cannot be established, so the state is stored turn-ended.
-    expect(store.conversations.state('a')).toEqual({ id: 'a', sessionId: 's1', workItemId: 1, replyId: 'r-a', at: 10, headline: 'h-a', body: 'a, longer', turnEnded: true, seenAt: null });
+    expect(store.conversations.state('a')).toEqual({ id: 'a', sessionId: 's1', workItemId: 1, replyId: 'r-a', at: 10, headline: 'h-a', body: 'a, longer', seenAt: null });
     expect(store.conversations.latestState('s1')?.id).toBe('c');
     expect(store.conversations.workItemState(1)?.id).toBe('c');
     expect(store.conversations.workItemState(2)).toBeNull();
@@ -161,41 +160,6 @@ describe('conversation store', () => {
     expect(store.conversations.state('n0')).not.toBeNull();
     expect(store.conversations.state('other')).not.toBeNull();
     expect(store.conversations.workItemStates(1).filter((kept) => kept.sessionId === 's1')).toHaveLength(CONVERSATION_RETENTION);
-  });
-
-  it("stores a state current only during its session's turn, and ends it when the turn or the session ends", () => {
-    const store = migrated.open();
-    const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' } as never);
-    const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 0 } as never);
-    const session = (id: string, state: 'running' | 'idle' | 'waiting', turnAt: number | null) =>
-      store.sessions.insertSession({ id, workItemId: item.id, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/w', state, stateAt: 0, turnAt, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
-    const state = (id: string, sessionId: string, at: number) => store.conversations.setState({ id, sessionId, workItemId: item.id, replyId: null, at, headline: id, body: null });
-
-    session('run', 'running', 100_000);
-    session('idle', 'idle', 100_000);
-    session('wait', 'waiting', null);
-    state('now', 'run', 100_000);
-    // Codex history gives a turn's whole second, so a little before the turn began still counts as the turn's.
-    state('slack', 'run', 100_000 - TURN_SLACK_MS);
-    // Replayed from an earlier turn.
-    state('older', 'run', 100_000 - TURN_SLACK_MS - 1);
-    state('late', 'idle', 200_000);
-    state('waiting', 'wait', 1);
-
-    expect([store.conversations.state('now'), store.conversations.state('slack'), store.conversations.state('older'), store.conversations.state('late'), store.conversations.state('waiting')].map((one) => one?.turnEnded)).toEqual([false, false, true, true, false]);
-
-    // A move between running and waiting is the same turn; the turn's end ends every state of the session, and only that session's.
-    store.sessions.updateSession('run', { state: 'waiting' });
-    expect(store.conversations.state('now')?.turnEnded).toBe(false);
-    store.sessions.updateSession('run', { state: 'idle' });
-    expect(store.conversations.state('now')?.turnEnded).toBe(true);
-    expect(store.conversations.state('waiting')?.turnEnded).toBe(false);
-    store.sessions.updateSession('wait', { state: 'ended' });
-    expect(store.conversations.state('waiting')?.turnEnded).toBe(true);
-
-    // An update in place keeps its turn ended.
-    state('now', 'run', 100_000);
-    expect(store.conversations.state('now')?.turnEnded).toBe(true);
   });
 
   it('lists messages and replies in the order they were added, whatever their times, and pages older ones', () => {

@@ -115,16 +115,15 @@ describe('question cards in replies', () => {
     expect(dot(html(renderState(seen.state, 2)), '.unread-dot')).toBeNull();
   });
 
-  it('labels a current state State, dims one whose turn ended as of the last turn, one whose session ended as the last state, and says when there is none', () => {
+  it('labels a current state Now, dims one from an older session as the last state, and says when there is none', () => {
     const host = document.createElement('div');
     const state = { id: 'st-1', sessionId: 's', at: 1, headline: 'fixing tests', body: null, unread: false } as const;
-    const drawn = (stale: 'turn' | 'session' | null) => {
+    const drawn = (stale: 'session' | null) => {
       host.innerHTML = html(renderState({ ...state, stale }, 2));
       return { label: host.querySelector('.hist-now-label')?.textContent, dim: host.querySelector('.hist-now')!.classList.contains('stale') };
     };
 
     expect(drawn(null)).toEqual({ label: 'Now', dim: false });
-    expect(drawn('turn')).toEqual({ label: 'As of the last turn', dim: true });
     expect(drawn('session')).toEqual({ label: 'Last state', dim: true });
     host.innerHTML = html(renderState(null, 2));
     expect(host.querySelector('.hist-now.empty')?.textContent).toBe('No state yet. It appears here when the session sets one.');

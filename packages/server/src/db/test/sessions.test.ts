@@ -189,19 +189,6 @@ describe('SessionQueries', () => {
     expect(sessions.session('s1')!.released).toBe(false);
   });
 
-  it("ends its states' turn when a session leaves its turn, and not while it stays in one", () => {
-    const sessions = new SessionQueries(db, recorder());
-    const turnEnded = () => db.prepare("SELECT turnEnded FROM states WHERE id = 'st1'").get()!['turnEnded'];
-
-    sessions.insertSession(NEW_SESSION);
-    db.exec("INSERT INTO states (id, sessionId, workItemId, at, headline, turnEnded) VALUES ('st1', 's1', 1, 10, 'Fixing', 0)");
-
-    sessions.updateSession('s1', { state: 'running' });
-    expect(turnEnded()).toBe(0);
-    sessions.updateSession('s1', { state: 'idle' });
-    expect(turnEnded()).toBe(1);
-  });
-
   it('refuses an update of a session that is not stored, and a field the table has no column for', () => {
     const sessions = new SessionQueries(db, recorder());
 

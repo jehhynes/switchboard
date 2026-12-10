@@ -118,7 +118,7 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
 
 /** A state of session `s1`, current unless `patch` says otherwise. */
 export function workState(headline: string, at: number, patch: Partial<ConversationState> = {}): ConversationState {
-  return { id: `st-${at}`, sessionId: 's1', workItemId: 1, replyId: null, at, headline, body: null, turnEnded: false, seenAt: at, ...patch };
+  return { id: `st-${at}`, sessionId: 's1', workItemId: 1, replyId: null, at, headline, body: null, seenAt: at, ...patch };
 }
 
 export function triage(patch: Partial<Triage> = {}): Triage {

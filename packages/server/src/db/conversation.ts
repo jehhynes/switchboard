@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
-import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from '@volant/domain/conversation/conversation';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageDelivery, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
@@ -120,7 +120,6 @@ const STATE: Columns<ConversationState> = {
   headline: text,
   body: optionalText,
   seenAt: optionalNumber,
-  turnEnded: flag,
 };
 
 /** Reads a `states` row; throws naming the column when the row does not hold a state. */
@@ -206,7 +205,7 @@ export class ConversationQueries implements ConversationStore {
    */
   beforePrune: ((sessionId: string, items: ConversationItem[]) => void) | null = null;
 
-  /** `sessions` gives a new state's session, whose turn decides whether the state is turn-ended. */
+  /** `sessions` tells whether a new state's session is still stored. */
   constructor(db: DatabaseSync, sessions: Pick<SessionQueries, 'session'>) {
     this.#statements = new Statements(db);
     this.#sessions = sessions;
@@ -514,12 +513,10 @@ export class ConversationQueries implements ConversationStore {
   /**
    * Adds a state, or updates the one with its ID in place, keeping its place; keeps the newest `CONVERSATION_RETENTION` states of the session.
    * Only a body marks a state unread: a new state whose body is not null and differs from the session's latest body,
-   * or an update that changes its body to another one; any other new state is stored seen, and an update keeps its `seenAt`. A state stored
-   * while its session is not in a turn, or written more than `TURN_SLACK_MS` before the session's current turn began, is turn-ended: its turn
-   * cannot be established, so it never reads as current. An update keeps `turnEnded`. A new state of a session or work item no longer stored is
-   * not kept, and the result is false.
+   * or an update that changes its body to another one; any other new state is stored seen, and an update keeps its `seenAt`. A new state of a
+   * session or work item no longer stored is not kept, and the result is false.
    */
-  setState(state: Omit<ConversationState, 'seenAt' | 'turnEnded'>): boolean {
+  setState(state: Omit<ConversationState, 'seenAt'>): boolean {
     const { id, sessionId, workItemId, replyId, at, headline, body } = state;
     const stored = this.state(id);
 
@@ -539,9 +536,8 @@ export class ConversationQueries implements ConversationStore {
     // The body the operator last had to read: a headline-only state between keeps it.
     const previous = sessionId === null ? undefined : this.#get('SELECT body FROM states WHERE sessionId = ? AND body IS NOT NULL ORDER BY seq DESC LIMIT 1', sessionId);
     const unread = body !== null && body !== (previous === undefined ? null : text.read(previous['body'], 'states', 'body'));
-    const inTurn = session !== null && TURN_STATES.includes(session.state) && at >= (session.turnAt ?? -Infinity) - TURN_SLACK_MS;
 
-    this.#statements.insert('states', writeRow('states', STATE, { id, sessionId, workItemId, replyId, at, headline, body, turnEnded: !inTurn, seenAt: unread ? null : at }));
+    this.#statements.insert('states', writeRow('states', STATE, { id, sessionId, workItemId, replyId, at, headline, body, seenAt: unread ? null : at }));
 
     if (sessionId !== null) {
       this.#run('DELETE FROM states WHERE sessionId = :id AND seq < (SELECT MIN(seq) FROM (SELECT seq FROM states WHERE sessionId = :id ORDER BY seq DESC LIMIT :keep))', { id: sessionId, keep: CONVERSATION_RETENTION });

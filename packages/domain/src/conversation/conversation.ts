@@ -1,5 +1,3 @@
-import type { Session, SessionState } from '../model.js';
-
 /**
  * What became of a message typed from the view: `open` while it waits or is being typed, `sent` once the
  * transcript has it or Claude Code's input box no longer holds it, and `not-sent` when nothing was typed or Claude Code did not take it. A Claude
@@ -118,28 +116,16 @@ export interface ConversationState {
   headline: string;
   /** The Markdown after the headline, or null. */
   body: string | null;
-  /** The turn that wrote it has ended, or could not be established, so it no longer reads as current. */
-  turnEnded: boolean;
   /** When the operator saw it on the History tab; null while unread. Only the latest state counts as unread. */
   seenAt: number | null;
 }
 
-/** The session states of a turn in progress; a session leaving them ends its states' turn. */
-export const TURN_STATES: readonly SessionState[] = ['starting', 'running', 'waiting'];
-
-/** How long before its session's current turn began a state may be written and still count as that turn's, for Codex history's whole-second times. */
-export const TURN_SLACK_MS = 5_000;
-
 /**
- * Whether a state is old: `'session'` when it has no session or its session has ended or is gone, `'turn'` when the turn
- * that wrote it has ended, else null, current.
+ * Whether a state is old: `'session'` when it has no session or a newer session of its work item started after the one that
+ * wrote it, else null. The latest session's state stays current after its turn or the session ends.
  */
-export function stateStale(state: Pick<ConversationState, 'sessionId' | 'turnEnded'>, session: Pick<Session, 'state'> | null): 'turn' | 'session' | null {
-  if (state.sessionId === null || session === null || session.state === 'ended') {
-    return 'session';
-  }
-
-  return state.turnEnded || !TURN_STATES.includes(session.state) ? 'turn' : null;
+export function stateStale(state: Pick<ConversationState, 'sessionId'>, latestSessionId: string | null): 'session' | null {
+  return state.sessionId === null || state.sessionId !== latestSessionId ? 'session' : null;
 }
 
 /** Where the transcript reader of a session stopped, so a server restart resumes there. */

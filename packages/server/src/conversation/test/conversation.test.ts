@@ -426,25 +426,24 @@ describe('ConversationService', () => {
     expect(mine.frames.find((frame) => frame.type === 'reply')).toMatchObject({ reply: { opening: 'Fixed.' } });
     expect(JSON.stringify(mine.frames)).not.toContain('Not yours.');
     expect(theirs.frames.filter((frame) => frame.type === 'state')).toMatchObject([{ state: { sessionId: 's3', headline: 'Not yours.' } }]);
-    // The store's work item, reply and turn fields stay in the server.
+    // The store's work item and reply fields stay in the server.
     const shown = mine.frames.filter((frame) => frame.type === 'state').at(-1)!['state'];
 
     expect(shown).not.toHaveProperty('workItemId');
     expect(shown).not.toHaveProperty('replyId');
-    expect(shown).not.toHaveProperty('turnEnded');
 
     // A reconnect gets the latest state in its hello.
     mine.stream.close();
     expect(open(2).frames[0]).toMatchObject({ state: { headline: 'Done', body: '- the badge' } });
 
     // A state of another session of the work item, or one the migration carried over, is taken for a session with none, never unread.
-    store.sessions.insertSession(session({ id: 's9', workItemId: 3, cwd: 'D:/w3', state: 'ended', startedAt: NOW - 120_000 }) as StoredSession);
+    store.sessions.insertSession(session({ id: 's9', workItemId: 3, cwd: 'D:/w3', state: 'ended', startedAt: NOW - 10 * 60_000 }) as StoredSession);
     store.conversations.setState({ id: 'other', sessionId: 's9', workItemId: 3, replyId: 'r9', at: NOW, headline: 'Earlier session', body: 'Unread there.' });
     expect(store.conversations.state('other')?.seenAt).toBeNull();
     expect(service.state({ workItemId: 3, sessionId: 's-new' } as never)).toMatchObject({ id: 'other', headline: 'Earlier session', stale: 'session', unread: false });
   });
 
-  it("sends a window its state again when its session's turn ends, dimmed", async () => {
+  it('keeps a state current after its turn and session end, and dims it once a newer session starts', async () => {
     const { service, transcript, reply, open, store } = setup();
 
     store.sessions.updateSession('s2', { state: 'running' });
@@ -456,10 +455,20 @@ describe('ConversationService', () => {
     expect(mine.frames[0]).toMatchObject({ state: { headline: 'fixing tests', stale: null } });
     store.sessions.updateSession('s2', { state: 'idle' });
     service.sessionsChanged();
-    expect(mine.frames.filter((frame) => frame.type === 'state').at(-1)).toMatchObject({ state: { headline: 'fixing tests', stale: 'turn' } });
+    store.sessions.updateSession('s2', { state: 'running', turnAt: NOW + 1 });
+    service.sessionsChanged();
     store.sessions.updateSession('s2', { state: 'ended' });
     service.sessionsChanged();
-    expect(mine.frames.filter((frame) => frame.type === 'state').at(-1)).toMatchObject({ state: { headline: 'fixing tests', stale: 'session' } });
+    // Neither a new turn nor the session's end changes the state shown.
+    expect(mine.frames.filter((frame) => frame.type === 'state')).toEqual([]);
+    expect(service.state({ workItemId: store.sessions.session('s2')!.workItemId, sessionId: 's2' } as never)).toMatchObject({ headline: 'fixing tests', stale: null });
+
+    const s2 = store.sessions.session('s2')!;
+
+    store.sessions.insertSession({ ...s2, id: 's2b', nativeSessionId: 'n2b', shortId: null, state: 'running', startedAt: s2.startedAt + 1, endedAt: null });
+    service.sessionsChanged();
+    expect(mine.frames.filter((frame) => frame.type === 'state').map((frame) => frame['state'])).toMatchObject([{ headline: 'fixing tests', stale: 'session' }]);
+    expect(service.state({ workItemId: s2.workItemId, sessionId: 's2b' } as never)).toMatchObject({ headline: 'fixing tests', stale: 'session' });
   });
 
   describe('a transcript more than one bounded read behind', () => {

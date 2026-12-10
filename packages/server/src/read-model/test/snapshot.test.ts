@@ -91,7 +91,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
 
   store.close();
   const started: HistoryEvent = { id: 1, at: T0 - 300_000, type: 'session-started', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1', refused: null, fact: { type: 'session-started' }, changes: [] };
-  const state = { id: 'st-1', sessionId: 's1', workItemId: 1, replyId: null, at: T0, headline: 'Working', body: null, turnEnded: false, seenAt: null };
+  const state = { id: 'st-1', sessionId: 's1', workItemId: 1, replyId: null, at: T0, headline: 'Working', body: null, seenAt: null };
 
   return {
     rows: {
@@ -102,7 +102,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
     // The windows' files are joined with the platform's separator; the recording keeps forward slashes so it reads the same on every platform.
     page: forwardSlashes({ rows: pageList(list, snapshot).flatMap((group) => group.rows), held: list.held ?? null }),
     // With Install hooks off, Claude cannot track a session; Codex needs no hooks.
-    conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, session.provider !== 'claude'), state: stateView(state, session, shown) },
+    conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, session.provider !== 'claude'), state: stateView(state, session, session.id, shown) },
     history: {
       open: sessionOpen(session, HISTORY_PROVIDERS.view(session)),
       entries: historyView({ ...history, events: [started, ...history.events] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),

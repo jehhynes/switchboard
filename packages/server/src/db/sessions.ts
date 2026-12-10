@@ -1,6 +1,5 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { DoneCheck, ProviderRecord, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '@volant/domain/model';
-import { TURN_STATES } from '@volant/domain/conversation/conversation';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 import { insertRow, updateRow } from './work.js';
@@ -73,8 +72,7 @@ export function decodeSession(row: StoredRow): Session {
 }
 
 /**
- * Sessions, in the `sessions` table, each row read through `decodeSession`. Their writes record their changes; a
- * session that leaves its turn also ends its states' turn.
+ * Sessions, in the `sessions` table, each row read through `decodeSession`. Their writes record their changes.
  */
 export class SessionQueries {
   readonly #recorder: ChangeRecorder;
@@ -86,7 +84,6 @@ export class SessionQueries {
   readonly #activeSessions: StatementSync;
   readonly #startedSessions: StatementSync;
   readonly #nativeSessionIds: StatementSync;
-  readonly #endStateTurns: StatementSync;
   readonly #doneCheck: StatementSync;
   readonly #doneChecks: StatementSync;
   readonly #startDoneCheck: StatementSync;
@@ -104,7 +101,6 @@ export class SessionQueries {
     this.#activeSessions = db.prepare("SELECT * FROM sessions WHERE state <> 'ended' ORDER BY startedAt, rowid");
     this.#startedSessions = db.prepare('SELECT * FROM sessions WHERE shortId IS NOT NULL ORDER BY startedAt, rowid');
     this.#nativeSessionIds = db.prepare('SELECT nativeSessionId, retiredIds FROM sessions');
-    this.#endStateTurns = db.prepare('UPDATE states SET turnEnded = 1 WHERE sessionId = ? AND turnEnded = 0');
     this.#doneCheck = db.prepare('SELECT sessionId, attempt FROM doneChecks WHERE sessionId = ?');
     this.#doneChecks = db.prepare('SELECT sessionId, attempt FROM doneChecks ORDER BY attempt');
     // REPLACE deletes the earlier attempt's row, and AUTOINCREMENT gives the new one an attempt above every attempt before it.
@@ -120,13 +116,9 @@ export class SessionQueries {
     }
   }
 
-  /** Updates the given fields and records what changed; throws when no session has the ID. A session that leaves its turn, by a turn end or its end, ends its states' turn. */
+  /** Updates the given fields and records what changed; throws when no session has the ID. */
   updateSession(id: string, patch: Partial<Omit<Session, 'id'>>): void {
     updateRow(this.#statements, this.#recorder, 'sessions', SESSION, id, patch, decodeSession, (before, after) => sessionChanges(before, after, this.#ticketId(after.workItemId)));
-
-    if (patch.state !== undefined && !TURN_STATES.includes(patch.state)) {
-      this.#endStateTurns.run(id);
-    }
   }
 
   #ticketId(workItemId: number): number {

@@ -99,7 +99,7 @@ export type ItemView = MessageView | ReplyView;
 
 /**
  * The state History shows at its top: the scoped session's latest, else its work item's latest from another session or
- * the migration. `stale` is `'turn'` once the turn that wrote it ended and `'session'` once its session ended (`stateStale`).
+ * the migration. `stale` is `'session'` once a newer session of its work item started (`stateStale`).
  */
 export interface StateView {
   id: string;
@@ -107,7 +107,7 @@ export interface StateView {
   at: number;
   headline: string;
   body: string | null;
-  stale: 'turn' | 'session' | null;
+  stale: 'session' | null;
   /** A state of the scoped session the operator has not seen; never another session's. */
   unread: boolean;
   /** The writing session's short ID, as History shows it (a Codex thread ID's last 8 characters), and when it ended; null without one. */
@@ -118,15 +118,15 @@ export interface StateView {
 /** An artifact of the window's work item; `path` is `<owner>/<file>` in the window's `artifactsDir`. */
 export type ArtifactView = Artifact;
 
-/** `state` as the page shows it, with `shown`, its session's provider view, giving the session's short ID. */
-export function stateView(state: ConversationState, session: Session | null, shown: ProviderSessionView | null, own = true): StateView {
+/** `state` as the page shows it, with `shown`, its session's provider view, giving the session's short ID, and its work item's latest session. */
+export function stateView(state: ConversationState, session: Session | null, latestSessionId: string | null, shown: ProviderSessionView | null, own = true): StateView {
   return {
     id: state.id,
     sessionId: state.sessionId,
     at: state.at,
     headline: state.headline,
     body: state.body,
-    stale: stateStale(state, session),
+    stale: stateStale(state, latestSessionId),
     unread: own && state.seenAt === null,
     shortId: shown?.displayId ?? null,
     endedAt: session?.endedAt ?? null,
@@ -971,11 +971,12 @@ export class ConversationService {
     const latest = own ?? (scope.workItemId === null ? null : this.deps.conversations.workItemState(scope.workItemId));
 
     const session = latest === null || latest.sessionId === null ? null : this.deps.sessions.session(latest.sessionId);
+    const newest = session === null ? null : (this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id ?? null);
 
-    return latest === null ? null : stateView(latest, session, session === null ? null : this.deps.providerView(session), own !== null);
+    return latest === null ? null : stateView(latest, session, newest, session === null ? null : this.deps.providerView(session), own !== null);
   }
 
-  /** Sends each of the windows its state again when it changed: a new or updated state, a mark seen, or its session's turn or end. */
+  /** Sends each of the windows its state again when it changed: a new or updated state, a mark seen, or a newer session of its work item. */
   #stateChanged(keys: Iterable<string>): void {
     for (const key of keys) {
       const scope = this.deps.pageScopes.scope(key);
@@ -1023,7 +1024,7 @@ export class ConversationService {
   sessionsChanged(): void {
     this.#sendSessions();
 
-    // A state reported with `report stage`, or a turn or session that ended, which makes the state shown old.
+    // A state reported with `report stage`, or a newer session, which makes the state shown old.
     this.#stateChanged(this.deps.pageEvents.keys());
     this.workItemChanged();
   }

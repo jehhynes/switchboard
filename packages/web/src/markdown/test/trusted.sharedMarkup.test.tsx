@@ -51,7 +51,7 @@ describe('HTML from the shared renderers', () => {
   });
 
   it('is drawn as nodes in History, with its time as a time element', () => {
-    for (const one of [workState(), workState({ stale: 'turn', body: null, headline: 'Build' })]) {
+    for (const one of [workState(), workState({ stale: 'session', body: null, headline: 'Build' })]) {
       const host = document.createElement('div');
 
       const drawn = renderHistory(null, one, AT + 23 * 3_600_000, HISTORY_HEAD);

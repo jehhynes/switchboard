@@ -67,9 +67,9 @@ describe('conversation row decoders', () => {
 
   it('reads a reply, a state, a checkpoint, a dismissal and an external artifact without the columns their models lack', () => {
     expect(decodeReply(REPLY_ROW)).toEqual({ ord: 8, id: 'r1', sessionId: 's1', workItemId: 1, at: 12, kind: 'reply', answers: 'm1', opening: 'Done.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'u1', seenAt: null, primaryResponse: 'Done.' });
-    expect(decodeState(STATE_ROW)).toEqual({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 12, headline: 'Fixing', body: null, turnEnded: true, seenAt: 12 });
+    expect(decodeState(STATE_ROW)).toEqual({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 12, headline: 'Fixing', body: null, seenAt: 12 });
     // The page receives states in this key order, as before the decoder.
-    expect(Object.keys(decodeState(STATE_ROW))).toEqual(['id', 'sessionId', 'workItemId', 'replyId', 'at', 'headline', 'body', 'seenAt', 'turnEnded']);
+    expect(Object.keys(decodeState(STATE_ROW))).toEqual(['id', 'sessionId', 'workItemId', 'replyId', 'at', 'headline', 'body', 'seenAt']);
     expect(decodeCheckpoint({ sessionId: 's1', transcript: 'D:/acme/s1.jsonl', offset: 40, lastUuid: null, lastAt: 9 })).toEqual({ sessionId: 's1', transcript: 'D:/acme/s1.jsonl', offset: 40, lastUuid: null, lastAt: 9 });
     expect(decodeDismissal({ replyId: 'r1', slug: 'port-choice', at: 20, afterId: null, reportedIn: 'm1' })).toEqual({ replyId: 'r1', slug: 'port-choice', at: 20, afterId: null, reportedIn: 'm1' });
     expect(decodeExternalArtifact({ id: 1, path: 'D:/acme/notes.md', title: null, kind: 'doc', at: 5 })).toEqual({ id: 1, path: 'D:/acme/notes.md', title: null, kind: 'doc', at: 5 });
@@ -125,9 +125,8 @@ describe('ConversationQueries', () => {
     expect(conversations.messageByOpId('s1', 'op1')?.id).toBe('m1');
     expect(conversations.replyOfApiMessage('s1', 'api-2')).toEqual({ replyId: 'r2', blocks: [{ uuid: 'u2', text: 'r2' }] });
     expect(conversations.replyBlocks('s1', 5)).toEqual(['r2']);
-    // A state written in the session's turn is current; one written before the turn began is turn-ended.
-    expect(conversations.state('st1')).toMatchObject({ turnEnded: false, seenAt: null });
-    expect(conversations.state('st0')).toMatchObject({ turnEnded: true, seenAt: 50 });
+    expect(conversations.state('st1')).toMatchObject({ seenAt: null });
+    expect(conversations.state('st0')).toMatchObject({ seenAt: 50 });
     expect(conversations.workItemStates(1).map((one) => one.id)).toEqual(['st1', 'st0']);
     expect(conversations.unreadCount('s1')).toBe(2);
     expect(conversations.checkpoint('s1')).toEqual({ sessionId: 's1', transcript: 'D:/acme/s1.jsonl', offset: 40, lastUuid: 'u2', lastAt: 12 });
