@@ -32,6 +32,16 @@ export const RUN_AS_KEY = 'volant.newSession.run';
 /** The Model list's value for Other…, which shows a text box. */
 export const OTHER_MODEL = ':other';
 
+/** The model a Model list sends: null for Default, the typed name for Other…, else the choice's id. */
+export function chosenModel(model: string, otherModel: string): string | null {
+  return model === '' ? null : model === OTHER_MODEL ? otherModel.trim() : model;
+}
+
+/** Whether a Model list can send: any choice but Other… with no name typed. */
+export function modelReady(model: string, otherModel: string): boolean {
+  return model !== OTHER_MODEL || otherModel.trim() !== '';
+}
+
 /** The folder browser over the form: a folder's subfolders, or the starting places while `path` is null. */
 export interface FolderBrowser {
   readonly path: string | null;
@@ -286,7 +296,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
 
       const message = form.prompt.trim();
       const run: RunAs = message === '' ? 'now' : form.run;
-      const model = form.model === '' ? null : form.model === OTHER_MODEL ? form.otherModel.trim() : form.model;
+      const model = chosenModel(form.model, form.otherModel);
       const answer = scheduled
         ? await call(post, SCHEDULE_RUN, { opId: form.opId, schedule: form.schedule })
         : await call(post, NEW_SESSION, { opId: form.opId, folder: form.folder.trim(), provider: form.provider, model, ...(message === '' ? {} : { prompt: message }), run });

@@ -187,7 +187,7 @@ export function composerFeature(
   const canSend = (): boolean =>
     connection.connected() &&
     !slice.get().sending &&
-    (newSession.shown() ? !newSession.sending() && text().trim() !== '' : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || shownFiles().length > 0));
+    (newSession.shown() ? !newSession.sending() && newSession.modelReady() && text().trim() !== '' : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || shownFiles().length > 0));
   /** The box's placeholder: what it types, or why it cannot send. */
   const placeholder = (full: boolean): string => {
     const shownSession = session.session();
@@ -528,7 +528,8 @@ export function composerFeature(
   // on each change of its state, its list's, its meter's, its files' and the questions chip's.
   session.subscribe((next, before) => (next.scope !== before.scope || next.session !== before.session) && followShown());
   for (const one of [connection, newSession]) one.subscribe(() => followShown());
-  for (const one of [slice, list, meter, files, cards]) one.subscribe(() => draw());
+  // The draft's model decides whether Send can go.
+  for (const one of [slice, list, meter, files, cards, newSession]) one.subscribe(() => draw());
   // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, unless
   // its Stop already turned the mic off and the last words are still to come.
   let listing = layout.listing();
@@ -601,7 +602,7 @@ export function composerFeature(
     hidden,
     Shows,
     /**
-     * The note above the composer while New session in this work item…'s draft shows, with its provider switch and Cancel; null without one. The
+     * The note above the composer while New session in this work item…'s draft shows, with its provider switch, Model list and Cancel; null without one. The
      * page draws it, since the ended or earlier session's note shares its place.
      */
     draftNote(): VNode | null {
@@ -614,6 +615,8 @@ export function composerFeature(
             newSession.provider(id, text());
             box.current?.focus();
           }}
+          model={(model) => newSession.model(model, text())}
+          otherModel={(name) => newSession.otherModel(name, text())}
           cancel={() => {
             if (newSession.leave()) {
               restoreBox();

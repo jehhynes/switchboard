@@ -114,12 +114,12 @@ export class FlowRunner {
   }
 
   /**
-   * Starts a new session of the work item with the operator's first message, as New session in this work item… does: the session, or why not.
-   * `made` runs with the session in the event's transaction.
+   * Starts a new session of the work item with the operator's first message, as New session in this work item… does, with `model` when not
+   * null: the session, or why not. `made` runs with the session in the event's transaction.
    */
-  startItemSession(workItemId: number, prompt: string, provider: string | undefined, made: (sessionId: string) => void): { sessionId: string } | { refused: string } {
+  startItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void): { sessionId: string } | { refused: string } {
     let started = null as string | null;
-    const { refused } = this.send({ type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }) }, (result) => {
+    const { refused } = this.send({ type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }), ...(model === null ? {} : { model }) }, (result) => {
       started = result.made?.sessionId ?? null;
 
       if (started !== null) {

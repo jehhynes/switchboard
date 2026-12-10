@@ -941,6 +941,80 @@ describe('New session in this work item…', () => {
     close();
   });
 
+  it("offers the New session form's Model list in the draft, kept over a reload, back to Default on a provider switch, and sends the model chosen", async () => {
+    const listed = { value: { defaultProvider: 'claude', providers: PROVIDERS, models: { claude: 'opus', codex: '' }, modelChoices: { claude: [{ id: 'sonnet', label: 'Sonnet' }], codex: [{ id: 'gpt-5.5', label: 'GPT-5.5' }] } } };
+    const first = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: listed } });
+    const select = () => first.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
+    const options = () => [...select().options].map((one) => one.textContent);
+    const choose = (value: string) => {
+      select().value = value;
+      select().dispatchEvent(new Event('change'));
+    };
+
+    first.composer.newSession();
+    await flush();
+    expect(options()).toEqual(['Default (opus)', 'Sonnet', 'Other…']);
+    expect(select().value).toBe('');
+
+    // Other… shows a box for the name; Send waits for one.
+    choose(':other');
+    first.type('Why did it fail?');
+    expect(first.send().disabled).toBe(true);
+
+    const name = first.note.querySelector<HTMLInputElement>('.draft-note input[data-field="otherModel"]')!;
+
+    name.value = 'claude-next';
+    name.dispatchEvent(new Event('input'));
+    expect(first.send().disabled).toBe(false);
+    first.close();
+
+    // A reload brings the draft back with its model.
+    const again = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: listed } });
+    const reselect = () => again.note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!;
+
+    await flush();
+    expect(again.composer.newDraft.drafting(scope.workItemId)).toBe(true);
+    expect(reselect().value).toBe(':other');
+    expect(again.note.querySelector<HTMLInputElement>('.draft-note input[data-field="otherModel"]')!.value).toBe('claude-next');
+
+    // Another provider's models differ, so the model goes back to Default.
+    again.note.querySelector<HTMLElement>('.draft-note .provider-option[data-provider="codex"]')!.click();
+    await flush();
+    expect(reselect().value).toBe('');
+    expect([...reselect().options].map((one) => one.textContent)).toEqual(["Default (Codex's default)", 'GPT-5.5', 'Other…']);
+    expect(again.note.querySelector('.draft-note input[data-field="otherModel"]')).toBeNull();
+
+    reselect().value = 'gpt-5.5';
+    reselect().dispatchEvent(new Event('change'));
+    again.send().click();
+    await flush();
+    expect(again.calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ provider: 'codex', model: 'gpt-5.5', text: 'Why did it fail?' });
+    again.close();
+  });
+
+  it("shows a kept model its provider no longer lists under Other…, so the list shows what is sent", async () => {
+    keepNewDraft(scope.workItemId!, { provider: 'claude', model: 'retired-model', otherModel: '', text: 'Hello', opId: 'kept' });
+
+    const { note, close } = start({ session: session({ provider: 'claude' }) }, { answers: { providers: providers('claude') } });
+
+    await flush();
+    expect(note.querySelector<HTMLSelectElement>('.draft-note select[data-field="model"]')!.value).toBe(':other');
+    expect(note.querySelector<HTMLInputElement>('.draft-note input[data-field="otherModel"]')!.value).toBe('retired-model');
+    close();
+  });
+
+  it("sends Default as no model", async () => {
+    const { composer, type, send, calls, close } = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: providers('claude') } });
+
+    composer.newSession();
+    await flush();
+    type('Hello');
+    send().click();
+    await flush();
+    expect(calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ provider: 'claude', model: null });
+    close();
+  });
+
   it("presets New session in this work item…'s provider to the session shown, an earlier one included, not to the work item's current one", async () => {
     const { note, composer, close } = start({ session: session({ provider: 'codex' }) }, { answers: { providers: providers('claude') } });
 
@@ -951,7 +1025,7 @@ describe('New session in this work item…', () => {
   });
 
   it("keeps another work item's draft shown when a draft's first message is taken after the page moved to that work item", async () => {
-    keepNewDraft(2, { provider: 'codex', text: 'The other first message', opId: 'kept' });
+    keepNewDraft(2, { provider: 'codex', model: '', otherModel: '', text: 'The other first message', opId: 'kept' });
 
     const { type, key, box, composer, page, pending, close } = start({}, { hold: /page-session/, answers: { providers: providers('codex') } });
 

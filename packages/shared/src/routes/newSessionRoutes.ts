@@ -2,6 +2,7 @@
 // schedule run now.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
+import type { Schema } from './schema.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, recordOf, stringSchema, textUpTo, trueSchema } from './schema.js';
 
 /** The providers whose CLI the server finds, in its order, with each one's configured model and the form's model choices. */
@@ -71,6 +72,9 @@ export const FOLDERS: Route<{ path: string | null }, FolderPlaces | FolderListin
 /** How the New session form runs a first message: an interactive session now, a task when there is room, or a task that waits for Start. */
 export type NewSessionRun = 'now' | 'queue' | 'wait';
 
+/** A model chosen for a new session: a name of up to 200 characters, or null, also when left out, for its provider's configured one. */
+const modelSchema: Schema<string | null> = { parse: (value) => (value === undefined || value === null ? { value: null } : typeof value === 'string' && value.trim() !== '' && value.length <= 200 ? { value } : { error: 'Expected a model.' }) };
+
 export type NewSession = {
   /** The form's operation ID, the same for its retries, so the server creates once. */
   opId: string;
@@ -103,7 +107,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
       opId: opIdSchema,
       folder: stringSchema,
       provider: stringSchema,
-      model: { parse: (value) => (value === undefined || value === null ? { value: null } : typeof value === 'string' && value.trim() !== '' && value.length <= 200 ? { value } : { error: 'Expected a model.' }) },
+      model: modelSchema,
       prompt: { parse: (value) => (value === undefined || value === null ? { value: undefined } : textUpTo(MAX_MESSAGE_CHARS).parse(value)) },
       run: { parse: (value) => (value === undefined || value === null ? { value: 'now' } : oneOf<NewSessionRun>('now', 'queue', 'wait').parse(value)) },
     }),
@@ -121,20 +125,22 @@ export type ItemSession = {
   text: string;
   /** A registered provider; the work item's latest session's when left out. */
   provider?: string;
+  /** A model of `provider`'s, which needs `provider`; null or left out for the model the session would start with otherwise. */
+  model?: string | null;
 };
 
 /**
  * New session in this work item…: starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, and
- * shows it; its earlier sessions stay listed, read-only. 400 for empty text or a provider that is not registered, 403 with no selection, 409 for a
- * stale `scopeGen` and with the server's refusal. A repeated `opId` of the same sign-in, also after a reconnect or a server restart, answers the
- * first session while the page shows its work item and sends the same text and provider; 409 when it does not.
+ * shows it; its earlier sessions stay listed, read-only. 400 for empty text, a provider that is not registered or a model without a provider,
+ * 403 with no selection, 409 for a stale `scopeGen` and with the server's refusal. A repeated `opId` of the same sign-in, also after a reconnect
+ * or a server restart, answers the first session while the page shows its work item and sends the same text, provider and model; 409 when it does not.
  */
 export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: string }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-session`,
   input: expecting(
-    'Expected {pageKey, scopeGen, opId, text, provider?}.',
-    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), provider: absentOr(stringSchema) }),
+    'Expected {pageKey, scopeGen, opId, text, provider?, model?}.',
+    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), provider: absentOr(stringSchema), model: absentOr(modelSchema) }),
   ),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },

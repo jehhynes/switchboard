@@ -5,6 +5,7 @@ import type { IconTone } from '@volant/shared/list/marks';
 import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { ModelSelect } from '../list/modelSelect.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { AttachedFiles } from './attachments.js';
@@ -306,9 +307,10 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
 
 /**
  * The note above the composer while New session in this work item…'s draft shows: that nothing has started yet, the New session form's provider
- * switch while more than one provider is installed, and Cancel, which goes back to the current session and starts nothing.
+ * switch while more than one provider is installed, its Model list once the providers are listed, and Cancel, which goes back to the current
+ * session and starts nothing.
  */
-export function DraftNote({ draft, provider, cancel }: { draft: NewDraft; provider(id: string): void; cancel(): void }) {
+export function DraftNote({ draft, provider, model, otherModel, cancel }: { draft: NewDraft; provider(id: string): void; model(model: string): void; otherModel(name: string): void; cancel(): void }) {
   const installed = draft.installed ?? [];
 
   return (
@@ -324,6 +326,11 @@ export function DraftNote({ draft, provider, cancel }: { draft: NewDraft; provid
             </button>
           ))}
         </div>
+      ) : null}
+      {installed.length > 0 ? (
+        <span class="draft-model">
+          <ModelSelect shown={draft} disabled={draft.sending} setModel={model} setOtherModel={otherModel} />
+        </span>
       ) : null}
       <button type="button" class="session-resume" disabled={draft.sending} onClick={cancel}>
         Cancel

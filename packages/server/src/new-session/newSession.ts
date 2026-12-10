@@ -41,10 +41,10 @@ export interface NewSessionDeps {
   /** Runs a schedule now: the run's work item, or why not. */
   runSchedule(name: string): { workItemId: number } | { refused: string };
   /**
-   * Starts a new session of the work item with `prompt`, the operator's first message, in `provider` or else its latest session's: the session,
-   * or why not. `made` runs with the session in the transaction that makes it.
+   * Starts a new session of the work item with `prompt`, the operator's first message, in `provider` or else its latest session's, with `model`
+   * when not null: the session, or why not. `made` runs with the session in the transaction that makes it.
    */
-  newItemSession(workItemId: number, prompt: string, provider: string | undefined, made: (sessionId: string) => void): { sessionId: string } | { refused: string };
+  newItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void): { sessionId: string } | { refused: string };
   /** Opens a work item on the page that holds `key`, as its `select` does. */
   show(key: string, workItemId: number): void;
   /** Sends each page its work item's entry again. */
@@ -54,7 +54,7 @@ export interface NewSessionDeps {
 /** The work New session, New session in this work item… and Run now make through the flow: a standalone session, a task, a work item's session and a schedule's run. */
 export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'newTask' | 'runSchedule' | 'newItemSession'> {
   return {
-    newItemSession: (workItemId, prompt, provider, made) => flow.startItemSession(workItemId, prompt, provider, made),
+    newItemSession: (workItemId, prompt, provider, model, made) => flow.startItemSession(workItemId, prompt, provider, model, made),
     newStandalone: (folder, provider, model, prompt, made) => flow.makeWorkItem({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.', made),
     newTask: (folder, provider, model, prompt, start, made) => flow.makeWorkItem({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.', made),
     runSchedule: (name) => flow.runSchedule(name),
@@ -144,18 +144,19 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     // `page-session`: the dropdown's New session in this work item…, sent with the draft's first message. It starts a
     // session of the work item the page shows, never one the page names, with `text` as its prompt; the work item's earlier sessions stay listed,
     // read-only, and the page shows the new one. A repeated `opId` of the same sign-in, from the same page reconnected under a new key or after a
-    // server restart, answers the first session and starts none while the page shows its work item and sends the same text and provider.
+    // server restart, answers the first session and starts none while the page shows its work item and sends the same text, provider and model.
     handleWorkItemRoute(
       PAGE_SESSION,
-      async ({ opId, provider, text }, { key, workItemId }) => {
+      async ({ opId, provider, model, text }, { key, workItemId }) => {
         const actor = deps.actor(key)!;
 
         if (text.trim() === '') {
           return { status: 400, body: { error: 'Write the first message of the new conversation.' } };
         }
 
-        const operation = newConversation(actor, opId, workItemId, text, provider);
-        const made = deps.newItemSession(workItemId, text, provider, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()));
+        const chosen = model?.trim() ?? null;
+        const operation = newConversation(actor, opId, workItemId, text, provider, chosen);
+        const made = deps.newItemSession(workItemId, text, provider, chosen, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()));
 
         if ('refused' in made) {
           return { status: 409, body: { error: made.refused } };
@@ -169,11 +170,16 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       {
         // The provider and the sign-in first, then a repeat, before the scope generation is checked, since a page that reconnects retries under a
         // new key and scope generation.
-        before: ({ opId, provider, text }, { key }, shown) => {
+        before: ({ opId, provider, model, text }, { key }, shown) => {
           const providers = deps.providers();
 
           if (provider !== undefined && !providers.some((one) => one.id === provider)) {
             return { status: 400, body: { error: providerChoiceError(providers.map((one) => one.label)) } };
+          }
+
+          // A model belongs to the provider it was chosen for, which the latest session's may not be.
+          if (model != null && provider === undefined) {
+            return { status: 400, body: { error: 'Choose a provider for the model.' } };
           }
 
           const actor = deps.actor(key);
@@ -182,7 +188,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
             return pageClosed();
           }
 
-          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, provider)) ?? undefined);
+          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, provider, model?.trim() ?? null)) ?? undefined);
         },
       },
     ),
@@ -214,6 +220,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 }
 
 /** A New session in this work item…'s operation, kept by sign-in and bound to the work item the page shows. */
-function newConversation(actor: string, opId: string, workItemId: number, text: string, provider: string | undefined): OperationKey {
-  return operationKey(actor, 'new-conversation', opId, [workItemId, text, provider ?? null]);
+function newConversation(actor: string, opId: string, workItemId: number, text: string, provider: string | undefined, model: string | null): OperationKey {
+  // Default keeps the key it had before a model could be chosen, so a send retried across an upgrade answers its first session.
+  return operationKey(actor, 'new-conversation', opId, [workItemId, text, provider ?? null, ...(model === null ? [] : [model])]);
 }

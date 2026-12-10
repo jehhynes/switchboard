@@ -8,7 +8,7 @@ import { BACKOFF_MS, CLI_MARGIN_MS, givesUp, limitFor, MAX_ATTEMPTS, RESET_MARGI
 import type { LimitReading } from '../../../../domain/src/model.js';
 import { queueWaits } from '../../../../domain/src/transitions/starts.js';
 import { queueRecords, queuedItem } from '../../transitions/startsStore.js';
-import { Harness, HOUR, issue, MINUTE, T0 } from './flowHarness.js';
+import { Harness, HOUR, issue, MINUTE, playbooks, settings, T0 } from './flowHarness.js';
 import { STOPPED } from '../../../../domain/src/transitions/sessionStop.js';
 import { buildSnapshot } from '../../read-model/snapshot.js';
 import { listedRow, readModel } from '../../read-model/readModel.js';
@@ -446,8 +446,9 @@ describe('a held setup that stopped at a limit without a worktree', () => {
     expect(newSession()).toBe('This playbook requires a worktree. Retry to start setup.');
   });
 
-  it("retries setup at once in another provider, and starts the task that follows in the playbook's", () => {
-    const h = new Harness();
+  it("retries setup at once in another provider, in that provider's own model, and starts the task that follows in the playbook's", () => {
+    const develop = { description: 'Plan and build the change', autoStart: true, requiresWorktree: true, reports: ['done', 'worktree'], template: '/sb-plan {{ticket.sourceKey}}', model: 'opus' };
+    const h = new Harness({ settings: settings({ sessions: { codex: { model: 'gpt-set' } } }), playbooks: playbooks(undefined, { 'dev:develop': develop }) });
     const setup = limited(h);
 
     h.act({ type: 'stop', workItemId: 1 });
@@ -456,14 +457,15 @@ describe('a held setup that stopped at a limit without a worktree', () => {
 
     const [again] = h.act({ type: 'retry', workItemId: 1, provider: 'codex' });
 
-    expect(again).toMatchObject({ type: 'start-session', kind: 'setup', provider: 'codex' });
+    // The playbook's model was chosen for Claude, so the Codex setup never takes it.
+    expect(again).toMatchObject({ type: 'start-session', kind: 'setup', provider: 'codex', model: 'gpt-set' });
     expect(h.item(1)).toMatchObject({ status: 'setup', error: null });
 
     const retried = (again as Extract<FlowAction, { type: 'start-session' }>).sessionId;
 
     h.act({ type: 'session-started', sessionId: retried, nativeSessionId: 'thread-1', shortId: 'thread-1' });
     h.report(retried, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
-    expect(h.act({ type: 'state-observed', sessionId: retried, state: 'idle', detail: null })).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'start-session', kind: 'task', provider: 'claude' })]));
+    expect(h.act({ type: 'state-observed', sessionId: retried, state: 'idle', detail: null })).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'start-session', kind: 'task', provider: 'claude', model: 'opus' })]));
   });
 
   it('refuses to retry setup in another provider where the queue would hold its start, and Retry still queues it', () => {

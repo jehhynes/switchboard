@@ -5,15 +5,9 @@ import { GrowingText } from '../dialogs/grow.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { FolderBrowser } from './folderBrowser.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
-import { OTHER_MODEL, RUN_AS } from './newSession.js';
-import type { NewSession, NewSessionForm as Form } from './newSession.js';
-
-/** The Model list's Default: the configured model, else the provider's own default, named once the server listed the providers. */
-function defaultLabel(form: Form, configured: string): string {
-  const name = form.installed?.find((one) => one.id === form.provider)?.label;
-
-  return configured !== '' ? `Default (${configured})` : name === undefined ? 'Default' : `Default (${name}'s default)`;
-}
+import { ModelSelect } from './modelSelect.js';
+import { modelReady, RUN_AS } from './newSession.js';
+import type { NewSession } from './newSession.js';
 
 /** The folder list's groups, each folder once, filtered by the typed text unless it is a folder of the list. */
 export function folderGroups(places: Readonly<FolderPlaces> | null, typed: string): Array<{ label: string; folders: string[] }> {
@@ -61,9 +55,7 @@ export function NewSessionForm({ session, header, local }: { session: NewSession
   const scheduled = form.schedule !== '' && schedules.some((one) => one.name === form.schedule);
   const installed = form.installed;
   const message = form.prompt.trim() !== '';
-  const configured = form.models[form.provider] ?? '';
-  const choices = form.choices[form.provider] ?? [];
-  const ready = !form.busy && (scheduled || (form.folder.trim() !== '' && form.folderError === null && installed !== null && installed.length > 0 && (form.model !== OTHER_MODEL || form.otherModel.trim() !== '')));
+  const ready = !form.busy && (scheduled || (form.folder.trim() !== '' && form.folderError === null && installed !== null && installed.length > 0 && modelReady(form.model, form.otherModel)));
   const label = scheduled ? 'Run' : message && form.run === 'wait' ? 'Add' : 'Start';
   const groups = folderGroups(form.places, form.folder);
 
@@ -151,13 +143,7 @@ export function NewSessionForm({ session, header, local }: { session: NewSession
           ) : null}
           <label class="dialog-field">
             <span class="dialog-label">Model</span>
-            <select class="dialog-select" data-field="model" onChange={(event) => session.setModel(event.currentTarget.value)}>
-              <Options
-                items={[{ value: '', label: defaultLabel(form, configured) }, ...choices.map((one) => ({ value: one.id, label: one.label })), { value: OTHER_MODEL, label: 'Other…' }]}
-                chosen={form.model}
-              />
-            </select>
-            {form.model === OTHER_MODEL ? <input class="dialog-select" data-field="otherModel" value={form.otherModel} placeholder="Model name" maxLength={200} autocomplete="off" spellcheck={false} aria-label="Model name" onInput={(event) => session.setOtherModel(event.currentTarget.value)} /> : null}
+            <ModelSelect shown={form} setModel={session.setModel} setOtherModel={session.setOtherModel} />
           </label>
           <label class="dialog-field">
             <span class="dialog-label">First message</span>

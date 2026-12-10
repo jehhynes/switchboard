@@ -33,11 +33,11 @@ describe('New session in this work item…', () => {
     text = 'Second message';
     drafts.keep(text);
     // The providers' answer, which presets the newer draft's provider, arrives before the send's.
-    await vi.waitFor(() => expect(newDraftOf(1)).toEqual({ provider: 'claude', text: 'Second message', opId: 'op2' }));
+    await vi.waitFor(() => expect(newDraftOf(1)).toEqual({ provider: 'claude', model: '', otherModel: '', text: 'Second message', opId: 'op2' }));
     answer({ value: { workItemId: 1, sessionId: 's2' } });
     await sent;
 
-    expect(newDraftOf(1)).toEqual({ provider: 'claude', text: 'Second message', opId: 'op2' });
+    expect(newDraftOf(1)).toEqual({ provider: 'claude', model: '', otherModel: '', text: 'Second message', opId: 'op2' });
 
     // The newer draft's own send drops it.
     const second = drafts.send(text);

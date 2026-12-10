@@ -9,9 +9,11 @@ const DICTATED = 'volant.dictated';
 /** Where the page keeps New session in this work item…'s draft, by work item, with its provider and opId. */
 const NEW_DRAFTS = 'volant.newDrafts';
 
-/** New session in this work item…'s draft as kept: its provider, its text and the opId its send keeps. */
+/** New session in this work item…'s draft as kept: its provider, its model as its Model list holds it, its text and the opId its send keeps. */
 export interface KeptNewDraft {
   provider: string;
+  model: string;
+  otherModel: string;
   text: string;
   opId: string;
 }
@@ -60,15 +62,22 @@ export function keepDictated(workItemId: number, on: boolean): void {
   device.writeJson(DICTATED, on ? [...kept, workItemId].slice(-50) : kept);
 }
 
-/** New session in this work item…'s drafts kept, by work item; a malformed one is left out. */
+/** New session in this work item…'s drafts kept, by work item; a malformed one is left out, and one kept without a model has Default. */
 const newDrafts = (): Record<string, KeptNewDraft> =>
   Object.fromEntries(
-    Object.entries(record(NEW_DRAFTS)).filter(([, one]) => {
+    Object.entries(record(NEW_DRAFTS)).flatMap(([id, one]): Array<[string, KeptNewDraft]> => {
       const draft = one as Record<string, unknown> | null;
 
-      return draft !== null && typeof draft === 'object' && typeof draft['provider'] === 'string' && typeof draft['text'] === 'string' && typeof draft['opId'] === 'string';
+      if (draft === null || typeof draft !== 'object' || typeof draft['provider'] !== 'string' || typeof draft['text'] !== 'string' || typeof draft['opId'] !== 'string') {
+        return [];
+      }
+
+      const model = typeof draft['model'] === 'string' ? draft['model'] : '';
+      const otherModel = typeof draft['otherModel'] === 'string' ? draft['otherModel'] : '';
+
+      return [[id, { provider: draft['provider'], model, otherModel, text: draft['text'], opId: draft['opId'] }]];
     }),
-  ) as Record<string, KeptNewDraft>;
+  );
 
 /** New session in this work item…'s draft kept for a work item; undefined for none or a malformed one. */
 export function newDraftOf(workItemId: number): KeptNewDraft | undefined {
@@ -82,7 +91,7 @@ export function keepNewDraft(workItemId: number, draft: KeptNewDraft | null): vo
   if (draft === null) {
     delete all[workItemId];
   } else {
-    all[workItemId] = { provider: draft.provider, text: draft.text, opId: draft.opId };
+    all[workItemId] = { provider: draft.provider, model: draft.model, otherModel: draft.otherModel, text: draft.text, opId: draft.opId };
   }
 
   device.writeJson(NEW_DRAFTS, all);

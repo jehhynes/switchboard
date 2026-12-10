@@ -132,9 +132,10 @@ describe('New session in this work item…', () => {
   const ASK = { type: 'item-session', workItemId: 4, prompt: '  Look at the logs. ' } as const;
   const item = { id: 4, status: 'finished' as const };
 
-  it('starts with the trimmed message in the chosen provider, else the work item’s', () => {
-    expect(itemSession({ item, ticketSessions: [{ state: 'ended' }, { state: 'idle' }], provider: 'claude' }, ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude' } });
-    expect(itemSession({ item, ticketSessions: [], provider: 'claude' }, { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex' } });
+  it('starts with the trimmed message in the chosen provider, else the work item’s, and the trimmed model chosen, else none', () => {
+    expect(itemSession({ item, ticketSessions: [{ state: 'ended' }, { state: 'idle' }], provider: 'claude' }, ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude', model: null } });
+    expect(itemSession({ item, ticketSessions: [], provider: 'claude' }, { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: null } });
+    expect(itemSession({ item, ticketSessions: [], provider: 'claude' }, { ...ASK, provider: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: 'gpt-5.5' } });
   });
 
   it('refuses a blank message, a work item whose work has not started, a ticket with a session in a turn, and a done or unknown work item', () => {

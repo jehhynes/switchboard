@@ -90,11 +90,11 @@ function startFailed(session: Session): boolean {
 
 /**
  * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot. `fresh`, from New
- * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup.
- * `setupIn`, from Retry in another provider, starts setup in that provider instead, never a task. Returns the session's ID, or null when the work
- * item failed instead.
+ * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup,
+ * with its model when not null. `setupIn`, from Retry in another provider, starts setup in that provider instead, never a task. Returns the
+ * session's ID, or null when the work item failed instead.
  */
-export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; provider: Provider } | null = null, setupIn: Provider | null = null): string | null {
+export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; provider: Provider; model: string | null } | null = null, setupIn: Provider | null = null): string | null {
   const { now, settings } = context;
   const ticket = store.work.ticket(item.ticketId)!;
   const source = settings.sources[ticket.source];
@@ -180,8 +180,10 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   // none of the playbook's launch options, so it can run in another.
   const provider = fresh?.provider ?? setupIn ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
   const instructions = context.instructions(provider);
-  // A playbook's permission mode and model were checked against its own provider, so a new session in another takes the sessions' own.
-  const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
+  // A playbook's permission mode and model, and the work item's model, were chosen for the work item's own provider, so a new session in
+  // another takes the sessions' own.
+  const native = provider === itemProvider(settings, context.playbooks, item);
+  const launchPlaybook = native ? playbook : null;
   const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
   // Stored before the start, so a server restarted during it finds the session.
   const launch = context.prepare(provider);
@@ -233,7 +235,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     contract: sessionContract(id, context.report, reports, instructions?.ask ?? null, context.reports),
     name: interactive ? '' : sessionName(kind, item, ticket),
     ...launchOptions(settings, launchPlaybook, kind, context.providerSettings(provider)),
-    ...(playbook === null && item.model != null ? { model: item.model } : {}),
+    ...(fresh?.model != null ? { model: fresh.model } : native && playbook === null && item.model != null ? { model: item.model } : {}),
     ...launch,
   });
 

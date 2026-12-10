@@ -167,14 +167,14 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     return outcome;
   }
 
-  const { prompt, provider } = outcome.changes;
+  const { prompt, provider, model } = outcome.changes;
   const refused = context.providerRefusal(provider) ?? context.interactiveRefusal(provider);
 
   if (refused !== null) {
     return { refused };
   }
 
-  const sessionId = startSession(store, context, item!, { prompt, provider });
+  const sessionId = startSession(store, context, item!, { prompt, provider, model });
 
   return { made: sessionId === null ? null : { workItemId: event.workItemId, sessionId }, fact: null };
 }

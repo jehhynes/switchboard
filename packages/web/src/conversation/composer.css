@@ -64,6 +64,11 @@
 #note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-pane-padding); }
 .session-note { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); }
 .session-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* New session in this work item's draft note wraps its controls when the row is too narrow; its Model list and Other's box size to their text. */
+.draft-note { flex-wrap: wrap; row-gap: var(--vc-space); }
+.draft-model { display: flex; flex: 0 1 auto; gap: var(--vc-gap-inline); min-width: 0;
+  & .dialog-select { width: auto; min-width: 0; max-width: 16em; min-height: var(--vc-target, var(--vc-control-height)); }
+}
 /* A secondary button, so the header's main control stays the page's one primary button. */
 .session-resume { flex: none; min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
   &:hover { background: var(--vc-button-secondary-hover); }
@@ -140,8 +145,13 @@
 @media (max-width: 600px) {
   #composer, #note { padding: 0; }
   .session-note { border-left: none; border-right: none; border-radius: 0; }
-  /* New session in this work item's draft note keeps only its mark, the provider switch and Cancel; its sentence stays for a screen reader. */
+  /* New session in this work item's draft note keeps only its mark, the provider switch, the Model list and Cancel; its sentence stays for a
+     screen reader. The Model list takes the room between the mark and Cancel, or with the provider switch a row of its own below. */
   .draft-note .session-note-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .draft-model { flex: 1 1 0;
+    & .dialog-select { flex: 1 1 0; max-width: none; }
+  }
+  .draft-note:has(.provider-switch) .draft-model { order: 1; flex-basis: 100%; }
   .draft-note .session-resume { margin-left: auto; }
   .composer-sent { padding: 0 calc(var(--vc-space) * 3); }
 }

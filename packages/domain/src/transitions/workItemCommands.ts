@@ -20,9 +20,10 @@ export type WorkItemCommandEvent =
   | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null }
   /**
    * New session in this work item… on the web page: a new session of the work item, in its folder, with `prompt`, the
-   * operator's first message, as its prompt; in `provider`, else its latest session's.
+   * operator's first message, as its prompt; in `provider`, else its latest session's; with `model`, a model of `provider`'s, else the model it
+   * would start with otherwise.
    */
-  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider };
+  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string };
 
 /** The operator's text, such as Start's guidance or a comment, trimmed, or null when blank. */
 export function textOf(text: string | null | undefined): string | null {
@@ -217,7 +218,7 @@ export interface ItemSessionRecords {
  * message as its prompt, in the folder its sessions run in; its earlier sessions stay, read-only on the page. Only a work item whose work has
  * started and stopped for the operator takes one, and never while a session of its ticket is in a turn.
  */
-export function itemSession({ item, ticketSessions, provider }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<{ prompt: string; provider: Provider }> {
+export function itemSession({ item, ticketSessions, provider }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<{ prompt: string; provider: Provider; model: string | null }> {
   const refused = openRefusal(item, event.workItemId);
 
   if (refused !== null || item === null) {
@@ -238,5 +239,5 @@ export function itemSession({ item, ticketSessions, provider }: ItemSessionRecor
     return { refused: 'A session of this work item is in a turn. Wait for it to end, or stop it, before starting a new conversation.' };
   }
 
-  return { changes: { prompt, provider: event.provider ?? provider } };
+  return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model) } };
 }

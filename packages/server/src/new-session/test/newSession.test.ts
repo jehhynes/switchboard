@@ -8,6 +8,7 @@ import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { providerChoiceError, newSessionRoutes } from '../newSession.js';
 import type { NewSessionDeps } from '../newSession.js';
 import type { RouteContext } from '../../routes/routeHandler.js';
+import { operationKey, record } from '../../routes/operations.js';
 import { declared } from '../../routes/test/declared.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
@@ -193,15 +194,15 @@ describe("the New session form's routes", () => {
   });
 
   it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId", async () => {
-    const made: Array<[number, string, string | undefined]> = [];
+    const made: Array<[number, string, string | undefined, string | null]> = [];
     let refuse: string | null = null;
     let signIn: string | null = 'sign-in';
     let keys = 0;
     let scopes: PageScopes | null = null;
     const { answer, store, changed } = setup({
-      newItemSession: (workItemId, prompt, provider, recorded) => {
+      newItemSession: (workItemId, prompt, provider, model, recorded) => {
         if (refuse !== null) return { refused: refuse };
-        made.push([workItemId, prompt, provider]);
+        made.push([workItemId, prompt, provider, model]);
         recorded(`new-${made.length}`);
         return { sessionId: `new-${made.length}` };
       },
@@ -231,7 +232,7 @@ describe("the New session form's routes", () => {
     expect(await ask({ pageKey: page, scopeGen: 1, opId: 'r', text: 'Hi', workItemId: 2 })).toEqual({ status: 409, body: { error: refuse } });
     refuse = null;
     expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex', workItemId: 2 })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
-    expect(made).toEqual([[3, 'Why did it fail?', 'codex']]);
+    expect(made).toEqual([[3, 'Why did it fail?', 'codex', null]]);
     // The page shows the new session, its work item's current one, with a new scope generation, and each page gets its entry again.
     expect(scopes.scope(page)).toMatchObject({ workItemId: 3, scopeGen: 2 });
     expect(scopes.scope(page)!.earlier).not.toBe(true);
@@ -264,5 +265,52 @@ describe("the New session form's routes", () => {
     signIn = null;
     expect(await ask({ pageKey: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
     expect(made).toHaveLength(1);
+  });
+
+  it("starts New session in this work item…'s session with the draft's model, only with its provider, once per opId and model", async () => {
+    const made: Array<[string | undefined, string | null]> = [];
+    let scopes: PageScopes | null = null;
+    const { answer, store } = setup({
+      newItemSession: (_workItemId, _prompt, provider, model, recorded) => {
+        made.push([provider, model]);
+        recorded(`new-${made.length}`);
+        return { sessionId: `new-${made.length}` };
+      },
+      actor: () => 'sign-in',
+      show: (key, workItemId) => void scopes!.select(key, workItemId),
+    });
+    const view = world();
+
+    scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'pk' });
+    stored(store, view);
+    scopes.update(view.view);
+
+    const page = scopes.openPage();
+
+    scopes.select(page, 3);
+
+    const ask = (body: Record<string, unknown>) => answer(PAGE_SESSION.path, { pageKey: page, scopeGen: scopes!.scope(page)!.scopeGen, text: 'Hi', ...body }, { key: page, scopes: scopes! });
+
+    // A model needs the provider it was chosen for; a blank or overlong one is no model.
+    expect(await ask({ opId: 'm', model: 'gpt-5.5' })).toEqual({ status: 400, body: { error: 'Choose a provider for the model.' } });
+    expect((await ask({ opId: 'm', provider: 'codex', model: '  ' })).status).toBe(400);
+    expect((await ask({ opId: 'm', provider: 'codex', model: 'x'.repeat(201) })).status).toBe(400);
+    expect(made).toEqual([]);
+
+    expect(await ask({ opId: 'm', provider: 'codex', model: 'gpt-5.5' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    // Left out or null, the model is the one the session would start with otherwise.
+    expect(await ask({ opId: 'd', provider: 'codex', model: null })).toMatchObject({ status: 200 });
+    expect(made).toEqual([['codex', 'gpt-5.5'], ['codex', null]]);
+
+    // A retry with the same model answers the first session; another model under the same opId is refused.
+    expect(await ask({ opId: 'm', provider: 'codex', model: 'gpt-5.5' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect((await ask({ opId: 'm', provider: 'codex', model: 'gpt-5.4' })).status).toBe(409);
+    expect((await ask({ opId: 'm', provider: 'codex' })).status).toBe(409);
+    expect(made).toHaveLength(2);
+
+    // A Default send stored before a model could be chosen, under the key of its text and provider alone, answers a retry with its session.
+    record(store.operations, operationKey('sign-in', 'new-conversation', 'old', [3, 'Hi', 'codex']), { workItemId: 3, sessionId: 'old-1' }, 1);
+    expect(await ask({ opId: 'old', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'old-1' } });
+    expect(made).toHaveLength(2);
   });
 });

@@ -73,6 +73,37 @@ describe("New session in this work item… in a work item", () => {
     expect(h.store.sessions.session(other.sessionId)!.reports).not.toContain('done');
   });
 
+  it("starts in the chosen model; with Default, in the playbook's model only in the playbook's provider, else in the provider's setting", () => {
+    const h = new Harness({ settings: settings({ sessions: { model: 'claude-set', codex: { model: 'gpt-set' } } }) });
+    const [triage] = h.poll(issue('7'));
+
+    h.triaged(triage, 'dev:question');
+
+    const first = startOf(h.act({ type: 'start', workItemId: 1 }));
+    const model = (event: { provider?: string; model?: string }) => {
+      h.store.sessions.updateSession(h.store.sessions.sessionsFor(1).at(-1)!.id, { state: 'idle' });
+
+      return startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Again', ...event })).model;
+    };
+
+    expect(first.model).toBe('opus');
+    expect(model({ provider: 'claude', model: ' claude-picked ' })).toBe('claude-picked');
+    expect(model({ provider: 'codex', model: 'gpt-picked' })).toBe('gpt-picked');
+    // Default: the playbook's model was chosen for Claude, so a Codex session takes Codex's own.
+    expect(model({ provider: 'codex' })).toBe('gpt-set');
+    expect(model({ provider: 'claude' })).toBe('opus');
+  });
+
+  it("with Default, takes the work item's own model only in the provider it was chosen for", () => {
+    const h = new Harness({ settings: settings({ sessions: { model: 'claude-set' } }) });
+
+    expect(only(h.act({ type: 'new-session', repoRoot: 'D:/scratch', provider: 'codex', model: 'gpt-picked', prompt: 'Hello' }), 'start-session').model).toBe('gpt-picked');
+    h.store.sessions.updateSession('s1', { state: 'idle' });
+    expect(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'In Claude', provider: 'claude' })).model).toBe('claude-set');
+    h.store.sessions.updateSession('s2', { state: 'idle' });
+    expect(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'In Codex', provider: 'codex' })).model).toBe('gpt-picked');
+  });
+
   it('refuses an empty message, a work item not yet started or done, a session of its ticket in a turn, and Claude without hooks, starting nothing', () => {
     const h = new Harness();
     const { task } = developed(h);

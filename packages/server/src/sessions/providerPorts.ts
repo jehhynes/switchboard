@@ -7,6 +7,7 @@ import type { Session } from '@volant/domain/model';
 import type { Registry } from '@volant/shared/registry';
 import { artifactsDir } from '@volant/core/folders/paths';
 import { launchOptions, sessionName } from '@volant/domain/transitions/sessionStart';
+import { itemProvider } from '@volant/domain/transitions/starts';
 import { providerValues } from '@volant/domain/providers/provider';
 import { conversationRules } from '@volant/domain/conversation/conversationRules';
 import type { HolderLookup } from '@volant/holder';
@@ -95,10 +96,12 @@ export function providerPorts(deps: ProviderPortsDeps, id: string, declaration: 
 
       const { settings, playbooks } = deps.config();
       const playbook = item.playbook === null ? null : (playbooks.get(item.playbook) ?? null);
-      const defaults = launchOptions(settings, playbook, session.kind, deps.providers.get(session.provider)?.settings);
+      // As at its start (startSession), a session in another provider than the work item's takes neither its playbook's options nor its model.
+      const native = session.provider === itemProvider(settings, playbooks, item);
+      const defaults = launchOptions(settings, native ? playbook : null, session.kind, deps.providers.get(session.provider)?.settings);
       const name = sessionName(session.kind, item, store.work.ticket(item.ticketId)!);
 
-      return { permissionMode: defaults.permissionMode, model: (playbook === null ? item.model : null) ?? defaults.model, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: item.interactive ? '' : name };
+      return { permissionMode: defaults.permissionMode, model: (native && playbook === null ? item.model : null) ?? defaults.model, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: item.interactive ? '' : name };
     },
     contract: (session) => deps.reports.sessionContract(session),
     // The conversation rules, with the lines of the session's provider.

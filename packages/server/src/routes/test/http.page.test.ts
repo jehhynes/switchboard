@@ -1877,7 +1877,7 @@ describe('the web page routes', () => {
     // A malformed draft is refused by the declaration before the handler runs.
     const malformed = await post(PAGE_SESSION.path, ada, { pageKey: 'page-1', ...draft, text: 7 });
 
-    expect([malformed.status, JSON.parse(malformed.body)]).toEqual([400, { error: 'Expected {pageKey, scopeGen, opId, text, provider?}.', code: 'invalid-input' }]);
+    expect([malformed.status, JSON.parse(malformed.body)]).toEqual([400, { error: 'Expected {pageKey, scopeGen, opId, text, provider?, model?}.', code: 'invalid-input' }]);
     expect(posted).toEqual([]);
 
     // Ben's own page key reaches the handler, which has no folder for it.
