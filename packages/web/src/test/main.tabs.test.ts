@@ -1035,7 +1035,7 @@ describe('the page in use', () => {
 
     root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ticketNumber: '1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ticketNumber: '4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ticketNumber: '7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ticketNumber: '311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki }, undefined, true));
 
-    expect([...root.querySelectorAll('[data-work-item="1"] .row-links > .row-link .codicon')].map((icon) => icon.textContent)).toEqual(Array(18).fill('\u{eb15}'));
+    expect([...root.querySelectorAll('[data-work-item="1"] .row-links-full > .row-link.link .codicon')].map((icon) => icon.textContent)).toEqual(Array(18).fill('\u{eb15}'));
     // Primary source logo sits in .row-head before .row-title; when item numbers are enabled, line 2 shows the ticket number with its label hidden from view.
     const source = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-head > .row-source`)!;
     const key = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-link.ticket`)!;
@@ -1050,9 +1050,9 @@ describe('the page in use', () => {
     // A source with no logo shows the plug and its whole key, and a key another repository's prefix starts, which the server sends no number for, shows whole.
     expect(shown(2)).toEqual(['codicon codicon-plug source-logo', null, 'forum 4', 'forum 4']);
     expect(shown(5)).toEqual(['source-logo source-color', null, 'dash 63', 'dash 63']);
-    // A key takes its kind's declared key colour; a kind that declares none, or no logo, leaves its key plain.
-    expect([1, 2, 3, 4].map((id) => key(id).className)).toEqual(['row-link ticket key-color', 'row-link ticket', 'row-link ticket key-color', 'row-link ticket']);
-    expect((key(3) as HTMLElement).style.getPropertyValue('--key-dark')).toBe(ZOHO_ICON.keyColor!.dark);
+    // A ticket number is muted whatever its kind declares, with its source's logo before it.
+    expect([1, 2, 3, 4].map((id) => key(id).className)).toEqual(['row-link ticket', 'row-link ticket', 'row-link ticket', 'row-link ticket']);
+    expect(key(3).querySelector('svg path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
     // No unseen fit boxes: the list's width alone decides what shows.
     expect(root.querySelector('.row-links-box, .row-links-shown, .row-links-fit, .row-links-fit-text')).toBeNull();
   });

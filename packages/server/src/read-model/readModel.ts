@@ -1,14 +1,14 @@
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { Provider } from '@volant/domain/model';
-import type { LinkView } from '@volant/domain/contract/linkKind';
+import type { LinkState, LinkView } from '@volant/domain/contract/linkKind';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { stateStale } from '@volant/domain/conversation/conversation';
 import { markOf, turnOf } from '@volant/domain/list/group';
 import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
 import type { Mark } from '@volant/shared/list/marks';
 import { wakeText } from '@volant/shared/list/snooze';
-import { linkKey, linkView, type LinkKinds } from '@volant/domain/links/linkKinds';
+import { issueGlyph, linkKey, linkView, type LinkKinds } from '@volant/domain/links/linkKinds';
 import { heldTexts } from '../sessions/held.js';
 import { offersOn } from '../work-item-actions/workActions.js';
 import type { ActionRow, WorkActions } from '../work-item-actions/workActions.js';
@@ -62,6 +62,8 @@ export interface RowLink {
   glyph: string;
   icon?: SourceIcon;
   color: LinkView['color'];
+  /** Its state on its host, as last read; absent until read and on other links. */
+  state?: LinkState;
   mentioned: boolean;
 }
 
@@ -83,6 +85,8 @@ export interface PageRow {
    * as another repository's prefix or an ad hoc ticket's folder does.
    */
   ticketNumber?: string;
+  /** The codicon glyph line 2 shows before the ticket's number when its link kind gives one, such as a GitHub issue's; else the source's logo. */
+  ticketGlyph?: string;
   /** The source's plugin, such as `github`, which picks its icon; the source's name when it is no longer configured. */
   sourceKind: string;
   url: string;
@@ -243,6 +247,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
   const offered = pageActions(offersOn(actions, 'status' in entry ? { item: entry, ticket, labels: snapshot.repoKeys.labels } : { pool: entry, ticket }));
   const lines = 'status' in entry ? itemLines(entry, now, group === 'review', snapshot.repoKeys) : poolLines(entry, now);
   const report = 'status' in entry && entry.status === 'awaiting-approval' ? (entry.approval?.draft ?? null) : null;
+  const ticketGlyph = entry.ticket.url === '' ? null : issueGlyph(linkKinds, entry.ticket.url);
 
   return {
     workItemId: 'status' in entry ? entry.id : null,
@@ -252,10 +257,11 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     time: lines.time,
     ticket,
     ...(ticketNumber === null ? {} : { ticketNumber }),
+    ...(ticketGlyph === null ? {} : { ticketGlyph }),
     sourceKind: kind ?? entry.ticket.source,
     url: entry.ticket.url,
     playbook: playbookText(entry, snapshot.namespaces),
-    links: linksOf(entry, linkKinds, snapshot.repoKeys),
+    links: linksOf(entry, linkKinds, snapshot.repoKeys, snapshot.linkStates ?? {}),
     returned: entry.returned,
     comment: 'status' in entry ? commentOf(entry) : null,
     mark: lines.mark,
@@ -341,7 +347,7 @@ function poolLines(entry: PoolView, now: number): RowLines {
  * The ticket's links in the order reported, mentioned ones last, each once by its link kind's canonical key, named by its pull request or issue
  * number when it has one.
  */
-function linksOf(entry: WorkItemView | PoolView, kinds: LinkKinds, keys: RepoKeys): RowLink[] {
+function linksOf(entry: WorkItemView | PoolView, kinds: LinkKinds, keys: RepoKeys, states: Readonly<Record<string, LinkState>>): RowLink[] {
   const seen = new Set<string>([linkKey(kinds, entry.ticket.url)]);
   const ordered = [...entry.links.filter((link) => !link.mentioned), ...entry.links.filter((link) => link.mentioned)];
 
@@ -354,9 +360,10 @@ function linksOf(entry: WorkItemView | PoolView, kinds: LinkKinds, keys: RepoKey
 
     seen.add(key);
 
-    const view = linkView(kinds, link.target, linkContext(entry.ticket, keys, link.label));
+    const state = states[key];
+    const view = linkView(kinds, link.target, { ...linkContext(entry.ticket, keys, link.label), ...(state === undefined ? {} : { state }) });
 
-    return [{ label: view.rowLabel, url: link.target, kind: view.kind, badge: view.badge, glyph: view.glyph, ...(view.icon === undefined ? {} : { icon: view.icon }), color: view.color, mentioned: link.mentioned }];
+    return [{ label: view.rowLabel, url: link.target, kind: view.kind, badge: view.badge, glyph: view.glyph, ...(view.icon === undefined ? {} : { icon: view.icon }), color: view.color, ...(state === undefined ? {} : { state }), mentioned: link.mentioned }];
   });
 }
 

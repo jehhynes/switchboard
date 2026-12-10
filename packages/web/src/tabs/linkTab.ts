@@ -3,7 +3,7 @@
 import type { PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { frameUrl as sharedFrameUrl } from '@volant/shared/routes/embedding';
 import { knownLinkView, type LinkKinds } from '@volant/domain/links/linkKinds';
-import type { LinkContext } from '@volant/domain/contract/linkKind';
+import type { LinkContext, LinkState } from '@volant/domain/contract/linkKind';
 
 /** Whether a website frame may load `url` beside this page ({@link sharedFrameUrl}). */
 export function frameUrl(url: string): boolean {
@@ -26,14 +26,14 @@ export interface FrameLink {
 }
 
 /** A tab reads only its link view's label, glyph and colour, which no row's repository key changes. */
-const tabContext = (label: string): LinkContext => ({ label, repoKey: (repo, number) => ({ key: `${repo}#${number}`, defaultRepository: false }) });
+const tabContext = (label: string, state?: LinkState): LinkContext => ({ label, repoKey: (repo, number) => ({ key: `${repo}#${number}`, defaultRepository: false }), ...(state === undefined ? {} : { state }) });
 
 /**
  * A link's tab from its URL and its own name, the site's host without one: a link of one of `kinds` is labelled as its view says, such as
  * `#<n>` for a GitHub issue or pull request; a ticket of another `source` its key without the source's prefix, `4521` for `zoho 4521`; any
- * other link its name.
+ * other link its name. state, a pull request's or issue's state as its row last read it, colours its icon.
  */
-export function frameLink(kinds: LinkKinds, url: string, name: string, source?: { kind: string; ticket: string }): FrameLink {
+export function frameLink(kinds: LinkKinds, url: string, name: string, source?: { kind: string; ticket: string }, state?: LinkState): FrameLink {
   let named = name.trim();
 
   if (named === '' || named === url) {
@@ -51,14 +51,15 @@ export function frameLink(kinds: LinkKinds, url: string, name: string, source?: 
   } catch {
     // An unparsable URL matches as written.
   }
-  const view = knownLinkView(kinds, parsed, tabContext(named));
+  const view = knownLinkView(kinds, parsed, tabContext(named, state));
 
   if (view !== null) {
     return {
       url,
       label: view.tabLabel,
       name: named,
-      icon: view.icon !== undefined ? { svg: view.icon, color: view.color } : { glyph: view.glyph, color: view.color },
+      // A ticket's tab shows its source's mark, as its row does on line 1.
+      icon: source !== undefined ? { source: source.kind } : view.icon !== undefined ? { svg: view.icon, color: view.color } : { glyph: view.glyph, color: view.color },
     };
   }
 
@@ -68,7 +69,7 @@ export function frameLink(kinds: LinkKinds, url: string, name: string, source?: 
 /** The work item's link tabs: its ticket's, then each attached web link's, once each, named by `kinds`. */
 export function frameLinks(kinds: LinkKinds, row: PageRow | null): FrameLink[] {
   if (row === null) return [];
-  const links = [frameLink(kinds, row.url, row.ticket, { kind: row.sourceKind, ticket: row.ticket }), ...row.links.map((link) => frameLink(kinds, link.url, link.label))];
+  const links = [frameLink(kinds, row.url, row.ticket, { kind: row.sourceKind, ticket: row.ticket }), ...row.links.map((link) => frameLink(kinds, link.url, link.label, undefined, link.state))];
   return links.filter((link, i) => frameUrl(link.url) && links.findIndex((one) => one.url === link.url) === i);
 }
 

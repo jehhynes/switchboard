@@ -623,9 +623,23 @@ describe('drawing', () => {
     // With showItemNumbers = true: ticket number and link numbers appear on line 2.
     root.innerHTML = html(renderList([listGroup('progress', [full])], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }, undefined, true));
     const shownLine2 = root.querySelector<HTMLElement>('[data-work-item="1"] .row-line:not(.row-details)')!;
-    expect([...shownLine2.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'row-link ticket key-color', 'row-links', 'returned']);
+    expect([...shownLine2.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'row-links numbered', 'returned']);
+    // The numbered links, the ticket's first, and their icon-only copy, which shows when they do not fit, each named for screen readers.
+
+    expect(shownLine2.querySelector<HTMLElement>('.row-links')!.style.getPropertyValue('--icons')).toBe('3');
+    expect([...shownLine2.querySelectorAll('.row-links-full > .row-link')].map((link) => link.className)).toEqual(['row-link ticket', 'row-link link pr link-color', 'row-link link issue mentioned']);
+    const copy = shownLine2.querySelector('.row-links-full > .row-links-compact')!;
+    expect([...copy.children].map((link) => [link.className, link.querySelector('.row-link-text'), link.getAttribute('aria-label'), link.getAttribute('data-link')])).toEqual([
+      ['row-link ticket', null, 'gh 1', 'ticket'],
+      ['row-link link pr link-color', null, 'PR #19002', '0'],
+      ['row-link link issue mentioned', null, 'gh 18800', '1'],
+    ]);
     expect(shownLine2.querySelector('.row-link.ticket')!.textContent).toBe('gh 1');
-    expect([...shownLine2.querySelectorAll('.row-links .link')].map((link) => [link.querySelector('.key-label')?.textContent ?? null, link.querySelector('.row-link-text')!.textContent])).toEqual([
+    // Without a glyph from its link kind, the ticket number takes its source's logo.
+    expect(shownLine2.querySelector('.row-link.ticket svg.source-logo path')!.getAttribute('d')).toBe(GITHUB_ICON.path);
+    // A link's colour comes with it as its theme's variables, which colour its icon alone (list.css).
+    expect(shownLine2.querySelector<HTMLElement>('.row-links-full > .pr')!.style.getPropertyValue('--link-dark')).toBe('#a371f7');
+    expect([...shownLine2.querySelectorAll('.row-links-full > .link')].map((link) => [link.querySelector('.key-label')?.textContent ?? null, link.querySelector('.row-link-text')!.textContent])).toEqual([
       [null, '19002'],
       ['gh ', 'gh 18800'],
     ]);
@@ -652,7 +666,7 @@ describe('drawing', () => {
     const root = document.createElement('div');
     const icons = { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki: { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' } };
     const rows = [
-      listRow(1, { ticket: 'gh 21517', ticketNumber: '21517', playbook: 'dev:review-with-a-long-name' }),
+      listRow(1, { ticket: 'gh 21517', ticketNumber: '21517', ticketGlyph: '\u{eb0c}', playbook: 'dev:review-with-a-long-name' }),
       listRow(2, { ticket: 'zd 7', ticketNumber: '7', sourceKind: 'zoho', playbook: 'triage' }),
       listRow(3, { ticket: 'wiki 7', ticketNumber: '7', sourceKind: 'wiki' }),
     ];
@@ -662,11 +676,13 @@ describe('drawing', () => {
     const logos = [icons.github.path, icons.zoho.path, icons.wiki.path];
 
     expect([...root.querySelectorAll('.row-head > .row-source')].map((source, index) => source.querySelector('path')?.getAttribute('d') === logos[index])).toEqual([true, true, true]);
-    expect([...root.querySelectorAll('.row-line .row-link.ticket')].map((link) => [link.querySelector('.key-label')?.textContent, link.querySelector('.row-link-text')!.textContent])).toEqual([
+    expect([...root.querySelectorAll('.row-links-full > .row-link.ticket')].map((link) => [link.querySelector('.key-label')?.textContent, link.querySelector('.row-link-text')!.textContent])).toEqual([
       ['gh ', 'gh 21517'],
       ['zd ', 'zd 7'],
       ['wiki ', 'wiki 7'],
     ]);
+    // A GitHub issue's number takes its link kind's issue glyph; another source's its logo.
+    expect([...root.querySelectorAll('.row-links-full > .row-link.ticket')].map((link) => link.querySelector('.codicon')?.textContent ?? link.querySelector('svg.source-logo path')?.getAttribute('d'))).toEqual(['\u{eb0c}', icons.zoho.path, icons.wiki.path]);
     // Playbook hides its namespace prefix in visible text while preserving the full name in its tooltip.
     expect([...root.querySelectorAll('.row-line .playbook')].map((name) => [name.textContent, name.getAttribute('title')])).toEqual([
       ['review-with-a-long-name', 'dev:review-with-a-long-name'],
@@ -856,11 +872,27 @@ describe("the list's CSS", () => {
     expect(one('.row-line .row-link .source-logo')).toContain('width: 14px');
     expect(one('.row-line .row-link .source-logo')).toContain('height: 14px');
     expect(one('.row-line .row-link svg.source-logo.wide')).toContain('width: calc(var(--source-icon-width) * 14 / 16)');
-    // A ticket number takes at most 60% of the line, so the playbook keeps its room; a key takes its kind's declared key colour.
-    expect(one('.row-line .row-link.ticket')).toContain('max-width: 60%');
-    expect(one('.row-line .row-link.ticket.key-color')).toContain('color: var(--key-color)');
-    // Mentioned links mute both text and SVG source logos; item numbers stay visible at all widths when enabled (no width-based hiding).
-    expect(one('.row-line .row-link.link.mentioned svg.source-logo')).toContain('color: var(--vc-row-muted)');
+    // Numbers are muted in tabular figures; a link's state colours its icon alone, a mentioned link's icon stays muted.
+    expect(one('.row-line .row-link')).toContain('color: var(--vc-row-muted)');
+    expect(one('.row-line .row-link')).toContain('font-variant-numeric: tabular-nums');
+    expect(one('.row-line .row-link .source-logo')).toContain('color: var(--vc-row-muted)');
+    expect(one('.row-line .row-link.link.link-color:not(.mentioned) > :not(.row-link-text)')).toContain('color: var(--link-color)');
+    // The links take the room the playbook leaves in a clipped one-line box; numbered links that do not fit wrap out of it, bringing their
+    // icon-only copy, one line above them, into view, and the box keeps room for every icon.
+    expect(one('.row-line .row-link')).toContain('flex: none');
+    expect(one('.row-line .row-links')).toContain('flex-wrap: wrap');
+    expect(one('.row-line .row-links')).toContain('height: 18px');
+    expect(one('.row-line .row-links')).toContain('overflow: hidden');
+    expect(one('.row-line .row-links.numbered')).toContain('min-width: min(calc(var(--icons) * (14px + 2 * 2px + 4px)), 50%)');
+    expect(one('.row-line .row-links.numbered')).toContain('container-type: inline-size');
+    // The copy is the box's width, and icons that do not fit drop out whole.
+    expect(one('.row-line .row-links-compact')).toContain('width: calc(100cqw - 4px)');
+    expect(one('.row-line .row-links-compact')).toContain('flex-wrap: wrap');
+    expect(one('.row-line .row-links-full')).toContain('position: relative');
+    expect(one('.row-line .row-links-compact')).toContain('position: absolute');
+    expect(one('.row-line .row-links-compact')).toContain('top: -18px');
+    // 12 px numbers move down 1 px onto the 13 px playbook's baseline.
+    expect(one('.row-line .row-link-text')).toContain('top: 1px');
     expect(css).not.toContain('@container line2');
     // Marks in the foreground at 14 px, Failed in the error colour; the muted texts in the theme's description colour, in both schemes.
     expect(one('.row-details .mark')).toContain('font-size: 14px');

@@ -50,6 +50,20 @@ export function isPullRequest(kinds: LinkKinds, url: string): boolean {
   return kindOf(kinds, url)?.view(url, PLAIN).kind === 'pr';
 }
 
+/** Whether one of `kinds` shows the URL as a pull request or an issue, whose state a code host can read. */
+export function hasState(kinds: LinkKinds, url: string): boolean {
+  const kind = kindOf(kinds, url)?.view(url, PLAIN).kind;
+
+  return kind === 'pr' || kind === 'issue';
+}
+
+/** The glyph one of `kinds` gives the URL when it shows it as an issue, such as a GitHub ticket's; null otherwise. */
+export function issueGlyph(kinds: LinkKinds, url: string): string | null {
+  const view = kindOf(kinds, url)?.view(url, PLAIN);
+
+  return view?.kind === 'issue' && view.icon === undefined ? view.glyph : null;
+}
+
 /** The view of any link: its kind's, else {@link webLink}'s. */
 export function linkView(kinds: LinkKinds, url: string, context: LinkContext): LinkView {
   return (kindOf(kinds, url) ?? webLink).view(url, context);

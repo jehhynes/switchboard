@@ -35,6 +35,8 @@ import { PageChanges } from './changes/changes.js';
 import { explorerFolders, learnExplorerFolder } from './changes/explorer.js';
 import type { ExplorerDeps } from './changes/explorer.js';
 import { PageStack, pullLinkOf } from './changes/stack.js';
+import { LinkStates } from './read-model/linkStates.js';
+import { linkKey } from '@volant/domain/links/linkKinds';
 import { PageTree } from './changes/tree.js';
 import { ConversationService } from './conversation/conversation.js';
 import { conversationRoutes } from './conversation/conversationRoutes.js';
@@ -421,8 +423,17 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The page's events, which every feature sends through.
   const pageEvents = new PageEvents({ isPage: (key) => scopes.isPage(key), now });
   const notices = new Notices({ now, ...keptDismissals(store.pageState), pages: () => pageEvents.pages(), signIn: (key) => scopes.signInOf(key), send: (key, notice) => pageEvents.notify(key, NOTICE, { notice }) });
+  // The shown pull requests' and issues' states, which colour their links; read after each build and every minute while a page is open.
+  const linkStates = new LinkStates({
+    codeHosts,
+    shown: () => [...new Set(views().model.groups.flatMap((group) => group.rows.flatMap((row) => row.links.filter((link) => link.kind !== 'url').map((link) => linkKey(linkKinds, link.url)))))],
+    active: () => pageEvents.pages().length > 0,
+    changed: () => builder.schedule(),
+    now,
+    log,
+  });
   const builder = new SnapshotBuilder({
-    inputs: () => services.snapshotInputs(),
+    inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries() }),
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, registered.all());
 
@@ -435,6 +446,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       notices.observe(built.model.notices);
       notices.announce(built.model.info);
       alerts.published(built.snapshot);
+      void linkStates.refresh();
     },
     worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(volantFolder, 'volant.db'), windows } },
     now,
@@ -539,6 +551,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   config.start();
   await services.startup();
   services.start();
+  linkStates.start();
   conversation.start();
 
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
@@ -607,6 +620,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       activity.pause();
       config.stop();
       services.stop();
+      linkStates.stop();
 
       await closeWhenQuiet({
         quiet: activity.settled().then(() => {

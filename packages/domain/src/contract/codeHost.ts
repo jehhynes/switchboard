@@ -1,4 +1,5 @@
 import type { PullState } from '@volant/shared/routes/changeRoutes';
+import type { LinkState } from '@volant/shared/routes/listHeaderRoutes';
 
 export interface StackPull {
   number: number;
@@ -44,4 +45,10 @@ export interface CodeHost {
   repositoryOf(url: string): string | null;
   /** Reads a branch's pull request and its stack; `signal` stops the read, which then answers `unavailable`. */
   stack(query: StackQuery, signal?: AbortSignal): Promise<StackResult>;
+  /**
+   * Reads the state of each pull request or issue at `urls`, link kinds' canonical URLs on this host, keyed by URL; an item the host did not
+   * return, such as a deleted one, is left out. `unread` names why each URL whose repository could not be read was not. Absent on a host that
+   * reads none.
+   */
+  states?(urls: readonly string[], signal?: AbortSignal): Promise<{ states: Record<string, LinkState>; unread: Record<string, string> }>;
 }

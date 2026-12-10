@@ -13,6 +13,7 @@ import type { ComponentChild } from 'preact';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { LINK_KINDS } from './linkKinds.js';
+import { GITHUB_ICON } from '@volant/github/links';
 import { NOTHING, ZOHO_ICON } from './pageFixtures.js';
 import { inertControls } from './html.js';
 import { stylesheet } from './css.js';
@@ -92,14 +93,14 @@ describe('the tab strips', () => {
   it('shows a link tab\'s icon for what it opens before the label naming the item', () => {
     const links = [
       frameLink(LINK_KINDS, 'https://github.com/o/r/issues/21602', 'gh 21602', { kind: 'github', ticket: 'gh 21602' }),
-      frameLink(LINK_KINDS, 'https://github.com/o/r/pull/22234', 'PR #22234'),
+      frameLink(LINK_KINDS, 'https://github.com/o/r/pull/22234', 'PR #22234', undefined, 'merged'),
       frameLink(LINK_KINDS, 'https://desk.zoho.com/agent/ticket/4521', 'zoho 4521', { kind: 'zoho', ticket: 'zoho 4521' }),
       frameLink(LINK_KINDS, 'https://forum.example.com/t/9', 'plug 9', { kind: 'plug', ticket: 'plug 9' }),
       frameLink(LINK_KINDS, 'https://example.com/', 'Docs'),
     ];
 
-    // Zoho declares a logo; the plug kind declares none.
-    const declared: Shown = { ...state, header: { notices: [], sources: [{ kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] } };
+    // GitHub and Zoho declare a logo; the plug kind declares none.
+    const declared: Shown = { ...state, header: { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }, { kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] } };
 
     for (const strip of [
       draw(drawTabs('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, now: 0, changes }, true)),
@@ -108,11 +109,11 @@ describe('the tab strips', () => {
       const tabs = [...strip.querySelectorAll<HTMLElement>('.link-tab .tab-open')];
 
       // A source without a logo of its own in the list, as a plugin's, shows the globe.
-      // A link kind's glyph and its colour in each theme come from its view.
+      // A ticket's tab shows its source's logo; a link kind's glyph and its colour for its state in each theme come from its view.
       const icon = (tab: HTMLElement) => tab.querySelector<HTMLElement>('.codicon, .source-logo')!;
       expect(tabs.map((tab) => [icon(tab).getAttribute('class'), icon(tab).dataset['glyph'] ?? null, icon(tab).style.getPropertyValue('--link-dark') || null, icon(tab).style.getPropertyValue('--link-light') || null, tab.querySelector('.tab-label')!.textContent])).toEqual([
         ['source-logo source-color link-icon', null, null, null, '#21602'],
-        ['codicon link-icon link-color', '\u{ea64}', '#a371f7', '#8250df', '#22234'],
+        ['codicon link-icon link-color', '\u{eafe}', '#a371f7', '#8250df', '#22234'],
         ['source-logo source-color link-icon', null, null, null, '4521'],
         ['codicon codicon-globe', null, null, null, '9'],
         ['codicon codicon-globe', null, null, null, 'Docs'],
@@ -123,7 +124,7 @@ describe('the tab strips', () => {
     // In the colours of the list's links, which the links' views give both.
     expect(css).toContain('.link-icon[data-glyph]::before { content: attr(data-glyph); }');
     expect(css).toContain('.link-icon.link-color { color: var(--link-color); }');
-    expect(css).toContain('.row-line .row-link.link.link-color { color: var(--link-color); }');
+    expect(css).toContain('.row-line .row-link.link.link-color:not(.mentioned) > :not(.row-link-text) { color: var(--link-color); }');
   });
 
   it('aligns earlier sessions with the conversation dropdown\'s row edge and widens the menu', () => {
