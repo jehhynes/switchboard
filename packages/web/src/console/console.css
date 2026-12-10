@@ -45,6 +45,5 @@
 }
 .console-key { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); color: var(--vc-button-secondary-foreground); background: var(--vc-button-secondary); font: inherit; font-size: var(--vc-text-body); line-height: 1; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-x; cursor: pointer;
   & > .codicon { font-size: var(--vc-icon-large); line-height: 1; }
-  &[aria-pressed="true"] { color: var(--vc-button-foreground); background: var(--vc-button); }
   &:active { background: var(--vc-button-secondary-hover); }
 }

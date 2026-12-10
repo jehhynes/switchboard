@@ -14,9 +14,8 @@
     @container (max-width: 479px) { & button[data-action="changes-wrap"] { order: 1; } }
   }
   & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
-    &:hover { background: var(--vc-toolbar-hover); }
+    &:hover:not([aria-pressed="true"]) { background: var(--vc-toolbar-hover); }
     &:disabled { cursor: default; opacity: 0.6; }
-    &[aria-pressed="true"] { background: var(--vc-toolbar-active); }
   }
   @media (hover: none), (pointer: coarse) {
     @container (max-width: 479px) {
@@ -93,7 +92,7 @@
 .diff-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
   &:focus { outline: none; }
   &:focus-visible { outline: none; }
-  & :is(.changes-bar button, .tree-link, .tree-options-button, .tree-toggle button, .tree-menu button):focus-visible { background: var(--vc-toolbar-hover); }
+  & :is(.changes-bar button, .tree-link, .tree-options-button, .tree-menu button):focus-visible:not([aria-pressed="true"], .active) { background: var(--vc-toolbar-hover); }
 }
 .file-overlay { position: absolute; inset: 0; z-index: var(--vc-z-changes-file); display: flex; flex-direction: column; background: var(--vc-content); }
 .diff-slot { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); font-family: var(--vc-font); }
@@ -105,7 +104,6 @@
 /* Wrap at the end of the file view's header, which covers the bar's. */
 .diff-wrap { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; vertical-align: middle;
   &:hover { background: var(--vc-toolbar-hover); }
-  &[aria-pressed="true"] { background: var(--vc-toolbar-active); }
 }
 /* viewer.ts reads the diff's line height with getComputedStyle; registered as a length, it computes to pixels though it derives from
    --vc-font-size. */
@@ -163,9 +161,7 @@
 .tree-repo, .tree-worktree { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 2); min-width: 0; white-space: nowrap; overflow: hidden; }
 .tree-repo-name { font-weight: var(--vc-weight-bold); }
 .tree-worktree { margin-bottom: var(--vc-space); }
-.tree-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-  &[aria-pressed="true"] { background: var(--vc-selection); color: var(--vc-selection-foreground); }
-}
+.tree-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .tree-search { display: flex; align-items: center; gap: var(--vc-gap-icon); margin: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5); padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input);
   &:focus-within { border-color: var(--vc-focus); }
   & input { flex: 1; min-width: 0; height: var(--vc-target, var(--vc-row-height)); border: none; outline: none; background: transparent; color: var(--vc-foreground); font: inherit; }
@@ -178,7 +174,6 @@
 }
 .tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-row-height); padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &:hover, &[aria-expanded="true"] { background: var(--vc-toolbar-hover); }
-  &.active { border-color: var(--vc-border); background: var(--vc-toggle-active, transparent); color: var(--vc-foreground); }
 }
 .tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
 .tree-item { position: relative; display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-row-height); padding: 0 var(--vc-row-padding-x) 0 calc(var(--vc-row-padding-x) + var(--depth, 0) * var(--vc-space) * 3.5);
@@ -246,9 +241,6 @@
     &:disabled { opacity: 0.5; cursor: default; }
   }
 }
-.tree-toggle { flex: none; display: inline-flex; margin-left: calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); overflow: hidden; font-size: var(--vc-text-caption); }
-.tree-toggle button, .file-toggle button { border: none; padding: calc(var(--vc-space) * 0.25) calc(var(--vc-space) * 2); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
-.tree-toggle button[aria-pressed="true"], .file-toggle button[aria-pressed="true"] { background: var(--vc-button); color: var(--vc-button-foreground); }
 .tree-viewed { flex: none; display: inline-flex; align-items: center; cursor: pointer;
   & input { margin: 0; accent-color: var(--vc-selected); cursor: pointer;
     @media (hover: none), (pointer: coarse) { width: 20px; height: 20px; }
@@ -275,7 +267,9 @@
     @container (max-width: 439px) { display: flex; }
   }
 }
-.file-toggle { display: inline-flex; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); overflow: hidden; font-size: var(--vc-text-caption); vertical-align: middle; }
+.file-toggle { display: inline-flex; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); overflow: hidden; font-size: var(--vc-text-caption); vertical-align: middle;
+  & button { border: none; padding: calc(var(--vc-space) * 0.25) calc(var(--vc-space) * 2); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
+}
 /* The file's own view scrolls (a Markdown preview), or fits (a picture or a PDF). */
 .file-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
   & > .artifact-doc, & > .artifact-frame { flex: 1 1 auto; min-height: 0; }

@@ -93,8 +93,6 @@
   --vc-failed: light-dark(#B01011, #F88070); /* testing.iconFailed */
   --vc-selection-inactive: light-dark(#DADADA99, #2C2D2E); /* list.inactiveSelectionBackground */
   --vc-link-hover: light-dark(var(--vc-accent), oklch(from var(--vc-accent) calc(l + 0.2418) calc(c * 0.5085) calc(h + 0.46))); /* textLink.activeForeground */
-  --vc-toolbar-active: light-dark(#D6D6D8, #FFFFFF33); /* toolbar.activeBackground */
-  --vc-toggle-active: light-dark(#D6D6D6, #313233); /* inputOption.activeBackground */
   --vc-checkbox: light-dark(#EAEAEA, #242526); /* checkbox.background */
   --vc-kbd: light-dark(#3B3B3B, #CCCCCC); /* keybindingLabel.foreground */
   --vc-chart-blue: light-dark(#1A5CFF, #57A3F8); /* charts.blue */

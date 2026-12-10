@@ -25,7 +25,6 @@
 .server-log-time, .server-log-level { color: var(--vc-muted); }
 .server-log-day { margin: calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 0.5); color: var(--vc-muted); font-family: var(--vc-font, sans-serif); border-bottom: 1px solid var(--vc-border); }
 .server-log-chip { min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-capsule); background: transparent; color: var(--vc-foreground); cursor: pointer;
-  &[aria-pressed="true"] { background: var(--vc-button); border-color: var(--vc-button); color: var(--vc-button-foreground); }
   @media (max-width: 600px) { flex: none; }
 }
 .server-log-errors { border: none; background: none; padding: 0; color: var(--vc-error); text-decoration: underline; cursor: pointer;

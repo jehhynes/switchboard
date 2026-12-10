@@ -137,6 +137,12 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outl
 :where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
 button.icon:hover, a.icon:hover { background: var(--vc-toolbar-hover); }
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
+/* A toggle that is on, the composer's mic's look: the selected tint and a 1 px ring in the selected colour, an inset shadow, or the control's
+   own border where it has one all round, so no toggle changes size. The first rule weighs as its heaviest selector, above each control's own
+   hover, focus and press rules, so an on toggle keeps its look while hovered or pressed; the Changes bar's hover and focus rules, as heavy,
+   skip an on toggle. */
+:is(:is(.server-log-chip, .provider-option, .console-key, .file-toggle button, .tree-pin, .diff-wrap, .changes-bar button.icon, .file-tools button.icon, button.search-toggle)[aria-pressed="true"], .tree-options-button.active) { color: var(--vc-foreground); background: var(--vc-selected-background); box-shadow: var(--toggle-ring, inset 0 0 0 1px var(--vc-selected)); }
+:is(:is(.server-log-chip, .console-key)[aria-pressed="true"], .tree-options-button.active) { --toggle-ring: none; border-color: var(--vc-selected); }
 /* Floating layers that overlap content (menus, the @ and / lists, the New messages pill) share one glass, as VS Code's own context menu: the
    menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
 /* The questions-waiting chip shares the glass without its class, since an open .glass layer hides embedded website frames. */

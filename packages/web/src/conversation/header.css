@@ -15,7 +15,6 @@
 .picker-anchor { flex: 1 1 0; min-width: 6em; }
 .provider { flex: none; display: inline-flex; align-items: center; color: var(--vc-foreground); font-size: var(--vc-icon-large); }
 :is(.provider, .provider-option-mark)[style] { color: var(--provider-color); }
-[aria-pressed="true"] :is(.provider, .provider-option-mark)[style] { color: inherit; }
 /* On a phone the conversation's header is one row as tall as its 44 px targets, with no padding above or below them. */
 :where(html.phone) .header { padding-top: 0; padding-bottom: 0;
   /* On a phone the main control is its icon alone, a compact 28 px button centred vertically in the header, its label its tooltip and accessible name, so the title keeps the

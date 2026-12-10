@@ -20,7 +20,6 @@
 .provider-switch { display: inline-flex; align-self: flex-start; border: 1px solid var(--vc-raised-border, transparent); border-radius: var(--vc-radius-control); overflow: hidden; }
 .provider-option { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
   & + .provider-option { border-left: 1px solid var(--vc-raised-border, transparent); }
-  &[aria-pressed="true"] { background: var(--vc-button); color: var(--vc-button-foreground); }
 }
 .provider-option-mark { display: inline-flex; font-size: var(--vc-icon); }
 .run-as .dialog-choice { min-height: var(--vc-target, var(--vc-choice-height)); padding: 0 calc(var(--vc-space) * 3); }
