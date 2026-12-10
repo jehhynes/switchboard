@@ -40,16 +40,16 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  * - bar: the top bars, the tab strips' menus and the composer's menu, over the conversation, the list and the tabs (3).
  * - sash: every sash, the whole height of the page, over the bars, so a drag can start beside a bar too.
  * - bar-menu: a bar or tab strip while one of its menus is open, so the menu lies over the sashes.
+ * - maximized: the History and Artifacts column maximized over the page beside the icon strip, its menus inside it.
+ * - hold-talk: the hold-to-talk button while the column is maximized, over it; under the open drawer's backdrop, as it is unmaximized.
  * - drawer-backdrop, drawer: the backdrop under the open drawer, and the drawer, over every
- *   bar, sash and menu of the page; its own sash and menus stack inside it.
+ *   bar, sash and menu of the page and the maximized column; its own sash and menus stack inside it.
  * - icon-strip: the left icon strip, over the drawer so the drawer slides out from under it.
- * - maximized: the History and Artifacts column maximized over the whole page, its menus inside it.
- * - hold-talk: the hold-to-talk button while the column is maximized, over it.
  * - dialog, settings, settings-dialog: the dialogs over the dimmed page, each over the ones it can open from.
  * - update, toast: Update ready and the toast, over every dialog, so their buttons still take a press while one is open.
  * - top-line, top-band: the installed app's title bar line and the status bar's band, over everything.
  */
-:root { --vc-z-bar: 10; --vc-z-sash: 15; --vc-z-bar-menu: 20; --vc-z-drawer-backdrop: 35; --vc-z-drawer: 40; --vc-z-icon-strip: 42; --vc-z-maximized: 45; --vc-z-hold-talk: 47; --vc-z-dialog: 50; --vc-z-settings: 60; --vc-z-settings-dialog: 70; --vc-z-update: 72; --vc-z-toast: 75; --vc-z-top-line: 1000; --vc-z-top-band: 1001; }
+:root { --vc-z-bar: 10; --vc-z-sash: 15; --vc-z-bar-menu: 20; --vc-z-maximized: 30; --vc-z-hold-talk: 32; --vc-z-drawer-backdrop: 35; --vc-z-drawer: 40; --vc-z-icon-strip: 42; --vc-z-dialog: 50; --vc-z-settings: 60; --vc-z-settings-dialog: 70; --vc-z-update: 72; --vc-z-toast: 75; --vc-z-top-line: 1000; --vc-z-top-band: 1001; }
 /* Layers inside a part's own stacking context, over the part's other boxes, which take 1 to 3:
  * - menu: a menu over the rest of its bar or the composer.
  * - changes-file, changes-tree, changes-menu: in Changes, a file shown over the diffs, the tree's flyout over both, and Changes' menus over all of them.
@@ -183,9 +183,9 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 :where(html:not(.phone)) #root.wide > .main { flex: 0 1 var(--chat-width, 940px); }
 :where(html:not(.phone)) #root.wide > .chat-sash { display: block; }
 :where(html:not(.phone)) #root.wide > .detail { display: flex; flex: 1 1 360px; flex-direction: column; min-width: 360px; background: var(--vc-content); border-left: 1px solid var(--vc-border); }
-/* Maximized (pageLayout.ts), the column covers the whole page, the list and the conversation too, which keep their places under it; its strip's last
-   button restores it. */
-:where(html:not(.phone)) #root.wide.maximized > .detail { position: fixed; inset: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); z-index: var(--vc-z-maximized); min-width: 0; border-left: none; }
+/* Maximized (pageLayout.ts), the column covers the page beside the icon strip, the conversation too, which keeps its place under it; the list is
+   a drawer meanwhile, whatever its pin, which the strip's group buttons open over the column (list.css). Its strip's last button restores it. */
+:where(html:not(.phone)) #root.wide.maximized > .detail { position: fixed; inset: var(--vc-top) env(safe-area-inset-right) 0 calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-maximized); min-width: 0; border-left: none; }
 /* While dictation is on (#root.dictating), the maximized column ends above the conversation's composer, its height measured by pageTree.tsx, so the
    composer shows below whatever tab the column shows. */
 :where(html:not(.phone)) #root.wide.maximized.dictating > .detail { bottom: var(--vc-composer-height, 0px); border-bottom: 1px solid var(--vc-border); }

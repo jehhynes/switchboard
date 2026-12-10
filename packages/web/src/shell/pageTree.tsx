@@ -116,7 +116,7 @@ export interface PageTreePorts {
 }
 
 export interface PageTree {
-  /** Maximizes the History and Artifacts column over the whole page, or restores it. */
+  /** Maximizes the History and Artifacts column over the page beside the icon strip, or restores it. */
   maximizePanel(on: boolean): void;
   /** Draws the tree into its hosts, then again after each change of the state it draws. */
   mount(): void;
@@ -128,13 +128,16 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const { signal } = ports;
   const wide = (): boolean => layout.wide();
   /**
-   * Maximizes the History and Artifacts column over the whole page, list and conversation too, for a wide artifact or diff, or restores it; until
+   * Maximizes the History and Artifacts column over the page beside the icon strip, list and conversation too, for a wide artifact or diff, or
+   * restores it; the list is a drawer meanwhile, which the strip's group buttons open over the column. Until
    * restored, the column folds into tabs or the page reloads. Kept nowhere. The focus stays on the button, which the draw moves with the strip.
    */
   const maximizePanel = (on: boolean): void => {
     layout.maximize(on && wide());
     focus.after(() => hosts.detailHead.querySelector<HTMLElement>('.panel-max'));
   };
+  /** Whether the maximized column covers the page beside the icon strip, the list a drawer meanwhile: the column shows and is maximized. */
+  const covered = (): boolean => layout.maximized() && shownNow().side;
   /** Reads the server log, one function for every draw, so a draw does not start the log's read again. */
   const readLog: typeof fetch = (...args) => ports.fetch(...args);
   /** The list's header and its dialogs for the server's latest header and list. */
@@ -144,8 +147,9 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         list: listed,
         connection: link,
         now: ports.now(),
-        // The pin shows only where it changes the list: with no work item open the list is a column either way.
-        pinned: list.drawer.pinWorks() ? list.drawer.pinned() : undefined,
+        // The pin shows only where it changes the list: with no work item open the list is a column either way, and under the maximized
+        // column a drawer either way.
+        pinned: list.drawer.pinWorks() && !covered() ? list.drawer.pinned() : undefined,
         togglePin: () => list.drawer.pin(!list.drawer.pinned()),
         showItemNumbers: list.showItemNumbers(),
         toggleItemNumbers: list.toggleItemNumbers,
@@ -383,7 +387,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return [
       h(RootClasses, null),
       createPortal(settingsOpen ? header.settings.SideNav() : h(list.Rows, null), hosts.list),
-      createPortal(h(list.IconStrip, null), hosts.iconStrip),
+      createPortal(h(list.IconStrip, { covered: covered() }), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),
       createPortal(h(owners.holdTalk.Button, { covered: holdCovered() }), hosts.holdTalk),

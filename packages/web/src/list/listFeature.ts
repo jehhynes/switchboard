@@ -429,11 +429,22 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }, [title]);
     return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn, itemNumbers.get(), listed.providers()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
-  /** The left vertical icon strip, drawn into its host by the page's tree. */
-  const IconStrip = (): ComponentChild =>
-    h(StatusIconStrip, {
+  /**
+   * The left vertical icon strip, drawn into its host by the page's tree; while the maximized column covers the page (`covered`) the list is a
+   * drawer whatever its pin, so the strip shows the group buttons that open it, as it does unpinned.
+   */
+  const IconStrip = ({ covered }: { readonly covered: boolean }): ComponentChild => {
+    const strip = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('.icon-strip') : null;
+
+    // A group button that had the focus and went, as the column restores, gives it to the strip's first button, so it does not fall to the page.
+    useLayoutEffect(() => {
+      if (strip !== null && (document.activeElement === null || document.activeElement === document.body)) {
+        strip.querySelector<HTMLElement>('.icon-strip-button')?.focus();
+      }
+    });
+    return h(StatusIconStrip, {
       groups: listed.get().groups,
-      pinned: layout.pinned(),
+      pinned: layout.pinned() && !covered,
       onWorkItems: () => {
         if (settings.isOpen()) {
           settings.requestClose(() => {
@@ -479,6 +490,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         settings.open();
       },
     });
+  };
   /** A row control's form, drawn into the page's dialog host by the page's tree. */
   const Form = (): ComponentChild => renderDialog(rowAction.dialog(), rowAction.acting(), dialogActions);
 

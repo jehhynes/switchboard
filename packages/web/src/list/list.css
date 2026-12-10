@@ -235,9 +235,9 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 :where(html:not(.phone)) .side { width: var(--side-width, clamp(260px, 30vw, 340px)); min-width: 200px; max-width: min(50vw, calc(100vw - 448px)); }
 /*
  * The left icon strip (iconStrip.tsx): always visible on the far left outside the phone's layout (48 px wide), with status
- * icons at the top and Task Manager pinned to the bottom. When the list is unpinned (#root.drawers:not(.listing)), the list
- * stays off the page's left edge and slides out beside the strip when opened (#root.drawer-open), with a backdrop dimming
- * the conversation area to the right of the strip.
+ * icons at the top and Task Manager pinned to the bottom. When the list is unpinned (#root.drawers:not(.listing)), or under the
+ * maximized column (#root.wide.maximized) whatever its pin, the list stays off the page's left edge and slides out beside the strip
+ * when opened (#root.drawer-open), with a backdrop dimming the conversation area, or the maximized column, to the right of the strip.
  */
 .icon-strip { display: none; }
 .icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space); box-sizing: border-box; width: 48px; padding: calc(var(--vc-space) * 1.5) 0 calc(calc(var(--vc-space) * 1.5) + var(--vc-end)); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
@@ -255,12 +255,11 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &.error { background: var(--vc-danger); color: var(--vc-danger-foreground); }
   &.review { background: var(--vc-status-turn); color: var(--vc-review-count-foreground); }
 }
-:where(html:not(.phone)) #root.drawers:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer); padding-top: var(--vc-top); visibility: hidden; transform: translateX(-100%); }
-:where(html:not(.phone)) #root.drawers:not(.listing) > .side-sash { display: none; }
-:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side { visibility: visible; transform: none; transition: transform 0.15s ease-out; box-shadow: var(--vc-shadow-drawer);
-  /* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
-  & > .drawer-sash { display: block; }
-}
+:where(html:not(.phone)) #root.drawers:not(.listing) > .side, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer); padding-top: var(--vc-top); visibility: hidden; transform: translateX(-100%); }
+:where(html:not(.phone)) #root.drawers:not(.listing) > .side-sash, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side-sash { display: none; }
+:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side { visibility: visible; transform: none; transition: transform 0.15s ease-out; box-shadow: var(--vc-shadow-drawer); }
+/* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
+:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side > .drawer-sash, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side > .drawer-sash { display: block; }
 :where(html:not(.phone)) #root > .icon-strip { display: flex; }
 /* The sticky bottom navigation bar on a phone (iconStrip.tsx): Work items, Task Manager, and (locally) Settings. */
 .bottom-bar { display: none; }
@@ -272,13 +271,13 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 }
 .bottom-bar-label { font-size: var(--vc-text-caption); line-height: 1.2; white-space: nowrap; }
 .drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer-backdrop); background: var(--vc-drawer-backdrop); }
-:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop { display: block; }
+:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .drawer-backdrop { display: block; }
 .side { position: relative;
   & > .drawer-sash { position: absolute; top: 0; bottom: 0; right: 0; margin: 0; }
 }
 /* The pin at the list header's end, outside the phone's layout, where the list is its own view. */
 :where(html.phone) .list-header > .list-pin { display: none; }
-@media (prefers-reduced-motion: reduce) { #root.drawers.drawer-open:not(.listing) > .side { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #root.drawers.drawer-open:not(.listing) > .side, #root.wide.maximized.drawer-open:not(.listing) > .side { transition: none; } }
 /* With a mouse, the group headers can be more compact. */
 @media (pointer: fine) {
   :where(html:not(.phone)) .work-list { --group-head-height: calc(var(--vc-space) * 8); }

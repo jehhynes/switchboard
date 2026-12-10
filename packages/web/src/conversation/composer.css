@@ -216,5 +216,6 @@
 .hold-talk-note { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); color: var(--vc-muted);
   .cancel > & { color: var(--vc-error); }
 }
-/* Maximized, the History and Artifacts column covers the conversation, so the button keeps to the screen's bottom right over it. */
-:where(html:not(.phone)) #root.wide.maximized #hold-talk { position: fixed; right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); --vc-end: 0px; }
+/* Maximized, the History and Artifacts column covers the conversation, so the button keeps to the screen's bottom right over it, its band starting
+   where the column does, so its line never covers the icon strip. */
+:where(html:not(.phone)) #root.wide.maximized #hold-talk { position: fixed; right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-hold-talk); --vc-end: 0px; }

@@ -940,8 +940,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.header > .back-toggle' || selector === '.side-sash')).toEqual([]);
   });
 
-  it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the drawer and its backdrop over all of them, the icon strip over the drawer, the hold-to-talk button over the maximized column, and Update ready and the toast over every sheet and dialog', () => {
-    const order = ['bar', 'sash', 'bar-menu', 'drawer-backdrop', 'drawer', 'icon-strip', 'maximized', 'hold-talk', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
+  it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, and Update ready and the toast over every sheet and dialog', () => {
+    const order = ['bar', 'sash', 'bar-menu', 'maximized', 'hold-talk', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
     const parts = ['menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
     const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));
@@ -1051,12 +1051,19 @@ describe("the list's CSS", () => {
     // No fixed width decides it: a phone never gets the drawer, and outside the phone's layout only the class the layout sets does.
     expect(css).not.toMatch(/@media \(\d+px <= width < /);
 
-    for (const rule of ['#root.drawers:not(.listing) > .side-sash { display: none; }', '#root > .icon-strip { display: flex; }']) {
+    for (const rule of ['#root.drawers:not(.listing) > .side-sash, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side-sash { display: none; }', '#root > .icon-strip { display: flex; }']) {
       expect(css).toContain(`\n:where(html:not(.phone)) ${rule}`);
     }
 
     expect(css).not.toMatch(/(^|\n)#root\.drawers/);
-    expect(css).toMatch(/:where\(html:not\(\.phone\)\) #root\.drawers:not\(\.listing\) > \.side \{[^}]*position: fixed;[^}]*left: calc\(48px \+ env\(safe-area-inset-left\)\);[^}]*visibility: hidden; transform: translateX\(-100%\);/);
+    // Under the maximized column the list is the same drawer, whatever its pin.
+    for (const part of ['.side', '.side-sash', '.drawer-backdrop']) {
+      const open = part === '.drawer-backdrop' ? '.drawer-open' : '';
+
+      expect(declarationsOf((selector) => selector === `:where(html:not(.phone)) #root.wide.maximized${open}:not(.listing) > ${part}`)).toEqual(declarationsOf((selector) => selector === `:where(html:not(.phone)) #root.drawers${open}:not(.listing) > ${part}`));
+    }
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side')).toEqual(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side'));
+    expect(css).toMatch(/:where\(html:not\(\.phone\)\) #root\.drawers:not\(\.listing\) > \.side, :where\(html:not\(\.phone\)\) #root\.wide\.maximized:not\(\.listing\) > \.side \{[^}]*position: fixed;[^}]*left: calc\(48px \+ env\(safe-area-inset-left\)\);[^}]*visibility: hidden; transform: translateX\(-100%\);/);
     expect(declarationsOf((selector) => selector === '.drawer-backdrop').join(' ')).toContain('left: calc(48px + env(safe-area-inset-left));');
     // Only the shown drawer has a transition, so it slides in and hides at once.
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side').join(' ')).not.toContain('transition');
@@ -1090,7 +1097,7 @@ describe("the list's CSS", () => {
   it('ends the maximized column above the composer while the mic is on, at the composer\'s measured height', () => {
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.dictating > .detail')).toEqual(['bottom: var(--vc-composer-height, 0px); border-bottom: 1px solid var(--vc-border);']);
     // The column's own rule still runs it to the page's bottom while the mic is off.
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > .detail').join(' ')).toMatch(/inset: var\(--vc-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > .detail').join(' ')).toMatch(/inset: var\(--vc-top\) env\(safe-area-inset-right\) 0 calc\(48px \+ env\(safe-area-inset-left\)\);/);
   });
 
   it('puts Status and Artifacts beside the conversation only where #root.wide says they fit, never on a phone', () => {

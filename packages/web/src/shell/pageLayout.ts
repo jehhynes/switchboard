@@ -17,7 +17,7 @@ export interface PageLayout {
   /** The columns as last fitted to the page (`fitLayout`), and whether that was the phone's layout; null before the first fit. */
   readonly columns: Readonly<Layout> | null;
   readonly phone: boolean;
-  /** The History and Artifacts column covers the whole page, list and conversation too. */
+  /** The History and Artifacts column covers the page beside the icon strip, list and conversation too. */
   readonly maximized: boolean;
 }
 

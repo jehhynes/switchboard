@@ -690,7 +690,7 @@ describe('the page in use', () => {
     expect(button()!.getAttribute('aria-label')).toBe('Restore panel');
     expect(button()!.querySelector('.codicon-screen-normal')).not.toBeNull();
     expect(document.activeElement).toBe(button());
-    // The list and the conversation stay where they were, under it.
+    // The list keeps its pin, though a drawer under the column (list.css), and the conversation stays where it was, under it.
     expect(root.classList.contains('drawers')).toBe(false);
     expect(root.querySelector('#panel .timeline')).not.toBeNull();
     button()!.click();
@@ -738,6 +738,76 @@ describe('the page in use', () => {
     await hello(again.source);
     expect(root.classList.contains('maximized')).toBe(false);
     again.page.close();
+  });
+
+  it('keeps the icon strip beside the maximized column, with the group buttons that open the list as a drawer over it, whatever the pin', async () => {
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+    const groupButtons = () => [...root.querySelectorAll<HTMLElement>('.icon-strip [data-group]')].map((one) => one.getAttribute('aria-label'));
+    const workButton = () => root.querySelector('.icon-strip [data-action="icon-strip-work"]');
+
+    await hello(source, {
+      groups: [
+        listGroup('blocked', [listRow(4, { title: 'Need input', stripe: 'warning' })]),
+        listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Other' })]),
+      ],
+    });
+    // Pinned, the strip has the one Work items button and the list header its pin.
+    expect(groupButtons()).toEqual([]);
+    expect(workButton()).not.toBeNull();
+    expect(root.querySelector('.side-head .list-pin')).not.toBeNull();
+
+    await click('#detail .panel-max');
+    expect(root.classList.contains('maximized')).toBe(true);
+    // Maximized, the strip shows each group with its count, as unpinned, and the pin, which changes nothing there, is left out.
+    expect(workButton()).toBeNull();
+    expect(groupButtons()).toEqual(expect.arrayContaining(['blocked (1)', 'progress (2)']));
+    expect(root.querySelector('.icon-strip [data-group="blocked"] .icon-strip-badge')?.textContent).toBe('1');
+    expect(root.querySelector('.icon-strip [data-action="icon-strip-task-manager"]')).not.toBeNull();
+    expect(root.querySelector('.icon-strip [data-action="icon-strip-settings"]')).not.toBeNull();
+    expect(root.querySelector('.side-head .list-pin')).toBeNull();
+    // The pin itself is kept: the page keeps no unpinned list.
+    expect(localStorage.getItem('volant.listUnpinned')).toBeNull();
+
+    // A group button opens the list as a drawer over the column, which stays maximized; the focus goes to the group's heading.
+    const stripButton = root.querySelector<HTMLElement>('.icon-strip [data-group="progress"]')!;
+
+    stripButton.focus();
+    await click('.icon-strip [data-group="progress"]');
+    expect([root.classList.contains('drawer-open'), root.classList.contains('maximized')]).toEqual([true, true]);
+    expect(document.activeElement).toBe(root.querySelector('.group[data-group="progress"] .group-head'));
+    // The backdrop closes it, and the column stays maximized.
+    await click('.drawer-backdrop');
+    expect([root.classList.contains('drawer-open'), root.classList.contains('maximized')]).toEqual([false, true]);
+
+    // Task Manager hides the column, so the list is its pinned column again meanwhile, and the strip its Work items button.
+    await click('.icon-strip [data-action="icon-strip-task-manager"]');
+    expect(workButton()).not.toBeNull();
+    expect(groupButtons()).toEqual([]);
+    await click('.icon-strip [data-action="icon-strip-work"]');
+    expect(root.classList.contains('maximized')).toBe(true);
+    expect(groupButtons()).not.toEqual([]);
+
+    // A drawer open as the column restores goes with it; the strip and the pin are as before.
+    await click('.icon-strip [data-group="blocked"]');
+    expect(root.classList.contains('drawer-open')).toBe(true);
+    await click('#detail .panel-max');
+    expect(root.classList.contains('maximized')).toBe(false);
+    expect(root.classList.contains('drawer-open')).toBe(false);
+    expect(groupButtons()).toEqual([]);
+    expect(workButton()).not.toBeNull();
+    expect(root.querySelector('.side-head .list-pin')).not.toBeNull();
+
+    // A group button with the focus that goes as the column folds into tabs hands the focus to Work items.
+    await click('#detail .panel-max');
+    root.querySelector<HTMLElement>('.icon-strip [data-group="progress"]')!.focus();
+    resizeTo(1100);
+    await rendered();
+    expect(root.classList.contains('maximized')).toBe(false);
+    expect(document.activeElement).toBe(workButton());
+    page.close();
   });
 
   it('has no maximize button on a phone, which shows one tab at a time', async () => {

@@ -1,5 +1,5 @@
-// The work items' drawer: outside the phone's layout, an unpinned list shows over the open work item
-// when opened by a status icon in the left icon strip.
+// The work items' drawer: outside the phone's layout, an unpinned list, or any list under the maximized column, shows over the open work
+// item when opened by a status icon in the left icon strip.
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { Store } from '../shell/store.js';
 
@@ -8,7 +8,10 @@ export type DrawerShown = 'open' | null;
 
 /** The elements the drawer shows and listens on. */
 export interface DrawerHosts {
-  /** The page's root, whose `drawers` class says the list is unpinned outside the phone's layout, and which the drawer's classes go on. */
+  /**
+   * The page's root, whose `drawers` class says the list is unpinned outside the phone's layout, and its `wide` and `maximized` classes that the
+   * maximized column covers it, and which the drawer's classes go on.
+   */
   root: HTMLElement;
   /** The list's column, which the drawer shows, and the backdrop under an open drawer. */
   drawer: HTMLElement;
@@ -39,8 +42,11 @@ export function listDrawer(
   let opener: HTMLElement | null = null;
   /** Whether the list's pin changes it: while a work item or Task Manager shows in the main column; with none open it is a column either way. */
   const pinWorks = hasMain;
-  /** Whether the list is a drawer: outside the phone's layout, unpinned, while a work item or Task Manager is open. */
-  const drawerMode = (): boolean => root.classList.contains('drawers') && pinWorks();
+  /**
+   * Whether the list is a drawer: outside the phone's layout, unpinned or under the maximized column (`wide` and `maximized`, list.css), while a
+   * work item or Task Manager is open.
+   */
+  const drawerMode = (): boolean => (root.classList.contains('drawers') || root.matches('.wide.maximized')) && pinWorks();
   /** The visible control outside the drawer that takes focus back when the drawer closes or the list unpins. */
   const returnTarget = (): HTMLElement | null =>
     (opener?.isConnected === true ? opener : null) ??

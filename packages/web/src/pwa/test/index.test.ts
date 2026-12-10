@@ -88,7 +88,7 @@ describe('the installable page', () => {
     expect(css).toMatch(/(^|\n)\.settings-head \{[^}]*background: var\(--vc-chrome\);/);
     expect(css).toMatch(/#safe-top \{[^}]*position: fixed; inset: 0 0 auto 0; z-index: var\(--vc-z-top-band\); height: var\(--vc-top\); background: var\(--vc-bar-background\);/);
     expect(css).toMatch(/#root \{[^}]*padding: var\(--vc-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
-    expect(css).toMatch(/#root\.drawers:not\(\.listing\) > \.side \{[^}]*padding-top: var\(--vc-top\);/);
+    expect(css).toMatch(/#root\.drawers:not\(\.listing\) > \.side, [^{]*\{[^}]*padding-top: var\(--vc-top\);/);
     // Only the band's own definition reads the inset; every top edge reads the band.
     expect(css.match(/env\(safe-area-inset-top\)/g)).toHaveLength(1);
     expect(css).toMatch(/\.dialog-backdrop \{[^}]*padding: max\(16px, var\(--vc-top\)\)/);
