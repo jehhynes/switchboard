@@ -353,6 +353,7 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     /** A tree row's link: shows a range's diffs. */
     treeRange(range: ChangeRange, pinned: boolean): void {
       closeFlyout(pinned);
+      update({ focusPath: null });
       setRange(sameRange(range, UNCOMMITTED) ? UNCOMMITTED : sameRange(range, ALL_CHANGES) ? ALL_CHANGES : range);
       openChanges(null);
     },

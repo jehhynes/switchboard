@@ -1,7 +1,7 @@
 import { RepositoryTree, ToggleRow, TreeRow } from '../files/repositoryTree.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { Menu } from '../shell/menu.js';
-import { baseName, dirName, matches, isOpen } from '../files/repositoryModel.js';
+import { baseName, dirName, matches, isOpen, sameRange, UNCOMMITTED } from '../files/repositoryModel.js';
 import type { TreeState, TreeRange, TreeMode } from '../files/repositoryModel.js';
 // The trees of the Changes and Files tabs: the repository and worktree and a
 // search box, then, in the Changes tab, modelled on VS Code's Source Control, CHANGES (the uncommitted files with their Viewed ticks) and COMMITS
@@ -92,7 +92,7 @@ function MenuButton({ point, label }: { point: string; label: string }): VNode {
 }
 
 /** A commit's row: subject, age and the diff icon, which shows its whole diff; open, its files, each showing its diff in the commit. */
-function CommitRow({ sha, info, depth, state, now, shown, useCommitterDate }: { sha: string; info: CommitInfo | undefined; depth: number; state: TreeState; now: number; shown: TreeRange; useCommitterDate: boolean }): VNode | null {
+function CommitRow({ sha, info, depth, state, now, shown, selectedPath, useCommitterDate }: { sha: string; info: CommitInfo | undefined; depth: number; state: TreeState; now: number; shown: TreeRange; selectedPath: string | null; useCommitterDate: boolean }): VNode | null {
   const subject = info?.subject ?? short(sha);
 
   if (!commitMatches(state, sha, info)) {
@@ -105,11 +105,13 @@ function CommitRow({ sha, info, depth, state, now, shown, useCommitterDate }: { 
   const range = { from: info?.parent ?? 'base', to: sha };
   const peek = state.peeks.get(sha);
   const chosen = shown.to === sha && shown.from === range.from;
+  const rows = open && peek !== undefined && peek !== 'loading' && !('error' in peek) ? peek.rows.filter((row) => byName || matches(state, row.path)) : null;
+  const childSelected = chosen && rows !== null && selectedPath !== null && rows.some((row) => row.path === selectedPath);
   const handlers = ChangesTreeHandlersContext.use();
 
   return (
     <>
-      <ToggleRow depth={depth} rowKey={`commit:${sha}`} sha={sha} open={open} label={subject} sub={info === undefined ? '' : ago(commitTime(info, useCommitterDate), now)} title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}`} selected={chosen} className="commit">
+      <ToggleRow depth={depth} rowKey={`commit:${sha}`} sha={sha} open={open} label={subject} sub={info === undefined ? '' : ago(commitTime(info, useCommitterDate), now)} title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}`} selected={chosen} current={chosen && !childSelected} className="commit">
         <RangeLink range={range} title={`Show the whole diff of ${short(sha)}`} />
         <MenuButton point={sha} label={short(sha)} />
       </ToggleRow>
@@ -122,8 +124,8 @@ function CommitRow({ sha, info, depth, state, now, shown, useCommitterDate }: { 
           {peek.error}
         </p>
       ) : (
-        peek.rows.filter((row) => byName || matches(state, row.path)).map((row) => (
-          <TreeRow depth={depth + 1} action="tree-file-diff" data={{ path: row.path, from: range.from, to: range.to }} label={baseName(row.path)} sub={dirName(row.path)} status={row.status} title={row.path} className={`file status-${row.status}`} icon={<FileIcon path={row.path} />} onClick={() => handlers.fileDiff(row.path, range)} />
+        rows!.map((row) => (
+          <TreeRow depth={depth + 1} action="tree-file-diff" data={{ path: row.path, from: range.from, to: range.to }} label={baseName(row.path)} sub={dirName(row.path)} status={row.status} title={row.path} selected={chosen && row.path === selectedPath} className={`file status-${row.status}`} icon={<FileIcon path={row.path} />} onClick={() => handlers.fileDiff(row.path, range)} />
         ))
       )}
     </>
@@ -172,15 +174,15 @@ export function linkInfo(link: StackLink): string {
 }
 
 /** The tree's sections drawn from what has been read; `list` is the list the diffs show. */
-export function ChangesTreeView({ state, list, shown, now, pinned, canPin, mode = 'changes', loading = false, useCommitterDate = false }: { state: TreeState; list: ChangesList | null; shown: TreeRange; now: number; pinned: boolean; canPin: boolean; mode?: TreeMode; loading?: boolean; /** Commits show their committer dates rather than their author dates. */ useCommitterDate?: boolean }): VNode {
+export function ChangesTreeView({ state, list, shown, selectedPath = null, now, pinned, canPin, mode = 'changes', loading = false, useCommitterDate = false }: { state: TreeState; list: ChangesList | null; shown: TreeRange; selectedPath?: string | null; now: number; pinned: boolean; canPin: boolean; mode?: TreeMode; loading?: boolean; /** Commits show their committer dates rather than their author dates. */ useCommitterDate?: boolean }): VNode {
   const stack = state.stack;
   // The stack names every commit it groups, past the list's 200 too.
   const commits = new Map<string, CommitInfo & { files?: string[] }>([...(list?.commits ?? []), ...(stack?.infos ?? [])].map((commit) => [commit.sha, commit]));
-  return <RepositoryTree state={state} pinned={pinned} canPin={canPin} mode={mode} loading={loading} changes={() => <Sections state={state} list={list} shown={shown} now={now} commits={commits} useCommitterDate={useCommitterDate} />} />;
+  return <RepositoryTree state={state} pinned={pinned} canPin={canPin} mode={mode} loading={loading} changes={() => <Sections state={state} list={list} shown={shown} selectedPath={selectedPath} now={now} commits={commits} useCommitterDate={useCommitterDate} />} />;
 }
 
 
-function Sections({ state, list, shown, now, commits, useCommitterDate }: { state: TreeState; list: ChangesList | null; shown: TreeRange; now: number; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean }): VNode {
+function Sections({ state, list, shown, selectedPath, now, commits, useCommitterDate }: { state: TreeState; list: ChangesList | null; shown: TreeRange; selectedPath: string | null; now: number; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean }): VNode {
   const stack = state.stack;
   const uncommitted = state.uncommitted;
   const filesOpen = isOpen(state, 'files');
@@ -200,7 +202,7 @@ function Sections({ state, list, shown, now, commits, useCommitterDate }: { stat
           <RangeLink range={{ from: 'HEAD', to: 'worktree' }} title="Show the uncommitted changes" />
         </ToggleRow>
       </div>
-      {!filesOpen ? null : <ChangedFiles state={state} />}
+      {!filesOpen ? null : <ChangedFiles state={state} shown={shown} selectedPath={selectedPath} />}
       <div class="tree-section-head">
         <ToggleRow depth={0} rowKey="commits" open={commitsOpen} label="COMMITS" className="section" />
       </div>
@@ -216,10 +218,10 @@ function Sections({ state, list, shown, now, commits, useCommitterDate }: { stat
               No commits on this branch yet. They appear here when the session commits.
             </p>
           ) : (
-            own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={ownDepth} state={state} now={now} shown={shown} useCommitterDate={useCommitterDate} />)
+            own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={ownDepth} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />)
           )}
           {below.map((link) => (
-            <LinkRows link={link} state={state} now={now} shown={shown} commits={commits} useCommitterDate={useCommitterDate} />
+            <LinkRows link={link} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           ))}
           {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note">The stack is incomplete: a base could not be found or measured, so it ends at the default branch.</p> : null}
           {stack?.notice != null ? (
@@ -238,9 +240,10 @@ function Sections({ state, list, shown, now, commits, useCommitterDate }: { stat
   );
 }
 
-function ChangedFiles({ state }: { state: TreeState }): VNode {
+function ChangedFiles({ state, shown, selectedPath }: { state: TreeState; shown: TreeRange; selectedPath: string | null }): VNode {
   const handlers = ChangesTreeHandlersContext.use();
   const rows = (state.uncommitted?.rows ?? []).filter((row) => matches(state, row.path));
+  const inUncommitted = sameRange(shown, UNCOMMITTED);
 
   if (state.uncommitted === null) {
     return <p class="tree-note">Reading the changes…</p>;
@@ -262,6 +265,7 @@ function ChangedFiles({ state }: { state: TreeState }): VNode {
           sub={dirName(row.path)}
           status={row.status}
           title={row.path}
+          selected={inUncommitted && row.path === selectedPath}
           className={`file status-${row.status}${row.viewed === true ? ' viewed' : ''}`}
           before={
             <label class="tree-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
@@ -274,7 +278,7 @@ function ChangedFiles({ state }: { state: TreeState }): VNode {
   );
 }
 
-function LinkRows({ link, state, now, shown, commits, useCommitterDate }: { link: StackLink; state: TreeState; now: number; shown: TreeRange; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean }): VNode {
+function LinkRows({ link, state, now, shown, selectedPath, commits, useCommitterDate }: { link: StackLink; state: TreeState; now: number; shown: TreeRange; selectedPath: string | null; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean }): VNode {
   const key = `link:${link.name}`;
   // While filtering, a base opens to show its commits that match, as their branch's do.
   const open = link.actions.expand && (state.open.has(key) || (filtering(state) && link.commitIds.some((sha) => commitMatches(state, sha, commits.get(sha)))));
@@ -290,7 +294,7 @@ function LinkRows({ link, state, now, shown, commits, useCommitterDate }: { link
           <LinkTools link={link} state={state} />
         </TreeRow>
       )}
-      {open ? link.commitIds.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={2} state={state} now={now} shown={shown} useCommitterDate={useCommitterDate} />) : null}
+      {open ? link.commitIds.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={2} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />) : null}
       {open && link.more ? (
         <p class="tree-note" style="--depth: 2">
           Only the latest {link.commitIds.length} commits are listed.

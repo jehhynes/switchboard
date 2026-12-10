@@ -534,6 +534,81 @@ describe('the repository tree', () => {
     expect(fixture.tree().querySelector('[data-action="tree-options"]')!.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('highlights the open file in the Files tree, filtered list, and search results, moves it when another opens, and clears when closed', async () => {
+    await fixture.start();
+    await fixture.openTab();
+    await fixture.openFilesTab();
+
+    const selected = () => [...fixture.tree().querySelectorAll<HTMLElement>('.tree-item.selected')].map((one) => one.querySelector('.tree-label')!.textContent);
+    const current = () => [...fixture.tree().querySelectorAll<HTMLElement>('.tree-row[aria-current="true"]')].map((one) => one.querySelector('.tree-label')!.textContent);
+
+    // No file is open yet.
+    expect(selected()).toEqual([]);
+    expect(current()).toEqual([]);
+
+    // Opening a nested file marks only that row selected and aria-current.
+    fixture.row('src').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    fixture.row('match').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    fixture.row('hnsw.ts').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(selected()).toEqual(['hnsw.ts']);
+    expect(current()).toEqual(['hnsw.ts']);
+
+    // Opening another file moves the highlight.
+    fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(selected()).toEqual(['README.md']);
+    expect(current()).toEqual(['README.md']);
+    expect(fixture.row('hnsw.ts').classList.contains('selected')).toBe(false);
+    expect(fixture.row('hnsw.ts').querySelector('.tree-row')!.getAttribute('aria-current')).toBeNull();
+
+    // Name filter keeps the open file highlighted in the flat list.
+    const box = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+
+    box.value = 'README';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered();
+    expect(selected()).toEqual(['README.md']);
+    expect(current()).toEqual(['README.md']);
+
+    // Text search highlights the opened match line, or the file row when opened without a line.
+    box.value = 'pool';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());
+    await rendered();
+    fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
+    await rendered();
+    vi.useRealTimers();
+    await fixture.flush();
+    await fixture.flush();
+    fixture.row('const pool = exact();').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(selected()).toEqual(['const pool = exact();']);
+    expect(current()).toEqual(['const pool = exact();']);
+
+    fixture.row('pool.ts').querySelector<HTMLElement>('.tree-row')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(selected()).toEqual(['pool.ts']);
+    expect(current()).toEqual(['pool.ts']);
+
+    // Closing the file with Escape clears the highlight.
+    const view = fixture.root.querySelector<HTMLElement>('.diff-view.files-view')!;
+
+    view.focus();
+    view.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await rendered();
+    expect(selected()).toEqual([]);
+    expect(current()).toEqual([]);
+  });
+
   it("keeps the Changes tab's tree flyout open when the operator presses in the Files tab", async () => {
     await fixture.start(900);
     await fixture.openTab();

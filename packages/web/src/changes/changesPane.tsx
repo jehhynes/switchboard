@@ -99,7 +99,7 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
             compare: (point) => changes.compare(point, pinned),
           }}
         >
-          <ChangesTreeView state={{ ...repository.reads, ...view.tree }} list={list} shown={repository.range} now={Date.now()} pinned={pinned} canPin={canPin} mode="changes" loading={repository.loading} useCommitterDate={usesCommitterDate()} />
+          <ChangesTreeView state={{ ...repository.reads, ...view.tree }} list={list} shown={repository.range} selectedPath={view.focusPath} now={Date.now()} pinned={pinned} canPin={canPin} mode="changes" loading={repository.loading} useCommitterDate={usesCommitterDate()} />
         </ChangesTreeHandlersContext.Provider>
       )}
       viewKey={(event) => keys.current?.(event) ?? false}

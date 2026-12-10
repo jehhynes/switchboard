@@ -30,8 +30,14 @@ export interface ExplorerHandlers {
 export const ExplorerHandlersContext = handlersContext<ExplorerHandlers>("The Files tab's tree");
 
 
+/** The file open in the Files tab's viewer, which the tree highlights. */
+export interface SelectedFile {
+  readonly path: string;
+  readonly line: number | null;
+}
+
 /** The tree's sections drawn from what has been read; `list` is the list the diffs show. */
-export function RepositoryTree({ state, pinned, canPin, mode, loading, changes }: { state: TreeState; pinned: boolean; canPin: boolean; mode: TreeMode; loading: boolean; changes: () => ComponentChildren }): VNode {
+export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedFile = null, changes }: { state: TreeState; pinned: boolean; canPin: boolean; mode: TreeMode; loading: boolean; selectedFile?: SelectedFile | null; changes: () => ComponentChildren }): VNode {
   const stack = state.stack;
   const pinLabel = pinned ? 'Unpin the tree' : mode === 'files' ? 'Pin the tree beside the file' : 'Pin the tree beside the diffs';
   const root = stack?.root ?? '';
@@ -64,7 +70,7 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, changes }
       </div>
       <SearchBox state={state} mode={mode} />
       {/* The header and search stay put; everything under them scrolls as one. */}
-      <div class="tree-scroll">{mode === 'files' ? (state.text && state.query.trim() !== '' ? <SearchResults state={state} /> : <Explorer state={state} />) : changes()}</div>
+      <div class="tree-scroll">{mode === 'files' ? (state.text && state.query.trim() !== '' ? <SearchResults state={state} selectedFile={selectedFile} /> : <Explorer state={state} selectedPath={selectedFile?.path ?? null} />) : changes()}</div>
     </div>
   );
 }
@@ -81,7 +87,7 @@ function RefreshButton({ loading }: { loading: boolean }): VNode {
 const STATUS_TITLES: Record<string, string> = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', U: 'Untracked', C: 'Conflict' };
 
 /** A tree row: a button for the row's own action, and any links and controls after it as targets of their own. */
-export function TreeRow({ depth, action, data, open, label, sub, title, status, selected, children, before, icon, className = '', onClick }: { depth: number; action: string; data?: Record<string, string>; open?: boolean; label: ComponentChildren; sub?: string | undefined; title?: string | undefined; status?: string | undefined; selected?: boolean; children?: ComponentChildren; before?: ComponentChildren; icon?: ComponentChildren; className?: string; onClick?: () => void }): VNode {
+export function TreeRow({ depth, action, data, open, label, sub, title, status, selected, current = selected, children, before, icon, className = '', onClick }: { depth: number; action: string; data?: Record<string, string>; open?: boolean; label: ComponentChildren; sub?: string | undefined; title?: string | undefined; status?: string | undefined; selected?: boolean; current?: boolean; children?: ComponentChildren; before?: ComponentChildren; icon?: ComponentChildren; className?: string; onClick?: () => void }): VNode {
   const attrs = Object.fromEntries(Object.entries(data ?? {}).map(([name, value]) => [`data-${name}`, value]));
 
   return (
@@ -94,7 +100,7 @@ export function TreeRow({ depth, action, data, open, label, sub, title, status, 
         </span>
       ) : null}
       {open === undefined ? before : null}
-      <button class="tree-row" type="button" data-action={action} {...attrs} aria-expanded={open} title={title} onClick={onClick}>
+      <button class="tree-row" type="button" data-action={action} {...attrs} aria-expanded={open} aria-current={current === true ? 'true' : undefined} title={title} onClick={onClick}>
         {open === undefined ? null : <span class={`tree-twisty codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>}
         {/* A row that opens has its chevron first, then its icon, as VS Code's do. */}
         {open === undefined ? null : before}
@@ -208,7 +214,7 @@ function placeTreeMenu(anchor: HTMLElement): void {
   markScroll(treeMenu);
 }
 
-function SearchResults({ state }: { state: TreeState }): VNode {
+function SearchResults({ state, selectedFile }: { state: TreeState; selectedFile: SelectedFile | null }): VNode {
   const search = state.search;
   const handlers = ExplorerHandlersContext.use();
 
@@ -226,21 +232,26 @@ function SearchResults({ state }: { state: TreeState }): VNode {
 
   return (
     <div class="tree-section" role="group" aria-label="Search results">
-      {search.files.map((file) => (
-        <>
-          <TreeRow depth={0} action="tree-disk" data={{ path: file.path }} label={baseName(file.path)} sub={dirName(file.path)} title={file.path} className="file" icon={<FileIcon path={file.path} />} onClick={() => handlers.disk(file.path, null)} />
-          {file.matches.map((match) => (
-            <TreeRow depth={1} action="tree-disk" data={{ path: file.path, line: String(match.line) }} label={match.text.trim()} sub={String(match.line)} title={`${file.path}:${match.line}`} className="match" onClick={() => handlers.disk(file.path, match.line > 0 ? match.line : null)} />
-          ))}
-        </>
-      ))}
+      {search.files.map((file) => {
+        const sameFile = selectedFile !== null && selectedFile.path === file.path;
+        const matchedLine = sameFile && selectedFile.line !== null && file.matches.some((match) => match.line === selectedFile.line);
+
+        return (
+          <>
+            <TreeRow depth={0} action="tree-disk" data={{ path: file.path }} label={baseName(file.path)} sub={dirName(file.path)} title={file.path} selected={sameFile && !matchedLine} className="file" icon={<FileIcon path={file.path} />} onClick={() => handlers.disk(file.path, null)} />
+            {file.matches.map((match) => (
+              <TreeRow depth={1} action="tree-disk" data={{ path: file.path, line: String(match.line) }} label={match.text.trim()} sub={String(match.line)} title={`${file.path}:${match.line}`} selected={matchedLine && selectedFile.line === match.line} className="match" onClick={() => handlers.disk(file.path, match.line > 0 ? match.line : null)} />
+            ))}
+          </>
+        );
+      })}
       {search.more ? <p class="tree-note">Only the first matches are shown. Narrow the search to see the rest.</p> : null}
     </div>
   );
 }
 
 /** The Files tab's tree: every file of the worktree as folders, under one heading that folds them. */
-function Explorer({ state }: { state: TreeState }): VNode {
+function Explorer({ state, selectedPath }: { state: TreeState; selectedPath: string | null }): VNode {
   const open = isOpen(state, 'files');
 
   return (
@@ -248,12 +259,12 @@ function Explorer({ state }: { state: TreeState }): VNode {
       <div class="tree-section-head">
         <ToggleRow depth={0} rowKey="files" open={open} label="FILES" className="section" />
       </div>
-      {open ? <AllFiles state={state} dir="" depth={1} /> : null}
+      {open ? <AllFiles state={state} dir="" depth={1} selectedPath={selectedPath} /> : null}
     </>
   );
 }
 
-function AllFiles({ state, dir, depth, all, ignored }: { state: TreeState; dir: string; depth: number; all?: readonly string[]; ignored?: IgnoredSet }): VNode {
+function AllFiles({ state, dir, depth, all, ignored, selectedPath }: { state: TreeState; dir: string; depth: number; all?: readonly string[]; ignored?: IgnoredSet; selectedPath: string | null }): VNode {
   const tree = state.tree;
   const handlers = ExplorerHandlersContext.use();
 
@@ -271,7 +282,7 @@ function AllFiles({ state, dir, depth, all, ignored }: { state: TreeState; dir: 
     return (
       <div class="tree-section" role="group" aria-label="Files">
         {found.map((path) => (
-          <TreeRow depth={1} action="tree-disk" data={{ path }} label={baseName(path)} sub={dirName(path)} status={status.get(path)} title={path} className={`file status-${status.get(path) ?? ''}`} icon={<FileIcon path={path} />} onClick={() => handlers.disk(path, null)} />
+          <TreeRow depth={1} action="tree-disk" data={{ path }} label={baseName(path)} sub={dirName(path)} status={status.get(path)} title={path} selected={path === selectedPath} className={`file status-${status.get(path) ?? ''}`} icon={<FileIcon path={path} />} onClick={() => handlers.disk(path, null)} />
         ))}
         {found.length === 0 ? <p class="tree-note">No file names match.</p> : null}
       </div>
@@ -302,12 +313,12 @@ function AllFiles({ state, dir, depth, all, ignored }: { state: TreeState; dir: 
         return (
           <>
             <ToggleRow depth={depth} rowKey={`dir:${one}`} open={open} label={baseName(one)} title={one} className={`folder${muted(one)}`} />
-            {open ? <AllFiles state={state} dir={one} depth={depth + 1} all={paths} ignored={known} /> : null}
+            {open ? <AllFiles state={state} dir={one} depth={depth + 1} all={paths} ignored={known} selectedPath={selectedPath} /> : null}
           </>
         );
       })}
       {files.map((path) => (
-        <TreeRow depth={depth} action="tree-disk" data={{ path }} label={baseName(path)} status={status.get(path)} title={path} className={`file status-${status.get(path) ?? ''}${muted(path)}`} icon={<FileIcon path={path} />} onClick={() => handlers.disk(path, null)} />
+        <TreeRow depth={depth} action="tree-disk" data={{ path }} label={baseName(path)} status={status.get(path)} title={path} selected={path === selectedPath} className={`file status-${status.get(path) ?? ''}${muted(path)}`} icon={<FileIcon path={path} />} onClick={() => handlers.disk(path, null)} />
       ))}
       {dir === '' && tree.more ? <p class="tree-note">Only the first {tree.paths.length} files are listed.</p> : null}
       {Array.isArray(read) && read.length === 0 ? (
