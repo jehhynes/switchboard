@@ -121,7 +121,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
    edge, inset so neighbouring stripes stay apart, in its status colour (--vc-status-* in theme.css). Colours: the foreground for
    the title and marks, its muted grey (--vc-row-muted) for line 2 metadata, time, comment and details, and the same colours on the selected row, its muted grey a little lighter there. */
 .row { position: relative; display: flex; flex-direction: column; gap: var(--vc-space-4); width: 100%; min-height: 44px; padding: calc(var(--vc-space-8) - var(--vc-hairline)) var(--vc-space-8) var(--vc-space-8) var(--vc-space-12); border: none; border-top: 1px solid var(--vc-border); background: transparent; color: var(--vc-foreground); line-height: normal; text-align: left; cursor: pointer;
-  &::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; }
+  &::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; opacity: 0.5; }
   &.stripe-warning::before { background: var(--vc-status-warning); }
   &.stripe-error::before { background: var(--vc-status-error); }
   &.stripe-turn::before { background: var(--vc-status-turn); }
@@ -130,7 +130,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   }
   /* The selected row: the selection colour and its stripe the full height; no outline, so only a keyboard focus draws the focus ring. */
   &.selected { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); background: var(--vc-row-selected);
-    &::before { top: 0; bottom: 0; }
+    &::before { top: 0; bottom: 0; opacity: 1; }
     & .row-source .priority { box-shadow: 0 0 0 1.5px var(--vc-row-selected); }
   }
   /* A dimmed row keeps its waiting questions at full strength, so their icon keeps its 3:1 contrast. */
