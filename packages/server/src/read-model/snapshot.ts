@@ -2,7 +2,7 @@ import type { ProviderDeclarations, ProviderSessionView } from '@volant/domain/c
 import type { Approval, Comment, Link, Provider, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
 import type { ConversationState } from '@volant/domain/conversation/conversation';
 import type { Playbook } from '@volant/domain/settings/playbook';
-import type { Settings } from '@volant/domain/settings/settings';
+import type { RepoEntry, Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { LinkState, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
@@ -12,7 +12,7 @@ import type { LinkState, SourceIcon } from '@volant/shared/routes/listHeaderRout
  */
 import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { effectiveFocus } from '@volant/domain/transitions/focus';
-import { defaultRepository, repoRoots } from '@volant/domain/git/repo';
+import { defaultRepository } from '@volant/domain/git/repo';
 import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
 import { playbookChoices, taskPlaybook } from '@volant/domain/settings/playbook';
 import { queueRecords } from '../transitions/startsStore.js';
@@ -29,6 +29,8 @@ export interface SnapshotInputs {
   playbooks: Array<[string, Playbook]>;
   settingsError: string | null;
   playbookErrors: Array<{ name: string; error: string }>;
+  /** Whether this server moved settings.json's repo roots into `repos`. */
+  reposMoved?: boolean;
   /** Sources the operator turned on. */
   enabled: string[];
   /** Sources being polled. */
@@ -117,8 +119,8 @@ export interface Snapshot {
   /** Oldest first by the source's sort time; the list orders it with the unstarted work items. */
   pool: PoolView[];
   playbooks: { name: string; description: string }[];
-  /** Repos an ad-hoc prompt can run in: each source's repo root, the first being the default. */
-  repoRoots: string[];
+  /** The repositories in settings, which New session offers in this order. */
+  repos: RepoEntry[];
   /** The schedules Run now offers, in settings order. */
   schedules: { name: string; playbook: string }[];
   /** Sources being polled. */
@@ -140,6 +142,8 @@ export interface Snapshot {
   holder?: HolderState;
   /** Linked pull requests' and issues' states by their link's canonical key; absent with none read. */
   linkStates?: Record<string, LinkState>;
+  /** This server moved settings.json's repo roots into `repos`; absent otherwise. */
+  reposMoved?: true;
 }
 
 
@@ -280,7 +284,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
     workItems: views.views,
     pool: views.pool,
     playbooks: [...playbooks.values()].filter((playbook) => playbook.kind === 'task').map(({ name, description }) => ({ name, description })),
-    repoRoots: repoRoots(settings, store.work.reposBySource()),
+    repos: settings.repos.map(({ name, folder }) => ({ name, folder })),
     schedules: Object.entries(settings.schedules).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),
     sources: [...sources],
     providers: inputs.providers,
@@ -297,6 +301,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
     ...(held.length > 0 ? { held } : {}),
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),
     ...(inputs.linkStates === undefined || inputs.linkStates.length === 0 ? {} : { linkStates: Object.fromEntries(inputs.linkStates) }),
+    ...(inputs.reposMoved === true ? { reposMoved: true as const } : {}),
   };
 }
 

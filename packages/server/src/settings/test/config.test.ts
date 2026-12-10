@@ -103,9 +103,9 @@ describe('checkSettings', () => {
     ]);
   });
 
-  it("reports sources.adhoc's unknown template variables, and no source kind or keys for it, even when a toggle was stored for it", () => {
+  it('refuses a sources.adhoc section once, with no source kind or keys for it, even when a toggle was stored for it', () => {
     expect(checkSettings({ sources: { adhoc: { repoRoot: 'D:/scratch', setupPrompt: '{{x}}', userId: 3 } } }, BUILT_IN_PROVIDERS, new Set(['adhoc']), {}, FORUM_PLUGINS)).toEqual([
-      'sources.adhoc.setupPrompt: Unknown template variable: x.',
+      'sources.adhoc: list its folder in Settings › Repositories.',
     ]);
   });
 
@@ -119,10 +119,11 @@ describe('checkSettings', () => {
   });
 
   it('reports a schedule whose playbook is missing, is a triage playbook, or needs a worktree', () => {
-    const schedule = (playbook: string) => ({ playbook, repoRoot: 'D:/git/widgets', every: 'week', day: 'mon', at: '09:00' });
+    const schedule = (playbook: string) => ({ playbook, repo: 'widgets', every: 'week', day: 'mon', at: '09:00' });
 
     expect(
       checkSettings({
+        repos: [{ name: 'widgets', folder: 'D:/git/widgets' }],
         schedules: { ok: schedule('ops:cleanup'), gone: schedule('ops:gone'), triage: schedule('triage:github'), worktree: schedule('dev:develop') },
         playbooks: { 'ops:cleanup': { description: 'Clean up', template: '/cleanup-worktrees' }, 'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': TASK },
       }, BUILT_IN_PROVIDERS, new Set(), undefined, TEST_PLUGINS),
@@ -331,7 +332,7 @@ describe("a plugin's describe", () => {
 
   it('rejects the file when describe throws or gives a malformed identity, and loads the identity of one that answers', () => {
     const withDescribe = (describe: NonNullable<SourcePlugin['describe']>) => pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe } }]], BUILT_IN_PLUGINS);
-    const value = { sources: { forum: { userId: '1', repoRoot: 'D:/git/{name}' } } };
+    const value = { sources: { forum: { userId: '1' } } };
 
     expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => { throw new Error('no default repository'); }))).toEqual(["sources.forum: the forum plugin's describe failed: no default repository"]);
     expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => ({ defaultRepository: 'acme/app' }) as never))).toEqual(["sources.forum: the forum plugin's describe must give defaultRepository, labels and claims."]);

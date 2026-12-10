@@ -321,7 +321,8 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'startup' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.', code: 'invalid-input' } });
     expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No contract is available for this session ID.' } });
     expect(app.busy()).toBe(false);
-    expect((app.services.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
+    // The old sources.adhoc.repoRoot moved into the list when the server opened settings.json.
+    expect(app.services.snapshot().repos).toEqual([{ name: 'scratch', folder: 'D:/scratch' }]);
 
     // A report the server cannot read is still recorded refused for the session it names.
     const store = app.store;
@@ -580,14 +581,14 @@ describe('createServerApp', () => {
   });
 
   it('turns a source on and off in the store, leaving settings.json alone, and refuses an unknown source', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' }, adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'support', folder: 'D:/support' }], sources: { zoho: { repository: 'support', orgId: '1' } } });
     const text = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
     const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const states = () => (app.services.snapshot() as { sourceStates: unknown }).sourceStates;
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 
     expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
-    // sources.adhoc holds only the ad-hoc repo root, so it is no source to turn on.
+    // The ad-hoc source is built in, so it is no source to turn on.
     expect(await enabled()).toEqual({ zoho: false });
     expect(await toggleSource(app, { name: 'adhoc', kind: 'adhoc', enabled: true })).toEqual({ status: 409, body: { error: 'settings.json has no source named adhoc.' } });
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
@@ -640,13 +641,13 @@ describe('createServerApp', () => {
   });
 
   it('checks an enabled source\'s own keys only while it is on, and refuses an enabled key in settings.json', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { zoho: {} } });
     const app = await start();
     const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
 
-    expect(await check({ sources: { zoho: { repoRoot: 'D:/support' } } })).toEqual([]);
+    expect(await check({ sources: { zoho: {} } })).toEqual([]);
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    expect(await check({ sources: { zoho: { repoRoot: 'D:/support' } } })).toEqual([expect.stringMatching(/^sources\.zoho\./)]);
+    expect(await check({ sources: { zoho: {} } })).toEqual([expect.stringMatching(/^sources\.zoho\./)]);
     expect(await check({ sources: { zoho: { enabled: true } } })).toEqual(["sources.zoho.enabled is not a setting; turn a source on and off in the list's header."]);
   });
 
@@ -708,13 +709,15 @@ describe('createServerApp', () => {
         `claims: typeof options.board === 'string' ? [{ name: 'board ' + options.board, setting: 'board' }] : [] }), ` +
         `create: (name) => ({ name, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) }) };`,
     );
-    const value = { plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, sources: { board: { repoRoot: 'D:/git/{name}', defaultRepository: 'acme/app', board: 'acme/1' } } };
+    const folder = join(temp.home, 'app').replaceAll('\\', '/');
+    mkdirSync(join(folder, '.git'), { recursive: true });
+    const value = { plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, repos: [{ name: 'acme/app', folder }], sources: { board: { defaultRepository: 'acme/app', board: 'acme/1' } } };
     writeSettings(value);
     const app = await start();
     const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
     const claimed = { ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/1' } } };
 
-    expect(app.services.snapshot()).toMatchObject({ repoRoots: ['D:/git/app'], repoKeys: { defaultRepositories: { board: 'acme/app' } } });
+    expect(app.services.snapshot()).toMatchObject({ repos: [{ name: 'acme/app', folder }], repoKeys: { defaultRepositories: { board: 'acme/app' } } });
     expect(await check({ ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/2' } } })).toEqual([]);
     expect(await check(claimed)).toEqual(['sources.second.board: sources.board already reads board acme/1.']);
     expect(await check({ ...value, sources: { board: { ...value.sources.board, short: { 'acme/tools': 'board' } } } })).toEqual(['sources.board.short.acme/tools: board names a source.']);

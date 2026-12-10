@@ -1061,9 +1061,9 @@ describe('the page in use', () => {
     const icon = { viewBox: '0 0 16 16', path: 'M0 0h16v16H0z' };
 
     expect(sourceIcons(null)).toEqual({});
-    expect(sourceIcons({ notices: [], sources: [{ kind: 'github', enabled: true, title: '', sources: [] }, { kind: 'wiki', icon, enabled: false, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] })).toEqual({ wiki: icon });
+    expect(sourceIcons({ notices: [], sources: [{ kind: 'github', enabled: true, title: '', sources: [] }, { kind: 'wiki', icon, enabled: false, title: '', sources: [] }], repos: [], schedules: [], providers: [] })).toEqual({ wiki: icon });
     // The same header gives the same object, so the list's rows, which take it, are not drawn again; another header is read anew.
-    const header = { notices: [], sources: [{ kind: 'wiki', icon, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] };
+    const header = { notices: [], sources: [{ kind: 'wiki', icon, enabled: true, title: '', sources: [] }], repos: [], schedules: [], providers: [] };
     expect(sourceIcons(header)).toBe(sourceIcons(header));
     expect(sourceIcons({ ...header, sources: [] })).toEqual({});
   });
@@ -1081,7 +1081,7 @@ describe('the page in use', () => {
     const groups = [listGroup('progress', [listRow(1, { links: [{ kind: 'pr', badge: '21510', label: 'PR #21510', url: 'https://x/21510', glyph: '\u{ea64}', color: null, mentioned: false }, { kind: 'url', badge: 'Design notes', label: 'Design notes', url: 'https://x/notes', glyph: '\u{eb15}', color: null, mentioned: false }], returned: 2 })])];
 
     // The key in its kind's declared colour, as the header the server sends with each list gives it.
-    const header = { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] };
+    const header = { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }], repos: [], schedules: [], providers: [] };
 
     await hello(source, { groups, header });
     await flush();

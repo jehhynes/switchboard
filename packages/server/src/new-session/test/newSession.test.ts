@@ -29,7 +29,7 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
   const created: Array<Record<string, unknown>> = [];
   const remembered: string[] = [];
   const shown: Array<[string, number]> = [];
-  const roots = { recent: [] as string[], repoRoots: [] as string[], worktrees: [] as string[] };
+  const roots = { recent: [] as string[], repos: [] as Array<{ name: string; folder: string }>, worktrees: [] as string[] };
   let changed = 0;
   const store = migrated.open();
   const routes = newSessionRoutes({
@@ -158,13 +158,16 @@ describe("the New session form's routes", () => {
     writeFileSync(join(root, 'README.md'), '');
     symlinkSync(outside, join(root, 'away'), 'junction');
     symlinkSync(join(root, 'inner'), join(root, 'near'), 'junction');
-    roots.repoRoots = [root, join(dir, 'missing')];
+    roots.repos = [
+      { name: 'root', folder: root },
+      { name: 'missing', folder: join(dir, 'missing') },
+    ];
 
     // This computer's page may use any folder; a paired device's only those under the roots, and no link out of them, whatever the body says.
     const remote = { remote: true };
 
     expect((await answer(NEW_SESSION.path, { opId: 'r1', folder: outside, provider: 'claude', remote: true })).status).toBe(200);
-    expect(await answer(NEW_SESSION.path, { opId: 'r2', folder: outside, provider: 'claude', remote: false }, remote)).toMatchObject({ status: 400, body: { error: expect.stringContaining('is not in a recent folder, a repo root or a worktree') } });
+    expect(await answer(NEW_SESSION.path, { opId: 'r2', folder: outside, provider: 'claude', remote: false }, remote)).toMatchObject({ status: 400, body: { error: expect.stringContaining('is not in a recent folder, a listed repository or a worktree') } });
     expect((await answer(NEW_SESSION.path, { opId: 'r3', folder: join(root, 'away'), provider: 'claude' }, remote)).status).toBe(400);
     expect((await answer(NEW_SESSION.path, { opId: 'r4', folder: join(root, 'src'), provider: 'claude' }, remote)).status).toBe(200);
     // A paired device gets one text for a missing folder and a file, so it cannot learn which exists.
@@ -174,8 +177,8 @@ describe("the New session form's routes", () => {
     expect(created).toHaveLength(2);
 
     // The starting places: folders that exist, and the home folder and drives on this computer's page only.
-    const local = (await answer(FOLDERS.path, {})).body as { repoRoots: string[]; computer: string[] };
-    expect(local.repoRoots).toEqual([root]);
+    const local = (await answer(FOLDERS.path, {})).body as { repos: Array<{ name: string; folder: string }>; computer: string[] };
+    expect(local.repos).toEqual([{ name: 'root', folder: root }]);
     expect(local.computer[0]).toBe(homedir());
     expect(((await answer(FOLDERS.path, { path: null }, remote)).body as { computer: string[] }).computer).toEqual([]);
     expect(((await answer(FOLDERS.path, { path: ' ' })).body as { computer: string[] }).computer[0]).toBe(homedir());

@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BUILT_IN_SOURCES } from '@volant/domain/sources/builtInSources';
+import { samePath } from '@volant/domain/git/repo';
+import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
+import { BUILT_IN_SOURCES, builtInSource } from '@volant/domain/sources/builtInSources';
 import { parsePlaybook, parsePlaybooks } from '@volant/domain/settings/playbook';
 import { parseSettings } from '@volant/domain/settings/settings';
 import { TEMPLATE_VARIABLES, templateError, TRIAGE_VARIABLES } from '@volant/domain/settings/template';
@@ -10,11 +12,13 @@ import type { Json } from '@volant/shared/routes/settingsRoutes';
 import type { Playbook, PlaybookError } from '@volant/domain/settings/playbook';
 import type { Provider } from '@volant/domain/model';
 import type { ProviderDeclarations } from '@volant/domain/contract/provider';
-import type { Settings, SourceSettings } from '@volant/domain/settings/settings';
+import type { RepoEntry, Settings, SourceSettings } from '@volant/domain/settings/settings';
 import type { SourceIdentity } from '@volant/domain/contract/source';
 import type { Result } from '@volant/shared/routes/schema';
 import { noKind, parseOptions, pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
+import { hasCheckout } from '../sessions/sessionStarts.js';
+import { moveRepoRoots, withoutRepoRoots } from './moveRepoRoots.js';
 
 export interface Config {
   settings: Settings;
@@ -25,6 +29,11 @@ export interface Config {
   playbooks: Map<string, Playbook>;
   /** The playbooks left out, each invalid on its own. */
   playbookErrors: PlaybookError[];
+  /**
+   * Set once the server moved settings.json's repo roots into `repos`: `written`, or why the moved file could not be written, its settings in
+   * force from memory.
+   */
+  repoMove?: { written: true } | { unwritten: string };
 }
 
 
@@ -129,6 +138,11 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
     sources[name] = { ...source, identity };
     const defaultRepository = identity.defaultRepository;
 
+    // A source whose tickets name their repository gets no second answer for them.
+    if (defaultRepository !== null && source.repository !== '') {
+      add(`${path}.repository`, `${path}.repository does not apply: this source's tickets name their repository, and ${defaultRepository.setting} names its default.`);
+    }
+
     // Bare keys mean the default repository, so it cannot change under stored tickets.
     if (recorded[name] !== undefined && defaultRepository !== null && defaultRepository.repository !== recorded[name]) {
       add(`${path}.${defaultRepository.setting}`, `${path}.${defaultRepository.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${defaultRepository.repository}.`);
@@ -178,7 +192,7 @@ function readText(path: string): string | null {
 }
 
 /** Writes through a temporary file, so the server's reload never reads a half-written file. */
-function writeAtomic(path: string, text: string): void {
+export function writeAtomic(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(`${path}.tmp`, text);
   renameSync(`${path}.tmp`, path);
@@ -187,13 +201,32 @@ function writeAtomic(path: string, text: string): void {
 const changed = (file: string) => `${file} changed on disk after the editor read it. Discard your changes and open Settings again to load it.`;
 
 /** The messages of {@link checkErrors}. */
-export function checkSettings(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): string[] {
-  return checkErrors(value, providers, enabled, recorded, plugins).map((issue) => issue.message);
+export function checkSettings(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): string[] {
+  return checkErrors(value, providers, enabled, recorded, plugins, saved).map((issue) => issue.message);
 }
 
 /** The issues that refuse a save. */
-export function checkErrors(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): Issue[] {
-  return checkIssues(value, providers, enabled, recorded, plugins).filter((issue) => issue.scope !== 'warning');
+export function checkErrors(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): Issue[] {
+  return checkIssues(value, providers, enabled, recorded, plugins, saved).filter((issue) => issue.scope !== 'warning');
+}
+
+/**
+ * Each `repos` folder that is not a git checkout's top folder, with a `.git` directory or file, as a start requires: a warning for an entry
+ * `saved` lists with that folder, so a deleted clone does not refuse every save, and an error for one added or changed.
+ */
+export function repoFolderIssues(repos: readonly RepoEntry[], saved: readonly RepoEntry[]): Issue[] {
+  return repos.flatMap(({ name, folder }, index) =>
+    hasCheckout(folder)
+      ? []
+      : [{ path: `repos[${index}].folder`, message: `repos[${index}].folder: ${folder} is not a git checkout's top folder.`, scope: saved.some((one) => one.name === name && samePath(one.folder, folder)) ? 'warning' : 'file' } satisfies Issue],
+  );
+}
+
+/** The `repos` entries a settings value lists, none when it is not valid. */
+function listedRepos(value: unknown, providers: ProviderDeclarations): RepoEntry[] {
+  const parsed = parseSettings(JSON.stringify(value ?? null), providers);
+
+  return 'errors' in parsed ? [] : parsed.settings.repos;
 }
 
 /** Why each plugin the settings name failed to load, which rejects the file. */
@@ -203,18 +236,18 @@ const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((messag
  * Every error the server would report for these settings, with the settings `providers` declare: the file's own, which reject it whole, then the keys of each source
  * in `enabled`, which disable that source, unknown variables in `setupPrompt`, and each playbook's, which leave that playbook out.
  * Unknown template variables are included because the server finds them only when rendering fails, and a schedule's playbook because only a run
- * fails on it.
+ * fails on it. With `saved`, the file's value now (null for none), each `repos` folder is checked for a checkout ({@link repoFolderIssues}).
  */
-export function checkIssues(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): Issue[] {
+export function checkIssues(value: unknown, providers: ProviderDeclarations, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet(), saved: unknown = undefined): Issue[] {
   const parsed = parseSettings(JSON.stringify(value), providers);
 
   if ('errors' in parsed) {
     return parsed.errors;
   }
 
-  const errors = [...pluginIssues(plugins), ...checkSources(parsed.settings, recorded, plugins).errors];
+  const folders = saved === undefined ? [] : repoFolderIssues(parsed.settings.repos, listedRepos(saved, providers));
+  const errors = [...pluginIssues(plugins), ...checkSources(parsed.settings, recorded, plugins).errors, ...folders];
 
-  // Each source's setupPrompt is checked as the file holds it, so `sources.adhoc`, which the parse keeps only the repo root of, is checked too.
   const sourcesIn = (value as { sources?: Record<string, { setupPrompt?: string }> }).sources ?? {};
 
   for (const [name, sourceIn] of Object.entries(sourcesIn)) {
@@ -317,7 +350,10 @@ export function readSettingsText(configDir: string): SettingsText {
   }
 }
 
-/** The plugin paths settings.json names, or null when it is unreadable or invalid, so the plugins in force stay. */
+/**
+ * The plugin paths settings.json names, or null when it is unreadable or invalid, so the plugins in force stay. Old repo roots are ignored here:
+ * the plugins' repositories are needed to move them.
+ */
 export function filePluginPaths(read: SettingsText, providers: ProviderDeclarations): string[] | null {
   if ('error' in read) {
     return null;
@@ -328,9 +364,18 @@ export function filePluginPaths(read: SettingsText, providers: ProviderDeclarati
   }
 
   try {
-    return pluginPaths(JSON.parse(read.text), providers);
+    return pluginPaths(withoutRepoRoots(JSON.parse(read.text)), providers);
   } catch {
     return null;
+  }
+}
+
+/** A file's parsed value, undefined for a missing or invalid one. */
+function savedValue(text: string | null): unknown {
+  try {
+    return text === null ? undefined : JSON.parse(text);
+  } catch {
+    return undefined;
   }
 }
 
@@ -348,12 +393,13 @@ export function saveSettings(
   plugins: PluginSet = pluginSet(),
 ): SaveResult {
   const path = settingsPath(configDir);
+  const before = readText(path);
 
-  if (fileVersion(readText(path)) !== version) {
+  if (fileVersion(before) !== version) {
     return { errors: [changed('settings.json')], version: null };
   }
 
-  const errors = checkSettings(value, providers, enabled, recorded, plugins);
+  const errors = checkSettings(value, providers, enabled, recorded, plugins, savedValue(before) ?? null);
 
   if (errors.length > 0) {
     return { errors, version: null };
@@ -415,4 +461,66 @@ export function configOf(
   const { playbooks, errors: playbookErrors, warnings } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, providers, parsed.settings.sessions.provider);
 
   return { settings: sources.settings, settingsError: null, settingsWarnings: warnings.map((issue) => issue.message), playbooks, playbookErrors };
+}
+
+/** Each source's default repository as its kind describes it from settings.json's own keys, for a file the parse may still refuse. */
+function fileIdentities(file: unknown, plugins: PluginSet): Record<string, string> {
+  const sourcesIn = typeof file === 'object' && file !== null ? (file as { sources?: unknown }).sources : undefined;
+  const common = new Set(['enabled', 'repoRoot', ...SOURCE_FIELDS.map((field) => field.key)]);
+  const identities: Record<string, string> = {};
+
+  if (typeof sourcesIn !== 'object' || sourcesIn === null) {
+    return identities;
+  }
+
+  for (const [name, entry] of Object.entries(sourcesIn as Record<string, unknown>)) {
+    if (typeof entry !== 'object' || entry === null || builtInSource(name) !== null) {
+      continue;
+    }
+
+    const fields = entry as Record<string, unknown>;
+    const kind = typeof fields['kind'] === 'string' && fields['kind'] !== '' ? fields['kind'] : name;
+    const options = Object.fromEntries(Object.entries(fields).filter(([key]) => !common.has(key)));
+    const described = identityOf({ kind, options } as SourceSettings, plugins);
+
+    identities[name] = 'value' in described ? (described.value.defaultRepository?.repository ?? '') : '';
+  }
+
+  return identities;
+}
+
+/**
+ * settings.json's text with its repo roots moved into `repos` ({@link moveRepoRoots}), formatted as a save writes it, with a line for each moved
+ * key; or why it is not moved, which a result that would not load is too; null when the text holds no old key.
+ */
+export function movedSettings(
+  read: SettingsText,
+  providers: ProviderDeclarations,
+  recorded: Readonly<Record<string, string>>,
+  plugins: PluginSet,
+  stored: Readonly<Record<string, readonly string[]>>,
+  home: string,
+): { text: string; lines: string[] } | { refused: string } | null {
+  if ('error' in read || read.text === null) {
+    return null;
+  }
+
+  let file: unknown;
+
+  try {
+    file = JSON.parse(read.text);
+  } catch {
+    return null;
+  }
+
+  const moved = moveRepoRoots(file, fileIdentities(file, plugins), stored, home);
+
+  if (moved === null || 'refused' in moved) {
+    return moved === null ? null : { refused: `Repo roots were not moved to Settings › Repositories: ${moved.refused}` };
+  }
+
+  const text = `${JSON.stringify(moved.value, null, 2)}\n`;
+  const loaded = configOf({ text }, providers, undefined, recorded, plugins);
+
+  return loaded.settingsError === null ? { text, lines: moved.lines } : { refused: `Repo roots were not moved to Settings › Repositories: ${loaded.settingsError}` };
 }

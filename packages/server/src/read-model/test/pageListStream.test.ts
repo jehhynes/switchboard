@@ -3,7 +3,7 @@ import { PageEvents } from '../../page/pageEvents.js';
 import { PageListStream } from '../pageListStream.js';
 import type { PageHeader, PageListGroup } from '../readModel.js';
 
-const HEADER: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] }], repoRoots: ['D:/w1'], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }], providers: [] };
+const HEADER: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] }], repos: [{ name: 'w1', folder: 'D:/w1' }], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }], providers: [] };
 const GROUPS = [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [] }] as PageListGroup[];
 
 function setup() {

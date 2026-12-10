@@ -1696,9 +1696,15 @@
         ]
       }
     ],
-    "repoRoots": [
-      "D:/git/app",
-      "D:/scratch"
+    "repos": [
+      {
+        "name": "app",
+        "folder": "D:/git/app"
+      },
+      {
+        "name": "scratch",
+        "folder": "D:/scratch"
+      }
     ],
     "schedules": [],
     "providers": [

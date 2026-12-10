@@ -93,7 +93,7 @@ function lastRun(): RunAs {
 }
 
 /**
- * Adds the New session form's slice to the store. `dialogs` shows the form; `list` gives the server's repo roots and schedules, read as the form
+ * Adds the New session form's slice to the store. `dialogs` shows the form; `list` gives the server's repositories and schedules, read as the form
  * acts; `selecting` opens the work item a send created; `signal` ends the folder check's timer with the page.
  */
 export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list: Pick<ListSlice, 'get'>, selecting: Pick<SelectCommands, 'select'>, now: () => number, signal: AbortSignal) {
@@ -175,7 +175,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
     get: (): NewSessionForm => slice.get(),
     subscribe: slice.subscribe,
     /**
-     * The + button's form: the folder used last, else the first repo root the server's folders list, else the list's first as it answers; the
+     * The + button's form: the folder used last, else the first repository the server's folders list, else the list's first as it answers; the
      * default provider and Default model; Run as as this device chose last.
      */
     open: async (): Promise<void> => {
@@ -200,7 +200,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
       update({
         places: listed,
         // A folder typed while the server answered stays.
-        folder: form.folder === '' ? (listed?.recent[0] ?? listed?.repoRoots[0] ?? list.get().header?.repoRoots[0] ?? '') : form.folder,
+        folder: form.folder === '' ? (listed?.recent[0] ?? listed?.repos[0]?.folder ?? list.get().header?.repos[0]?.folder ?? '') : form.folder,
         installed,
         error: installed.length === 0 ? String(offered?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null,
         provider: installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? ''),

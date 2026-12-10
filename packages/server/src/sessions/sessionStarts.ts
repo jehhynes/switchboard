@@ -23,7 +23,12 @@ export interface SessionStartsDeps {
   log(line: string, level?: LogLevel): void;
   /** Why a session cannot run in a folder (`folderRefusal`); null when it can. */
   checkFolder(path: string): string | null;
+  /** Whether a folder is a git checkout's top folder; {@link hasCheckout} unless replaced. */
+  hasCheckout?(folder: string): boolean;
 }
+
+/** Whether `folder` is a git checkout's top folder, holding `.git` as a folder or, for a linked worktree, a file. */
+export const hasCheckout = (folder: string): boolean => existsSync(join(folder, '.git'));
 
 /** Why a session cannot run in `path`: it does not exist, is not a folder, or reading it failed; null for a folder. */
 export function folderRefusal(path: string, stat: (path: string) => Stats | undefined = (one) => statSync(one, { throwIfNoEntry: false })): string | null {
@@ -133,8 +138,8 @@ export class SessionStarts {
   async start(action: StartSession): Promise<void> {
     const failed = (message: string) => this.#failed(action.sessionId, message);
 
-    // Volant Code never clones: a folder a pattern names must already hold the repository's clone.
-    if (action.clone !== undefined && !existsSync(join(action.cwd, '.git'))) {
+    // Volant Code never clones: a listed repository's folder must already hold its checkout.
+    if (action.clone !== undefined && !(this.deps.hasCheckout ?? hasCheckout)(action.cwd)) {
       return failed(`No clone of ${action.clone} at ${action.cwd}.`);
     }
 

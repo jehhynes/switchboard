@@ -2,7 +2,8 @@ import type { Field } from '@volant/shared/settings/field';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { ProviderDeclarations } from '../contract/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
-import { ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
+import { samePath } from '../git/repo.js';
+import { ALERTS_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
 import type { Provider } from '../model.js';
 import type { SourceIdentity } from '../contract/source.js';
@@ -27,7 +28,8 @@ export interface SourceSettings {
   /** The plugin, such as `github`; the source's name when not set, so one plugin can read several sources. */
   kind: string;
   pollIntervalSeconds: number;
-  repoRoot: string;
+  /** The `repos` entry its tickets run in, for a source whose tickets name no repository; empty when not set. */
+  repository: string;
   triagePlaybook: string;
   setupPrompt: string;
   /** Limits triage to this namespace's task playbooks; empty offers them all. */
@@ -42,8 +44,8 @@ export interface SourceSettings {
 /** A playbook that runs on a calendar or by hand, with no ticket from a source. */
 export interface ScheduleSettings {
   playbook: string;
-  /** The directory its sessions run in. */
-  repoRoot: string;
+  /** The `repos` entry its sessions run in. */
+  repo: string;
   /** Null when it runs only by hand. */
   every: SchedulePeriod | null;
   /** A weekly schedule's weekday or a monthly one's day of the month, 1 to 31; null otherwise. */
@@ -99,18 +101,29 @@ export interface WebSettings {
 export const REMOTE_HOST = /^(?=.{1,253}$)(?!\d+(\.\d+)*$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 
+/** A repository work runs in: `name` as work names it, such as `acme/app`, and `folder`, its main checkout. */
+export interface RepoEntry {
+  name: string;
+  folder: string;
+}
+
+/** A `repos` entry's name: lowercase letters, digits, `.`, `_` and `-`, with at most one `/`, such as `acme/app`. */
+export const REPO_NAME = /^[a-z0-9._-]+(\/[a-z0-9._-]+)?$/;
+
+/** Whether a path is absolute on Windows or Linux: a drive letter, or a leading separator. */
+export function absolutePath(path: string): boolean {
+  return /^([A-Za-z]:[\\/]|[\\/])/.test(path);
+}
+
 export interface Settings {
   /** Source plugin modules the server loads, each an absolute path or one starting with `~`. */
   plugins: string[];
   sessions: SessionSettings;
   triage: TriageSettings;
+  /** The repositories work runs in, in the order New session offers them. */
+  repos: RepoEntry[];
   /** The configured sources, without the built-in ones. */
   sources: Record<string, SourceSettings>;
-  /**
-   * `sources.adhoc`, which holds only the ad-hoc source's folder that New session offers, empty when not set.
-   * `order` counts the configured sources settings.json lists before it, which places that folder among theirs.
-   */
-  adhoc: { repoRoot: string; order: number };
   schedules: Record<string, ScheduleSettings>;
   alerts: AlertSettings;
   web: WebSettings;
@@ -357,20 +370,82 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   }
 
   const read = new Reader();
-  read.unknown(root, ['plugins', 'sessions', 'triage', 'sources', 'schedules', 'alerts', 'web', 'playbooks'], ROOT);
+  read.unknown(root, ['plugins', 'sessions', 'triage', 'repos', 'sources', 'schedules', 'alerts', 'web', 'playbooks'], ROOT);
   const plugins = parsePlugins(read, root['plugins']);
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
   read.section(root, 'playbooks', 'playbooks');
 
   const sessions = parseSessions(read, read.section(root, 'sessions', 'sessions'), providers);
   const triage = readFields(read, read.section(root, 'triage', 'triage'), 'triage', TRIAGE_FIELDS) as unknown as TriageSettings;
-  const { sources, adhoc } = parseSources(read, read.section(root, 'sources', 'sources'));
-  const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'));
+  const repos = parseRepos(read, root['repos']);
+  const names = new Set(repos.map((entry) => entry.name));
+  const sources = parseSources(read, read.section(root, 'sources', 'sources'), names);
+  const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'), names);
   const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, adhoc, schedules, alerts, web } };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, repos, sources, schedules, alerts, web } };
 }
+
+/** `repos`: entries with a valid, distinct name and a distinct absolute folder. */
+function parseRepos(read: Reader, value: unknown): RepoEntry[] {
+  if (value === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(value)) {
+    read.fail('repos', 'repos must be a list of repositories, each with a name and a folder.');
+    return [];
+  }
+
+  const repos: RepoEntry[] = [];
+
+  value.forEach((entry: unknown, index) => {
+    const path = `repos[${index}]`;
+
+    if (!isObject(entry)) {
+      read.fail(path, `${path} must be an object with a name and a folder.`);
+      return;
+    }
+
+    read.unknown(entry, REPO_FIELDS.map((field) => field.key), path);
+
+    const name = entry['name'];
+    const folder = entry['folder'];
+    const named = typeof name === 'string' && REPO_NAME.test(name);
+    const placed = typeof folder === 'string' && absolutePath(folder);
+
+    if (!named) {
+      read.fail(`${path}.name`, `${path}.name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.`);
+    } else if (repos.some((one) => one.name === name)) {
+      read.fail(`${path}.name`, `${path}.name: ${name} is listed twice.`);
+    }
+
+    if (!placed) {
+      read.fail(`${path}.folder`, `${path}.folder must be an absolute path.`);
+    } else {
+      const other = repos.find((one) => samePath(one.folder, folder));
+
+      if (other !== undefined) {
+        read.fail(`${path}.folder`, `${path}.folder: ${folder} is already listed as ${other.name}.`);
+      }
+    }
+
+    if (named && placed) {
+      repos.push({ name, folder });
+    }
+  });
+
+  return repos;
+}
+
+/** Why a `repos` name a source or schedule gives is refused: none named, or one the list lacks. */
+function repoNameError(path: string, value: string, names: ReadonlySet<string>): string | null {
+  return value === '' || names.has(value) ? null : `${path} names ${value}, which is not in Settings › Repositories.`;
+}
+
+/** Why an old `repoRoot` key is refused. */
+const movedRoot = (path: string) => `${path}.repoRoot is no longer a setting; list its folder in Settings › Repositories.`;
 
 /** The value an unset key takes: its declared default, else empty for its type. */
 function fieldDefault(field: Field): unknown {
@@ -479,60 +554,50 @@ function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclar
   } as SessionSettings;
 }
 
-/** `sources`: each configured source's common keys, its own keys left in `options` for its kind to check; `sources.adhoc` keeps only its repo root. */
-function parseSources(read: Reader, sourcesIn: Json): { sources: Settings['sources']; adhoc: Settings['adhoc'] } {
+/** `sources`: each configured source's common keys, its own keys left in `options` for its kind to check; `names` are the `repos` entries' names. */
+function parseSources(read: Reader, sourcesIn: Json, names: ReadonlySet<string>): Settings['sources'] {
   const sources: Record<string, SourceSettings> = {};
-  let adhoc = { repoRoot: '', order: 0 };
   const common = new Set(SOURCE_FIELDS.map((field) => field.key));
 
-  // `sources.adhoc` is read as a source's settings, so the file is refused as before, but only its repo root is kept.
   for (const name of Object.keys(sourcesIn)) {
     const path = `sources.${name}`;
     const sourceIn = read.section(sourcesIn, name, path);
-    const { enabled, ...rest } = sourceIn;
+    const { enabled, repoRoot, ...rest } = sourceIn;
     const own = Object.fromEntries(Object.entries(rest).filter(([key]) => common.has(key)));
     const options = Object.fromEntries(Object.entries(rest).filter(([key]) => !common.has(key)));
     const entry = builtInSource(name)?.sourcesEntry ?? null;
-    const rootOnly = entry === 'adhoc-root';
 
     if (!NAME.test(name)) {
       read.fail(path, `${path}: a source's name must be lowercase letters, digits and hyphens.`);
-    } else if (typeof entry === 'object' && entry !== null) {
+    } else if (entry !== null) {
+      // A built-in source has no section, so its keys get no checks of their own.
       read.fail(path, `${path}: ${entry.refused}`);
-    } else if (rootOnly && own['kind'] !== undefined) {
-      read.fail(`${path}.kind`, `${path}.kind is not a setting; ${name} holds only the ad-hoc repo root.`);
+      continue;
     }
 
     if (enabled !== undefined) {
       read.fail(`${path}.enabled`, `${path}.enabled is not a setting; turn a source on and off in the list's header.`);
     }
 
-    const values = readFields(read, own, path, SOURCE_FIELDS, {
-      repoRoot: () => {
-        const root = fieldValue(read, own, 'repoRoot', path, declared(SOURCE_FIELDS, 'repoRoot')) as string;
-        const rootError = rootOnly ? literalRootError(root) : patternError(root);
-
-        if (rootError !== null) {
-          read.fail(`${path}.repoRoot`, `${path}.repoRoot ${rootError}`);
-        }
-
-        return root;
-      },
-      explorerFolders: () => parseExplorerFolders(read, own['explorerFolders'], path),
-    });
-    const { kind, pollIntervalSeconds, repoRoot, triagePlaybook, setupPrompt, namespace, explorerFolders } = values as unknown as Omit<SourceSettings, 'options'> & { explorerFolders: string[] };
-
-    if (rootOnly) {
-      adhoc = { repoRoot, order: Object.keys(sources).length };
-    } else {
-      sources[name] = { kind: kind || name, pollIntervalSeconds, repoRoot, triagePlaybook, setupPrompt, namespace, ...(explorerFolders.length > 0 ? { explorerFolders } : {}), options };
+    if (repoRoot !== undefined) {
+      read.fail(`${path}.repoRoot`, movedRoot(path));
     }
+
+    const values = readFields(read, own, path, SOURCE_FIELDS, { explorerFolders: () => parseExplorerFolders(read, own['explorerFolders'], path) });
+    const { kind, pollIntervalSeconds, repository, triagePlaybook, setupPrompt, namespace, explorerFolders } = values as unknown as Omit<SourceSettings, 'options'> & { explorerFolders: string[] };
+    const unlisted = repoNameError(`${path}.repository`, repository, names);
+
+    if (unlisted !== null) {
+      read.fail(`${path}.repository`, unlisted);
+    }
+
+    sources[name] = { kind: kind || name, pollIntervalSeconds, repository, triagePlaybook, setupPrompt, namespace, ...(explorerFolders.length > 0 ? { explorerFolders } : {}), options };
   }
 
-  return { sources, adhoc };
+  return sources;
 }
 
-function parseSchedules(read: Reader, schedulesIn: Json): Record<string, ScheduleSettings> {
+function parseSchedules(read: Reader, schedulesIn: Json, names: ReadonlySet<string>): Record<string, ScheduleSettings> {
   const schedules: Record<string, ScheduleSettings> = {};
 
   for (const name of Object.keys(schedulesIn)) {
@@ -543,7 +608,7 @@ function parseSchedules(read: Reader, schedulesIn: Json): Record<string, Schedul
       continue;
     }
 
-    schedules[name] = parseSchedule(read, read.section(schedulesIn, name, path), path);
+    schedules[name] = parseSchedule(read, read.section(schedulesIn, name, path), path, names);
   }
 
   return schedules;
@@ -596,30 +661,20 @@ function parsePlugins(read: Reader, value: unknown): string[] {
   return [...new Set(value as string[])];
 }
 
-/** Why a source's repo root is not a usable pattern: `{name}` and `{owner}` each at most once, and `{owner}` only with `{name}`. */
-function patternError(root: string): string | null {
-  const count = (part: string) => root.split(part).length - 1;
-
-  if (count('{name}') > 1 || count('{owner}') > 1) {
-    return 'may hold {name} and {owner} at most once each.';
-  }
-
-  return count('{owner}') === 1 && count('{name}') === 0 ? 'holds {owner} without {name}.' : null;
-}
-
-/** Why a root that names one folder holds a pattern's placeholder. */
-function literalRootError(root: string): string | null {
-  return /\{(name|owner)\}/.test(root) ? 'names one folder and cannot hold {name} or {owner}.' : null;
-}
-
 /** A schedule's `day` in the form its period reads: a weekday's choice or a day of the month. */
 const dayField = (type: Field['type']): Field => SCHEDULE_FIELDS.find((field) => field.key === 'day' && field.type === type)!;
 
-function parseSchedule(read: Reader, entry: Json, path: string): ScheduleSettings {
-  read.unknown(entry, [...new Set(SCHEDULE_FIELDS.map((field) => field.key))], path);
+function parseSchedule(read: Reader, entry: Json, path: string, names: ReadonlySet<string>): ScheduleSettings {
+  const { repoRoot, ...rest } = entry;
+
+  read.unknown(rest, [...new Set(SCHEDULE_FIELDS.map((field) => field.key))], path);
+
+  if (repoRoot !== undefined) {
+    read.fail(`${path}.repoRoot`, movedRoot(path));
+  }
 
   const playbook = read.string(entry, 'playbook', path, '');
-  const repoRoot = read.string(entry, 'repoRoot', path, '');
+  const repo = read.string(entry, 'repo', path, '');
   const every = entry['every'] === undefined ? null : (read.choice(entry, 'every', path, declared(SCHEDULE_FIELDS, 'every').options ?? [], 'day') as SchedulePeriod);
   let day: Weekday | number | null = null;
   let at: number | null = null;
@@ -628,12 +683,10 @@ function parseSchedule(read: Reader, entry: Json, path: string): ScheduleSetting
     read.fail(`${path}.playbook`, `${path}.playbook must name a task playbook.`);
   }
 
-  if (literalRootError(repoRoot) !== null) {
-    read.fail(`${path}.repoRoot`, `${path}.repoRoot ${literalRootError(repoRoot)}`);
-  }
-
-  if (repoRoot === '') {
-    read.fail(`${path}.repoRoot`, `${path}.repoRoot must be set.`);
+  if (repo === '') {
+    read.fail(`${path}.repo`, `${path}.repo must name a repository in Settings › Repositories.`);
+  } else if (repoNameError(`${path}.repo`, repo, names) !== null) {
+    read.fail(`${path}.repo`, repoNameError(`${path}.repo`, repo, names)!);
   }
 
   if (every === 'week') {
@@ -670,5 +723,5 @@ function parseSchedule(read: Reader, entry: Json, path: string): ScheduleSetting
     }
   }
 
-  return { playbook, repoRoot, every, day, at };
+  return { playbook, repo, every, day, at };
 }

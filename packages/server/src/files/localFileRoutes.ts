@@ -45,7 +45,7 @@ export function pageLocalFiles({ store, settings, model, providerRoots, volantFo
   return async (scope, target, paired) => {
     const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
     const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
-    const root = ticket === null ? null : ticketRoot(settings(), ticket, store.work.reposBySource());
+    const root = ticket === null ? null : ticketRoot(settings(), ticket);
     const worktree = ticketId === undefined ? null : (store.work.worktreeFor(ticketId)?.path ?? null);
     // A reported worktree may belong to another repository than the ticket's root names, so its own main checkout counts too.
     const checkouts = [worktree, worktree === null ? null : await mainCheckout(worktree), root !== null && 'root' in root ? root.root : null];

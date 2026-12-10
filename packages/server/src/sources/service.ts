@@ -25,7 +25,7 @@ export type SourceStore = Pick<Store, 'enabledSources' | 'setSourceEnabled' | 'k
 
 export interface SourcesDeps {
   /** The settings in force; with an invalid file, the previous settings stay in force and `settingsError` says why. */
-  config(): { settings: Pick<Settings, 'sources'>; settingsError: string | null };
+  config(): { settings: Pick<Settings, 'sources' | 'repos'>; settingsError: string | null };
   store: SourceStore;
   /** Builds a polling source from its settings, or says why it cannot. Null for a source kind Volant Code does not know. */
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
@@ -208,7 +208,10 @@ export class SourcesService {
     };
   }
 
-  /** Links worktrees by branch name in the root of each repository with open tickets in the source; a source without `keyOfBranch` has none. */
+  /**
+   * Links worktrees by branch name in the folder of each listed repository the source's open tickets run in, its default one included; an unlisted
+   * one is skipped, and a source without `keyOfBranch` has none.
+   */
   async findWorktrees(name: string): Promise<void> {
     const source = this.sources.get(name);
 
@@ -225,16 +228,15 @@ export class SourcesService {
     }
 
     const settings = this.deps.config().settings;
-    const stored = this.deps.store.work.reposBySource();
     const repos = [...new Set([defaultRepository(settings.sources[name]), ...this.deps.store.work.openRepos(name).map((repo) => repoOf(settings, { source: name, repo }))])];
 
     for (const repo of repos) {
-      await this.findWorktreesIn(name, keyOfBranch, repo, stored);
+      await this.findWorktreesIn(name, keyOfBranch, repo);
     }
   }
 
-  private async findWorktreesIn(name: string, keyOfBranch: NonNullable<Source['keyOfBranch']>, repo: string, stored: Record<string, string[]>): Promise<void> {
-    const root = ticketRoot(this.deps.config().settings, { source: name, repo, repoRoot: '' }, stored);
+  private async findWorktreesIn(name: string, keyOfBranch: NonNullable<Source['keyOfBranch']>, repo: string): Promise<void> {
+    const root = ticketRoot(this.deps.config().settings, { source: name, repo, repoRoot: '' });
     const worktrees = 'error' in root ? null : await listWorktrees(root.root, this.deps.git);
 
     for (const worktree of worktrees ?? []) {

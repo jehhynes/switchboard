@@ -303,24 +303,35 @@ describe('ad-hoc', () => {
     expect(h.store.work.tickets('adhoc')).toEqual([]);
   });
 
-  it('fails a start with no repo root configured', () => {
+  it('fails a start from a source whose tickets name no repository and that sets none', () => {
     const h = new Harness();
-    h.settings.sources['github']!.repoRoot = '';
+    h.settings.sources['github']!.repository = '';
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'support:defect');
 
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repoRoot is not set.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repository is not set. Choose the repository its tickets run in, then retry.' });
+  });
+
+  it("starts a ticket from a source whose tickets name no repository in its repository's folder, as a checkout the start checks", () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('1'));
+
+    expect(h.triaged(triage, 'support:defect')).toEqual([expect.objectContaining({ type: 'start-session', cwd: 'D:/git/widgets', clone: 'widgets' })]);
   });
 });
 
-describe("a ticket's repository and repo root", () => {
+describe("a ticket's repository and folder", () => {
   function patterned(): Harness {
     const h = new Harness({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
-    h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' }, identity: defaultRepositoryIdentity('acme/widgets') };
+    h.settings.repos = [
+      { name: 'acme/widgets', folder: 'D:/git/widgets' },
+      { name: 'acme/widgets-dashboard', folder: 'D:/git/widgets-dashboard' },
+    ];
+    h.settings.sources['github'] = { ...h.settings.sources['github']!, repository: '', options: { repo: 'Acme/Widgets' }, identity: defaultRepositoryIdentity('acme/widgets') };
     return h;
   }
 
-  it("starts a Volant Code folder-repository ticket in the pattern's root and fills {{ticket.repo}} and {{ticket.number}}", () => {
+  it("starts a ticket in its repository's listed folder and fills {{ticket.repo}} and {{ticket.number}}", () => {
     const h = patterned();
     const [triage] = h.poll({ ...issue('18941'), number: '18941', repo: 'acme/widgets' });
     const [start] = h.triaged(triage, 'dev:repo');
@@ -338,25 +349,28 @@ describe("a ticket's repository and repo root", () => {
     expect(start).toMatchObject({ cwd: 'D:/git/widgets', prompt: expect.stringContaining('acme/widgets 18941 ') });
   });
 
-  it("fails a start of another repository's ticket from a root without {name}, with the reason", () => {
+  it("fails a start of an unlisted repository's ticket, naming what to add, and Retry starts it once it is listed", () => {
     const h = patterned();
-    h.settings.sources['github']!.repoRoot = 'D:/git/widgets';
+    h.settings.repos = [{ name: 'acme/widgets', folder: 'D:/git/widgets' }];
     const [triage] = h.poll({ ...issue('63'), repo: 'acme/widgets-dashboard' });
     h.triaged(triage, 'dev:repo');
     h.act({ type: 'start', workItemId: 1 });
 
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repoRoot has no {name}, so acme/widgets-dashboard has no repo root.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'acme/widgets-dashboard is not in Settings › Repositories. Add it with its folder, then retry.' });
+
+    h.settings.repos = [...h.settings.repos, { name: 'acme/widgets-dashboard', folder: 'E:/dashboard' }];
+    expect(h.act({ type: 'retry', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'start-session', cwd: 'E:/dashboard', clone: 'acme/widgets-dashboard' })]);
   });
 
-  it("fails a start whose root is refused even when a worktree is linked, so the worktree cannot substitute for an unknown clone", () => {
+  it('fails a start of an unlisted repository even when a worktree is linked, so the worktree cannot substitute for an unknown checkout', () => {
     const h = patterned();
-    h.settings.sources['github']!.repoRoot = 'D:/git/widgets';
+    h.settings.repos = [{ name: 'acme/widgets', folder: 'D:/git/widgets' }];
     const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), repo: 'acme/widgets-dashboard' });
     h.act({ type: 'worktree-found', source: 'github', sourceKey: 'acme/widgets-dashboard#63', path: 'D:/git/widgets-wt/63-fix', branch: '63-fix' });
     h.triaged(triage, 'dev:develop');
 
     expect(h.act({ type: 'start', workItemId: 1 })).toEqual([]);
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repoRoot has no {name}, so acme/widgets-dashboard has no repo root.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'acme/widgets-dashboard is not in Settings › Repositories. Add it with its folder, then retry.' });
   });
 
   it("holds another repository's auto-start work for Start, saying why, and starts it in its own root on Start", () => {
@@ -391,7 +405,7 @@ describe("a ticket's repository and repo root", () => {
     const [triage] = h.act({ type: 'poll', source: 'zoho', tickets: [{ ...issue('5'), ref: 'T5' }] });
     const [start] = h.triaged(triage, 'support:repo');
 
-    expect(start).toMatchObject({ cwd: 'D:/git/support', prompt: expect.stringContaining('[][]') });
+    expect(start).toMatchObject({ cwd: 'D:/git/support', clone: 'support', prompt: expect.stringContaining('[][]') });
   });
 
 });

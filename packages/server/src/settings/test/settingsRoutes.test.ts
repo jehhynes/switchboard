@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -106,5 +106,31 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
       sessions: { installHooks: false, nodePath: '/opt/node', concurrency: 5 },
       web: { port: 47616, tailscale: true, remoteHosts: ['pc.tail.ts.net'], iframeBrowser: true },
     });
+  });
+
+  it('refuses to save a repository whose folder holds no checkout, and only warns of one settings.json lists already', async () => {
+    const missing = join(tmpdir(), 'volant-no-such-checkout').replaceAll('\\', '/');
+    const { configDir, read, check, save } = setup({ repos: [{ name: 'gone', folder: missing }] });
+    const app = join(configDir, 'app').replaceAll('\\', '/');
+    const issues = async (settings: unknown) => ((await check.answer({ settings }, { key: 'p1', remote: false })).body as { issues: unknown[] }).issues;
+    const { version } = ((await read.answer({}, { key: 'p1', remote: false })).body as { settings: { version: string } }).settings;
+    const added = { repos: [{ name: 'gone', folder: missing }, { name: 'app', folder: app }] };
+
+    expect(await issues(added)).toEqual([
+      { path: 'repos[0].folder', message: `repos[0].folder: ${missing} is not a git checkout's top folder.`, scope: 'warning' },
+      { path: 'repos[1].folder', message: `repos[1].folder: ${app} is not a git checkout's top folder.`, scope: 'file' },
+    ]);
+    expect(await save.answer({ value: added, version }, { key: 'p1', remote: false })).toEqual({ status: 409, body: { errors: [`repos[1].folder: ${app} is not a git checkout's top folder.`] } });
+
+    mkdirSync(join(app, '.git'), { recursive: true });
+    expect(await save.answer({ value: added, version }, { key: 'p1', remote: false })).toMatchObject({ status: 200, body: { saved: true } });
+  });
+
+  it('keeps repos from a paired device: it reads none and may not send them', async () => {
+    const { read, save } = setup({ repos: [{ name: 'app', folder: 'D:/git/app' }], schedules: {} });
+    const { value, version } = ((await read.answer({}, { key: 'p2', remote: true })).body as { settings: { value: unknown; version: string } }).settings;
+
+    expect(value).toEqual({ schedules: {} });
+    expect(await save.answer({ value: { repos: [] }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
   });
 });

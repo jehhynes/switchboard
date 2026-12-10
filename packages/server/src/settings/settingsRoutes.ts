@@ -69,12 +69,12 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
         // Remote checks never load plugin modules from the submitted draft; only already-stored local plugins resolve.
         const draft = await plugins.resolve(pluginPaths(onDisk, providers) ?? []);
 
-        return { status: 200, body: { issues: checkIssues(merged, providers, enabled(), recorded(), draft) } };
+        return { status: 200, body: { issues: checkIssues(merged, providers, enabled(), recorded(), draft, onDisk ?? null) } };
       }
 
       const draft = await plugins.resolve(pluginPaths(settings, providers) ?? []);
 
-      return { status: 200, body: { issues: checkIssues(settings, providers, enabled(), recorded(), draft) } };
+      return { status: 200, body: { issues: checkIssues(settings, providers, enabled(), recorded(), draft, readSettingsFile(configDir).value ?? null) } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }, context): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       const moved = movedFrom(read);

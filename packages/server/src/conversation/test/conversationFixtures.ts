@@ -184,7 +184,7 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
   const activity = new Activity();
   /** A service with its own `PageEvents`, as a new server makes them. */
   const make = (pageEvents = pageEventsOf(scopes, () => held.clock)) => {
-    const stream = list === undefined ? null : new PageListStream(pageEvents, { list, header: () => ({ notices: [], sources: [], repoRoots: [], schedules: [], providers: [] }), isPage: (key) => scopes.isPage(key) });
+    const stream = list === undefined ? null : new PageListStream(pageEvents, { list, header: () => ({ notices: [], sources: [], repos: [], schedules: [], providers: [] }), isPage: (key) => scopes.isPage(key) });
 
     const deps: ClaudeServiceDeps = { providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,

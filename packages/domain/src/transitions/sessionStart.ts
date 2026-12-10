@@ -13,7 +13,7 @@ import type { SessionStep } from './observation.js';
 export type StartSession = {
   type: 'start-session';
   kind: SessionKind;
-  /** The repository whose clone `cwd` must be, when a `{name}` pattern resolved it; the server refuses a folder that is not a checkout. */
+  /** The `repos` entry whose checkout `cwd` must be, when its folder is the start's; the server refuses a folder that is not a checkout. */
   clone?: string;
 } & StartAction;
 

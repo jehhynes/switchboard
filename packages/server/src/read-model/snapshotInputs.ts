@@ -29,12 +29,14 @@ export interface SnapshotInputsDeps {
 /** What the snapshot shows beyond the store, read as one structured-cloneable message for the snapshot worker. */
 export function snapshotInputsOf(deps: SnapshotInputsDeps): () => SnapshotInputs {
   return () => {
-    const { settings, playbooks, settingsError, playbookErrors } = deps.config();
+    const { settings, playbooks, settingsError, playbookErrors, repoMove } = deps.config();
 
     return {
       settings,
       playbooks: [...playbooks],
-      settingsError,
+      // Settings loaded from memory because their moved file could not be written show why as the settings error.
+      settingsError: settingsError ?? (repoMove !== undefined && 'unwritten' in repoMove ? repoMove.unwritten : null),
+      reposMoved: repoMove !== undefined && 'written' in repoMove,
       playbookErrors: playbookErrors.map(({ name, error }) => ({ name, error })),
       enabled: [...deps.sources.enabled()],
       ...deps.sources.view(),

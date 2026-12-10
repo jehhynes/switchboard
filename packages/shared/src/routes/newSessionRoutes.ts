@@ -34,7 +34,8 @@ export const PROVIDER_LIST: Route<Record<string, never>, ProviderList> = {
 export interface FolderPlaces {
   /** The folders new work was last created in, newest first. */
   recent: string[];
-  repoRoots: string[];
+  /** The repositories in settings whose folders exist. */
+  repos: Array<{ name: string; folder: string }>;
   /** The worktrees of work items that are not done. */
   worktrees: string[];
   /** On this computer's page only: the home folder, then each drive or the file system's root. */
@@ -53,12 +54,12 @@ export interface FolderListing {
 }
 
 const strings = arrayOf(stringSchema);
-const places = objectOf<FolderPlaces>({ recent: strings, repoRoots: strings, worktrees: strings, computer: strings });
+const places = objectOf<FolderPlaces>({ recent: strings, repos: arrayOf(objectOf<{ name: string; folder: string }>({ name: stringSchema, folder: stringSchema })), worktrees: strings, computer: strings });
 const listing = objectOf<FolderListing>({ path: stringSchema, parent: nullOr(stringSchema), folders: arrayOf(objectOf({ name: stringSchema, path: stringSchema })), more: booleanSchema });
 
 /**
  * Without `path`, the starting places; with one, its subfolders, or 400 with why the folder cannot be used. A paired device's page reaches only
- * the recent folders, repo roots and worktrees.
+ * the recent folders, listed repositories and worktrees.
  */
 export const FOLDERS: Route<{ path: string | null }, FolderPlaces | FolderListing> = {
   method: 'POST',

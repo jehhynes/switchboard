@@ -92,12 +92,18 @@ export const WEB_FIELDS: readonly Field[] = [
   },
 ];
 
+/** A `repos` entry's keys: how work names the repository, and its main checkout. */
+export const REPO_FIELDS: readonly Field[] = [
+  { key: 'name', label: 'Name', type: 'text', help: 'owner/name as the source names the repository, such as acme/app; any short name for one no source names.', hint: 'e.g. acme/app' },
+  { key: 'folder', label: 'Folder', type: 'text', help: "The repository's main checkout, as an absolute path.", hint: 'e.g. D:\\git\\app' },
+];
+
 /**
- * The keys every source has, in the order they are checked; each source kind declares the rest. `kind` names a loaded source kind, `triagePlaybook` a triage playbook
- * and `namespace` a playbook namespace, which Settings offers as choices.
+ * The keys every source has, in the order they are checked; each source kind declares the rest. `kind` names a loaded source kind, `triagePlaybook` a triage playbook,
+ * `namespace` a playbook namespace and `repository` a `repos` entry, which Settings offers as choices.
  */
 export const SOURCE_FIELDS: readonly Field[] = [
-  { key: 'repoRoot', label: 'Repo root', type: 'text', help: 'The repository sessions run in when the ticket has no worktree.', default: '' },
+  { key: 'repository', label: 'Repository', type: 'text', help: 'The repository its tickets run in when they have no worktree, for a source whose tickets name none.', default: '' },
   { key: 'kind', label: 'Kind', type: 'text', help: "The plugin that reads the source. Changing it drops the old plugin's settings.", default: '' },
   { key: 'pollIntervalSeconds', label: 'Poll every', type: 'integer', help: 'At least 10.', default: 300, min: 10, unit: 's' },
   { key: 'triagePlaybook', label: 'Triage playbook', type: 'text', default: '' },
@@ -111,16 +117,13 @@ export const SOURCE_FIELDS: readonly Field[] = [
   },
 ];
 
-/** The keys `sources.adhoc` offers: it holds only the ad-hoc source's folder. */
-export const ADHOC_SOURCE_KEYS: readonly string[] = ['repoRoot'];
-
 /**
  * A schedule's keys. `day` is a weekday for a weekly schedule and a day of the month for a monthly one, so it is declared in both
- * forms; `playbook` names a task playbook, which Settings offers as choices.
+ * forms; `playbook` names a task playbook and `repo` a `repos` entry, which Settings offers as choices.
  */
 export const SCHEDULE_FIELDS: readonly Field[] = [
   { key: 'playbook', label: 'Playbook', type: 'text', help: 'The task playbook each run starts. It cannot need a worktree.' },
-  { key: 'repoRoot', label: 'Repo root', type: 'text', help: 'The directory its sessions run in.', hint: 'e.g. D:\\git\\widgets' },
+  { key: 'repo', label: 'Repository', type: 'text', help: 'The repository its sessions run in.' },
   {
     key: 'every',
     label: 'Runs',

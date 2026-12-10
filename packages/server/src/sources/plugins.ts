@@ -6,6 +6,7 @@ import type { Issue } from '@volant/shared/settings/issue';
 import type { Result, Schema } from '@volant/shared/routes/schema';
 import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin } from '@volant/domain/contract/source';
 import type { SourceSettings } from '@volant/domain/settings/settings';
+import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { linksIn } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { findBash } from './bash.js';
@@ -48,6 +49,13 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
 
   if (!Array.isArray(plugin.settings.fields) || !plugin.settings.fields.every(isField)) {
     return { error: 'its settings.fields must list fields, each with a key, a label, a type of text, integer, boolean, list, map, path or select, and optional string help and hint, a default of the field\'s type, boolean advanced, and for a select its options as strings.' };
+  }
+
+  // A key every source has is read before the plugin sees its keys, so the plugin's own would never reach it.
+  const common = plugin.settings.fields.find((field) => SOURCE_FIELDS.some((one) => one.key === field.key.split('.')[0]));
+
+  if (common !== undefined) {
+    return { error: `its settings.fields declares ${common.key}, which every source has.` };
   }
 
   return { value: plugin as SourcePlugin };

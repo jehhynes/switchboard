@@ -29,14 +29,18 @@ const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
 const WINDOWS = 'C:/w';
 
-const DAILY = { playbook: 'ops:cleanup', repoRoot: 'D:/git/app', every: 'day', at: '12:00' };
-const BY_HAND = { playbook: 'ops:review', repoRoot: 'D:/git/app' };
+const DAILY = { playbook: 'ops:cleanup', repo: 'app', every: 'day', at: '12:00' };
+const BY_HAND = { playbook: 'ops:review', repo: 'app' };
 
-/** Settings as settings.json holds them, with the ad-hoc repo root under `sources.adhoc`. */
+/** Settings as settings.json holds them, with the folder prompts run in listed after the source's. */
 function settingsOf(schedules: Record<string, unknown>): Settings {
   const file = {
     sessions: { concurrency: 2 },
-    sources: { github: { pollIntervalSeconds: 300, repoRoot: 'D:/git/app', triagePlaybook: 'triage:github' }, adhoc: { repoRoot: 'D:/scratch' } },
+    repos: [
+      { name: 'app', folder: 'D:/git/app' },
+      { name: 'scratch', folder: 'D:/scratch' },
+    ],
+    sources: { github: { pollIntervalSeconds: 300, repository: 'app', triagePlaybook: 'triage:github' } },
     schedules,
   };
   const parsed = parseSettings(JSON.stringify(file), BUILT_IN_PROVIDERS);
@@ -154,7 +158,7 @@ describe("built-in sources' tickets", () => {
 
     const recorded = {
       tickets: tickets.map(({ id, source, sourceKey, ref, sourceId, adhocKey, repoRoot }) => ({ id, source, sourceKey, ref, sourceId, adhocKey, repoRoot })),
-      repoRoots: snapshot.repoRoots,
+      repos: snapshot.repos,
       sourceStates: snapshot.sourceStates,
       windows: snapshot.workItems.map((item) => ({ workItemId: item.id, window: windowOf(item, WINDOWS, BUILT_IN_KEY_LABELS)?.name ?? null })),
       prompts: snapshot.workItems.map((item) => ({ workItemId: item.id, taskPrompt: run.store.work.workItem(item.id)!.taskPrompt })),

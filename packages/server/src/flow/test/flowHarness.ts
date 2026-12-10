@@ -51,16 +51,20 @@ export function defaultRepositoryIdentity(repo: string): SourceIdentity {
   return { defaultRepository: { repository: repo, setting: 'repo' }, labels: [], claims: [] };
 }
 
-export function settings(patch: { sessions?: Partial<Settings['sessions']>; triage?: Partial<Settings['triage']>; schedules?: Settings['schedules'] } = {}): Settings {
+export function settings(patch: { sessions?: Partial<Settings['sessions']>; triage?: Partial<Settings['triage']>; schedules?: Settings['schedules']; repos?: Settings['repos'] } = {}): Settings {
   return {
     plugins: [],
     sessions: { ...DEFAULT_SETTINGS.sessions, ...patch.sessions },
     triage: { ...DEFAULT_SETTINGS.triage, ...patch.triage },
+    repos: patch.repos ?? [
+      { name: 'widgets', folder: 'D:/git/widgets' },
+      { name: 'support', folder: 'D:/git/support' },
+      { name: 'research', folder: 'D:/git/research' },
+    ],
     sources: {
-      github: { kind: 'github', pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', namespace: '', options: {} },
-      zoho: { kind: 'zoho', pollIntervalSeconds: 300, repoRoot: 'D:/git/support', triagePlaybook: 'triage:zoho', setupPrompt: '', namespace: 'support', options: {} },
+      github: { kind: 'github', pollIntervalSeconds: 300, repository: 'widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', namespace: '', options: {} },
+      zoho: { kind: 'zoho', pollIntervalSeconds: 300, repository: 'support', triagePlaybook: 'triage:zoho', setupPrompt: '', namespace: 'support', options: {} },
     },
-    adhoc: DEFAULT_SETTINGS.adhoc,
     schedules: patch.schedules ?? {},
     alerts: DEFAULT_SETTINGS.alerts,
     web: DEFAULT_SETTINGS.web,

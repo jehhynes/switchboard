@@ -29,7 +29,7 @@ function held(session: string): SessionEntry {
 
 describe('Stop while a message is being sent, through the page with the snapshot worker', () => {
   it('ends the session at once while the holder has not answered the paste, and writes nothing more of the message', async () => {
-    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ sessions: { installHooks: true }, repos: [{ name: 'home', folder: temp.home }] });
 
     const launches: Array<string | null | undefined> = [];
     const runner: SessionRunner & { stops: string[] } = fakeRunner();

@@ -20,7 +20,8 @@ const GITHUB = { repo: 'acme/widgets', labels: { 'acme/dash': 'dash' }, logins: 
 const ZOHO = { orgId: '700000001', agentId: '8000000000000000001', tokenCommand: 'bash ~/token.sh', scopeField: 'cf_tier', scopeValue: 'Tier 2' };
 const FORUM_OPTIONS = { userId: '7', limit: 20 };
 const REPORT = { description: 'Write the report', template: 'Write the report.' };
-const SCHEDULE = { playbook: 'ops:report', repoRoot: 'D:/work', every: 'day', at: '09:00' };
+const SCHEDULE = { playbook: 'ops:report', repo: 'work', every: 'day', at: '09:00' };
+const REPOS = [{ name: 'work', folder: 'D:/work' }];
 
 const without = (options: Record<string, unknown>, key: string) => Object.fromEntries(Object.entries(options).filter(([name]) => name !== key));
 
@@ -34,14 +35,11 @@ const CASES: Record<string, Record<string, unknown>> = {
   'zoho missing agentId': { sources: { zoho: without(ZOHO, 'agentId') } },
   'zoho poolTeams not a list': { sources: { zoho: { ...ZOHO, poolTeams: 'Support' } } },
   'zoho unknown key': { sources: { zoho: { ...ZOHO, credentialsPath: 'x' } } },
-  'adhoc valid': { sources: { adhoc: { repoRoot: 'D:/work' } } },
-  'adhoc without repoRoot, which it does not need': { sources: { adhoc: {} } },
-  'adhoc repoRoot not text': { sources: { adhoc: { repoRoot: 5 } } },
-  'adhoc unknown key': { sources: { adhoc: { repoRoot: 'D:/work', folder: 'x' } } },
-  'schedule valid': { schedules: { daily: SCHEDULE }, playbooks: { 'ops:report': REPORT } },
-  'schedule missing playbook': { schedules: { daily: without(SCHEDULE, 'playbook') }, playbooks: { 'ops:report': REPORT } },
-  'schedule at not text': { schedules: { daily: { ...SCHEDULE, at: 9 } }, playbooks: { 'ops:report': REPORT } },
-  'schedule unknown key': { schedules: { daily: { ...SCHEDULE, hour: 9 } }, playbooks: { 'ops:report': REPORT } },
+  'adhoc section refused': { repos: REPOS, sources: { adhoc: {} } },
+  'schedule valid': { repos: REPOS, schedules: { daily: SCHEDULE }, playbooks: { 'ops:report': REPORT } },
+  'schedule missing playbook': { repos: REPOS, schedules: { daily: without(SCHEDULE, 'playbook') }, playbooks: { 'ops:report': REPORT } },
+  'schedule at not text': { repos: REPOS, schedules: { daily: { ...SCHEDULE, at: 9 } }, playbooks: { 'ops:report': REPORT } },
+  'schedule unknown key': { repos: REPOS, schedules: { daily: { ...SCHEDULE, hour: 9 } }, playbooks: { 'ops:report': REPORT } },
   'message-alone plugin valid': { plugins: ['D:/plugins/forum.js'], sources: { forum: FORUM_OPTIONS } },
   'message-alone plugin missing userId': { plugins: ['D:/plugins/forum.js'], sources: { forum: without(FORUM_OPTIONS, 'userId') } },
   'message-alone plugin limit not a number': { plugins: ['D:/plugins/forum.js'], sources: { forum: { ...FORUM_OPTIONS, limit: 'many' } } },
@@ -92,7 +90,7 @@ describe('source kinds’ own keys', () => {
 
     const config = loadConfig(dir, BUILT_IN_PROVIDERS, undefined, {}, plugins);
     const sources = Object.fromEntries(Object.entries(config.settings.sources).map(([source, settings]) => [source, loaded(registry.makeSource(source, settings, LINK_KINDS))]));
-    const load = { settingsError: config.settingsError, sources, adhoc: config.settings.adhoc, schedules: config.settings.schedules };
+    const load = { settingsError: config.settingsError, sources, repos: config.settings.repos, schedules: config.settings.schedules };
     const enabled = new Set(Object.keys((value['sources'] as object | undefined) ?? {}));
 
     expect({ load, check: checkErrors(value, BUILT_IN_PROVIDERS, enabled, {}, plugins) }).toEqual(RECORDED[name]);

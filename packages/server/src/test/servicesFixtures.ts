@@ -105,7 +105,8 @@ export function config(patch: Partial<Settings['sessions']> = {}): Config {
     settings: {
       ...DEFAULT_SETTINGS,
       sessions: { ...DEFAULT_SETTINGS.sessions, installHooks: true, ...patch },
-      sources: { github: { kind: 'github', pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) } },
+      repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
+      sources: { github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) } },
     },
     settingsError: null,
     settingsWarnings: [],
@@ -460,7 +461,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     osHome: home,
     env: {},
     configDir,
-    config: new ConfigService({ configDir, providers, plugins: new PluginRegistry(home, undefined, []), recorded: () => store.work.defaultRepositories(), log }, cfg),
+    config: new ConfigService({ configDir, providers, plugins: new PluginRegistry(home, undefined, []), recorded: () => store.work.defaultRepositories(), stored: () => store.work.reposBySource(), log }, cfg),
     store,
     exec: cli.exec,
     git: cli.git,
@@ -476,8 +477,9 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     activity,
     changed,
     changedNow: changed,
-    // The fixtures' folders are only names, as their git is faked.
+    // The fixtures' folders are only names, as their git is faked; a folder under D:/git holds a checkout, and any other is checked on disk.
     checkFolder: () => null,
+    hasCheckout: (folder) => folder.startsWith('D:/git/') || existsSync(join(folder, '.git')),
     ...extra,
   };
   const services = composeServices(parts);

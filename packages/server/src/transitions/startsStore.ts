@@ -5,7 +5,7 @@ import type { ProviderInstructions, SessionLaunch } from '@volant/domain/contrac
 import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '@volant/domain/reports/reports';
-import { isRootPattern, repoOf, ticketRoot } from '@volant/domain/git/repo';
+import { repoOf, ticketRoot } from '@volant/domain/git/repo';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '@volant/domain/settings/template';
 import { itemProvider, nextStart } from '@volant/domain/transitions/starts';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@volant/domain/transitions/starts';
@@ -112,7 +112,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   }
 
   const worktree = playbook?.requiresWorktree ? store.work.worktreeFor(ticket.id) : null;
-  const resolved = ticketRoot(settings, ticket, store.work.reposBySource());
+  const resolved = ticketRoot(settings, ticket);
   const repoRoot = 'root' in resolved ? resolved.root : '';
   // A start after Approve runs the approved prompt, as does every later one until the work item is done.
   const approval = store.work.approval(item.id);
@@ -129,9 +129,9 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
 
   const cwd = worktree?.path ?? repoRoot;
 
-  // A linked worktree does not lift a refusal: the root's repository may be ambiguous or not the ticket's.
-  if (cwd === '' || 'error' in resolved) {
-    fail(store, now, item.id, 'error' in resolved ? resolved.error : `sources.${ticket.source}.repoRoot is not set.`);
+  // A linked worktree does not lift a refusal, so an unlisted repository fails alike with and without one.
+  if ('error' in resolved) {
+    fail(store, now, item.id, resolved.error);
     return null;
   }
 
@@ -230,7 +230,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     kind,
     provider,
     cwd,
-    ...(ticket.repoRoot === '' && cwd === repoRoot && isRootPattern(source?.repoRoot ?? '') ? { clone: repoOf(settings, ticket) } : {}),
+    ...(resolved.repo !== null && cwd === repoRoot ? { clone: resolved.repo } : {}),
     prompt: full,
     contract: sessionContract(id, context.report, reports, instructions?.ask ?? null, context.reports),
     name: interactive ? '' : sessionName(kind, item, ticket),

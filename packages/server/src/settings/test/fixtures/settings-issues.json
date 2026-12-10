@@ -25,11 +25,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -80,11 +77,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -138,11 +132,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -202,11 +193,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -271,11 +259,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -369,11 +354,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -459,11 +441,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -557,11 +536,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -628,11 +604,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -706,11 +679,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -816,11 +786,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -896,11 +863,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -962,11 +926,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1021,11 +982,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1084,11 +1042,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1165,11 +1120,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1186,7 +1138,7 @@
           "holdToTalk": false
         }
       },
-      "settingsError": "sources.Bad_Name: a source's name must be lowercase letters, digits and hyphens. sources.schedule: schedules are set under schedules. sources.adhoc.kind is not a setting; adhoc holds only the ad-hoc repo root. sources.gh2.enabled is not a setting; turn a source on and off in the list's header.",
+      "settingsError": "sources.Bad_Name: a source's name must be lowercase letters, digits and hyphens. sources.schedule: schedules are set under schedules. sources.adhoc: list its folder in Settings › Repositories. sources.gh2.enabled is not a setting; turn a source on and off in the list's header.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -1203,8 +1155,8 @@
         "scope": "file"
       },
       {
-        "path": "sources.adhoc.kind",
-        "message": "sources.adhoc.kind is not a setting; adhoc holds only the ad-hoc repo root.",
+        "path": "sources.adhoc",
+        "message": "sources.adhoc: list its folder in Settings › Repositories.",
         "scope": "file"
       },
       {
@@ -1245,11 +1197,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1286,7 +1235,7 @@
       "sources": {
         "github": {
           "pollIntervalSeconds": 5,
-          "repoRoot": "D:/git/{name}/{name}",
+          "repository": 7,
           "triagePlaybook": 3,
           "setupPrompt": 4,
           "namespace": 5,
@@ -1328,11 +1277,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1349,15 +1295,15 @@
           "holdToTalk": false
         }
       },
-      "settingsError": "sources.github.repoRoot may hold {name} and {owner} at most once each. sources.github.kind must be a string. sources.github.pollIntervalSeconds must be a whole number of at least 10. sources.github.triagePlaybook must be a string. sources.github.setupPrompt must be a string. sources.github.namespace must be a string. sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
+      "settingsError": "sources.github.repository must be a string. sources.github.kind must be a string. sources.github.pollIntervalSeconds must be a whole number of at least 10. sources.github.triagePlaybook must be a string. sources.github.setupPrompt must be a string. sources.github.namespace must be a string. sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
       {
-        "path": "sources.github.repoRoot",
-        "message": "sources.github.repoRoot may hold {name} and {owner} at most once each.",
+        "path": "sources.github.repository",
+        "message": "sources.github.repository must be a string.",
         "scope": "file"
       },
       {
@@ -1394,11 +1340,22 @@
     "disabled": []
   },
   {
-    "name": "source owner without name",
+    "name": "source names an unlisted repository, and an old repo root",
     "value": {
+      "repos": [
+        {
+          "name": "a",
+          "folder": "D:/git/a"
+        }
+      ],
       "sources": {
+        "zoho": {
+          "repository": "web",
+          "orgId": "1",
+          "agentId": "2"
+        },
         "github": {
-          "repoRoot": "D:/git/{owner}",
+          "repoRoot": "D:/git/{name}",
           "repo": "acme/app",
           "logins": [
             "a"
@@ -1433,11 +1390,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1454,28 +1408,60 @@
           "holdToTalk": false
         }
       },
-      "settingsError": "sources.github.repoRoot holds {owner} without {name}.",
+      "settingsError": "sources.zoho.repository names web, which is not in Settings › Repositories. sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
       {
+        "path": "sources.zoho.repository",
+        "message": "sources.zoho.repository names web, which is not in Settings › Repositories.",
+        "scope": "file"
+      },
+      {
         "path": "sources.github.repoRoot",
-        "message": "sources.github.repoRoot holds {owner} without {name}.",
+        "message": "sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
         "scope": "file"
       }
     ],
     "disabled": []
   },
   {
-    "name": "adhoc root with pattern",
+    "name": "repos issues",
     "value": {
-      "sources": {
-        "adhoc": {
-          "repoRoot": "D:/git/{name}"
+      "repos": [
+        {
+          "name": "Acme/App",
+          "folder": "D:/a"
+        },
+        {
+          "name": "git",
+          "folder": "git/app"
+        },
+        {
+          "name": "app",
+          "folder": "D:/b"
+        },
+        {
+          "name": "web",
+          "folder": "d:\\b"
+        },
+        3,
+        {
+          "name": "x",
+          "folder": "D:/x",
+          "extra": 1
+        },
+        {
+          "name": "a/b/c",
+          "folder": "D:/c"
+        },
+        {
+          "name": "app",
+          "folder": "D:/e"
         }
-      }
+      ]
     },
     "load": {
       "settings": {
@@ -1500,11 +1486,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1521,15 +1504,45 @@
           "holdToTalk": false
         }
       },
-      "settingsError": "sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.",
+      "settingsError": "repos[0].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app. repos[1].folder must be an absolute path. repos[3].folder: d:\\b is already listed as app. repos[4] must be an object with a name and a folder. repos[5].extra is not a setting. repos[6].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app. repos[7].name: app is listed twice.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
       {
-        "path": "sources.adhoc.repoRoot",
-        "message": "sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.",
+        "path": "repos[0].name",
+        "message": "repos[0].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.",
+        "scope": "file"
+      },
+      {
+        "path": "repos[1].folder",
+        "message": "repos[1].folder must be an absolute path.",
+        "scope": "file"
+      },
+      {
+        "path": "repos[3].folder",
+        "message": "repos[3].folder: d:\\b is already listed as app.",
+        "scope": "file"
+      },
+      {
+        "path": "repos[4]",
+        "message": "repos[4] must be an object with a name and a folder.",
+        "scope": "file"
+      },
+      {
+        "path": "repos[5].extra",
+        "message": "repos[5].extra is not a setting.",
+        "scope": "file"
+      },
+      {
+        "path": "repos[6].name",
+        "message": "repos[6].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.",
+        "scope": "file"
+      },
+      {
+        "path": "repos[7].name",
+        "message": "repos[7].name: app is listed twice.",
         "scope": "file"
       }
     ],
@@ -1575,11 +1588,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1671,11 +1681,12 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {
           "github": {
             "kind": "github",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -1694,7 +1705,7 @@
           "gh-two": {
             "kind": "github",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -1714,7 +1725,7 @@
           "gh-three": {
             "kind": "github",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -1746,7 +1757,7 @@
           "gh-four": {
             "kind": "github",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -1775,10 +1786,6 @@
               ]
             }
           }
-        },
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
         },
         "schedules": {},
         "alerts": {
@@ -1888,11 +1895,12 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {
           "zoho": {
             "kind": "zoho",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -1908,7 +1916,7 @@
           "desk": {
             "kind": "zoho",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -1923,10 +1931,6 @@
               "claims": []
             }
           }
-        },
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
         },
         "schedules": {},
         "alerts": {
@@ -2008,11 +2012,12 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {
           "helpdesk": {
             "kind": "nokind",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -2023,10 +2028,6 @@
               "claims": []
             }
           }
-        },
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
         },
         "schedules": {},
         "alerts": {
@@ -2101,11 +2102,12 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {
           "forum": {
             "kind": "forum",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -2119,7 +2121,7 @@
           "boards": {
             "kind": "forum",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -2133,10 +2135,6 @@
               "claims": []
             }
           }
-        },
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
         },
         "schedules": {},
         "alerts": {
@@ -2217,11 +2215,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -2297,11 +2292,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -2389,11 +2381,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -2476,11 +2465,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -2551,11 +2537,12 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {
           "github": {
             "kind": "github",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "Set up {{ticket.nope}}",
             "namespace": "",
@@ -2583,10 +2570,6 @@
               ]
             }
           }
-        },
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
         },
         "schedules": {},
         "alerts": {
@@ -2621,6 +2604,12 @@
   {
     "name": "schedule names and keys",
     "value": {
+      "repos": [
+        {
+          "name": "a",
+          "folder": "D:/git/a"
+        }
+      ],
       "schedules": {
         "Bad": {},
         "nightly": {
@@ -2628,28 +2617,33 @@
         },
         "weekly": {
           "playbook": "dev:x",
-          "repoRoot": "D:/git/{name}",
+          "repo": "missing",
           "every": "week"
         },
         "monthly": {
           "playbook": "dev:x",
-          "repoRoot": "D:/git/a",
+          "repo": "a",
           "every": "month",
           "day": 40,
           "at": "25:00"
         },
         "hand": {
           "playbook": "dev:x",
-          "repoRoot": "D:/git/a",
+          "repo": "a",
           "day": "mon",
           "at": "09:00"
         },
         "often": {
           "playbook": "dev:x",
-          "repoRoot": "D:/git/a",
+          "repo": "a",
           "every": "hour"
         },
-        "entry": 3
+        "entry": 3,
+        "old": {
+          "playbook": "dev:x",
+          "repoRoot": "D:/git/a",
+          "repo": "a"
+        }
       },
       "playbooks": {
         "dev:x": {
@@ -2681,11 +2675,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -2702,7 +2693,7 @@
           "holdToTalk": false
         }
       },
-      "settingsError": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens. schedules.nightly.extra is not a setting. schedules.nightly.playbook must name a task playbook. schedules.nightly.repoRoot must be set. schedules.weekly.repoRoot names one folder and cannot hold {name} or {owner}. schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun. schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.monthly.day must be a whole number from 1 to 31. schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.hand.day applies only to a weekly or monthly schedule. schedules.hand.at applies only with every. schedules.often.every must be one of day, week, month. schedules.often.at must be a time from 00:00 to 23:59, such as 09:00. schedules.entry must be an object. schedules.entry.playbook must name a task playbook. schedules.entry.repoRoot must be set.",
+      "settingsError": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens. schedules.nightly.extra is not a setting. schedules.nightly.playbook must name a task playbook. schedules.nightly.repo must name a repository in Settings › Repositories. schedules.weekly.repo names missing, which is not in Settings › Repositories. schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun. schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.monthly.day must be a whole number from 1 to 31. schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.hand.day applies only to a weekly or monthly schedule. schedules.hand.at applies only with every. schedules.often.every must be one of day, week, month. schedules.often.at must be a time from 00:00 to 23:59, such as 09:00. schedules.entry must be an object. schedules.entry.playbook must name a task playbook. schedules.entry.repo must name a repository in Settings › Repositories. schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -2724,13 +2715,13 @@
         "scope": "file"
       },
       {
-        "path": "schedules.nightly.repoRoot",
-        "message": "schedules.nightly.repoRoot must be set.",
+        "path": "schedules.nightly.repo",
+        "message": "schedules.nightly.repo must name a repository in Settings › Repositories.",
         "scope": "file"
       },
       {
-        "path": "schedules.weekly.repoRoot",
-        "message": "schedules.weekly.repoRoot names one folder and cannot hold {name} or {owner}.",
+        "path": "schedules.weekly.repo",
+        "message": "schedules.weekly.repo names missing, which is not in Settings › Repositories.",
         "scope": "file"
       },
       {
@@ -2784,8 +2775,13 @@
         "scope": "file"
       },
       {
-        "path": "schedules.entry.repoRoot",
-        "message": "schedules.entry.repoRoot must be set.",
+        "path": "schedules.entry.repo",
+        "message": "schedules.entry.repo must name a repository in Settings › Repositories.",
+        "scope": "file"
+      },
+      {
+        "path": "schedules.old.repoRoot",
+        "message": "schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
         "scope": "file"
       }
     ],
@@ -2794,22 +2790,28 @@
   {
     "name": "schedule playbooks",
     "value": {
+      "repos": [
+        {
+          "name": "a",
+          "folder": "D:/git/a"
+        }
+      ],
       "schedules": {
         "a": {
           "playbook": "dev:triage",
-          "repoRoot": "D:/git/a"
+          "repo": "a"
         },
         "b": {
           "playbook": "dev:tree",
-          "repoRoot": "D:/git/a"
+          "repo": "a"
         },
         "c": {
           "playbook": "dev:gone",
-          "repoRoot": "D:/git/a"
+          "repo": "a"
         },
         "d": {
           "playbook": "dev:x",
-          "repoRoot": "D:/git/a",
+          "repo": "a",
           "every": "week",
           "day": "tue",
           "at": "09:30"
@@ -2855,36 +2857,38 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [
+          {
+            "name": "a",
+            "folder": "D:/git/a"
+          }
+        ],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {
           "a": {
             "playbook": "dev:triage",
-            "repoRoot": "D:/git/a",
+            "repo": "a",
             "every": null,
             "day": null,
             "at": null
           },
           "b": {
             "playbook": "dev:tree",
-            "repoRoot": "D:/git/a",
+            "repo": "a",
             "every": null,
             "day": null,
             "at": null
           },
           "c": {
             "playbook": "dev:gone",
-            "repoRoot": "D:/git/a",
+            "repo": "a",
             "every": null,
             "day": null,
             "at": null
           },
           "d": {
             "playbook": "dev:x",
-            "repoRoot": "D:/git/a",
+            "repo": "a",
             "every": "week",
             "day": "tue",
             "at": 570
@@ -3019,11 +3023,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -3162,6 +3163,24 @@
         "surface": "system",
         "needsYouSound": false
       },
+      "repos": [
+        {
+          "name": "acme/app",
+          "folder": "D:/git/acme/app"
+        },
+        {
+          "name": "acme/help",
+          "folder": "D:\\git\\help"
+        },
+        {
+          "name": "a",
+          "folder": "D:/git/a"
+        },
+        {
+          "name": "scratch",
+          "folder": "D:/git/scratch"
+        }
+      ],
       "sources": {
         "github": {
           "repo": "Acme/App",
@@ -3176,7 +3195,6 @@
             "acme/web": "web"
           },
           "pollIntervalSeconds": 60,
-          "repoRoot": "D:/git/{owner}/{name}",
           "triagePlaybook": "dev:triage",
           "namespace": "dev",
           "explorerFolders": [
@@ -3186,33 +3204,31 @@
         },
         "zoho": {
           "orgId": "1",
-          "agentId": "2"
+          "agentId": "2",
+          "repository": "acme/help"
         },
         "forum": {
           "board": "general",
           "limit": 5
-        },
-        "adhoc": {
-          "repoRoot": "D:/git/scratch"
         }
       },
       "schedules": {
         "daily": {
           "playbook": "dev:x",
-          "repoRoot": "D:/git/a",
+          "repo": "a",
           "every": "day",
           "at": "08:15"
         },
         "monthly": {
           "playbook": "dev:x",
-          "repoRoot": "D:/git/a",
+          "repo": "a",
           "every": "month",
           "day": 31,
           "at": "23:59"
         },
         "manual": {
           "playbook": "dev:x",
-          "repoRoot": "D:/git/a"
+          "repo": "a"
         }
       },
       "playbooks": {
@@ -3252,11 +3268,29 @@
           "concurrency": 1,
           "timeoutSeconds": 60
         },
+        "repos": [
+          {
+            "name": "acme/app",
+            "folder": "D:/git/acme/app"
+          },
+          {
+            "name": "acme/help",
+            "folder": "D:\\git\\help"
+          },
+          {
+            "name": "a",
+            "folder": "D:/git/a"
+          },
+          {
+            "name": "scratch",
+            "folder": "D:/git/scratch"
+          }
+        ],
         "sources": {
           "github": {
             "kind": "github",
             "pollIntervalSeconds": 60,
-            "repoRoot": "D:/git/{owner}/{name}",
+            "repository": "",
             "triagePlaybook": "dev:triage",
             "setupPrompt": "",
             "namespace": "dev",
@@ -3299,7 +3333,7 @@
           "zoho": {
             "kind": "zoho",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "acme/help",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -3316,7 +3350,7 @@
           "forum": {
             "kind": "forum",
             "pollIntervalSeconds": 300,
-            "repoRoot": "",
+            "repository": "",
             "triagePlaybook": "",
             "setupPrompt": "",
             "namespace": "",
@@ -3331,28 +3365,24 @@
             }
           }
         },
-        "adhoc": {
-          "repoRoot": "D:/git/scratch",
-          "order": 3
-        },
         "schedules": {
           "daily": {
             "playbook": "dev:x",
-            "repoRoot": "D:/git/a",
+            "repo": "a",
             "every": "day",
             "day": null,
             "at": 495
           },
           "monthly": {
             "playbook": "dev:x",
-            "repoRoot": "D:/git/a",
+            "repo": "a",
             "every": "month",
             "day": 31,
             "at": 1439
           },
           "manual": {
             "playbook": "dev:x",
-            "repoRoot": "D:/git/a",
+            "repo": "a",
             "every": null,
             "day": null,
             "at": null
@@ -3563,11 +3593,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -3837,11 +3864,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",

@@ -51,23 +51,23 @@ describe('latestDue', () => {
 });
 
 // Thursday 15 October 2026, local time.
-const FRIDAY_NOON: ScheduleSettings = { playbook: 'ops:cleanup', repoRoot: 'D:/git/app', every: 'week', day: 'fri', at: 12 * 60 };
+const FRIDAY_NOON: ScheduleSettings = { playbook: 'ops:cleanup', repo: 'app', every: 'week', day: 'fri', at: 12 * 60 };
 const CLEANUP = { description: 'Remove finished worktrees', kind: 'task', autoStart: false } as const;
 
 describe("a schedule's ticket", () => {
   it('is made when first seen, titled by the playbook, with the first check as its state', () => {
-    expect(scheduleTicket(null, CLEANUP, 'cleanup', FRIDAY_NOON, at(9, 15, 10))).toEqual({
+    expect(scheduleTicket(null, CLEANUP, 'cleanup', FRIDAY_NOON, 'D:/git/app', at(9, 15, 10))).toEqual({
       insert: expect.objectContaining({ source: 'schedule', sourceKey: 'cleanup', ref: 'cleanup', title: 'Remove finished worktrees', url: '', assigned: true, repoRoot: 'D:/git/app', arrivedAt: at(9, 15, 10) }),
       state: { name: 'cleanup', definition: 'every week on fri at 12:00', checkedAt: at(9, 15, 10) },
     });
-    expect(scheduleTicket(null, null, 'cleanup', FRIDAY_NOON, at(9, 15, 10))).toMatchObject({ insert: { title: 'cleanup' } });
+    expect(scheduleTicket(null, null, 'cleanup', FRIDAY_NOON, 'D:/git/app', at(9, 15, 10))).toMatchObject({ insert: { title: 'cleanup' } });
   });
 
-  it("keeps a known ticket's title and repo root up to date, writing nothing when they are", () => {
+  it("keeps a known ticket's title and folder, its repository's, up to date, writing nothing when they are", () => {
     const known = { id: 4, title: 'Remove finished worktrees', repoRoot: 'D:/git/app' };
 
-    expect(scheduleTicket(known, CLEANUP, 'cleanup', FRIDAY_NOON, at(9, 15, 10))).toEqual({ id: 4, patch: null });
-    expect(scheduleTicket(known, { ...CLEANUP, description: 'Prune' }, 'cleanup', { ...FRIDAY_NOON, repoRoot: 'D:/git/web' }, at(9, 15, 10))).toEqual({ id: 4, patch: { title: 'Prune', repoRoot: 'D:/git/web' } });
+    expect(scheduleTicket(known, CLEANUP, 'cleanup', FRIDAY_NOON, 'D:/git/app', at(9, 15, 10))).toEqual({ id: 4, patch: null });
+    expect(scheduleTicket(known, { ...CLEANUP, description: 'Prune' }, 'cleanup', { ...FRIDAY_NOON, repo: 'web' }, 'D:/git/web', at(9, 15, 10))).toEqual({ id: 4, patch: { title: 'Prune', repoRoot: 'D:/git/web' } });
   });
 });
 
@@ -95,7 +95,7 @@ describe('Run now', () => {
 describe("a tick's schedule check", () => {
   const known = { id: 4, title: 'Remove finished worktrees', repoRoot: 'D:/git/app' };
   const checked = (checkedAt: number, definition = 'every week on fri at 12:00') => ({ name: 'cleanup', definition, checkedAt });
-  const check = (records: Partial<ScheduleCheckRecords>, now: number) => checkSchedule({ ticket: known, state: checked(at(9, 16, 11, 59)), open: false, playbook: CLEANUP, ...records }, 'cleanup', FRIDAY_NOON, now);
+  const check = (records: Partial<ScheduleCheckRecords>, now: number) => checkSchedule({ ticket: known, state: checked(at(9, 16, 11, 59)), open: false, playbook: CLEANUP, ...records }, 'cleanup', FRIDAY_NOON, 'D:/git/app', now);
 
   it('makes a run, unstarted unless its playbook starts automatically, for a time that came due since the last check', () => {
     expect(check({}, at(9, 16, 12))).toEqual({

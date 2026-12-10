@@ -28,7 +28,7 @@ function held(session: string, exited: boolean): SessionEntry {
 
 describe('Stop while a resume runs, through the page with the snapshot worker', () => {
   it("offers Stop on the page's row as soon as a resume begins, accepts it before any worker build lands, and withdraws it once Stop ends the resume", async () => {
-    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ sessions: { installHooks: true }, repos: [{ name: 'home', folder: temp.home }] });
 
     const spawn = deferred();
     const spawning = deferred();
@@ -103,7 +103,7 @@ type Phase = 'an end in progress' | 'the holder list' | 'the leftovers check';
 
 describe('Stop while a resume checks the session before its spawn, through the page with the snapshot worker', () => {
   it.each<Phase>(['an end in progress', 'the holder list', 'the leftovers check'])('offers and accepts Stop while the resume waits on %s, ends the resume and spawns nothing', async (phase) => {
-    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ sessions: { installHooks: true }, repos: [{ name: 'home', folder: temp.home }] });
 
     const tree = [{ pid: 77, created: '2026-12-06T00:00:00.000Z' }];
     const hold = deferred();

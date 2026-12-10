@@ -9,7 +9,7 @@ import type { EventRecord } from '../db/store.js';
 import type { ScheduleStateQueries } from '../db/scheduleStates.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Ticket } from '@volant/domain/model';
-import type { ScheduleSettings } from '@volant/domain/settings/settings';
+import type { RepoEntry, ScheduleSettings } from '@volant/domain/settings/settings';
 
 /** What the schedule transitions read and write; the walk records each check as an event of its own. */
 export interface ScheduleStore extends FactLog<ServerFact | RecordFact> {
@@ -19,14 +19,20 @@ export interface ScheduleStore extends FactLog<ServerFact | RecordFact> {
   eventLogged(): boolean;
 }
 
-/** What a schedule's run reads besides the store: the configured schedules and the loaded playbooks. */
+/** What a schedule's run reads besides the store: the configured schedules, the repositories they run in and the loaded playbooks. */
 export interface ScheduleContext {
   schedules: Readonly<Record<string, ScheduleSettings>>;
+  repos: readonly RepoEntry[];
   playbooks: ReadonlyMap<string, NonNullable<SchedulePlaybook>>;
 }
 
 function playbookOf(context: ScheduleContext, schedule: ScheduleSettings): SchedulePlaybook {
   return context.playbooks.get(schedule.playbook) ?? null;
+}
+
+/** The folder of the `repos` entry the schedule names, which the settings parse requires. */
+function folderOf(context: ScheduleContext, schedule: ScheduleSettings): string {
+  return context.repos.find((entry) => entry.name === schedule.repo)?.folder ?? '';
 }
 
 function hasOpenWorkItem(store: ScheduleStore, ticketId: number): boolean {
@@ -57,7 +63,7 @@ function writeRun(store: ScheduleStore, ticketId: number, run: RunChanges): numb
 export function applyRunSchedule(store: ScheduleStore, context: ScheduleContext, event: RunScheduleEvent, now: number): Applied<CommandFact> {
   const schedule = context.schedules[event.name] ?? null;
   const playbook = schedule === null ? null : playbookOf(context, schedule);
-  const ticketId = schedule === null ? null : writeTicket(store, scheduleTicket(store.work.scheduleTicket(event.name), playbook, event.name, schedule, now));
+  const ticketId = schedule === null ? null : writeTicket(store, scheduleTicket(store.work.scheduleTicket(event.name), playbook, event.name, schedule, folderOf(context, schedule), now));
   const outcome = runNow({ schedule, open: ticketId !== null && hasOpenWorkItem(store, ticketId), playbook }, event, now);
 
   if ('refused' in outcome) {
@@ -91,7 +97,7 @@ export function applySchedules(store: ScheduleStore, context: ScheduleContext, n
 
   for (const [name, schedule] of Object.entries(context.schedules)) {
     const ticket: Ticket | null = store.work.scheduleTicket(name);
-    const check = checkSchedule({ ticket, state: store.schedules.state(name), open: ticket !== null && hasOpenWorkItem(store, ticket.id), playbook: playbookOf(context, schedule) }, name, schedule, now);
+    const check = checkSchedule({ ticket, state: store.schedules.state(name), open: ticket !== null && hasOpenWorkItem(store, ticket.id), playbook: playbookOf(context, schedule) }, name, schedule, folderOf(context, schedule), now);
 
     store.beginEvent(scheduleEvent(now, ticket?.id ?? null), { logWithoutChanges: check.changed !== null });
 

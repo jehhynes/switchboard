@@ -225,30 +225,26 @@
     "name": "source names",
     "value": {
       "sources": {
-        "Bad_Name": {},
-        "schedule": {},
-        "adhoc": {"kind": "github"},
-        "gh2": {"kind": "github", "enabled": true, "repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}
-      }
+                   "Bad_Name": {},
+                   "schedule": {},
+                   "adhoc": {"kind": "github"},
+                   "gh2": {"kind": "github", "enabled": true, "repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}
+                 }
     },
     "issues": [
       {"path": "sources.Bad_Name", "message": "sources.Bad_Name: a source's name must be lowercase letters, digits and hyphens.", "scope": "file"},
       {"path": "sources.schedule", "message": "sources.schedule: schedules are set under schedules.", "scope": "file"},
-      {"path": "sources.adhoc.kind", "message": "sources.adhoc.kind is not a setting; adhoc holds only the ad-hoc repo root.", "scope": "file"},
-      {
-        "path": "sources.gh2.enabled",
-        "message": "sources.gh2.enabled is not a setting; turn a source on and off in the list's header.",
-        "scope": "file"
-      }
+      {"path": "sources.adhoc", "message": "sources.adhoc: list its folder in Settings › Repositories.", "scope": "file"},
+      {"path": "sources.gh2.enabled", "message": "sources.gh2.enabled is not a setting; turn a source on and off in the list's header.", "scope": "file"}
     ],
     "placed": [
       {
         "message": "sources.Bad_Name: a source's name must be lowercase letters, digits and hyphens.",
-        "field": "sources.Bad_Name.repoRoot",
+        "field": "sources.Bad_Name.namespace",
         "page": "source:Bad_Name"
       },
-      {"message": "sources.schedule: schedules are set under schedules.", "field": "sources.schedule.repoRoot", "page": "source:schedule"},
-      {"message": "sources.adhoc.kind is not a setting; adhoc holds only the ad-hoc repo root.", "field": null, "page": null},
+      {"message": "sources.schedule: schedules are set under schedules.", "field": "sources.schedule.namespace", "page": "source:schedule"},
+      {"message": "sources.adhoc: list its folder in Settings › Repositories.", "field": "sources.adhoc.repo", "page": "source:adhoc"},
       {"message": "sources.gh2.enabled is not a setting; turn a source on and off in the list's header.", "field": null, "page": null}
     ]
   },
@@ -262,28 +258,24 @@
     "name": "source common keys",
     "value": {
       "sources": {
-        "github": {
-          "pollIntervalSeconds": 5,
-          "repoRoot": "D:/git/{name}/{name}",
-          "triagePlaybook": 3,
-          "setupPrompt": 4,
-          "namespace": 5,
-          "explorerFolders": ["../x"],
-          "kind": 6,
-          "repo": "acme/app",
-          "logins": ["a"],
-          "project": {"owner": "acme", "number": 1}
-        }
-      }
+                   "github": {
+                               "pollIntervalSeconds": 5,
+                               "repository": 7,
+                               "triagePlaybook": 3,
+                               "setupPrompt": 4,
+                               "namespace": 5,
+                               "explorerFolders": ["../x"],
+                               "kind": 6,
+                               "repo": "acme/app",
+                               "logins": ["a"],
+                               "project": {"owner": "acme", "number": 1}
+                             }
+                 }
     },
     "issues": [
-      {"path": "sources.github.repoRoot", "message": "sources.github.repoRoot may hold {name} and {owner} at most once each.", "scope": "file"},
+      {"path": "sources.github.repository", "message": "sources.github.repository must be a string.", "scope": "file"},
       {"path": "sources.github.kind", "message": "sources.github.kind must be a string.", "scope": "file"},
-      {
-        "path": "sources.github.pollIntervalSeconds",
-        "message": "sources.github.pollIntervalSeconds must be a whole number of at least 10.",
-        "scope": "file"
-      },
+      {"path": "sources.github.pollIntervalSeconds", "message": "sources.github.pollIntervalSeconds must be a whole number of at least 10.", "scope": "file"},
       {"path": "sources.github.triagePlaybook", "message": "sources.github.triagePlaybook must be a string.", "scope": "file"},
       {"path": "sources.github.setupPrompt", "message": "sources.github.setupPrompt must be a string.", "scope": "file"},
       {"path": "sources.github.namespace", "message": "sources.github.namespace must be a string.", "scope": "file"},
@@ -294,11 +286,7 @@
       }
     ],
     "placed": [
-      {
-        "message": "sources.github.repoRoot may hold {name} and {owner} at most once each.",
-        "field": "sources.github.repoRoot",
-        "page": "source:github"
-      },
+      {"message": "sources.github.repository must be a string.", "field": null, "page": null},
       {"message": "sources.github.kind must be a string.", "field": "sources.github.kind", "page": "source:github"},
       {
         "message": "sources.github.pollIntervalSeconds must be a whole number of at least 10.",
@@ -316,21 +304,66 @@
     ]
   },
   {
-    "name": "source owner without name",
-    "value": {"sources": {"github": {"repoRoot": "D:/git/{owner}", "repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}}},
-    "issues": [{"path": "sources.github.repoRoot", "message": "sources.github.repoRoot holds {owner} without {name}.", "scope": "file"}],
-    "placed": [{"message": "sources.github.repoRoot holds {owner} without {name}.", "field": "sources.github.repoRoot", "page": "source:github"}]
+    "name": "source names an unlisted repository, and an old repo root",
+    "value": {
+      "repos": [{"name": "a", "folder": "D:/git/a"}],
+      "sources": {
+                   "zoho": {"repository": "web", "orgId": "1", "agentId": "2"},
+                   "github": {"repoRoot": "D:/git/{name}", "repo": "acme/app", "logins": ["a"], "project": {"owner": "acme", "number": 1}}
+                 }
+    },
+    "issues": [
+      {"path": "sources.zoho.repository", "message": "sources.zoho.repository names web, which is not in Settings › Repositories.", "scope": "file"},
+      {
+        "path": "sources.github.repoRoot",
+        "message": "sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
+        "scope": "file"
+      }
+    ],
+    "placed": [
+      {"message": "sources.zoho.repository names web, which is not in Settings › Repositories.", "field": null, "page": null},
+      {"message": "sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.", "field": null, "page": null}
+    ]
   },
   {
-    "name": "adhoc root with pattern",
-    "value": {"sources": {"adhoc": {"repoRoot": "D:/git/{name}"}}},
-    "issues": [{"path": "sources.adhoc.repoRoot", "message": "sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.", "scope": "file"}],
-    "placed": [
+    "name": "repos issues",
+    "value": {
+      "repos": [
+                 {"name": "Acme/App", "folder": "D:/a"},
+                 {"name": "git", "folder": "git/app"},
+                 {"name": "app", "folder": "D:/b"},
+                 {"name": "web", "folder": "d:\\b"},
+                 3,
+                 {"name": "x", "folder": "D:/x", "extra": 1},
+                 {"name": "a/b/c", "folder": "D:/c"},
+                 {"name": "app", "folder": "D:/e"}
+               ]
+    },
+    "issues": [
       {
-        "message": "sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.",
-        "field": "sources.adhoc.repoRoot",
-        "page": "source:adhoc"
-      }
+        "path": "repos[0].name",
+        "message": "repos[0].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.",
+        "scope": "file"
+      },
+      {"path": "repos[1].folder", "message": "repos[1].folder must be an absolute path.", "scope": "file"},
+      {"path": "repos[3].folder", "message": "repos[3].folder: d:\\b is already listed as app.", "scope": "file"},
+      {"path": "repos[4]", "message": "repos[4] must be an object with a name and a folder.", "scope": "file"},
+      {"path": "repos[5].extra", "message": "repos[5].extra is not a setting.", "scope": "file"},
+      {
+        "path": "repos[6].name",
+        "message": "repos[6].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.",
+        "scope": "file"
+      },
+      {"path": "repos[7].name", "message": "repos[7].name: app is listed twice.", "scope": "file"}
+    ],
+    "placed": [
+      {"message": "repos[0].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": null, "page": null},
+      {"message": "repos[1].folder must be an absolute path.", "field": null, "page": null},
+      {"message": "repos[3].folder: d:\\b is already listed as app.", "field": null, "page": null},
+      {"message": "repos[4] must be an object with a name and a folder.", "field": null, "page": null},
+      {"message": "repos[5].extra is not a setting.", "field": null, "page": null},
+      {"message": "repos[6].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": null, "page": null},
+      {"message": "repos[7].name: app is listed twice.", "field": null, "page": null}
     ]
   },
   {
@@ -390,7 +423,7 @@
     "name": "unknown kind",
     "value": {"sources": {"helpdesk": {"kind": "nokind"}}},
     "issues": [{"path": "sources.helpdesk", "message": "sources.helpdesk: Volant Code has no source kind nokind.", "scope": "source"}],
-    "placed": [{"message": "sources.helpdesk: Volant Code has no source kind nokind.", "field": "sources.helpdesk.repoRoot", "page": "source:helpdesk"}]
+    "placed": [{"message": "sources.helpdesk: Volant Code has no source kind nokind.", "field": "sources.helpdesk.namespace", "page": "source:helpdesk"}]
   },
   {
     "name": "forum plugin errors",
@@ -420,7 +453,7 @@
       {"message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "field": null, "page": null},
       {
         "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
-        "field": "sources.forum.repoRoot",
+        "field": "sources.forum.namespace",
         "page": "source:forum"
       }
     ]
@@ -493,27 +526,25 @@
   {
     "name": "schedule names and keys",
     "value": {
+      "repos": [{"name": "a", "folder": "D:/git/a"}],
       "schedules": {
-        "Bad": {},
-        "nightly": {"extra": 1},
-        "weekly": {"playbook": "dev:x", "repoRoot": "D:/git/{name}", "every": "week"},
-        "monthly": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "month", "day": 40, "at": "25:00"},
-        "hand": {"playbook": "dev:x", "repoRoot": "D:/git/a", "day": "mon", "at": "09:00"},
-        "often": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "hour"},
-        "entry": 3
-      },
+                     "Bad": {},
+                     "nightly": {"extra": 1},
+                     "weekly": {"playbook": "dev:x", "repo": "missing", "every": "week"},
+                     "monthly": {"playbook": "dev:x", "repo": "a", "every": "month", "day": 40, "at": "25:00"},
+                     "hand": {"playbook": "dev:x", "repo": "a", "day": "mon", "at": "09:00"},
+                     "often": {"playbook": "dev:x", "repo": "a", "every": "hour"},
+                     "entry": 3,
+                     "old": {"playbook": "dev:x", "repoRoot": "D:/git/a", "repo": "a"}
+                   },
       "playbooks": {"dev:x": {"description": "X", "template": "Do it"}}
     },
     "issues": [
       {"path": "schedules.Bad", "message": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens.", "scope": "file"},
       {"path": "schedules.nightly.extra", "message": "schedules.nightly.extra is not a setting.", "scope": "file"},
       {"path": "schedules.nightly.playbook", "message": "schedules.nightly.playbook must name a task playbook.", "scope": "file"},
-      {"path": "schedules.nightly.repoRoot", "message": "schedules.nightly.repoRoot must be set.", "scope": "file"},
-      {
-        "path": "schedules.weekly.repoRoot",
-        "message": "schedules.weekly.repoRoot names one folder and cannot hold {name} or {owner}.",
-        "scope": "file"
-      },
+      {"path": "schedules.nightly.repo", "message": "schedules.nightly.repo must name a repository in Settings › Repositories.", "scope": "file"},
+      {"path": "schedules.weekly.repo", "message": "schedules.weekly.repo names missing, which is not in Settings › Repositories.", "scope": "file"},
       {"path": "schedules.weekly.day", "message": "schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun.", "scope": "file"},
       {"path": "schedules.weekly.at", "message": "schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00.", "scope": "file"},
       {"path": "schedules.monthly.day", "message": "schedules.monthly.day must be a whole number from 1 to 31.", "scope": "file"},
@@ -524,66 +555,53 @@
       {"path": "schedules.often.at", "message": "schedules.often.at must be a time from 00:00 to 23:59, such as 09:00.", "scope": "file"},
       {"path": "schedules.entry", "message": "schedules.entry must be an object.", "scope": "file"},
       {"path": "schedules.entry.playbook", "message": "schedules.entry.playbook must name a task playbook.", "scope": "file"},
-      {"path": "schedules.entry.repoRoot", "message": "schedules.entry.repoRoot must be set.", "scope": "file"}
+      {"path": "schedules.entry.repo", "message": "schedules.entry.repo must name a repository in Settings › Repositories.", "scope": "file"},
+      {
+        "path": "schedules.old.repoRoot",
+        "message": "schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
+        "scope": "file"
+      }
     ],
     "placed": [
-      {
-        "message": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens.",
-        "field": "schedules.Bad.playbook",
-        "page": "schedule:Bad"
-      },
+      {"message": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens.", "field": "schedules.Bad.playbook", "page": "schedule:Bad"},
       {"message": "schedules.nightly.extra is not a setting.", "field": null, "page": null},
       {"message": "schedules.nightly.playbook must name a task playbook.", "field": "schedules.nightly.playbook", "page": "schedule:nightly"},
-      {"message": "schedules.nightly.repoRoot must be set.", "field": "schedules.nightly.repoRoot", "page": "schedule:nightly"},
-      {
-        "message": "schedules.weekly.repoRoot names one folder and cannot hold {name} or {owner}.",
-        "field": "schedules.weekly.repoRoot",
-        "page": "schedule:weekly"
-      },
-      {
-        "message": "schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun.",
-        "field": "schedules.weekly.day",
-        "page": "schedule:weekly"
-      },
+      {"message": "schedules.nightly.repo must name a repository in Settings › Repositories.", "field": "schedules.nightly.repo", "page": "schedule:nightly"},
+      {"message": "schedules.weekly.repo names missing, which is not in Settings › Repositories.", "field": "schedules.weekly.repo", "page": "schedule:weekly"},
+      {"message": "schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun.", "field": "schedules.weekly.day", "page": "schedule:weekly"},
       {"message": "schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00.", "field": "schedules.weekly.at", "page": "schedule:weekly"},
       {"message": "schedules.monthly.day must be a whole number from 1 to 31.", "field": "schedules.monthly.day", "page": "schedule:monthly"},
-      {
-        "message": "schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00.",
-        "field": "schedules.monthly.at",
-        "page": "schedule:monthly"
-      },
+      {"message": "schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00.", "field": "schedules.monthly.at", "page": "schedule:monthly"},
       {"message": "schedules.hand.day applies only to a weekly or monthly schedule.", "field": null, "page": null},
       {"message": "schedules.hand.at applies only with every.", "field": null, "page": null},
       {"message": "schedules.often.every must be one of day, week, month.", "field": "schedules.often.every", "page": "schedule:often"},
       {"message": "schedules.often.at must be a time from 00:00 to 23:59, such as 09:00.", "field": "schedules.often.at", "page": "schedule:often"},
       {"message": "schedules.entry must be an object.", "field": "schedules.entry.playbook", "page": "schedule:entry"},
       {"message": "schedules.entry.playbook must name a task playbook.", "field": "schedules.entry.playbook", "page": "schedule:entry"},
-      {"message": "schedules.entry.repoRoot must be set.", "field": "schedules.entry.repoRoot", "page": "schedule:entry"}
+      {"message": "schedules.entry.repo must name a repository in Settings › Repositories.", "field": "schedules.entry.repo", "page": "schedule:entry"},
+      {"message": "schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.", "field": null, "page": null}
     ],
     "playbooks": {"dev:x": {"loose": [], "message": null, "fields": []}, "namespace:dev": [["dev:x", []]]}
   },
   {
     "name": "schedule playbooks",
     "value": {
+      "repos": [{"name": "a", "folder": "D:/git/a"}],
       "schedules": {
-        "a": {"playbook": "dev:triage", "repoRoot": "D:/git/a"},
-        "b": {"playbook": "dev:tree", "repoRoot": "D:/git/a"},
-        "c": {"playbook": "dev:gone", "repoRoot": "D:/git/a"},
-        "d": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "week", "day": "tue", "at": "09:30"}
-      },
+                     "a": {"playbook": "dev:triage", "repo": "a"},
+                     "b": {"playbook": "dev:tree", "repo": "a"},
+                     "c": {"playbook": "dev:gone", "repo": "a"},
+                     "d": {"playbook": "dev:x", "repo": "a", "every": "week", "day": "tue", "at": "09:30"}
+                   },
       "playbooks": {
-        "dev:x": {"description": "X", "template": "Do it"},
-        "dev:triage": {"description": "T", "kind": "triage", "template": "Choose"},
-        "dev:tree": {"description": "W", "template": "Do", "requiresWorktree": true}
-      }
+                     "dev:x": {"description": "X", "template": "Do it"},
+                     "dev:triage": {"description": "T", "kind": "triage", "template": "Choose"},
+                     "dev:tree": {"description": "W", "template": "Do", "requiresWorktree": true}
+                   }
     },
     "issues": [
       {"path": "schedules.a.playbook", "message": "schedules.a.playbook names no task playbook: dev:triage.", "scope": "file"},
-      {
-        "path": "schedules.b.playbook",
-        "message": "schedules.b.playbook names dev:tree, which needs a worktree that a schedule cannot set up.",
-        "scope": "file"
-      },
+      {"path": "schedules.b.playbook", "message": "schedules.b.playbook names dev:tree, which needs a worktree that a schedule cannot set up.", "scope": "file"},
       {"path": "schedules.c.playbook", "message": "schedules.c.playbook names no task playbook: dev:gone.", "scope": "file"}
     ],
     "placed": [
@@ -656,49 +674,56 @@
     "value": {
       "plugins": ["D:/plugins/forum.js"],
       "sessions": {
-        "provider": "codex",
-        "concurrency": 3,
-        "model": "opus",
-        "permissionMode": "plan",
-        "codex": {"model": "gpt-5", "permissionMode": "bypassPermissions"},
-        "claudePath": "C:/bin/claude.exe",
-        "codexPath": "codex",
-        "codeMode": true,
-        "installHooks": false
-      },
+                    "provider": "codex",
+                    "concurrency": 3,
+                    "model": "opus",
+                    "permissionMode": "plan",
+                    "codex": {"model": "gpt-5", "permissionMode": "bypassPermissions"},
+                    "claudePath": "C:/bin/claude.exe",
+                    "codexPath": "codex",
+                    "codeMode": true,
+                    "installHooks": false
+                  },
       "triage": {"model": "haiku", "concurrency": 1, "timeoutSeconds": 60},
       "web": {
-        "port": 0,
-        "remoteHosts": ["PC.tailnet.ts.net"],
-        "remoteLogins": ["Alex@Example.com"],
-        "tailscale": true,
-        "messageTimes": true,
-        "iframeBrowser": true,
-        "foldReplyDetails": true
-      },
+               "port": 0,
+               "remoteHosts": ["PC.tailnet.ts.net"],
+               "remoteLogins": ["Alex@Example.com"],
+               "tailscale": true,
+               "messageTimes": true,
+               "iframeBrowser": true,
+               "foldReplyDetails": true
+             },
       "alerts": {"surface": "system", "needsYouSound": false},
+      "repos": [
+                 {"name": "acme/app", "folder": "D:/git/acme/app"},
+                 {"name": "acme/help", "folder": "D:\\git\\help"},
+                 {"name": "a", "folder": "D:/git/a"},
+                 {"name": "scratch", "folder": "D:/git/scratch"}
+               ],
       "sources": {
-        "github": {
-          "repo": "Acme/App",
-          "logins": ["a"],
-          "project": {"owner": "acme", "number": 1},
-          "labels": {"acme/web": "web"},
-          "pollIntervalSeconds": 60,
-          "repoRoot": "D:/git/{owner}/{name}",
-          "triagePlaybook": "dev:triage",
-          "namespace": "dev",
-          "explorerFolders": ["out/reports/", "out/reports"]
-        },
-        "zoho": {"orgId": "1", "agentId": "2"},
-        "forum": {"board": "general", "limit": 5},
-        "adhoc": {"repoRoot": "D:/git/scratch"}
-      },
+                   "github": {
+                               "repo": "Acme/App",
+                               "logins": ["a"],
+                               "project": {"owner": "acme", "number": 1},
+                               "labels": {"acme/web": "web"},
+                               "pollIntervalSeconds": 60,
+                               "triagePlaybook": "dev:triage",
+                               "namespace": "dev",
+                               "explorerFolders": ["out/reports/", "out/reports"]
+                             },
+                   "zoho": {"orgId": "1", "agentId": "2", "repository": "acme/help"},
+                   "forum": {"board": "general", "limit": 5}
+                 },
       "schedules": {
-        "daily": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "day", "at": "08:15"},
-        "monthly": {"playbook": "dev:x", "repoRoot": "D:/git/a", "every": "month", "day": 31, "at": "23:59"},
-        "manual": {"playbook": "dev:x", "repoRoot": "D:/git/a"}
-      },
-      "playbooks": {"dev:x": {"description": "X", "template": "Do {{ticket.title}}"}, "dev:triage": {"description": "T", "kind": "triage", "template": "Choose"}}
+                     "daily": {"playbook": "dev:x", "repo": "a", "every": "day", "at": "08:15"},
+                     "monthly": {"playbook": "dev:x", "repo": "a", "every": "month", "day": 31, "at": "23:59"},
+                     "manual": {"playbook": "dev:x", "repo": "a"}
+                   },
+      "playbooks": {
+                     "dev:x": {"description": "X", "template": "Do {{ticket.title}}"},
+                     "dev:triage": {"description": "T", "kind": "triage", "template": "Choose"}
+                   }
     },
     "plugins": "forum",
     "issues": [{"path": "sources.zoho.tokenCommand", "message": "sources.zoho.tokenCommand must be a non-empty string.", "scope": "source"}],

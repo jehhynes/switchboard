@@ -61,7 +61,7 @@ const REPORT_FIELDS: ReadonlyArray<{ kind: string; label: string; help: string }
 const REPORT_KINDS = REPORT_FIELDS.map((report) => report.kind);
 
 const AUTO_START_HELP = 'Start the session after triage, unless nothing is newer than the ticket’s earlier work item. When off, the work item waits in Unstarted for you to start it.';
-const REQUIRES_WORKTREE_HELP = 'Run in the ticket’s worktree. If it has none, run the source’s setup prompt first. When off, run in the ticket’s repo root.';
+const REQUIRES_WORKTREE_HELP = 'Run in the ticket’s worktree. If it has none, run the source’s setup prompt first. When off, run in the folder of the ticket’s repository.';
 const FOCUS_HELP = 'The page an item window opens for this playbook’s work, at the earliest comment there that asks for it.';
 const RETURN_OF_HELP = 'One playbook per line, such as dev:review-pr for dev:review-pr-followup. Returned also counts the ticket’s earlier work items with these playbooks.';
 const APPROVAL_SENDS_HELP = 'Approve posts or pushes the session’s work. When off, you send it yourself, such as by pasting a reply, and Approve finishes up.';

@@ -58,7 +58,7 @@ describe('pageHeader', () => {
     const broken = { ...view, errors: { ...view.errors, settings: 'settings.json is not valid JSON.' } };
     const projection = readModel(broken, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS);
 
-    expect(pageHeader(projection, notices)).toEqual({ notices, sources: projection.sources, repoRoots: projection.repoRoots, schedules: projection.schedules, providers: projection.providers });
+    expect(pageHeader(projection, notices)).toEqual({ notices, sources: projection.sources, repos: projection.repos, schedules: projection.schedules, providers: projection.providers });
     // The read model's own notices reach the page only through `Notices`, which stamps and filters them.
     expect(projection.notices.map((one) => one.id)).toContain('settings');
     expect(pageHeader(projection, [])).toMatchObject({ notices: [] });

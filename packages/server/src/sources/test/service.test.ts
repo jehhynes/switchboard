@@ -35,7 +35,7 @@ function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
   const levels: (LogLevel | undefined)[] = [];
   const late = deferred();
   const service = new SourcesService({
-    config: () => ({ settings: { sources: cfg.settings.sources }, settingsError: cfg.settingsError }),
+    config: () => ({ settings: { sources: cfg.settings.sources, repos: cfg.settings.repos }, settingsError: cfg.settingsError }),
     store,
     makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source } : null),
     git: cli.git,

@@ -103,7 +103,10 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
       { name: 'dev:develop', description: 'Build it' },
       { name: 'support:defect', description: 'Research a defect' },
     ],
-    repoRoots: ['D:/git/widgets', 'D:/git/support'],
+    repos: [
+      { name: 'widgets', folder: 'D:/git/widgets' },
+      { name: 'support', folder: 'D:/git/support' },
+    ],
     schedules: [{ name: 'self-review', playbook: 'ops:performance-review' }],
     sources: ['github'],
     sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }],

@@ -47,16 +47,11 @@ describe('source fields', () => {
     expect(sourceFields(bare, 'github').map(section => section.heading)).toEqual(['Work', 'Advanced']);
   });
 
-  it("offers only Repo root on the ad-hoc source's page, since sources.adhoc holds nothing else", () => {
-    const state = new EditorState(parseConfig(config({ sources: { github: {}, adhoc: { repoRoot: 'D:/git' } } })));
+  it('offers the keys every source has on a configured source, and no repository, which Settings › Repositories names', () => {
+    const state = new EditorState(parseConfig(config({ sources: { github: {} } })));
 
-    expect(sourceFields(state, 'adhoc')).toEqual([{ heading: 'Work', fields: [expect.objectContaining({ path: 'sources.adhoc.repoRoot', label: 'Repo root', kind: 'text' })] }]);
-    // A kind set on it, which the check refuses, adds no kind's fields either.
-    const kinded = new EditorState(parseConfig(config({ sources: { adhoc: { kind: 'github', repoRoot: 'D:/git' } } })));
-
-    expect(sourceFields(kinded, 'adhoc').flatMap(section => section.fields.map(field => field.path))).toEqual(['sources.adhoc.repoRoot']);
-    // A configured source still offers Kind, Explore folders and the other keys every source has.
     expect(sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.label))).toEqual(expect.arrayContaining(['Kind', 'Explore folders', 'Poll every', 'Namespace', 'Triage playbook', 'Setup prompt']));
+    expect(sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.path))).not.toContain('sources.github.repository');
   });
 
   it("draws a plugin's choice labels, the choice that leaves its key unset, and its unit", () => {
@@ -161,7 +156,7 @@ describe('Settings sources', () => {
 
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('GitHub');
     expect(headings()).toEqual(['Connection', 'Work', 'Advanced']);
-    expect(texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)')).toEqual(['Repository', 'Logins', 'Require assignee', 'Wait for blockers', 'Include closed issues', 'Project owner', 'Project number', 'Status field', 'Assigned statuses', 'Repo root', 'Namespace', 'Triage playbook', 'Setup prompt', 'Explore folders', 'Poll every']);
+    expect(texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)')).toEqual(['Repository', 'Logins', 'Require assignee', 'Wait for blockers', 'Include closed issues', 'Project owner', 'Project number', 'Status field', 'Assigned statuses', 'Namespace', 'Triage playbook', 'Setup prompt', 'Explore folders', 'Poll every']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Roles file, Branch pattern, gh path, Page limit');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();

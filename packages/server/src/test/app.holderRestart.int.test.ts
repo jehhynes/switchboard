@@ -24,7 +24,7 @@ const CHANGED = 'The held sessions changed since you were asked. Press Restart a
 
 describe('Restart and resume, through the page with the snapshot worker', () => {
   it('refuses a confirmation that leaves out a turn started after the last worker build, and accepts the one that names it', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'home', folder: temp.home }] });
 
     const runner = fakeRunner({ observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) }) });
     const entries: SessionEntry[] = [
@@ -91,7 +91,7 @@ describe('Restart and resume, through the page with the snapshot worker', () => 
 
 describe('Restart and resume, through the page', () => {
   it("sends the page a build's one-time notice before its needs-you alert", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'home', folder: temp.home }] });
 
     // A holder of an older protocol, which the restart replaces once the test lets it.
     const connection = { welcome: { protocol: 1, build: 'b', pid: 4243 }, compatible: false, list: async () => [], kill: async () => 0, onClose: () => {}, close: () => {} } as unknown as HolderConnection;

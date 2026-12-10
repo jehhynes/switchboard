@@ -23,7 +23,7 @@ describe('Settings schedules', () => {
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
   const file = {
     sessions: { installHooks: false },
-    schedules: { weekly: { playbook: 'dev:clean', repoRoot: 'D:/r', every: 'week', day: 'fri', at: '09:00' }, adhoc: { playbook: 'dev:gone', repoRoot: 'D:/r' } },
+    schedules: { weekly: { playbook: 'dev:clean', repo: 'r', every: 'week', day: 'fri', at: '09:00' }, adhoc: { playbook: 'dev:gone', repo: 'r' } },
     playbooks: { 'dev:clean': { description: 'Clean', template: 'x' }, 'dev:triage': { description: 'T', kind: 'triage', template: 'x' } },
   };
 
@@ -103,7 +103,7 @@ describe('Settings schedules', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     // The fields the server needs say so after their labels, and an example shows as one.
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'Repo rootRequired', 'Runs', 'DayRequired', 'TimeRequired']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'RepositoryRequired', 'Runs', 'DayRequired', 'TimeRequired']);
     expect(control<HTMLInputElement>('schedules.weekly.at').placeholder).toBe('e.g. 09:00');
     // Only task playbooks run on a schedule.
     expect([...control<HTMLSelectElement>('schedules.weekly.playbook').options].map((one) => one.value)).toEqual(['', 'dev:clean']);
@@ -113,14 +113,14 @@ describe('Settings schedules', () => {
 
     pick('schedules.weekly.every', 'month');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'Repo rootRequired', 'Runs', 'Day of the monthRequired', 'TimeRequired']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'RepositoryRequired', 'Runs', 'Day of the monthRequired', 'TimeRequired']);
     expect(control<HTMLInputElement>('schedules.weekly.day').value).toBe('');
-    expect(checked().schedules['weekly']).toEqual({ playbook: 'dev:clean', repoRoot: 'D:/r', every: 'month', at: '09:00' });
+    expect(checked().schedules['weekly']).toEqual({ playbook: 'dev:clean', repo: 'r', every: 'month', at: '09:00' });
 
     pick('schedules.weekly.every', '');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'Repo rootRequired', 'Runs']);
-    expect(checked().schedules['weekly']).toEqual({ playbook: 'dev:clean', repoRoot: 'D:/r' });
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'RepositoryRequired', 'Runs']);
+    expect(checked().schedules['weekly']).toEqual({ playbook: 'dev:clean', repo: 'r' });
 
     // A playbook the file no longer has stays chosen, marked missing.
     entry('adhoc').click();
@@ -166,7 +166,7 @@ describe('Settings schedules', () => {
 
       const issue = (path: string, message: string): Issue => ({ path, message, scope: 'file' });
 
-      return nightly === undefined ? [] : [issue('schedules.nightly', 'schedules.nightly: playbook and repoRoot are required.'), ...(nightly['every'] === 'month' && nightly['day'] === undefined ? [issue('schedules.nightly.day', 'schedules.nightly.day must be a whole number from 1 to 31.')] : [])];
+      return nightly === undefined ? [] : [issue('schedules.nightly', 'schedules.nightly: playbook and repo are required.'), ...(nightly['every'] === 'month' && nightly['day'] === undefined ? [issue('schedules.nightly.day', 'schedules.nightly.day must be a whole number from 1 to 31.')] : [])];
     });
     entry('+ New schedule').click();
     await vi.advanceTimersByTimeAsync(0);
@@ -178,7 +178,7 @@ describe('Settings schedules', () => {
     press('Create');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     // An error that names the schedule shows on its first field.
-    expect(host.querySelector('[data-path="schedules.nightly.playbook"] .settings-field-error')?.textContent).toBe('schedules.nightly: playbook and repoRoot are required.');
+    expect(host.querySelector('[data-path="schedules.nightly.playbook"] .settings-field-error')?.textContent).toBe('schedules.nightly: playbook and repo are required.');
     expect(entry('nightly').querySelector('.settings-errors')).not.toBeNull();
 
     pick('schedules.nightly.every', 'month');

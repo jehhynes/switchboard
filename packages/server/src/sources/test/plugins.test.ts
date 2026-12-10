@@ -49,7 +49,7 @@ describe('PluginRegistry', () => {
 
     expect(set.errors).toEqual([]);
     expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'forum', 'desk']);
-    expect(registry.makeSource('support', { kind: 'forum', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS)).toMatchObject({ source: { name: 'support' } });
+    expect(registry.makeSource('support', { kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS)).toMatchObject({ source: { name: 'support' } });
   });
 
   it("gives why a source cannot be built: its keys' issues, a parse answer with no value, or a create that throws", async () => {
@@ -64,7 +64,7 @@ describe('PluginRegistry', () => {
       return { default: { kind, label: kind, settings: { fields: [], parse: () => answers[kind] }, create: () => { throw new Error('no connection'); } } };
     }, BUILT_IN_PLUGINS);
     await registry.use(['D:/plugins/issues.mjs', 'D:/plugins/novalue.mjs', 'D:/plugins/throws.mjs'].map((path) => (process.platform === 'win32' ? path : path.slice(2))));
-    const make = (kind: string) => registry.makeSource('help', { kind, pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS);
+    const make = (kind: string) => registry.makeSource('help', { kind, pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS);
 
     expect(make('issues')).toEqual({ error: 'sources.help.board must be set. sources.help.limit must be a number.' });
     expect(make('novalue')).toEqual({ error: "sources.help: the novalue plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a text." });
@@ -175,5 +175,8 @@ describe('sourcePlugin', () => {
     for (const fields of [undefined, {}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null], ...mistyped.map((field) => [{ key: 'a', label: 'A', ...field }])]) {
       expect(withFields(fields)).toMatch(/^its settings.fields must list fields, each with a key/);
     }
+    // A key every source has, such as repository, is read before the plugin sees its keys.
+    expect(withFields([{ key: 'repository', label: 'Repository', type: 'text' }])).toBe('its settings.fields declares repository, which every source has.');
+    expect(withFields([{ key: 'namespace.default', label: 'Namespace', type: 'text' }])).toBe('its settings.fields declares namespace.default, which every source has.');
   });
 });

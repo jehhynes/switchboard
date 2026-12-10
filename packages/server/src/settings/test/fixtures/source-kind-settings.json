@@ -31,10 +31,7 @@
           }
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": []
@@ -47,10 +44,7 @@
           "error": "sources.github.logins must list at least one login."
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -69,10 +63,7 @@
           "error": "sources.github.maxPages must be a whole number of at least 1."
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -91,10 +82,7 @@
           "error": "sources.github.token is not a setting."
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -133,10 +121,7 @@
           }
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": []
@@ -149,10 +134,7 @@
           "error": "sources.zoho.agentId must be set to your Zoho agent ID, as a string."
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -171,10 +153,7 @@
           "error": "sources.zoho.poolTeams must list names as non-empty strings."
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -193,10 +172,7 @@
           "error": "sources.zoho.credentialsPath is not a setting."
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -207,72 +183,35 @@
       }
     ]
   },
-  "adhoc valid": {
+  "adhoc section refused": {
     "load": {
-      "settingsError": null,
+      "settingsError": "sources.adhoc: list its folder in Settings › Repositories.",
       "sources": {},
-      "adhoc": {
-        "repoRoot": "D:/work",
-        "order": 0
-      },
-      "schedules": {}
-    },
-    "check": []
-  },
-  "adhoc without repoRoot, which it does not need": {
-    "load": {
-      "settingsError": null,
-      "sources": {},
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
-      "schedules": {}
-    },
-    "check": []
-  },
-  "adhoc repoRoot not text": {
-    "load": {
-      "settingsError": "sources.adhoc.repoRoot must be a string.",
-      "sources": {},
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
       {
-        "path": "sources.adhoc.repoRoot",
-        "message": "sources.adhoc.repoRoot must be a string.",
+        "path": "sources.adhoc",
+        "message": "sources.adhoc: list its folder in Settings › Repositories.",
         "scope": "file"
       }
     ]
-  },
-  "adhoc unknown key": {
-    "load": {
-      "settingsError": null,
-      "sources": {},
-      "adhoc": {
-        "repoRoot": "D:/work",
-        "order": 0
-      },
-      "schedules": {}
-    },
-    "check": []
   },
   "schedule valid": {
     "load": {
       "settingsError": null,
       "sources": {},
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [
+        {
+          "name": "work",
+          "folder": "D:/work"
+        }
+      ],
       "schedules": {
         "daily": {
           "playbook": "ops:report",
-          "repoRoot": "D:/work",
+          "repo": "work",
           "every": "day",
           "day": null,
           "at": 540
@@ -285,10 +224,7 @@
     "load": {
       "settingsError": "schedules.daily.playbook must name a task playbook.",
       "sources": {},
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -303,10 +239,7 @@
     "load": {
       "settingsError": "schedules.daily.at must be a time from 00:00 to 23:59, such as 09:00.",
       "sources": {},
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -321,10 +254,7 @@
     "load": {
       "settingsError": "schedules.daily.hour is not a setting.",
       "sources": {},
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -347,10 +277,7 @@
           }
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": []
@@ -363,10 +290,7 @@
           "error": "sources.forum.userId must be set."
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [
@@ -385,10 +309,7 @@
           "error": "sources.forum.limit must be a whole number."
         }
       },
-      "adhoc": {
-        "repoRoot": "",
-        "order": 0
-      },
+      "repos": [],
       "schedules": {}
     },
     "check": [

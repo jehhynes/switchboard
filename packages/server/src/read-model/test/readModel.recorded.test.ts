@@ -26,7 +26,11 @@ const WINDOWS = 'C:/w';
 function settings(): Settings {
   const file = {
     sessions: { concurrency: 2 },
-    sources: { github: { pollIntervalSeconds: 300, repoRoot: 'D:/git/app', namespace: 'dev', triagePlaybook: 'triage:github' }, adhoc: { repoRoot: 'D:/scratch' } },
+    repos: [
+      { name: 'app', folder: 'D:/git/app' },
+      { name: 'scratch', folder: 'D:/scratch' },
+    ],
+    sources: { github: { pollIntervalSeconds: 300, repository: 'app', namespace: 'dev', triagePlaybook: 'triage:github' } },
   };
   const parsed = parseSettings(JSON.stringify(file), BUILT_IN_PROVIDERS);
 

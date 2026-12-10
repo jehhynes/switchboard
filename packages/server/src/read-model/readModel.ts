@@ -159,8 +159,8 @@ export interface PageHeader {
   notices: PageNotice[];
   /** The configured sources but ad-hoc, by kind in order of first appearance, as the header's icons show them. */
   sources: SourceGroup[];
-  /** The repos an ad-hoc prompt can run in, the first being the default. */
-  repoRoots: string[];
+  /** The repositories in settings, in the order New session offers them. */
+  repos: Array<{ name: string; folder: string }>;
   /** The schedules the New session form can run now. */
   schedules: { name: string; playbook: string }[];
   /** The registered providers, in display order, whose marks the conversation picker draws. */
@@ -202,7 +202,7 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
     ...noticesOf(snapshot),
     groups: keys.map((key) => ({ key, title: GROUP_TITLES[key], glyph: GROUP_GLYPHS[key], empty: GROUP_EMPTY[key] ?? null, rows: groups[key].map(row(key)) })),
     sources: sourceGroups(snapshot.sourceStates),
-    repoRoots: snapshot.repoRoots,
+    repos: snapshot.repos,
     schedules: snapshot.schedules,
     providers: snapshot.providers,
     ...(snapshot.held === undefined ? {} : { held: snapshot.held.map((one) => heldRow(snapshot, one, now)) }),
@@ -219,7 +219,7 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
 
 /** The page's list header, from the read model, so the header and the list agree; the New session form asks `page-folders` for its folders. */
 export function pageHeader(model: Omit<PageHeader, 'notices'>, notices: PageNotice[]): PageHeader {
-  return { notices, sources: model.sources, repoRoots: model.repoRoots, schedules: model.schedules, providers: model.providers };
+  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, providers: model.providers };
 }
 
 /** The row listed for `target`, or null when no group lists it. */

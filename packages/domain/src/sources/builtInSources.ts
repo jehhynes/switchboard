@@ -9,11 +9,8 @@ export const SCHEDULE_SOURCE = 'schedule';
 /** What shared code asks of a built-in source, which declares it rather than shared code testing its name. */
 export interface BuiltInSource {
   name: string;
-  /**
-   * How settings.json's `sources.<name>` takes it: refused with the reason, or as the ad-hoc repo root alone, a literal folder with no kind,
-   * kept apart from the configured sources.
-   */
-  sourcesEntry: { refused: string } | 'adhoc-root';
+  /** Why settings.json may not hold `sources.<name>`. */
+  sourcesEntry: { refused: string };
   /** Whether its tickets are keyed by their folder's name and number, such as `app 3`, rather than by their source and key. */
   folderKeys: boolean;
   /** Whether its work items without a playbook are labelled by how they were made: a prompt or a standalone session. */
@@ -29,7 +26,7 @@ export interface BuiltInSource {
 }
 
 const BUILT_IN: readonly BuiltInSource[] = [
-  { name: ADHOC_SOURCE, sourcesEntry: 'adhoc-root', folderKeys: true, originLabels: true, conversationTitles: true, nextWorkItem: null, scheduledRuns: false, fixedPlaybook: false },
+  { name: ADHOC_SOURCE, sourcesEntry: { refused: 'list its folder in Settings › Repositories.' }, folderKeys: true, originLabels: true, conversationTitles: true, nextWorkItem: null, scheduledRuns: false, fixedPlaybook: false },
   {
     name: SCHEDULE_SOURCE,
     sourcesEntry: { refused: 'schedules are set under schedules.' },

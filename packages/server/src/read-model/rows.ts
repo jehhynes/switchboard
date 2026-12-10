@@ -597,6 +597,11 @@ export function errorNotices(snapshot: Snapshot): Notice[] {
   ];
 }
 
+/** That this server moved settings.json's repo roots into `repos`, until dismissed or the server stops. */
+export function movedNotices(snapshot: Pick<Snapshot, 'reposMoved'>): Notice[] {
+  return snapshot.reposMoved === true ? [{ id: 'repos-moved', class: 'action', text: 'Repo roots moved to Settings › Repositories.', dismiss: 'memory', action: { kind: 'settings', label: 'Open Settings' } }] : [];
+}
+
 /** What an unconfigured Volant Code folder is missing, said plainly, as the bell's notices; each clears once configured. */
 export function setupNotices(snapshot: Snapshot): Notice[] {
   // The path is joined with the separator the folder already uses.

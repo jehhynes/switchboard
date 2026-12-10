@@ -197,7 +197,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     case 'providers':
       return { defaultProvider: 'claude', providers: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {} };
     case 'page-folders':
-      return typeof sent['path'] === 'string' ? { path: sent['path'], parent: null, folders: [], more: false } : { recent: [], repoRoots: [], worktrees: [], computer: [] };
+      return typeof sent['path'] === 'string' ? { path: sent['path'], parent: null, folders: [], more: false } : { recent: [], repos: [], worktrees: [], computer: [] };
     case 'page-device-revoke':
       return { revoked: 1 };
     case 'stack':

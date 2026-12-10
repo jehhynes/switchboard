@@ -220,9 +220,8 @@ describe('Services', () => {
   });
 
 
-  it("lists worktrees in the default repository's resolved root and offers no pattern as a repo root", async () => {
+  it("lists worktrees in the default repository's listed folder and offers the list", async () => {
     const cfg = config();
-    cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'acme/widgets' } };
     const { store, cli, source, services, activity } = setup(cfg);
     source.result = { tickets: [{ ...issue('7'), repo: 'acme/widgets' }] };
     await services.sources.poll('github');
@@ -230,7 +229,7 @@ describe('Services', () => {
 
     expect(cli.gitCwds[0]).toBe('D:/git/widgets');
     expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', linkedBy: 'convention' });
-    expect(services.snapshot().repoRoots).toEqual(['D:/git/widgets']);
+    expect(services.snapshot().repos).toEqual([{ name: 'acme/widgets', folder: 'D:/git/widgets' }]);
   });
   it('polls, triages through the source and classifier, and starts the chosen playbook', async () => {
     const { store, cli, holder, source, services, activity, onChange } = setup();

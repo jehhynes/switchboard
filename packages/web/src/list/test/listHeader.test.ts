@@ -786,7 +786,7 @@ describe('the list header', () => {
     page.close();
   });
 
-  const PLACES = { recent: ['D:/git/gizmos'], repoRoots: ['D:/git/widgets', 'D:/git/support'], worktrees: ['D:/git/widgets.worktrees/i19139'], computer: ['C:/Users/me', 'C:/', 'D:/'] };
+  const PLACES = { recent: ['D:/git/gizmos'], repos: [{ name: 'widgets', folder: 'D:/git/widgets' }, { name: 'support', folder: 'D:/git/support' }], worktrees: ['D:/git/widgets.worktrees/i19139'], computer: ['C:/Users/me', 'C:/', 'D:/'] };
   const PROVIDERS_ANSWER = {
     defaultProvider: 'claude',
     providers: PROVIDERS,
@@ -1001,9 +1001,9 @@ describe('the list header', () => {
 
     await click('[data-action="list-folder-toggle"]');
     const rows = () => [...root.querySelectorAll('.folder-menu > li')].map((li) => li.textContent);
-    expect(rows()).toEqual(['Recent', 'D:/git/gizmos', 'Repo roots', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139', 'Browse…']);
+    expect(rows()).toEqual(['Recent', 'D:/git/gizmos', 'Repositories', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139', 'Browse…']);
     await change('[data-field="folder"]', 'widgets');
-    expect(rows()).toEqual(['Repo roots', 'D:/git/widgets', 'Worktrees', 'D:/git/widgets.worktrees/i19139', 'Browse…']);
+    expect(rows()).toEqual(['Repositories', 'D:/git/widgets', 'Worktrees', 'D:/git/widgets.worktrees/i19139', 'Browse…']);
     await click('[data-action="list-folder-pick"][data-path="D:/git/widgets"]');
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/widgets');
     expect(root.querySelector('.folder-menu')).toBeNull();
@@ -1082,8 +1082,8 @@ describe('the list header', () => {
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Choose a folder');
     // Browse… goes with the form it was on, so Back takes the focus.
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-browse-back"]'));
-    expect([...root.querySelectorAll('.folder-browser > li')].map((li) => li.textContent)).toEqual(['Recent', 'D:/git/gizmos', 'Repo roots', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139']);
-    expect(root.querySelector('#list-dialog')?.textContent).toContain('On a paired device only recent folders, repo roots and worktrees are listed.');
+    expect([...root.querySelectorAll('.folder-browser > li')].map((li) => li.textContent)).toEqual(['Recent', 'D:/git/gizmos', 'Repositories', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139']);
+    expect(root.querySelector('#list-dialog')?.textContent).toContain('On a paired device only recent folders, repositories and worktrees are shown.');
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-browse-use"]')!.disabled).toBe(true);
 
     answers['/page-folders'] = { status: 200, body: { path: 'D:/git/widgets', parent: null, folders: [{ name: 'apps', path: 'D:/git/widgets/apps' }], more: false } };
@@ -1128,11 +1128,11 @@ describe('the list header', () => {
     let answer!: () => void;
 
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER, wait: new Promise<void>((resolve) => (answer = resolve)) };
-    answers['/page-folders'] = { status: 200, body: { recent: [], repoRoots: [], worktrees: [], computer: [] } };
-    await hello(source, { header: header({ repoRoots: ['D:/git/before'] }) });
+    answers['/page-folders'] = { status: 200, body: { recent: [], repos: [], worktrees: [], computer: [] } };
+    await hello(source, { header: header({ repos: [{ name: 'before', folder: 'D:/git/before' }] }) });
     await click('[data-action="list-new-session"]');
     // The list's repo roots change while the server answers.
-    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ repoRoots: ['D:/git/after'] }) });
+    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ repos: [{ name: 'after', folder: 'D:/git/after' }] }) });
     answer();
     await flush();
     await flush();

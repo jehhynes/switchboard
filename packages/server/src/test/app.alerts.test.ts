@@ -138,7 +138,7 @@ describe('createServerApp', () => {
   });
 
   it("sends the bell's notices with their times, and refuses to dismiss an error, a notice that is gone, and a bad body", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false } });
     const app = await start(() => {});
     const key = app.page!.opened();
     const frames: string[] = [];

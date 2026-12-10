@@ -75,18 +75,18 @@ export type SchedulePlaybook = Pick<TaskPlaybook, 'description' | 'kind' | 'auto
  */
 export type ScheduleTicketChange = { insert: NewTicket; state: ScheduleState } | { id: number; patch: Pick<Ticket, 'title' | 'repoRoot'> | null };
 
-/** The schedule's ticket, titled by its playbook's description, else the schedule's name, in the schedule's repo root. */
-export function scheduleTicket(ticket: ScheduleTicket | null, playbook: SchedulePlaybook, name: string, schedule: ScheduleSettings, now: number): ScheduleTicketChange {
+/** The schedule's ticket, titled by its playbook's description, else the schedule's name, in `folder`, its `repos` entry's folder. */
+export function scheduleTicket(ticket: ScheduleTicket | null, playbook: SchedulePlaybook, name: string, schedule: ScheduleSettings, folder: string, now: number): ScheduleTicketChange {
   const title = playbook?.description || name;
 
   if (ticket === null) {
     return {
-      insert: { ...scheduleIdentity(name), ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null, repoRoot: schedule.repoRoot },
+      insert: { ...scheduleIdentity(name), ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null, repoRoot: folder },
       state: { name, definition: scheduleText(schedule), checkedAt: now },
     };
   }
 
-  return { id: ticket.id, patch: ticket.title !== title || ticket.repoRoot !== schedule.repoRoot ? { title, repoRoot: schedule.repoRoot } : null };
+  return { id: ticket.id, patch: ticket.title !== title || ticket.repoRoot !== folder ? { title, repoRoot: folder } : null };
 }
 
 /** A run of a schedule: its ticket's arrival time, from which the in-queue time counts, and its work item, which the write links to the ticket. */
@@ -173,7 +173,7 @@ export interface ScheduleCheck {
  * holds when it was last checked and its `scheduleText` then, so a time that passed while the server was stopped runs once at the next tick, and
  * a schedule changed or added again starts from now instead of catching up.
  */
-export function checkSchedule({ ticket, state, open, playbook }: ScheduleCheckRecords, name: string, schedule: ScheduleSettings, now: number): ScheduleCheck {
+export function checkSchedule({ ticket, state, open, playbook }: ScheduleCheckRecords, name: string, schedule: ScheduleSettings, folder: string, now: number): ScheduleCheck {
   const runs = scheduleText(schedule);
   // A new ticket's first sighting says the schedule began; History says when a known one's definition changed or it came back.
   const changed = ticket !== null && state?.definition !== runs ? ({ type: 'schedule-changed', runs } as const) : null;
@@ -181,5 +181,5 @@ export function checkSchedule({ ticket, state, open, playbook }: ScheduleCheckRe
   const checkedAt = state?.definition === runs ? state.checkedAt : null;
   const due = dueAt === null || checkedAt === null || dueAt <= checkedAt ? null : { fact: { type: 'schedule-due', dueAt, skipped: open } as const, run: open ? null : run(playbook, schedule, false, now) };
 
-  return { changed, ticket: scheduleTicket(ticket, playbook, name, schedule, now), state: { name, definition: runs, checkedAt: now }, due };
+  return { changed, ticket: scheduleTicket(ticket, playbook, name, schedule, folder, now), state: { name, definition: runs, checkedAt: now }, due };
 }

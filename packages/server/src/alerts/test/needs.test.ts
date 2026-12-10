@@ -78,7 +78,7 @@ function snapshot(items: WorkItemView[]): Snapshot {
     workItems: items,
     pool: [],
     playbooks: [],
-    repoRoots: [],
+    repos: [],
     schedules: [],
     providers: PROVIDERS,
     sources: ['github'],

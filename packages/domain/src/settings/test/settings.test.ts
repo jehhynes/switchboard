@@ -43,8 +43,8 @@ describe('parseSettings', () => {
         plugins: [],
         sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, codeMode: false },
         triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
+        repos: [],
         sources: {},
-        adhoc: { repoRoot: '', order: 0 },
         schedules: {},
         alerts: { surface: 'auto', needsYouSound: true },
         web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false },
@@ -68,8 +68,9 @@ describe('parseSettings', () => {
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js', 'D:/plugins/desk.js'],
         sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, codeMode: true },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
+        repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {
-          github: { pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
+          github: { pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web', needsYouSound: false },
         web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
@@ -81,18 +82,18 @@ describe('parseSettings', () => {
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js'],
         sessions: { provider: 'codex', concurrency: 10, permissionMode: 'acceptEdits', model: 'opus', claudePath: '/opt/claude/bin/claude', codexPath: '/opt/codex/bin/codex', nodePath: 'C:/nodejs/node.exe', codex: { permissionMode: 'plan', model: 'gpt-6' }, installHooks: false, codeMode: true },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
+        repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
         sources: {
           github: {
             kind: 'github',
             pollIntervalSeconds: 300,
-            repoRoot: 'D:/git/widgets',
+            repository: '',
             triagePlaybook: 'triage:github',
             setupPrompt: '/init-worktree {{ticket.sourceKey}}',
             namespace: '',
             options: { repo: 'acme/widgets', logins: ['work-login'] },
           },
         },
-        adhoc: { repoRoot: '', order: 0 },
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
         web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
@@ -144,19 +145,71 @@ describe('parseSettings', () => {
   it('fills defaults for a source that sets nothing', () => {
     expect(parseSettings('{"sources":{"forum":{}}}', PROVIDERS)).toEqual({
       settings: expect.objectContaining({
-        sources: { forum: { kind: 'forum', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
+        sources: { forum: { kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
       }),
     });
   });
 
-  it("keeps only the ad-hoc repo root of sources.adhoc, outside the configured sources, and checks its other keys as a source's", () => {
-    const parsed = parseSettings(JSON.stringify({ sources: { github: {}, adhoc: { repoRoot: 'D:/scratch', explorerFolders: ['out'] } } }), PROVIDERS);
+  it('refuses sources.adhoc, whose folder moved to repos, and the old repoRoot keys', () => {
+    expect(parseSettings(JSON.stringify({ sources: { adhoc: {} } }), PROVIDERS)).toEqual({ errors: ['sources.adhoc: list its folder in Settings › Repositories.'] });
+    expect(parseSettings(JSON.stringify({ sources: { github: { repoRoot: 'D:/git/widgets' } }, schedules: { nightly: { playbook: 'ops:x', repoRoot: 'D:/git/widgets' } } }), PROVIDERS)).toEqual({
+      errors: [
+        'sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.',
+        'schedules.nightly.repoRoot is no longer a setting; list its folder in Settings › Repositories.',
+        'schedules.nightly.repo must name a repository in Settings › Repositories.',
+      ],
+    });
+  });
 
-    expect('settings' in parsed && [Object.keys(parsed.settings.sources), parsed.settings.adhoc]).toEqual([['github'], { repoRoot: 'D:/scratch', order: 1 }]);
-    expect(parseSettings(JSON.stringify({ sources: { adhoc: { repoRoot: 'D:/scratch' }, github: {} } }), PROVIDERS)).toMatchObject({ settings: { adhoc: { repoRoot: 'D:/scratch', order: 0 } } });
-    expect(parseSettings(JSON.stringify({ sources: { adhoc: {} } }), PROVIDERS)).toMatchObject({ settings: { sources: {}, adhoc: { repoRoot: '', order: 0 } } });
-    expect(parseSettings(JSON.stringify({ sources: { adhoc: { repoRoot: 'D:/scratch', pollIntervalSeconds: 5, enabled: true } } }), PROVIDERS)).toEqual({
-      errors: ["sources.adhoc.enabled is not a setting; turn a source on and off in the list's header.", 'sources.adhoc.pollIntervalSeconds must be a whole number of at least 10.'],
+  describe('repos', () => {
+    const repos = (entries: unknown, rest: Record<string, unknown> = {}) => parseIssues(JSON.stringify({ repos: entries, ...rest }), PROVIDERS);
+
+    it('reads each entry in order, and lets sources and schedules name one', () => {
+      const listed = [
+        { name: 'acme/app', folder: 'D:\\git\\app' },
+        { name: 'acme/owner.github.io', folder: '/home/me/site' },
+        { name: 'notes', folder: 'D:/notes' },
+      ];
+
+      expect(repos(listed, { sources: { desk: { repository: 'notes' } }, schedules: { nightly: { playbook: 'ops:x', repo: 'acme/app' } } })).toMatchObject({
+        settings: { repos: listed, sources: { desk: { repository: 'notes', options: {} } }, schedules: { nightly: { repo: 'acme/app' } } },
+      });
+    });
+
+    it('refuses a bad name, a repeated name or folder, a relative folder and other keys, each at its entry', () => {
+      expect(
+        repos([
+          { name: 'acme/app', folder: 'D:/git/app' },
+          { name: 'Acme/App', folder: 'D:/git/other' },
+          { name: 'acme/app', folder: 'D:/git/third' },
+          { name: 'site', folder: 'd:\\git\\app\\' },
+          { name: 'a/b/c', folder: 'git/app', branch: 'main' },
+          { name: '', folder: '' },
+          'D:/git/app',
+        ]),
+      ).toEqual({
+        errors: [
+          { path: 'repos[1].name', message: 'repos[1].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.', scope: 'file' },
+          { path: 'repos[2].name', message: 'repos[2].name: acme/app is listed twice.', scope: 'file' },
+          { path: 'repos[3].folder', message: 'repos[3].folder: d:\\git\\app\\ is already listed as acme/app.', scope: 'file' },
+          { path: 'repos[4].branch', message: 'repos[4].branch is not a setting.', scope: 'file' },
+          { path: 'repos[4].name', message: 'repos[4].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.', scope: 'file' },
+          { path: 'repos[4].folder', message: 'repos[4].folder must be an absolute path.', scope: 'file' },
+          { path: 'repos[5].name', message: 'repos[5].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.', scope: 'file' },
+          { path: 'repos[5].folder', message: 'repos[5].folder must be an absolute path.', scope: 'file' },
+          { path: 'repos[6]', message: 'repos[6] must be an object with a name and a folder.', scope: 'file' },
+        ],
+      });
+      expect(repos({ app: 'D:/git/app' })).toEqual({ errors: [{ path: 'repos', message: 'repos must be a list of repositories, each with a name and a folder.', scope: 'file' }] });
+    });
+
+    it("refuses a source's repository or a schedule's repo that names no entry", () => {
+      expect(repos([{ name: 'acme/app', folder: 'D:/git/app' }], { sources: { desk: { repository: 'notes' } }, schedules: { nightly: { playbook: 'ops:x', repo: 'acme/site' } } })).toEqual({
+        errors: [
+          { path: 'sources.desk.repository', message: 'sources.desk.repository names notes, which is not in Settings › Repositories.', scope: 'file' },
+          { path: 'schedules.nightly.repo', message: 'schedules.nightly.repo names acme/site, which is not in Settings › Repositories.', scope: 'file' },
+        ],
+      });
     });
   });
 
@@ -235,22 +288,12 @@ describe('parseSettings', () => {
     expect(sources['widgets-dashboard']).toMatchObject({ kind: 'github', options: {} });
   });
 
-  it("takes {name} and {owner} in a source's repo root once each, {owner} only with {name}, and neither in ad-hoc's or a schedule's", () => {
-    const sources = (repoRoot: string) => parseSettings(JSON.stringify({ sources: { github: { repoRoot } } }), PROVIDERS);
-
-    expect(sources('D:/git/{owner}/{name}')).toMatchObject({ settings: { sources: { github: { repoRoot: 'D:/git/{owner}/{name}' } } } });
-    expect(sources('D:/{name}/{name}')).toEqual({ errors: ['sources.github.repoRoot may hold {name} and {owner} at most once each.'] });
-    expect(sources('D:/git/{owner}')).toEqual({ errors: ['sources.github.repoRoot holds {owner} without {name}.'] });
-    expect(parseSettings(JSON.stringify({ sources: { adhoc: { repoRoot: 'D:/git/{name}' } } }), PROVIDERS)).toEqual({ errors: ['sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.'] });
-    expect(parseSettings(JSON.stringify({ schedules: { nightly: { playbook: 'ops:x', repoRoot: 'D:/{owner}' } } }), PROVIDERS)).toEqual({ errors: ['schedules.nightly.repoRoot names one folder and cannot hold {name} or {owner}.'] });
-  });
-
-  it('rejects a source name that is not lowercase letters, digits and hyphens, or is schedule, and a kind on adhoc', () => {
+  it('rejects a source name that is not lowercase letters, digits and hyphens, or is a built-in source', () => {
     expect(parseSettings(JSON.stringify({ sources: { 'Widgets Dashboard': {}, schedule: {}, adhoc: { kind: 'github' }, kindless: { kind: 3 } } }), PROVIDERS)).toEqual({
       errors: [
         "sources.Widgets Dashboard: a source's name must be lowercase letters, digits and hyphens.",
         'sources.schedule: schedules are set under schedules.',
-        'sources.adhoc.kind is not a setting; adhoc holds only the ad-hoc repo root.',
+        'sources.adhoc: list its folder in Settings › Repositories.',
         'sources.kindless.kind must be a string.',
       ],
     });
@@ -267,49 +310,54 @@ describe('parseSettings', () => {
   });
 
   describe('schedules', () => {
-    const schedules = (entries: Record<string, unknown>) => parseSettings(JSON.stringify({ schedules: entries }), PROVIDERS);
+    const listed = [
+      { name: 'widgets', folder: 'D:/git/widgets' },
+      { name: 'research', folder: 'D:/git/research' },
+      { name: 'r', folder: 'D:/r' },
+    ];
+    const schedules = (entries: Record<string, unknown>) => parseSettings(JSON.stringify({ repos: listed, schedules: entries }), PROVIDERS);
 
     it('reads daily, weekly, monthly and by-hand schedules, with the time in minutes after midnight', () => {
       expect(
         schedules({
-          daily: { playbook: 'ops:a', repoRoot: 'D:/git/widgets', every: 'day', at: '00:00' },
-          weekly: { playbook: 'ops:b', repoRoot: 'D:/git/widgets', every: 'week', day: 'fri', at: '12:30' },
-          monthly: { playbook: 'ops:c', repoRoot: 'D:/git/research', every: 'month', day: 31, at: '23:59' },
-          'by-hand': { playbook: 'ops:d', repoRoot: 'C:/Users/me/.claude' },
+          daily: { playbook: 'ops:a', repo: 'widgets', every: 'day', at: '00:00' },
+          weekly: { playbook: 'ops:b', repo: 'widgets', every: 'week', day: 'fri', at: '12:30' },
+          monthly: { playbook: 'ops:c', repo: 'research', every: 'month', day: 31, at: '23:59' },
+          'by-hand': { playbook: 'ops:d', repo: 'research' },
         }),
       ).toEqual({
         settings: expect.objectContaining({
           schedules: {
-            daily: { playbook: 'ops:a', repoRoot: 'D:/git/widgets', every: 'day', day: null, at: 0 },
-            weekly: { playbook: 'ops:b', repoRoot: 'D:/git/widgets', every: 'week', day: 'fri', at: 750 },
-            monthly: { playbook: 'ops:c', repoRoot: 'D:/git/research', every: 'month', day: 31, at: 1439 },
-            'by-hand': { playbook: 'ops:d', repoRoot: 'C:/Users/me/.claude', every: null, day: null, at: null },
+            daily: { playbook: 'ops:a', repo: 'widgets', every: 'day', day: null, at: 0 },
+            weekly: { playbook: 'ops:b', repo: 'widgets', every: 'week', day: 'fri', at: 750 },
+            monthly: { playbook: 'ops:c', repo: 'research', every: 'month', day: 31, at: 1439 },
+            'by-hand': { playbook: 'ops:d', repo: 'research', every: null, day: null, at: null },
           },
         }),
       });
     });
 
     it.each([
-      ['a missing playbook and repo root', {}, ['schedules.x.playbook must name a task playbook.', 'schedules.x.repoRoot must be set.']],
-      ['an unknown key', { playbook: 'ops:a', repoRoot: 'D:/r', when: 'often' }, ['schedules.x.when is not a setting.']],
-      ['an unknown period', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'year', at: '09:00' }, ['schedules.x.every must be one of day, week, month.']],
-      ['a weekly schedule without a day', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'week', at: '09:00' }, ['schedules.x.day must be one of mon, tue, wed, thu, fri, sat, sun.']],
-      ['a weekly schedule with a day number', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'week', day: 5, at: '09:00' }, ['schedules.x.day must be a string.']],
-      ['a weekly schedule with a misspelled day', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'week', day: 'friday', at: '09:00' }, ['schedules.x.day must be one of mon, tue, wed, thu, fri, sat, sun.']],
-      ['a monthly schedule without a day', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'month', at: '09:00' }, ['schedules.x.day must be a whole number from 1 to 31.']],
-      ['a monthly schedule on day 32', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'month', day: 32, at: '09:00' }, ['schedules.x.day must be a whole number from 1 to 31.']],
-      ['a daily schedule with a day', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'day', day: 'mon', at: '09:00' }, ['schedules.x.day applies only to a weekly or monthly schedule.']],
-      ['a schedule without a time', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'day' }, ['schedules.x.at must be a time from 00:00 to 23:59, such as 09:00.']],
-      ['a time past midnight', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'day', at: '24:00' }, ['schedules.x.at must be a time from 00:00 to 23:59, such as 09:00.']],
-      ['a time without a leading zero', { playbook: 'ops:a', repoRoot: 'D:/r', every: 'day', at: '9:00' }, ['schedules.x.at must be a time from 00:00 to 23:59, such as 09:00.']],
-      ['a time on a by-hand schedule', { playbook: 'ops:a', repoRoot: 'D:/r', at: '09:00' }, ['schedules.x.at applies only with every.']],
+      ['a missing playbook and repository', {}, ['schedules.x.playbook must name a task playbook.', 'schedules.x.repo must name a repository in Settings › Repositories.']],
+      ['an unknown key', { playbook: 'ops:a', repo: 'r', when: 'often' }, ['schedules.x.when is not a setting.']],
+      ['an unknown period', { playbook: 'ops:a', repo: 'r', every: 'year', at: '09:00' }, ['schedules.x.every must be one of day, week, month.']],
+      ['a weekly schedule without a day', { playbook: 'ops:a', repo: 'r', every: 'week', at: '09:00' }, ['schedules.x.day must be one of mon, tue, wed, thu, fri, sat, sun.']],
+      ['a weekly schedule with a day number', { playbook: 'ops:a', repo: 'r', every: 'week', day: 5, at: '09:00' }, ['schedules.x.day must be a string.']],
+      ['a weekly schedule with a misspelled day', { playbook: 'ops:a', repo: 'r', every: 'week', day: 'friday', at: '09:00' }, ['schedules.x.day must be one of mon, tue, wed, thu, fri, sat, sun.']],
+      ['a monthly schedule without a day', { playbook: 'ops:a', repo: 'r', every: 'month', at: '09:00' }, ['schedules.x.day must be a whole number from 1 to 31.']],
+      ['a monthly schedule on day 32', { playbook: 'ops:a', repo: 'r', every: 'month', day: 32, at: '09:00' }, ['schedules.x.day must be a whole number from 1 to 31.']],
+      ['a daily schedule with a day', { playbook: 'ops:a', repo: 'r', every: 'day', day: 'mon', at: '09:00' }, ['schedules.x.day applies only to a weekly or monthly schedule.']],
+      ['a schedule without a time', { playbook: 'ops:a', repo: 'r', every: 'day' }, ['schedules.x.at must be a time from 00:00 to 23:59, such as 09:00.']],
+      ['a time past midnight', { playbook: 'ops:a', repo: 'r', every: 'day', at: '24:00' }, ['schedules.x.at must be a time from 00:00 to 23:59, such as 09:00.']],
+      ['a time without a leading zero', { playbook: 'ops:a', repo: 'r', every: 'day', at: '9:00' }, ['schedules.x.at must be a time from 00:00 to 23:59, such as 09:00.']],
+      ['a time on a by-hand schedule', { playbook: 'ops:a', repo: 'r', at: '09:00' }, ['schedules.x.at applies only with every.']],
     ])('refuses %s', (_name, entry, errors) => {
       expect(schedules({ x: entry })).toEqual({ errors });
     });
 
     it('refuses a name that is not lowercase letters, digits and hyphens, and a schedule that is not an object', () => {
-      expect(schedules({ 'Self Review': { playbook: 'ops:a', repoRoot: 'D:/r' }, y: 'weekly' })).toEqual({
-        errors: ["schedules.Self Review: a schedule's name must be lowercase letters, digits and hyphens.", 'schedules.y must be an object.', 'schedules.y.playbook must name a task playbook.', 'schedules.y.repoRoot must be set.'],
+      expect(schedules({ 'Self Review': { playbook: 'ops:a', repo: 'r' }, y: 'weekly' })).toEqual({
+        errors: ["schedules.Self Review: a schedule's name must be lowercase letters, digits and hyphens.", 'schedules.y must be an object.', 'schedules.y.playbook must name a task playbook.', 'schedules.y.repo must name a repository in Settings › Repositories.'],
       });
     });
   });
@@ -326,9 +374,9 @@ describe('parseSettings issues', () => {
         { path: 'triage.concurrency', message: 'triage.concurrency must be a whole number of at least 1.', scope: 'file' },
         { path: 'sources.Bad', message: "sources.Bad: a source's name must be lowercase letters, digits and hyphens.", scope: 'file' },
         { path: 'sources.gh.enabled', message: "sources.gh.enabled is not a setting; turn a source on and off in the list's header.", scope: 'file' },
-        { path: 'sources.gh.repoRoot', message: 'sources.gh.repoRoot holds {owner} without {name}.', scope: 'file' },
+        { path: 'sources.gh.repoRoot', message: 'sources.gh.repoRoot is no longer a setting; list its folder in Settings › Repositories.', scope: 'file' },
         { path: 'schedules.s.playbook', message: 'schedules.s.playbook must name a task playbook.', scope: 'file' },
-        { path: 'schedules.s.repoRoot', message: 'schedules.s.repoRoot must be set.', scope: 'file' },
+        { path: 'schedules.s.repo', message: 'schedules.s.repo must name a repository in Settings › Repositories.', scope: 'file' },
         { path: 'schedules.s.day', message: 'schedules.s.day must be one of mon, tue, wed, thu, fri, sat, sun.', scope: 'file' },
         { path: 'schedules.s.at', message: 'schedules.s.at must be a time from 00:00 to 23:59, such as 09:00.', scope: 'file' },
         { path: 'web', message: 'web must be an object.', scope: 'file' },

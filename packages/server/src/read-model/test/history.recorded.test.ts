@@ -24,7 +24,8 @@ const MINUTE = 60_000;
 const SETTINGS: Settings = {
   ...DEFAULT_SETTINGS,
   triage: { ...DEFAULT_SETTINGS.triage, concurrency: 10 },
-  sources: { github: { kind: 'github', pollIntervalSeconds: 300, repoRoot: 'D:/git/app', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: {} } },
+  repos: [{ name: 'app', folder: 'D:/git/app' }],
+  sources: { github: { kind: 'github', pollIntervalSeconds: 300, repository: 'app', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: {} } },
 };
 
 function playbooks(): Map<string, Playbook> {
@@ -358,7 +359,7 @@ function adhocRun(): Run {
 }
 
 // Local times, because schedules run at their time where the operator is.
-const WEEKLY = { playbook: 'ops:cleanup', repoRoot: 'D:/git/app', every: 'week' as const, day: 'fri' as const, at: 12 * 60 };
+const WEEKLY = { playbook: 'ops:cleanup', repo: 'app', every: 'week' as const, day: 'fri' as const, at: 12 * 60 };
 
 /** A schedule's runs: due, skipped while one is open, run now, changed and removed. */
 function scheduleRun(): Run {

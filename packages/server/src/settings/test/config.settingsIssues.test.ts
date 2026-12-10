@@ -71,7 +71,7 @@ describe('settings.json issues with their paths and scopes', () => {
     writeFileSync(join(dir, 'settings.json'), entry.text ?? JSON.stringify(entry.value, null, 2));
 
     const loaded = loadConfig(dir, BUILT_IN_PROVIDERS, undefined, recorded, plugins);
-    const disabled = Object.entries(loaded.settings.sources).flatMap(([name, source]) => (name === 'adhoc' ? [] : sourceIssues(name, source.kind, source.options, plugins).map((issue) => ({ name, ...issue }))));
+    const disabled = Object.entries(loaded.settings.sources).flatMap(([name, source]) => sourceIssues(name, source.kind, source.options, plugins).map((issue) => ({ name, ...issue })));
 
     expect({ settings: loaded.settings, settingsError: loaded.settingsError, settingsWarnings: loaded.settingsWarnings, playbooks: [...loaded.playbooks.values()], playbookErrors: loaded.playbookErrors }).toEqual(entry.load);
     expect(disabled).toEqual(entry.disabled);

@@ -25,11 +25,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -100,11 +97,8 @@
           "concurrency": 1,
           "timeoutSeconds": 60
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -158,11 +152,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -219,11 +210,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -292,11 +280,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -365,11 +350,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -425,11 +407,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -487,11 +466,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -548,11 +524,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -609,11 +582,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -672,11 +642,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -735,11 +702,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -851,11 +815,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1031,11 +992,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",
@@ -1143,11 +1101,8 @@
           "concurrency": 2,
           "timeoutSeconds": 180
         },
+        "repos": [],
         "sources": {},
-        "adhoc": {
-          "repoRoot": "",
-          "order": 0
-        },
         "schedules": {},
         "alerts": {
           "surface": "auto",

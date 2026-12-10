@@ -127,8 +127,8 @@ export interface PageHeader {
   /** The bell's notices, oldest first; empty with none. */
   readonly notices: readonly PageNotice[];
   readonly sources: readonly SourceGroup[];
-  /** The repos an ad-hoc prompt can run in, the first being the default. */
-  readonly repoRoots: readonly string[];
+  /** The repositories in settings, in the order New session offers them. */
+  readonly repos: ReadonlyArray<{ readonly name: string; readonly folder: string }>;
   /** The schedules the New session form can run now. */
   readonly schedules: Array<{ name: string; playbook: string }>;
   /** The registered providers in display order. */
@@ -156,7 +156,7 @@ export const pageGroupSchema = viewOf<PageGroup>({ key: stringSchema, title: str
 export const pageHeaderSchema = viewOf<PageHeader>({
   notices: arrayOf(viewOf<PageNotice>({ id: stringSchema, text: stringSchema })),
   sources: arrayOf(viewOf<SourceGroup>({ kind: stringSchema, enabled: booleanSchema })),
-  repoRoots: arrayOf(stringSchema),
+  repos: arrayOf(viewOf<PageHeader['repos'][number]>({ name: stringSchema, folder: stringSchema })),
   schedules: arrayOf(viewOf<PageHeader['schedules'][number]>({ name: stringSchema, playbook: stringSchema })),
 });
 

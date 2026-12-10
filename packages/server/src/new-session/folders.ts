@@ -28,7 +28,8 @@ export const FOLDERS_LISTED = 500;
 export interface FolderRoots {
   /** The folders new work was last created in, newest first. */
   recent: string[];
-  repoRoots: string[];
+  /** The repositories in settings. */
+  repos: Array<{ name: string; folder: string }>;
   /** The worktrees of work items that are not done. */
   worktrees: string[];
 }
@@ -38,9 +39,9 @@ export function sameSessionFolder(one: string, other: string): boolean {
   return sessionFolderKey(one) === sessionFolderKey(other);
 }
 
-/** The folder roots: the recent folders, the snapshot's repository roots, and the worktrees of its work items that are not done. */
-export function folderRootsOf(recent: string[], snapshot: { repoRoots: string[]; workItems: ReadonlyArray<{ status: string; worktree?: { path: string } | null }> }): FolderRoots {
-  return { recent, repoRoots: snapshot.repoRoots, worktrees: snapshot.workItems.flatMap((item) => (item.status !== 'done' && item.worktree != null ? [item.worktree.path] : [])) };
+/** The folder roots: the recent folders, the snapshot's repositories, and the worktrees of its work items that are not done. */
+export function folderRootsOf(recent: string[], snapshot: { repos: Array<{ name: string; folder: string }>; workItems: ReadonlyArray<{ status: string; worktree?: { path: string } | null }> }): FolderRoots {
+  return { recent, repos: snapshot.repos, worktrees: snapshot.workItems.flatMap((item) => (item.status !== 'done' && item.worktree != null ? [item.worktree.path] : [])) };
 }
 
 /** The starting places of the New session form's folder list and the page's folder browser. */
@@ -90,7 +91,7 @@ export function allowedFolder(path: string, roots: readonly string[] | null): { 
 
     return real !== null && within(folder, real);
   })) {
-    return { error: `${typed} is not in a recent folder, a repo root or a worktree. Choose it on the computer that runs Volant Code first.` };
+    return { error: `${typed} is not in a recent folder, a listed repository or a worktree. Choose it on the computer that runs Volant Code first.` };
   }
 
   return { folder };
@@ -98,12 +99,12 @@ export function allowedFolder(path: string, roots: readonly string[] | null): { 
 
 /** Every folder of `roots`, recent ones first. */
 export function rootList(roots: FolderRoots): string[] {
-  return [...roots.recent, ...roots.repoRoots, ...roots.worktrees];
+  return [...roots.recent, ...roots.repos.map((entry) => entry.folder), ...roots.worktrees];
 }
 
 /**
- * The form's starting places: the recent folders, repo roots and worktrees that are still folders, each once in its first group, and on this
- * computer's page (`local`) the home folder and the drives.
+ * The form's starting places: the listed repositories whose folders exist, then the recent folders and worktrees that are still folders, each
+ * once in its first group, and on this computer's page (`local`) the home folder and the drives.
  */
 export async function folderPlaces(roots: FolderRoots, local: boolean, platform: NodeJS.Platform = process.platform): Promise<FolderPlaces> {
   const seen = new Set<string>();
@@ -118,11 +119,11 @@ export async function folderPlaces(roots: FolderRoots, local: boolean, platform:
       seen.add(key);
       return true;
     });
+  const repos = roots.repos.filter((entry) => canonicalFolder(entry.folder) !== null);
   const recent = group(roots.recent);
-  const repoRoots = group(roots.repoRoots);
   const worktrees = group(roots.worktrees);
 
-  return { recent, repoRoots, worktrees, computer: local ? [homedir(), ...(await drives(platform))] : [] };
+  return { recent, repos, worktrees, computer: local ? [homedir(), ...(await drives(platform))] : [] };
 }
 
 /** The drives that answer, C: to Z:, on Windows; the file system's root elsewhere. */

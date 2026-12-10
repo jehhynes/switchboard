@@ -163,6 +163,7 @@ describe('triage', () => {
       sessionId: 's1',
       workItemId: 1,
       kind: 'task',
+      clone: 'widgets',
       cwd: 'D:/git/widgets',
       prompt: 'Answer Issue 1.\nContext 1',
       contract: CONTRACT('s1', QUESTION_REPORTS),

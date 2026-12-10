@@ -71,9 +71,14 @@ A minimal setup for one GitHub project:
 
 ```json
 {
+  "repos": [
+    {
+      "name": "my-org/my-app",
+      "folder": "/home/me/code/my-app"
+    }
+  ],
   "sources": {
     "github": {
-      "repoRoot": "~/code/my-app",
       "triagePlaybook": "triage:github",
       "namespace": "dev",
       "repo": "my-org/my-app",

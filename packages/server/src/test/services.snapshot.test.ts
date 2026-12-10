@@ -52,7 +52,7 @@ describe('Services', () => {
     expect(snapshot.workItems).toHaveLength(1);
     expect(snapshot.workItems[0]).toMatchObject({ id: 1, status: 'running', ticket: { sourceKey: '8' }, triage: { playbook: 'dev:develop' }, sessions: [{ id: 's1' }] });
     expect(snapshot.playbooks).toEqual([{ name: 'dev:develop', description: 'Build it' }]);
-    expect(snapshot.repoRoots).toEqual(['D:/git/widgets']);
+    expect(snapshot.repos).toEqual([{ name: 'acme/widgets', folder: 'D:/git/widgets' }]);
     expect(services.reports.reportCommand()).toBe(`node "${join(home, '.volant').replaceAll('\\', '/')}/server.js" report`);
   });
 
@@ -87,9 +87,9 @@ describe('Services', () => {
     expect(services.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
   });
 
-  it('runs a schedule now in its repo root, accepts its done report without a source read, and counts no earlier run as a return', async () => {
+  it("runs a schedule now in its repository's folder, accepts its done report without a source read, and counts no earlier run as a return", async () => {
     const cfg = config();
-    cfg.settings.schedules = { cleanup: { playbook: 'ops:cleanup', repoRoot: 'D:/git/widgets', every: null, day: null, at: null } };
+    cfg.settings.schedules = { cleanup: { playbook: 'ops:cleanup', repo: 'acme/widgets', every: null, day: null, at: null } };
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('ops:cleanup', { description: 'Remove finished worktrees', reports: ['done'], template: '/cleanup-worktrees' })]);
     const { store, holder, source, services, activity } = setup(cfg);
 
@@ -325,7 +325,7 @@ describe('Services', () => {
 
   it('polls a second source of one kind under its own name, with its own tickets and toggle', async () => {
     const cfg = config();
-    cfg.settings.sources['widgets-dashboard'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/widgets-dashboard' };
+    cfg.settings.sources['widgets-dashboard'] = { ...cfg.settings.sources['github']! };
     const dashboard = new FakeSource();
     const { services, store, source } = setup(cfg, undefined, undefined, undefined, { 'widgets-dashboard': dashboard });
 
@@ -392,12 +392,12 @@ describe('Services', () => {
     expect(logs.filter((line) => line.includes('belongs to'))).toEqual(['github: https://github.com/acme/widgets/issues/63 belongs to personal, so github leaves it out.']);
   });
 
-  it("fails a start in a pattern's folder that holds no clone, naming the repository, and starts one that does", async () => {
+  it("fails a start in a listed folder that holds no clone, naming the repository, and starts one that does", async () => {
     const root = mkdtempSync(join(tmpdir(), 'volant-clone-'));
     const forward = root.split(String.fromCharCode(92)).join('/');
     try {
       const cfg = config();
-      cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: `${forward}/{name}`, options: { repo: 'acme/widgets' } };
+      cfg.settings.repos = [{ name: 'acme/widgets', folder: `${forward}/widgets` }];
       mkdirSync(join(root, 'widgets'));
       const { services, activity, store, source } = setup(cfg);
       source.result = { tickets: [{ ...issue('7'), repo: 'acme/widgets' }] };
@@ -417,9 +417,12 @@ describe('Services', () => {
     }
   });
 
-  it("links worktrees in each open repository's resolved root by that repository's branches", async () => {
+  it("links worktrees in each open repository's listed folder by that repository's branches", async () => {
     const cfg = config();
-    cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) };
+    cfg.settings.repos = [
+      { name: 'acme/widgets', folder: 'D:/git/widgets' },
+      { name: 'acme/widgets-dashboard', folder: 'D:/git/widgets-dashboard' },
+    ];
     const { cli, source, services, activity, store } = setup(cfg);
     source.result = { tickets: [{ ...issue('acme/widgets-dashboard#7'), repo: 'acme/widgets-dashboard' }] };
     await services.sources.poll('github');

@@ -144,6 +144,8 @@ export interface ServiceParts {
   activity: Activity;
   /** Why a session cannot run in a folder (`folderRefusal`); tests whose folders are only names replace it. */
   checkFolder?(path: string): string | null;
+  /** Whether a listed repository's folder holds its checkout; tests whose folders are only names replace it. */
+  hasCheckout?(folder: string): boolean;
   /** Shorter deadlines for the operations in a session's lane, for tests. */
   deadlines?: Partial<Record<OperationKind, number>>;
   /** Asks for a new build of the views after a change. */
@@ -250,7 +252,7 @@ export function composeServices(parts: ServiceParts): Services {
   });
   const minute = new MinuteTimer({ send, providers, limits: { run: () => limits.run() }, track });
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, log });
-  const starts = new SessionStarts({ providers, sessions: store.sessions, lanes, send, stopped, log, checkFolder });
+  const starts = new SessionStarts({ providers, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, providers, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, log });
   const roster = new Roster({ sessions: store.sessions, work: store.work, providers, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
@@ -366,7 +368,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const log = (line: string, level?: LogLevel) => options.log(labelSessions(line, workItemOfSession(store.sessions)), level);
   const recorded = () => store.work.defaultRepositories();
   const tools = reportTools();
-  const config = await ConfigService.open({ configDir, providers, plugins, recorded, log });
+  const config = await ConfigService.open({ configDir, providers, plugins, recorded, stored: () => store.work.reposBySource(), log });
   const settings = () => config.current().settings;
   const codeHosts = options.codeHosts(() => settings().sources);
   const now = options.deps?.now ?? Date.now;

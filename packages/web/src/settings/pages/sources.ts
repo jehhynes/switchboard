@@ -1,6 +1,6 @@
 import { builtInSource } from '@volant/domain/sources/builtInSources';
 import type { EditorConfig, Json } from '@volant/shared/routes/settingsRoutes';
-import { ADHOC_SOURCE_KEYS, SOURCE_FIELDS } from '@volant/domain/settings/sections';
+import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { type Field, type Section, declaredAt, declaredField, getAt, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { type NavEntry, type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';
@@ -28,13 +28,11 @@ export function sourceTitle(state: EditorState, name: string): string {
 
 /**
  * A source's page: its kind's own fields under Connection and Advanced, and the keys every source has, with the kind under Advanced, since it
- * rarely changes once the source works. `sources.adhoc` offers only the keys it holds.
+ * rarely changes once the source works.
  */
 export function sourceFields(state: EditorState, name: string): Section[] {
   const path = `sources.${name}`;
   const value = state.value ?? undefined;
-  const adhoc = builtInSource(name)?.sourcesEntry === 'adhoc-root';
-  const offered = adhoc ? ADHOC_SOURCE_KEYS : COMMON_SOURCE_KEYS;
   const common = (key: string): Field => declaredAt(SOURCE_FIELDS, path, key);
   const triage = state.playbookNames.filter((entry) => state.playbookValue(entry)?.kind === 'triage').map((entry) => ({ value: entry, label: entry }));
   const choices: Readonly<Record<string, Partial<Field>>> = {
@@ -43,15 +41,14 @@ export function sourceFields(state: EditorState, name: string): Section[] {
     triagePlaybook: { kind: 'select', options: withCurrent([{ value: '', label: 'None' }, ...triage], getAt(value, `${path}.triagePlaybook`)) },
     setupPrompt: { kind: 'prompt' },
   };
-  const fields = (keys: readonly string[]): Field[] => keys.filter((key) => offered.includes(key)).map((key) => ({ ...common(key), ...choices[key] }));
+  const fields = (keys: readonly string[]): Field[] => keys.map((key) => ({ ...common(key), ...choices[key] }));
   const kind = sourceKind(value, name);
-  // The ad-hoc source has no kind, so a kind the file gives it, which the check refuses, adds no fields.
-  const options = (adhoc ? [] : (state.config.sourceFields?.[kind] ?? [])).map((entry) => ({ field: declaredField(entry, `${path}.${entry.key}`), advanced: entry.advanced === true }));
+  const options = (state.config.sourceFields?.[kind] ?? []).map((entry) => ({ field: declaredField(entry, `${path}.${entry.key}`), advanced: entry.advanced === true }));
   const plain = options.filter((entry) => !entry.advanced).map((entry) => entry.field);
   const advanced = [...fields(['kind']), ...options.filter((entry) => entry.advanced).map((entry) => entry.field)];
   const sections: Section[] = plain.length > 0 ? [{ heading: 'Connection', fields: plain }] : [];
 
-  sections.push({ heading: 'Work', fields: fields(['repoRoot', 'namespace', 'triagePlaybook', 'setupPrompt', 'explorerFolders', 'pollIntervalSeconds']) });
+  sections.push({ heading: 'Work', fields: fields(['namespace', 'triagePlaybook', 'setupPrompt', 'explorerFolders', 'pollIntervalSeconds']) });
 
   if (advanced.length > 0) {
     sections.push({ heading: 'Advanced', fields: advanced, advanced: true });

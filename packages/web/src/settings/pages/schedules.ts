@@ -12,7 +12,7 @@ function scheduleFields(state: EditorState, name: string): Section[] {
   const tasks = state.playbookNames.filter((entry) => state.playbookValue(entry)?.kind === 'task').map((entry) => ({ value: entry, label: entry }));
   const fields: Field[] = [
     { ...declaredAt(SCHEDULE_FIELDS, path, 'playbook'), kind: 'select', required: true, options: withCurrent([{ value: '', label: 'None' }, ...tasks], getAt(value, `${path}.playbook`)) },
-    { ...declaredAt(SCHEDULE_FIELDS, path, 'repoRoot'), required: true },
+    { ...declaredAt(SCHEDULE_FIELDS, path, 'repo'), required: true },
     declaredAt(SCHEDULE_FIELDS, path, 'every'),
   ];
 

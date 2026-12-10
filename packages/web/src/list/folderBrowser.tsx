@@ -22,7 +22,7 @@ export function FolderBrowser({ browser, places, local, session, dismiss }: { br
     browser.path === null
       ? [
           { label: 'Recent', folders: places?.recent ?? [] },
-          { label: 'Repo roots', folders: places?.repoRoots ?? [] },
+          { label: 'Repositories', folders: (places?.repos ?? []).map((entry) => entry.folder) },
           { label: 'Worktrees', folders: places?.worktrees ?? [] },
           { label: 'This computer', folders: places?.computer ?? [] },
         ].filter((group) => group.folders.length > 0)
@@ -84,7 +84,7 @@ export function FolderBrowser({ browser, places, local, session, dismiss }: { br
           {browser.error}
         </p>
       )}
-      {local ? null : <p class="dialog-detail">On a paired device only recent folders, repo roots and worktrees are listed.</p>}
+      {local ? null : <p class="dialog-detail">On a paired device only recent folders, repositories and worktrees are shown.</p>}
     </Frame>
   );
 }

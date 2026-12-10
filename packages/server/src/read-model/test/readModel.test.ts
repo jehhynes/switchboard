@@ -389,14 +389,17 @@ describe('readModel', () => {
     expect(row(item(7)).main).toBeNull();
   });
 
-  it('lists the sources and repo roots for the header', () => {
+  it('lists the sources and repositories for the header', () => {
     const view = readModel(snapshot([], { sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(view.sources).toEqual([
       { kind: 'github', label: 'github', enabled: true, title: 'github: on\nClick to turn it off.', sources: [{ name: 'github', enabled: true }] },
       { kind: 'zoho', label: 'zoho', enabled: false, title: 'zoho: off\nClick to turn it on.', sources: [{ name: 'zoho', enabled: false }] },
     ]);
-    expect(view.repoRoots).toEqual(['D:/git/widgets', 'D:/git/support']);
+    expect(view.repos).toEqual([
+      { name: 'widgets', folder: 'D:/git/widgets' },
+      { name: 'support', folder: 'D:/git/support' },
+    ]);
   });
 
   it("shows another repository's key by its short name and links by their repository", () => {

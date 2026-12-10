@@ -15,7 +15,7 @@ const gitTimeout = { timeout: process.platform === 'win32' ? 30_000 : 10_000 };
 /** Explore's deps over an in-memory record of learned folders, a work item 7 of ticket 1 from `source`, and that source's settings. */
 function deps(source = 'github', folders: string[] = []): ExplorerDeps & { learned: Map<string, string[]> } {
   const learned = new Map<string, string[]>();
-  const settings: Settings = { ...DEFAULT_SETTINGS, sources: { github: { kind: 'github', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', explorerFolders: folders, options: {} } } };
+  const settings: Settings = { ...DEFAULT_SETTINGS, sources: { github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', explorerFolders: folders, options: {} } } };
 
   return {
     learned,

@@ -125,7 +125,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
 
     // The server ticks every minute, so a schedule's run starts within a minute of its time.
     if (event.type === 'tick') {
-      applySchedules(store, { schedules: context.settings.schedules, playbooks: context.playbooks }, context.now);
+      applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks }, context.now);
     }
 
     const record = eventRecord(store, event, context.now);
@@ -199,7 +199,7 @@ class Flow {
     const { store, context, writes } = this;
     const now = context.now;
     const command = sourceCommand(event);
-    if (command !== null) return this.applied(command.apply(store, event, { now, schedules: context.settings.schedules, playbooks: context.playbooks, providerRefusal: (provider) => (provider === undefined ? null : context.providerRefusal(provider)) }));
+    if (command !== null) return this.applied(command.apply(store, event, { now, schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, providerRefusal: (provider) => (provider === undefined ? null : context.providerRefusal(provider)) }));
     switch (event.type) {
       case 'poll':
         return applyPoll(store, event, writes);

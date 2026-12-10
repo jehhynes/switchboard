@@ -11,14 +11,15 @@ import type { NewSession } from './newSession.js';
 
 /** The folder list's groups, each folder once, filtered by the typed text unless it is a folder of the list. */
 export function folderGroups(places: Readonly<FolderPlaces> | null, typed: string): Array<{ label: string; folders: string[] }> {
-  const all = places === null ? [] : [...places.recent, ...places.repoRoots, ...places.worktrees];
+  const repos = (places?.repos ?? []).map((entry) => entry.folder);
+  const all = places === null ? [] : [...places.recent, ...repos, ...places.worktrees];
   const text = typed.trim().toLocaleLowerCase();
   const filter = text !== '' && !all.some((one) => one.toLocaleLowerCase() === text);
   const keep = (folders: string[]) => (filter ? folders.filter((one) => one.toLocaleLowerCase().includes(text)) : folders);
 
   return [
     { label: 'Recent', folders: keep(places?.recent ?? []) },
-    { label: 'Repo roots', folders: keep(places?.repoRoots ?? []) },
+    { label: 'Repositories', folders: keep(repos) },
     { label: 'Worktrees', folders: keep(places?.worktrees ?? []) },
   ].filter((group) => group.folders.length > 0);
 }

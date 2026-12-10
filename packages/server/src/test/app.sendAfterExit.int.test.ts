@@ -34,7 +34,7 @@ function parse(frame: string): Frame {
 
 describe('a message sent after the held process exited, through the page with the snapshot worker', () => {
   it('ends the session before the draft comes back, so a resend resumes the session rather than typing into the exited process', async () => {
-    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
+    writeSettings({ sessions: { installHooks: true }, repos: [{ name: 'home', folder: temp.home }] });
 
     // Claude's process in the holder, live until `/exit` is typed in the page's Console; then the holder lists it exited and refuses input to it.
     let exitedAt: number | null = null;
