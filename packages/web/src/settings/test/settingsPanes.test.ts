@@ -162,7 +162,7 @@ describe('Settings in app panes', () => {
     expect(root.classList.contains('drawers')).toBe(true);
 
     // Open the unpinned drawer first, then open Settings via the gear icon.
-    await click('.header > .list-toggle');
+    await click('.icon-strip [data-group="progress"]');
     expect(root.classList.contains('drawer-open')).toBe(true);
 
     await click('[data-action="icon-strip-settings"]');

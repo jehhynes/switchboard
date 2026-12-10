@@ -24,9 +24,6 @@ function OpeningHead({ opening, dot }: { opening: Opening; dot: DotView | null |
       <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list">
-        <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
-      </button>
       {/* Drawn as the picker the work item's own head has, so the head keeps its height. */}
       <button type="button" class="picker opening-title" title={opening.title} tabindex={-1} disabled>
         <span class="title">{opening.title}</span>

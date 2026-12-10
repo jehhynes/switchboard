@@ -175,7 +175,7 @@ it('keeps the drawer open and shows a row-menu refusal in the toast', async () =
   source.emit('scope', { scope: scope(1) });
   await rendered();
   await flush();
-  el('.header > .list-toggle').click();
+  el('.icon-strip [data-group="review"]').click();
   await rendered();
   expect(root.classList.contains('drawer-open')).toBe(true);
   await key(el('.row[data-row="item:2"]'), 'ContextMenu');

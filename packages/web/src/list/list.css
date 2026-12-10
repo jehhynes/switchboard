@@ -231,7 +231,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
  * stays off the page's left edge and slides out beside the strip when opened (#root.drawer-open), with a backdrop dimming
  * the conversation area to the right of the strip.
  */
-.header > .list-toggle, .icon-strip { display: none; }
+.icon-strip { display: none; }
 .icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space-4); box-sizing: border-box; width: 48px; padding: var(--vc-space-6) 0 calc(var(--vc-space-6) + var(--vc-end)); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
 .icon-strip-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space-4); width: 100%; }
 .icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-6); background: transparent; color: var(--vc-muted); cursor: pointer;
@@ -263,7 +263,6 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) 14%, var(--vc-bar-background)); font-weight: 600; }
 }
 .bottom-bar-label { font-size: var(--vc-text-11); line-height: 1.2; white-space: nowrap; }
-:where(html:not(.phone)) #root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }
 .drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer-backdrop); background: var(--vc-drawer-backdrop); }
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop { display: block; }
 .side { position: relative;

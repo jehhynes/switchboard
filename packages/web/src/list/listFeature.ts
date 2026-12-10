@@ -334,14 +334,6 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     band: groups.toggleBand,
   };
   const dialogActions: DialogActions = { current: () => ({ dialog: rowAction.dialog(), acting: rowAction.acting() }), cancel: rowAction.cancel, go: rowAction.go, enter: rowAction.enter, pick: rowAction.pick };
-  /** The list's drawer opened or closed by the header's list button. */
-  const toggleDrawer = (): void => {
-    if (drawer.shown() === null) {
-      drawer.open('open');
-    } else {
-      drawer.close();
-    }
-  };
   /** Navigates to a status group: clears any active search, expands the group if collapsed, opens the drawer when unpinned, and scrolls its heading into view. */
   const openGroup = (key: string, afterDraw = false): void => {
     let changed = afterDraw;
@@ -480,13 +472,12 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   /** A row control's form, drawn into the page's dialog host by the page's tree. */
   const Form = (): ComponentChild => renderDialog(rowAction.dialog(), rowAction.acting(), dialogActions);
 
-  /** A tree whose row menus run the list's row controls, and whose heads read whether a control runs and whether the drawer shows. */
+  /** A tree whose row menus run the list's row controls, and whose heads read whether a control runs. */
   const rowControls = (tree: ComponentChild): ComponentChild =>
-    h(RowMenuActionsContext.Provider, { value: rowMenuActions }, h(ListShownContext.Provider, { value: { acting: rowAction.acting(), drawer: drawer.shown() !== null } }, tree));
+    h(RowMenuActionsContext.Provider, { value: rowMenuActions }, h(ListShownContext.Provider, { value: { acting: rowAction.acting() } }, tree));
 
   return {
     drawer,
-    toggleDrawer,
     rowControls,
     Fit,
     Rows,

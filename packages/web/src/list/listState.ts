@@ -49,14 +49,13 @@ export function bandOpen(key: string, bands: ReadonlyMap<string, boolean>): bool
   return bands.get(key) ?? OPEN_BANDS.includes(key);
 }
 
-/** What the heads read of the list: whether a row's control runs, so the row's controls wait, and whether the drawer shows. */
+/** What the heads read of the list: whether a row's control runs, so the row's controls wait. */
 export interface ListShown {
   readonly acting: boolean;
-  readonly drawer: boolean;
 }
 
 /** The list's `ListShown`, which the list feature gives the trees its row menus are drawn in (`rowControls`). */
-export const ListShownContext = createContext<ListShown>({ acting: false, drawer: false });
+export const ListShownContext = createContext<ListShown>({ acting: false });
 
 /** The URL of a row's ticket (`ticket`) or of its link by index, or null when the row has no such link. */
 export function rowLink(row: PageRow, which: string): string | null {

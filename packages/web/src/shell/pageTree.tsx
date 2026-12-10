@@ -70,7 +70,7 @@ export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload'>;
   readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked'>;
-  readonly list: Pick<List, 'drawer' | 'rowControls' | 'toggleDrawer' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
+  readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
   readonly selecting: { select(workItemId: number): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
@@ -166,7 +166,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
   const headerActions: HeaderActions = {
     back: () => browsing.back(),
-    drawer: () => list.toggleDrawer(),
     open: (workItemId) => openWorkItem(workItemId),
     // An earlier session of the shown work item, read-only.
     openSession: selecting.openSession,

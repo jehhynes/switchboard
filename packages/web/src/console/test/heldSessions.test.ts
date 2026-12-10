@@ -357,7 +357,7 @@ describe('heldSessions (Task Manager)', () => {
     answers['/held-list'] = { status: 200, body: { held: [] } };
     await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope });
     // Open the unpinned drawer first.
-    await click('.header > .list-toggle');
+    await click('.icon-strip [data-group="progress"]');
     expect(root.classList.contains('drawer-open')).toBe(true);
 
     // Clicking the Task Manager button in the always-visible strip closes the drawer and opens Task Manager.

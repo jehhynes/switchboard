@@ -33,12 +33,10 @@ export function Codicon({ icon, text, tone }: { icon: string; text: string; tone
 
 const Separator = () => <li class="menu-separator" role="separator"></li>;
 
-/** What the header's own controls do, given by the page: also the back and list buttons of a pool ticket's head and an opening work item's. */
+/** What the header's own controls do, given by the page: also the back button of an opening work item's head. */
 export interface HeaderActions {
   /** Back to work items, on a narrow page. */
   back(): void;
-  /** Opens or closes the list's drawer. */
-  drawer(): void;
   /** Shows the work item's current session. */
   open(workItemId: number): void;
   /** Shows an earlier session of the work item, read-only. */
@@ -350,7 +348,6 @@ export function renderHeader(state: HeaderShown, now = Date.now(), drafting = fa
 /** `drafting`: whether New session in this work item…'s draft shows in the shown work item, in place of its current session until its first message starts one. */
 function Header({ state, now, drafting }: { state: HeaderShown; now: number; drafting: boolean }) {
   const actions = HeaderActionsContext.use();
-  const drawerShown = useContext(ListShownContext).drawer;
   const scope = state.scope;
   const selected = scope.workItem;
   const earlier = scope.earlier === true ? (selected?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
@@ -406,9 +403,6 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
       <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={drawerShown}>
-        <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
-      </button>
       <Menu
         class="menu-anchor picker-anchor"
         closeOn={shown}
@@ -444,14 +438,8 @@ export function renderPoolHead(row: PageRow, dot: DotView | null): VNode {
 }
 
 function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
-  const actions = HeaderActionsContext.use();
-  const drawerShown = useContext(ListShownContext).drawer;
-
   return (
     <header class="header pool-head">
-      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={drawerShown}>
-        <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
-      </button>
       {/* Drawn as the picker a work item's head has, so the head keeps its height. */}
       <button type="button" class="picker opening-title" title={row.title} tabindex={-1} disabled>
         <span class="title">{row.title}</span>

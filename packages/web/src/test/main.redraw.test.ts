@@ -493,7 +493,7 @@ describe('the page', () => {
     await rendered();
     expect(root.querySelector('.conversation-menu')).toBeNull();
     await press('button.picker');
-    act(() => void root.querySelector('.header .list-toggle')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    act(() => void root.querySelector('.header .back-toggle')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     await rendered();
     expect(root.querySelector('.conversation-menu')).toBeNull();
     await press('button.picker');
@@ -598,12 +598,12 @@ describe('the page', () => {
     await rendered();
     expect(root.classList.contains('listing')).toBe(false);
 
-    // Back is the header's first button, which CSS hides outside the phone's layout; the Work items button after it shows only where the list is a drawer.
+    // Back is the header's first button, which CSS hides outside the phone's layout.
     const back = root.querySelector<HTMLElement>('.header > button.back-toggle')!;
 
     expect(back.getAttribute('aria-label')).toBe('Back to work items');
     expect(back.previousElementSibling).toBeNull();
-    expect(back.nextElementSibling!.classList.contains('list-toggle')).toBe(true);
+    expect(root.querySelector('.header > .list-toggle')).toBeNull();
     expect(root.querySelector('.back-bar')).toBeNull();
     back.click();
     await rendered();

@@ -984,12 +984,12 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.message .box.command').join(' ')).not.toContain('font-size');
   });
 
-  it("makes the list a drawer with its icon strip and button outside the phone's layout where #root.drawers says it is unpinned, while a work item is open, sliding in and hiding at once", () => {
-    expect(declarationsOf((selector) => selector === '.header > .list-toggle')).toEqual(['display: none;']);
+  it("makes the list a drawer with its icon strip outside the phone's layout where #root.drawers says it is unpinned, while a work item is open, sliding in and hiding at once", () => {
+    expect(declarationsOf((selector) => selector === '.header > .list-toggle')).toEqual([]);
     // No fixed width decides it: a phone never gets the drawer, and outside the phone's layout only the class the layout sets does.
     expect(css).not.toMatch(/@media \(\d+px <= width < /);
 
-    for (const rule of ['#root.drawers:not(.listing) > .side-sash { display: none; }', '#root > .icon-strip { display: flex; }', '#root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }']) {
+    for (const rule of ['#root.drawers:not(.listing) > .side-sash { display: none; }', '#root > .icon-strip { display: flex; }']) {
       expect(css).toContain(`\n:where(html:not(.phone)) ${rule}`);
     }
 

@@ -1,5 +1,5 @@
 // The work items' drawer: outside the phone's layout, an unpinned list shows over the open work item
-// when opened by the header button, a status icon in the left icon strip, or a key.
+// when opened by a status icon in the left icon strip.
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { Store } from '../shell/store.js';
 
@@ -14,7 +14,7 @@ export interface DrawerHosts {
   drawer: HTMLElement;
   backdrop: HTMLElement;
   list: HTMLElement;
-  /** The conversation's head, with the button that shows the list. */
+  /** The main column's head, with the back buttons that take focus when the drawer closes or is dropped. */
   head: HTMLElement;
   /** The list header's dialogs and the page's dialog, a press in which keeps the drawer. */
   listDialog: HTMLElement;
@@ -35,7 +35,7 @@ export function listDrawer(
   hasMain: () => boolean = layout.workItemOpen,
 ) {
   const slice = store.own<'drawer', DrawerShown>('drawer', null);
-  /** The icon-strip button that opened the drawer, when any, for focus restoration when `.list-toggle` is absent. */
+  /** The icon-strip button that opened the drawer, when any, for focus restoration. */
   let opener: HTMLElement | null = null;
   /** Whether the list's pin changes it: while a work item or Task Manager shows in the main column; with none open it is a column either way. */
   const pinWorks = hasMain;
@@ -43,7 +43,6 @@ export function listDrawer(
   const drawerMode = (): boolean => root.classList.contains('drawers') && pinWorks();
   /** The visible control outside the drawer that takes focus back when the drawer closes or the list unpins. */
   const returnTarget = (): HTMLElement | null =>
-    head.querySelector<HTMLElement>('.list-toggle') ??
     (opener?.isConnected === true ? opener : null) ??
     head.querySelector<HTMLElement>('.task-manager-back') ??
     root.querySelector<HTMLElement>('.icon-strip .icon-strip-button');
@@ -77,13 +76,13 @@ export function listDrawer(
     focusAfterDraw(() => list.querySelector<HTMLElement>('.row.selected') ?? list.querySelector<HTMLElement>('.row'));
   };
 
-  // A press outside the drawer, the icon strip, and its dialogs hides it; the button and strip icons handle their own clicks.
+  // A press outside the drawer, the icon strip, and its dialogs hides it; strip icons handle their own clicks.
   document.addEventListener(
     'pointerdown',
     (event) => {
       const inStrip = event.target instanceof Element && event.target.closest('.icon-strip') !== null;
 
-      if (slice.get() !== null && event.target instanceof Node && event.target !== backdrop && !inStrip && !drawer.contains(event.target) && !dialogHost.contains(event.target) && !listDialog.contains(event.target) && head.querySelector('.list-toggle')?.contains(event.target) !== true) {
+      if (slice.get() !== null && event.target instanceof Node && event.target !== backdrop && !inStrip && !drawer.contains(event.target) && !dialogHost.contains(event.target) && !listDialog.contains(event.target)) {
         closeDrawer();
       }
     },
@@ -119,9 +118,9 @@ export function listDrawer(
       layout.pin(on);
 
       if (drawerMode() && slice.get() === null) {
-        returnTarget()?.focus();
+        focusAfterDraw(returnTarget);
       } else {
-        root.querySelector<HTMLElement>('.side-head .list-pin')?.focus();
+        focusAfterDraw(() => root.querySelector<HTMLElement>('.side-head .list-pin'));
       }
     },
     /** Whether the list is a drawer now. */

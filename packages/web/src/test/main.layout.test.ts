@@ -75,7 +75,7 @@ describe('the page in use', () => {
     const isOpen = () => root.classList.contains('drawer-open');
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
-    await click('.header > .list-toggle');
+    await click('.icon-strip [data-group="progress"]');
     expect(isOpen()).toBe(true);
     act(() => root.querySelector<HTMLElement>('.more-actions')!.click());
     await rendered();
@@ -99,10 +99,10 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     await hello(source);
-    await click('.header > .list-toggle');
+    await click('.icon-strip [data-group="progress"]');
     const side = root.querySelector('.side')!;
 
-    // The drawer opens on the selected row.
+    root.querySelector<HTMLElement>('[data-work-item="1"]')!.focus();
     expect(document.activeElement).toBe(root.querySelector('[data-work-item="1"]'));
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => ({ display: element === side ? 'none' : 'block' }) as CSSStyleDeclaration);
     resizeTo(700);
@@ -112,7 +112,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('hides the unpinned list in a drawer while a work item is open, shows the icon strip without hover auto-open, and toggles via its button', async () => {
+  it('hides the unpinned list in a drawer while a work item is open, shows the icon strip without hover auto-open, and opens via the icon strip', async () => {
     vi.useFakeTimers();
     localStorage.setItem('volant.listUnpinned', '1');
     window.innerWidth = 1024;
@@ -120,14 +120,14 @@ describe('the page in use', () => {
 
     const { page, source } = start();
     const isOpen = () => root.classList.contains('drawer-open');
-    const toggle = () => root.querySelector<HTMLElement>('.header > .list-toggle')!;
+    const stripButton = () => root.querySelector<HTMLElement>('.icon-strip [data-group="progress"]')!;
     const strip = root.querySelector<HTMLElement>('.icon-strip')!;
     const side = root.querySelector<HTMLElement>('.side')!;
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', stripe: 'turn' }), listRow(2, { title: 'Two' }), listRow(3, { title: 'Three', stripe: 'warning' })])] });
     expect(root.classList.contains('listing')).toBe(false);
     expect(isOpen()).toBe(false);
-    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelector('.header > .list-toggle')).toBeNull();
 
     // Hovering the icon strip does not auto-open the drawer.
     strip.dispatchEvent(new Event('pointerenter'));
@@ -137,37 +137,39 @@ describe('the page in use', () => {
     await rendered();
     expect(isOpen()).toBe(false);
 
-    // The button shows it, with the focus on the open work item's row once the drawer shows, since a browser focuses no row it hides, and it
-    // stays while the pointer is elsewhere.
+    // Clicking a status icon shows the drawer, with focus on that group's heading once the drawer shows, and stays open while the pointer is elsewhere.
     let shownAtFocus: boolean | null = null;
 
-    root.querySelector('[data-work-item="1"]')!.addEventListener('focus', () => (shownAtFocus = root.classList.contains('drawer-open')), { once: true });
-    toggle().click();
+    root.querySelector('.group[data-group="progress"] .group-head')!.addEventListener('focus', () => (shownAtFocus = root.classList.contains('drawer-open')), { once: true });
+    stripButton().focus();
+    stripButton().click();
     await rendered();
     expect(isOpen()).toBe(true);
-    expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(root.querySelector('[data-work-item="1"]'));
+    expect(document.activeElement).toBe(root.querySelector('.group[data-group="progress"] .group-head'));
     expect(shownAtFocus).toBe(true);
     vi.advanceTimersByTime(2_000);
     await rendered();
     expect(isOpen()).toBe(true);
-    // Escape hides it and gives the focus to the button.
+    // Escape hides it and gives the focus back to the icon-strip button that opened it.
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await rendered();
     expect(isOpen()).toBe(false);
-    expect(document.activeElement).toBe(toggle());
+    expect(document.activeElement).toBe(stripButton());
 
-    // A press inside keeps it; one outside hides it; the button toggles it.
-    toggle().click();
+    // A press inside keeps it; one outside hides it; a press on the icon strip keeps it open.
+    stripButton().click();
     await rendered();
     side.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await rendered();
+    expect(isOpen()).toBe(true);
+    stripButton().dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await rendered();
     expect(isOpen()).toBe(true);
     root.querySelector('#panel')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await rendered();
     expect(isOpen()).toBe(false);
     // The backdrop under it takes a press outside, which then only hides it.
-    toggle().click();
+    stripButton().click();
     await rendered();
     const backdrop = root.querySelector<HTMLElement>('.drawer-backdrop')!;
 
@@ -177,24 +179,17 @@ describe('the page in use', () => {
     backdrop.click();
     await rendered();
     expect(isOpen()).toBe(false);
-    expect(document.activeElement).not.toBe(root.querySelector('[data-work-item="1"]'));
-    toggle().click();
-    await rendered();
-    toggle().dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    await rendered();
-    toggle().click();
-    await rendered();
-    expect(isOpen()).toBe(false);
+    expect(side.contains(document.activeElement)).toBe(false);
 
     // Choosing a work item hides it.
-    toggle().click();
+    stripButton().click();
     await rendered();
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
     await rendered();
     expect(isOpen()).toBe(false);
 
     // Where the list is a column, or a phone's view, there is no drawer; narrowed to a phone, which hides the list, the focus goes to Back.
-    toggle().click();
+    stripButton().click();
     await rendered();
     expect(side.contains(document.activeElement)).toBe(true);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => ({ display: element === side ? 'none' : 'block' }) as CSSStyleDeclaration);
@@ -203,7 +198,7 @@ describe('the page in use', () => {
     expect(isOpen()).toBe(false);
     expect(document.activeElement).toBe(root.querySelector('.header > .back-toggle'));
     vi.mocked(window.getComputedStyle).mockRestore();
-    toggle().click();
+    stripButton().click();
     await rendered();
     expect(isOpen()).toBe(false);
     vi.useRealTimers();
@@ -382,7 +377,7 @@ describe('the page in use', () => {
     expect(root.classList.contains('drawers')).toBe(true);
     expect(root.classList.contains('drawer-open')).toBe(false);
     expect(localStorage.getItem('volant.listUnpinned')).toBe('1');
-    expect(document.activeElement).toBe(root.querySelector('.header > .list-toggle'));
+    expect(document.activeElement).toBe(root.querySelector('.icon-strip .icon-strip-button'));
     expect(pin().getAttribute('aria-label')).toBe('Pin list');
     expect(pin().querySelector('.codicon-pin')).not.toBeNull();
     resizeTo(1920);
@@ -396,7 +391,7 @@ describe('the page in use', () => {
     await hello(again.source);
     expect(root.classList.contains('drawers')).toBe(true);
     // Pinned from the open drawer, by Enter on the pin as a button takes it, the list is a column again, with the focus still on the pin.
-    await click('.header > .list-toggle');
+    await click('.icon-strip [data-group="progress"]');
     expect(root.classList.contains('drawer-open')).toBe(true);
     pin().focus();
     await rendered();
@@ -494,7 +489,7 @@ describe('the page in use', () => {
     expect(root.querySelector('#panel .timeline')).not.toBeNull();
     expect(location.hash).toBe('#w=1&t=changes');
 
-    await click('.header > .list-toggle');
+    await click('.icon-strip [data-group="progress"]');
     expect(root.classList.contains('drawer-open')).toBe(true);
     expect(root.querySelector('.side-head .list-pin')?.getAttribute('aria-label')).toBe('Pin list');
 
@@ -533,7 +528,7 @@ describe('the page in use', () => {
 
     // The open drawer's sash sets the same width, and a cancelled drag keeps nothing there either.
     await click('.side-head .list-pin');
-    await click('.header > .list-toggle');
+    await click('.icon-strip [data-group="progress"]');
     drawerSash.dispatchEvent(new MouseEvent('pointerdown', { button: 0, clientX: 300, bubbles: true }));
     await rendered();
     drawerSash.dispatchEvent(new MouseEvent('pointermove', { clientX: 420, bubbles: true }));
@@ -644,9 +639,12 @@ describe('the page in use', () => {
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', actions })])] });
     await click('#detail .panel-max');
-    await click('.header > .list-toggle');
+    const stripButton = root.querySelector<HTMLElement>('.icon-strip [data-group="progress"]')!;
+
+    stripButton.focus();
+    await click('.icon-strip [data-group="progress"]');
     expect([drawerOpen(), maximized()]).toEqual([true, true]);
-    expect(document.activeElement).toBe(row());
+    expect(document.activeElement).toBe(root.querySelector('.group[data-group="progress"] .group-head'));
 
     // A row's dialog: Escape closes it alone, and the focus goes back to the row its menu opened from.
     await menuKey(row());
@@ -665,7 +663,7 @@ describe('the page in use', () => {
     expect(document.activeElement).toBe(row());
     expect((await escape(row())).defaultPrevented).toBe(true);
     expect([drawerOpen(), maximized()]).toEqual([false, true]);
-    expect(document.activeElement).toBe(root.querySelector('.header > .list-toggle'));
+    expect(document.activeElement).toBe(stripButton);
     await escape(document.activeElement!);
     expect(maximized()).toBe(false);
     expect(document.activeElement).toBe(root.querySelector('#detail .panel-max'));
