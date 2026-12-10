@@ -218,6 +218,44 @@ it('keeps clipped link pills out of Tab order and restores them when they fit', 
   expect(pill.tabIndex).toBe(0);
 });
 
+it('shows screen readers and the Tab order only the numbered links or their icon-only copy, whichever is in view', async () => {
+  const links = [{ label: 'Notes', url: 'https://example.test/notes', kind: 'url' as const, badge: 'Notes', glyph: '\u{eb15}', color: null, mentioned: false }];
+  await start([group('review', [row(1, { links })])]);
+  el('.more-actions').click();
+  await rendered();
+  el('.more-menu [data-action="list-item-numbers"]').click();
+  await rendered();
+  el('.row').focus();
+  await rendered();
+  // The numbered links' box is on the line while they fit, and below it once they wrap; their copy sits one line above them.
+  let top = 10;
+  const at = (offset: number) => () => ({ top: top + offset, bottom: top + offset + 18, left: 0, right: 50, height: 18 }) as DOMRect;
+  vi.spyOn(el('.row-links'), 'getBoundingClientRect').mockImplementation(() => ({ top: 10, bottom: 28, left: 0, right: 100, height: 18 }) as DOMRect);
+  vi.spyOn(el('.row-links-full'), 'getBoundingClientRect').mockImplementation(at(0));
+  for (const one of root.querySelectorAll<HTMLElement>('.row-links-full > .row-link')) vi.spyOn(one, 'getBoundingClientRect').mockImplementation(at(0));
+  for (const one of root.querySelectorAll<HTMLElement>('.row-links-compact > .row-link')) vi.spyOn(one, 'getBoundingClientRect').mockImplementation(at(-18));
+  const shown = () => [...root.querySelectorAll<HTMLElement>('.row-links .row-link')].map((one) => [one.closest('.row-links-compact') === null ? 'numbered' : 'copy', one.closest('[aria-hidden="true"]') === null, one.tabIndex]);
+
+  window.dispatchEvent(new Event('resize'));
+  await rendered();
+  // The row's ticket has no URL, so its number is no link.
+  expect(shown()).toEqual([
+    ['numbered', true, -1],
+    ['numbered', true, 0],
+    ['copy', false, -1],
+    ['copy', false, -1],
+  ]);
+
+  top = 28;
+  window.dispatchEvent(new Event('resize'));
+  await rendered();
+  expect(shown()).toEqual([
+    ['numbered', false, -1],
+    ['numbered', false, -1],
+    ['copy', true, -1],
+    ['copy', true, 0],
+  ]);
+});
 it("keeps the link pills that fit out of Tab order on rows that are not the list's Tab stop, and gives a focused pill's focus to its row once it no longer fits", async () => {
   const links = [{ label: 'Spec', url: 'https://example.test/spec', kind: 'url' as const, badge: 'Spec', glyph: '\u{eb15}', color: null, mentioned: false }];
   await start([group('review', [row(1, { links }), row(2, { links })])]);
@@ -446,8 +484,9 @@ it('focuses a row without selecting it and leaves its link pills focusable', asy
   await rendered();
   el('.more-menu [data-action="list-item-numbers"]').click();
   await rendered();
-  expect(root.querySelectorAll('.row[data-row="item:1"] [data-link="ticket"]')).toHaveLength(1);
-  const line2Ticket = el('.row[data-row="item:1"] .row-link.ticket[data-link="ticket"]');
+  // The numbered ticket link and its icon-only copy, shown when the numbers do not fit; line 1's logo is no link.
+  expect(root.querySelectorAll('.row[data-row="item:1"] [data-link="ticket"]')).toHaveLength(2);
+  const line2Ticket = el('.row[data-row="item:1"] .row-links-full > .row-link.ticket[data-link="ticket"]');
   expect(line2Ticket.tabIndex).toBe(0);
   expect(el('.row[data-row="item:1"] .row-source').hasAttribute('tabindex')).toBe(false);
   line2Ticket.focus();

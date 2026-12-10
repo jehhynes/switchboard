@@ -10,7 +10,6 @@ import { CONTROL_GLYPHS } from '../rows.js';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
-import { GITHUB_ICON } from '@volant/github/links';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
@@ -413,13 +412,30 @@ describe('readModel', () => {
       }),
     );
 
+    // No state is read yet, so each pull request and issue is drawn plain.
     expect(shown.links).toEqual([
-      { label: 'PR #12', url: reportedPull, kind: 'pr', badge: '12', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
-      { label: 'gh 18941', url: 'https://github.com/o/r/issues/18941', kind: 'issue', badge: '18941', glyph: '\u{ea84}', icon: GITHUB_ICON, color: { dark: '#f0f6fc', light: '#1f2328' }, mentioned: false },
+      { label: 'PR #12', url: reportedPull, kind: 'pr', badge: '12', glyph: '\u{ea64}', color: null, mentioned: false },
+      { label: 'gh 18941', url: 'https://github.com/o/r/issues/18941', kind: 'issue', badge: '18941', glyph: '\u{eb0c}', color: null, mentioned: false },
       { label: 'Design doc', url: 'https://example.test/doc', kind: 'url', badge: 'Design doc', glyph: '\u{eb15}', color: null, mentioned: false },
-      { label: 'gh 20087', url: 'https://github.com/o/r/issues/20087', kind: 'issue', badge: '20087', glyph: '\u{ea84}', icon: GITHUB_ICON, color: { dark: '#f0f6fc', light: '#1f2328' }, mentioned: true },
+      { label: 'gh 20087', url: 'https://github.com/o/r/issues/20087', kind: 'issue', badge: '20087', glyph: '\u{eb0c}', color: null, mentioned: true },
     ]);
     expect(shown.returned).toBe(3);
+    expect(shown.ticketGlyph).toBe('\u{eb0c}');
+  });
+
+  it('draws each pull request and issue link by its state as last read, by its canonical key', () => {
+    const link = (id: number, target: string) => ({ id, ticketId: 7, label: '', target, reportedAt: NOW, mentioned: false });
+    const shot = snapshot([item(7, { links: [link(0, 'https://github.com/O/R/pull/12/files'), link(1, 'https://github.com/o/r/pull/13'), link(2, 'https://github.com/o/r/issues/14'), link(3, 'https://github.com/o/r/issues/15')] })]);
+    const states = { 'https://github.com/o/r/pull/12': 'merged', 'https://github.com/o/r/pull/13': 'draft', 'https://github.com/o/r/issues/14': 'not-planned' } as const;
+    const shown = readModel({ ...shot, linkStates: states }, NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
+
+    expect(shown.links.map(({ badge, glyph, color, state }) => ({ badge, glyph, color, state }))).toEqual([
+      { badge: '12', glyph: '\u{eafe}', color: { dark: '#a371f7', light: '#8250df' }, state: 'merged' },
+      { badge: '13', glyph: '\u{ebdb}', color: { dark: '#9198a1', light: '#59636e' }, state: 'draft' },
+      { badge: '14', glyph: '\u{eabd}', color: { dark: '#9198a1', light: '#59636e' }, state: 'not-planned' },
+      // Not read: plain, with no state.
+      { badge: '15', glyph: '\u{eb0c}', color: null, state: undefined },
+    ]);
   });
 
   /**

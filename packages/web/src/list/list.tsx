@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MARK_ICONS, SPINNING_MARKS } from '@volant/shared/list/marks';
 import { bandOpen, rowKey } from './listState.js';
 import type { PageGroup, PageHeader, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
-import { SourceLogo, themeColor } from './listHeader.js';
+import { SourceLogo } from './listHeader.js';
 import { WindowRows } from './windowRows.js';
 import { kept } from '../shell/island.js';
 import { handlersContext } from '../shell/handlersContext.js';
@@ -60,6 +60,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
   return color === null ? undefined : { '--link-dark': color.dark, '--link-light': color.light };
 }
 
+
 /**
  * A row of the list, drawn in three lines from the server's list row: line 1 the primary ticket's source logo (with the priority dot on its
  * top-right corner), the title, the questions waiting and the time; line 2 the comment icon, the playbook (without its namespace prefix, full
@@ -108,25 +109,58 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const number = icon !== undefined && row.ticketNumber !== undefined && row.ticket.endsWith(row.ticketNumber) ? row.ticketNumber : null;
   const ticketTitle = row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`;
   const ticketOpens = row.url === '' ? undefined : opens('ticket');
-  const secondaryLinks = row.links.map((link, linkIndex) => {
-    const linkLogo = link.icon === undefined ? undefined : <SourceLogo enabled={true} icon={link.icon} />;
-    const linkLabel = link.label.endsWith(` ${link.badge}`) ? link.label.slice(0, -link.badge.length) : undefined;
+  // Line 2's links, the ticket's number first when `numbered`, each with its number, or icon-only for the numbered links' `copy`.
+  const lineLinks = (numbered: boolean, copy: boolean): VNode[] => [
+    ...(numbered
+      ? [
+          <RowLink
+            classes="ticket"
+            {...(row.ticketGlyph === undefined ? { logo: <SourceLogo enabled={true} icon={icon} /> } : { glyph: row.ticketGlyph })}
+            {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })}
+            text={copy ? undefined : (number ?? row.ticket)}
+            ariaLabel={copy ? row.ticket : undefined}
+            title={ticketTitle}
+            opens={ticketOpens}
+          />,
+        ]
+      : []),
+    ...row.links.map((link, linkIndex) => {
+      const linkLogo = link.icon === undefined ? undefined : <SourceLogo enabled={true} icon={link.icon} />;
+      const linkLabel = link.label.endsWith(` ${link.badge}`) ? link.label.slice(0, -link.badge.length) : undefined;
+      const shown = numbered && !copy;
 
-    return (
-      <RowLink
-        classes={`link ${link.kind}${link.color === null ? '' : ' link-color'}${link.mentioned ? ' mentioned' : ''}`}
-        logo={linkLogo}
-        glyph={linkLogo === undefined ? link.glyph : undefined}
-        style={linkColor(link.color)}
-        label={showItemNumbers ? linkLabel : undefined}
-        text={showItemNumbers ? link.badge : undefined}
-        ariaLabel={showItemNumbers ? undefined : link.label}
-        title={`${link.label}${link.mentioned ? ', named in the ticket' : ''}\n${link.url}`}
-        opens={opens(String(linkIndex))}
-      />
-    );
-  });
-  const returned =
+      return (
+        <RowLink
+          classes={`link ${link.kind}${link.color === null ? '' : ' link-color'}${link.mentioned ? ' mentioned' : ''}`}
+          logo={linkLogo}
+          glyph={linkLogo === undefined ? link.glyph : undefined}
+          style={linkColor(link.color)}
+          label={shown ? linkLabel : undefined}
+          text={shown ? link.badge : undefined}
+          ariaLabel={shown ? undefined : link.label}
+          title={`${link.label}${link.mentioned ? ', named in the ticket' : ''}\n${link.url}`}
+          opens={opens(String(linkIndex))}
+        />
+      );
+    }),
+  ];
+  // With numbers shown, the numbered links sit in a one-line box and wrap out of view when they do not fit, which brings their icon-only copy,
+  // placed one line above them, into view (list.css), and only the links in view are Tab stops (fitListLinks in listFeature.ts); without numbers,
+  // the icons alone, each dropping out whole when it does not fit.
+  const linkCount = row.links.length + (showItemNumbers ? 1 : 0);
+  const links =
+    linkCount === 0 ? null : showItemNumbers ? (
+      <span class="row-links numbered" style={{ '--icons': String(linkCount) }}>
+        <span class="row-links-full">
+          {lineLinks(true, false)}
+          <span class="row-links-compact" aria-hidden="true">
+            {lineLinks(true, true)}
+          </span>
+        </span>
+      </span>
+    ) : (
+      <span class="row-links">{lineLinks(false, false)}</span>
+    );  const returned =
     row.returned > 0 ? (
       <span
         class="returned"
@@ -138,7 +172,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
         {row.returned > 1 ? <span class="returned-count">{row.returned}</span> : null}
       </span>
     ) : null;
-  const hasLine2 = row.comment !== null || playbook !== null || showItemNumbers || secondaryLinks.length > 0 || returned !== null;
+  const hasLine2 = row.comment !== null || playbook !== null || links !== null || returned !== null;
   const details = row.details.map((detail, index) => [
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
     <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`} title={detail.title ?? undefined}>{detail.text}</span>,
@@ -230,17 +264,8 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
               <span class="row-line">
                 {row.comment === null ? null : <span class="codicon comment" role="img" title={row.comment.title} aria-label="Comments">{row.comment.glyph}</span>}
                 {playbook}
-                {!showItemNumbers ? null : (
-                  <RowLink
-                    classes={`ticket${icon?.keyColor === undefined ? '' : ' key-color'}`}
-                    style={icon?.keyColor === undefined ? undefined : themeColor('key', icon.keyColor)}
-                    {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })}
-                    text={number ?? row.ticket}
-                    title={ticketTitle}
-                    opens={ticketOpens}
-                  />
-                )}
-                {secondaryLinks.length === 0 ? null : <span class="row-links">{secondaryLinks}</span>}
+                {links}
+
                 {returned}
               </span>
             )}

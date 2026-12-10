@@ -1,4 +1,6 @@
-import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import type { LinkState, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+
+export type { LinkState };
 
 /** What a link's view needs from the row that shows it. */
 export interface LinkContext {
@@ -6,6 +8,8 @@ export interface LinkContext {
   label: string;
   /** Item `number` of repository `repo` (`owner/name`, lowercase) as rows name it, and whether a source's label stands for the repository. */
   repoKey(repo: string, number: string): { key: string; defaultRepository: boolean };
+  /** The item's state on its host, when read; without it the view is drawn plain. */
+  state?: LinkState;
 }
 
 /** How a row shows a link. */

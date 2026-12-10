@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { knownLinkView, linkKindRegistry, linksIn, linkView } from '@volant/domain/links/linkKinds';
 import type { LinkContext } from '@volant/domain/contract/linkKind';
-import { GITHUB_ICON, githubLinkKinds } from '../links.js';
+import { githubLinkKinds } from '../links.js';
 
 const kinds = linkKindRegistry(githubLinkKinds);
 
@@ -49,13 +49,34 @@ describe('linkView', () => {
   const defaultRepositories: Record<string, string> = { 'acme/app': 'gh' };
   const context: LinkContext = { label: 'Reported', repoKey: (repo, number) => (defaultRepositories[repo] === undefined ? { key: `${repo}#${number}`, defaultRepository: false } : { key: `${defaultRepositories[repo]} ${number}`, defaultRepository: true }) };
 
-  it('shows a pull request by its number, whatever follows it', () => {
-    expect(linkView(kinds, 'https://github.com/acme/app/pull/63/files', context)).toEqual({ kind: 'pr', rowLabel: 'PR #63', badge: '63', glyph: '\u{ea64}', tabLabel: '#63', color: { dark: '#a371f7', light: '#8250df' } });
+  it('shows a pull request by its number, whatever follows it, plain until its state is read', () => {
+    expect(linkView(kinds, 'https://github.com/acme/app/pull/63/files', context)).toEqual({ kind: 'pr', rowLabel: 'PR #63', badge: '63', glyph: '\u{ea64}', tabLabel: '#63', color: null });
+  });
+
+  it("draws a pull request's and an issue's icon in GitHub's colour for its state", () => {
+    const look = (url: string, state: NonNullable<LinkContext['state']>) => {
+      const { glyph, color } = linkView(kinds, url, { ...context, state });
+
+      return { glyph, color };
+    };
+    const pull = 'https://github.com/acme/app/pull/1';
+    const issue = 'https://github.com/acme/app/issues/2';
+
+    expect(look(pull, 'open')).toEqual({ glyph: '\u{ea64}', color: { dark: '#3fb950', light: '#1a7f37' } });
+    expect(look(pull, 'draft')).toEqual({ glyph: '\u{ebdb}', color: { dark: '#9198a1', light: '#59636e' } });
+    expect(look(pull, 'queued')).toEqual({ glyph: '\u{ea64}', color: { dark: '#d29922', light: '#9a6700' } });
+    expect(look(pull, 'merged')).toEqual({ glyph: '\u{eafe}', color: { dark: '#a371f7', light: '#8250df' } });
+    expect(look(pull, 'closed')).toEqual({ glyph: '\u{ebda}', color: { dark: '#f85149', light: '#d1242f' } });
+    expect(look(issue, 'open')).toEqual({ glyph: '\u{eb0c}', color: { dark: '#3fb950', light: '#1a7f37' } });
+    expect(look(issue, 'completed')).toEqual({ glyph: '\u{eba4}', color: { dark: '#a371f7', light: '#8250df' } });
+    expect(look(issue, 'not-planned')).toEqual({ glyph: '\u{eabd}', color: { dark: '#9198a1', light: '#59636e' } });
+    // A state of the other kind is not this kind's: plain.
+    expect(look(issue, 'merged')).toEqual({ glyph: '\u{eb0c}', color: null });
   });
 
   it("names an issue by the row's repository key, its badge the number in a default repository and the key elsewhere", () => {
-    expect(linkView(kinds, 'https://github.com/Acme/App/issues/12#issuecomment-3', context)).toEqual({ kind: 'issue', rowLabel: 'gh 12', badge: '12', glyph: '\u{ea84}', icon: GITHUB_ICON, tabLabel: '#12', color: { dark: '#f0f6fc', light: '#1f2328' } });
-    expect(linkView(kinds, 'https://github.com/acme/tools/issues/7', context)).toEqual({ kind: 'issue', rowLabel: 'acme/tools#7', badge: 'acme/tools#7', glyph: '\u{ea84}', icon: GITHUB_ICON, tabLabel: '#7', color: { dark: '#f0f6fc', light: '#1f2328' } });
+    expect(linkView(kinds, 'https://github.com/Acme/App/issues/12#issuecomment-3', context)).toEqual({ kind: 'issue', rowLabel: 'gh 12', badge: '12', glyph: '\u{eb0c}', tabLabel: '#12', color: null });
+    expect(linkView(kinds, 'https://github.com/acme/tools/issues/7', context)).toEqual({ kind: 'issue', rowLabel: 'acme/tools#7', badge: 'acme/tools#7', glyph: '\u{eb0c}', tabLabel: '#7', color: null });
   });
 
   it('shows any other URL by its label, and knows no kind for it', () => {

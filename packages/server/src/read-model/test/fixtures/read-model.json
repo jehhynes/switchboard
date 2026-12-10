@@ -17,6 +17,7 @@
           },
           "ticket": "gh 108",
           "ticketNumber": "108",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/108",
           "playbook": "dev:fix",
@@ -121,6 +122,7 @@
           },
           "ticket": "gh 107",
           "ticketNumber": "107",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/107",
           "playbook": "dev:fix",
@@ -233,6 +235,7 @@
           },
           "ticket": "gh 104",
           "ticketNumber": "104",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/104",
           "playbook": "dev:fix",
@@ -337,6 +340,7 @@
           },
           "ticket": "gh 105",
           "ticketNumber": "105",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/105",
           "playbook": "dev:fix",
@@ -468,6 +472,7 @@
           },
           "ticket": "gh 101",
           "ticketNumber": "101",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/101",
           "playbook": "dev:fix",
@@ -478,10 +483,7 @@
               "kind": "pr",
               "badge": "19002",
               "glyph": "",
-              "color": {
-                "dark": "#a371f7",
-                "light": "#8250df"
-              },
+              "color": null,
               "mentioned": false
             },
             {
@@ -489,23 +491,8 @@
               "url": "https://github.com/acme/app/issues/20087",
               "kind": "issue",
               "badge": "app 20087",
-              "glyph": "",
-              "icon": {
-                "viewBox": "0 0 24 24",
-                "path": "M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12",
-                "color": {
-                  "dark": "#f0f6fc",
-                  "light": "#1f2328"
-                },
-                "keyColor": {
-                  "dark": "#f0f6fc",
-                  "light": "#1f2328"
-                }
-              },
-              "color": {
-                "dark": "#f0f6fc",
-                "light": "#1f2328"
-              },
+              "glyph": "",
+              "color": null,
               "mentioned": true
             }
           ],
@@ -631,6 +618,7 @@
           },
           "ticket": "gh 103",
           "ticketNumber": "103",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/103",
           "playbook": "dev:release",
@@ -760,6 +748,7 @@
           },
           "ticket": "gh 121",
           "ticketNumber": "121",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/121",
           "playbook": "dev:triage",
@@ -943,6 +932,7 @@
           },
           "ticket": "gh 110",
           "ticketNumber": "110",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/110",
           "playbook": "",
@@ -1054,6 +1044,7 @@
           },
           "ticket": "gh 106",
           "ticketNumber": "106",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/106",
           "playbook": "dev:fix",
@@ -1158,6 +1149,7 @@
           },
           "ticket": "gh 102",
           "ticketNumber": "102",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/102",
           "playbook": "dev:fix",
@@ -1290,6 +1282,7 @@
           },
           "ticket": "gh 120",
           "ticketNumber": "120",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/120",
           "playbook": "dev:fix",
@@ -1300,10 +1293,7 @@
               "kind": "pr",
               "badge": "19100",
               "glyph": "",
-              "color": {
-                "dark": "#a371f7",
-                "light": "#8250df"
-              },
+              "color": null,
               "mentioned": false
             }
           ],
@@ -1402,6 +1392,7 @@
           },
           "ticket": "gh 109",
           "ticketNumber": "109",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/109",
           "playbook": "dev:fix",
@@ -1513,6 +1504,7 @@
           },
           "ticket": "gh 122",
           "ticketNumber": "122",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/122",
           "playbook": "",
@@ -1587,6 +1579,7 @@
           },
           "ticket": "gh 102",
           "ticketNumber": "102",
+          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/102",
           "playbook": "dev:fix",
@@ -1907,6 +1900,7 @@
         },
         "ticket": "gh 102",
         "ticketNumber": "102",
+        "ticketGlyph": "",
         "sourceKind": "github",
         "url": "https://github.com/acme/app/issues/102",
         "playbook": "dev:old",
@@ -1989,6 +1983,7 @@
         },
         "ticket": "gh 130",
         "ticketNumber": "130",
+        "ticketGlyph": "",
         "sourceKind": "github",
         "url": "https://github.com/acme/app/issues/130",
         "playbook": "dev:fix",

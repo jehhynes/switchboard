@@ -201,9 +201,8 @@ describe('the theme copy', () => {
     expect(css).not.toMatch(/#f0f6fc;\s*\}|#a371f7 18%/);
     // A link's colour comes with its view for each scheme.
     expect(css).toContain('.link-color { --link-color: light-dark(var(--link-light), var(--link-dark)); }');
-    // So do a source kind's logo colour and key colour, from its declaration.
+    // So does a source kind's logo colour, from its declaration.
     expect(css).toContain('.source-color { --source-color: light-dark(var(--source-light), var(--source-dark)); }');
-    expect(css).toContain('.key-color { --key-color: light-dark(var(--key-light), var(--key-dark)); }');
     expect(css).toMatch(/\.main \{[^}]*background: var\(--vc-chat-background\)/);
     expect(css).toMatch(/\.row\.selected \{[^}]*background: var\(--vc-row-selected\)/);
     expect(css).toMatch(/\.header \{[^}]*background: var\(--vc-bar-background\)/);

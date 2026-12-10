@@ -5,7 +5,7 @@ import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
-import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import type { LinkState, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 /**
  * The snapshot every window and the read model are built from: a pure projection of the store and the runtime's
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
@@ -51,6 +51,8 @@ export interface SnapshotInputs {
   providers: ProviderDescriptor[];
   now: number;
   configDir: string;
+  /** Each shown pull request's and issue's state on its host, by its link's canonical key, as last read; absent where none is read. */
+  linkStates?: Array<[string, LinkState]>;
 }
 
 /** A session as rows and the read model show it, with its provider's view of it. */
@@ -136,6 +138,8 @@ export interface Snapshot {
   held?: HeldSession[];
   /** The terminal holder's build against the installed one, and its last restart; absent with no holder connected and no restart. */
   holder?: HolderState;
+  /** Linked pull requests' and issues' states by their link's canonical key; absent with none read. */
+  linkStates?: Record<string, LinkState>;
 }
 
 
@@ -292,6 +296,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
     repoKeys: repoKeysOf(settings, store.work.reposBySource(), inputs.keyLabels),
     ...(held.length > 0 ? { held } : {}),
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),
+    ...(inputs.linkStates === undefined || inputs.linkStates.length === 0 ? {} : { linkStates: Object.fromEntries(inputs.linkStates) }),
   };
 }
 

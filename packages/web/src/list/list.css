@@ -169,31 +169,36 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .comment { color: var(--vc-row-muted); }
   /* The playbook shows without its namespace prefix, muted so line 1 stays the visual anchor; its tooltip names it whole. */
   & .playbook { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--vc-row-muted); }
-  /* Ticket numbers (when enabled) and secondary links: borderless inline links, 18 px tall with a 14 px icon and 12 px text;
-     link kinds tint their icon/text (pull request purple, source key colour), mentioned links stay muted. */
-  & .row-link { flex: none; display: inline-flex; position: relative; align-items: center; gap: var(--vc-space-2); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: none; border-radius: var(--vc-radius-3); padding: 0 var(--vc-space-2); font-size: var(--vc-text-12); line-height: 16px; background: transparent; color: var(--vc-row-muted);
+  /* Ticket numbers (when enabled) and secondary links: borderless inline links, 18 px tall with a 14 px icon and 12 px muted text in tabular
+     figures. A link's state colours its icon alone, so numbers stay quiet beside the playbook. */
+  & .row-link { flex: none; display: inline-flex; position: relative; align-items: center; gap: var(--vc-space-2); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: none; border-radius: var(--vc-radius-3); padding: 0 var(--vc-space-2); font-size: var(--vc-text-12); font-variant-numeric: tabular-nums; line-height: 18px; background: transparent; color: var(--vc-row-muted);
     & .codicon { flex: none; font-size: var(--vc-text-14); }
-    & .source-logo { flex: none; width: 14px; height: 14px; }
+    & .source-logo { flex: none; width: 14px; height: 14px; color: var(--vc-row-muted); }
     & svg.source-logo.wide { width: calc(var(--source-icon-width) * 14 / 16); }
-    /* A key's source label, such as `gh`, which its logo stands for: hidden from view, read with its number. */
+    /* A key's source label, such as `gh`, which its icon stands for: hidden from view, read with its number. */
     & .key-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: pre; }
-    /* A ticket number takes at most 60% of line 2, so a long ad hoc key leaves the playbook its room. */
-    &.ticket { max-width: 60%;
-      & .row-link-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    }
     &[data-action] { cursor: pointer;
       &:hover { background: var(--vc-toolbar-hover);
         & .row-link-text { text-decoration: underline; }
       }
     }
   }
-  & .row-link-text { white-space: nowrap; }
-  /* Secondary links sit in a one-line box (.row-links) that takes the room left before Returned; links that do not fit drop out whole
-     onto the box's clipped second line. An empty ::before lets even the first link wrap away when space is tight. */
+  /* 12 px text centred in the line sits 1 px above the playbook's 13 px baseline, so it moves down 1 px. */
+  & .row-link-text { position: relative; top: 1px; white-space: nowrap; }
+  /* The links sit in a one-line box (.row-links) that takes the room the playbook leaves before Returned; what does not fit drops out whole onto
+     the box's clipped second line. An empty ::before lets even the first item wrap away when space is tight. */
   & .row-links { flex: 1 1 0; min-width: 0; margin-left: calc(-1 * var(--vc-space-4)); display: flex; flex-wrap: wrap; height: 18px; overflow: hidden;
     &::before { content: ''; height: 18px; }
-    & > .row-link { margin-left: var(--vc-space-4); }
+    & > .row-link, & > .row-links-full { margin-left: var(--vc-space-4); }
+    /* With numbers shown, the box keeps room for every icon (--icons of them), up to half the line, so the playbook gives way before an icon drops
+       out and Returned stays in view. Its width sizes the icon-only copy (100cqw). */
+    &.numbered { min-width: min(calc(var(--icons) * (14px + 2 * var(--vc-space-2) + var(--vc-space-4))), 50%); container-type: inline-size; }
   }
+  /* The numbered links: when they do not fit they wrap onto the box's hidden second line, and their icon-only copy (.row-links-compact), placed
+     one line above them, comes into view; while they fit, the copy sits above the box, out of view. */
+  & .row-links-full { position: relative; display: flex; gap: var(--vc-space-4); height: 18px; }
+  /* The copy is as wide as the box, and an icon that does not fit drops out whole onto its clipped second line. */
+  & .row-links-compact { position: absolute; left: 0; top: -18px; display: flex; flex-wrap: wrap; column-gap: var(--vc-space-4); width: calc(100cqw - var(--vc-space-4)); height: 18px; overflow: hidden; }
   /* Returned indicator: right-aligned at the end of line 2, warning-coloured icon (and count when > 1), no pill box. */
   & .returned { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: var(--vc-space-2); height: 18px; font-size: var(--vc-text-12); line-height: 16px; color: var(--vc-warning);
     & .codicon { flex: none; font-size: var(--vc-text-14); }
@@ -201,15 +206,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 }
 /* Their texts sit at the line's top, and their icons and links in its middle. */
 .row-line .playbook, .row-details .row-detail, .row-details .row-detail-separator { align-self: flex-start; }
-/* A key's colour, its source kind's declared key colour for each theme, comes with it as --key-dark and --key-light (list.tsx). */
-.key-color { --key-color: light-dark(var(--key-light), var(--key-dark)); }
-.row-line .row-link.ticket.key-color { color: var(--key-color); }
-/* A link's colour, its kind's for each theme, comes with its view as --link-dark and --link-light (list.tsx, linkColor). */
+/* A link's colour, its kind's for its state in each theme, comes with its view as --link-dark and --link-light (list.tsx, linkColor); on a row
+   it colours the icon alone. A mentioned link's icon stays muted. */
 .link-color { --link-color: light-dark(var(--link-light), var(--link-dark)); }
-.row-line .row-link.link.link-color { color: var(--link-color); }
-.row-line .row-link.link.mentioned { color: var(--vc-row-muted);
-  & svg.source-logo { color: var(--vc-row-muted); }
-}
+.row-line .row-link.link.link-color:not(.mentioned) > :not(.row-link-text) { color: var(--link-color); }
 /* Line 3: the mark in the foreground colour, Failed's in the error colour, then the details, muted unless they warn or fail,
    each cut with an ellipsis, with a muted · between them. */
 .row-details .mark { font-size: var(--vc-text-14); }

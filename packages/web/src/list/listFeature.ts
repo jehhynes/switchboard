@@ -93,11 +93,23 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const menuCloses = store.own<'rowMenuCloses', { readonly all: number; readonly rows: ReadonlyMap<string, number> }>('rowMenuCloses', { all: 0, rows: new Map() });
   const menuCloseOn = (key: string): string => `${menuCloses.get().all}:${menuCloses.get().rows.get(key) ?? 0}`;
   const listRowElement = (key: string): HTMLElement | undefined => [...list.querySelectorAll<HTMLElement>('.row')].find((one) => one.dataset['row'] === key);
-  /** Links clipped onto line 2's hidden wrap are not keyboard stops, nor are links outside the list's Tab stop row (setListTabStop). */
+  /**
+   * Links clipped onto line 2's hidden wrap are not keyboard stops, nor are links outside the list's Tab stop row (setListTabStop). Of the
+   * numbered links and their icon-only copy (list.css), the set out of view is hidden from screen readers too.
+   */
   const fitListLinks = (): void => {
     for (const links of list.querySelectorAll<HTMLElement>('.row-links')) {
       const box = links.getBoundingClientRect();
       if (box.height === 0) continue;
+      const full = links.querySelector<HTMLElement>(':scope > .row-links-full');
+      if (full !== null) {
+        const wrapped = full.getBoundingClientRect().top >= box.bottom - 0.5;
+        for (const one of full.querySelectorAll<HTMLElement>(':scope > .row-link')) {
+          if (wrapped) one.setAttribute('aria-hidden', 'true');
+          else one.removeAttribute('aria-hidden');
+        }
+        full.querySelector<HTMLElement>(':scope > .row-links-compact')?.setAttribute('aria-hidden', String(!wrapped));
+      }
       const stop = links.closest<HTMLElement>('.row')?.tabIndex === 0;
       for (const link of links.querySelectorAll<HTMLElement>('[data-link]')) {
         const rect = link.getBoundingClientRect();
