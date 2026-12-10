@@ -1,19 +1,19 @@
 /* The server log view in Task Manager (logViewer.tsx). */
-.server-log { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: var(--vc-space-10); }
+.server-log { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: calc(var(--vc-space) * 2.5); }
 .server-log > .dialog-detail, .server-log-note { margin: 0; color: var(--vc-muted); }
 .server-log-note { flex: 1 1 0; min-width: 0; }
-.server-log-tools { display: flex; flex-wrap: wrap; gap: var(--vc-space-8) var(--vc-space-16); align-items: center; flex: none;
-  & .dialog-input { flex: 1 1 120px; min-width: 0; width: auto; min-height: var(--vc-target, 32px); max-height: none; }
-  & label { display: inline-flex; gap: var(--vc-space-4); align-items: center; min-height: var(--vc-target, 32px); }
+.server-log-tools { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); align-items: center; flex: none;
+  & .dialog-input { flex: 1 1 120px; min-width: 0; width: auto; min-height: var(--vc-target, calc(var(--vc-space) * 8)); max-height: none; }
+  & label { display: inline-flex; gap: var(--vc-gap-icon); align-items: center; min-height: var(--vc-target, calc(var(--vc-space) * 8)); }
   & .server-log-area, & .server-log-source { flex: 0 1 160px; }
   @media (max-width: 600px) {
     &.server-log-levels { flex-wrap: nowrap; overflow-x: auto; }
     & .server-log-area { flex: 0 0 140px; }
   }
 }
-.server-log-live { display: flex; flex-wrap: wrap; gap: var(--vc-space-8) var(--vc-space-16); align-items: center; justify-content: space-between; flex: none; }
+.server-log-live { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); align-items: center; justify-content: space-between; flex: none; }
 .server-log-failing { color: var(--vc-warning); }
-.server-log-output { flex: 1; min-height: 60px; margin: 0; padding: var(--vc-space-10); overflow: auto; overscroll-behavior: contain; white-space: pre; font: var(--vc-text-12)/1.6 var(--vc-code-font, monospace); background: var(--vc-content); color: var(--vc-code-foreground); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-4);
+.server-log-output { flex: 1; min-height: 60px; margin: 0; padding: calc(var(--vc-space) * 2.5); overflow: auto; overscroll-behavior: contain; white-space: pre; font: var(--vc-code-log)/1.6 var(--vc-code-font, monospace); background: var(--vc-content); color: var(--vc-code-foreground); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control);
   &.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 .server-log-line { min-height: 1.6em;
@@ -23,12 +23,12 @@
   &.level-debug { color: var(--vc-muted); }
 }
 .server-log-time, .server-log-level { color: var(--vc-muted); }
-.server-log-day { margin: var(--vc-space-6) 0 var(--vc-space-2); color: var(--vc-muted); font-family: var(--vc-font, sans-serif); border-bottom: 1px solid var(--vc-border); }
-.server-log-chip { min-height: var(--vc-target, 28px); padding: 0 var(--vc-space-10); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-14); background: transparent; color: var(--vc-foreground); cursor: pointer;
+.server-log-day { margin: calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 0.5); color: var(--vc-muted); font-family: var(--vc-font, sans-serif); border-bottom: 1px solid var(--vc-border); }
+.server-log-chip { min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-border); border-radius: calc(var(--vc-roundness) * 3.5); background: transparent; color: var(--vc-foreground); cursor: pointer;
   &[aria-pressed="true"] { background: var(--vc-button); border-color: var(--vc-button); color: var(--vc-button-foreground); }
   @media (max-width: 600px) { flex: none; }
 }
 .server-log-errors { border: none; background: none; padding: 0; color: var(--vc-error); text-decoration: underline; cursor: pointer;
   @media (max-width: 600px) { flex: none; }
 }
-.server-log-earlier { padding-bottom: var(--vc-space-8); font-family: var(--vc-font, sans-serif); white-space: normal; }
+.server-log-earlier { padding-bottom: calc(var(--vc-space) * 2); font-family: var(--vc-font, sans-serif); white-space: normal; }

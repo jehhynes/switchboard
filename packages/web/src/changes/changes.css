@@ -2,18 +2,18 @@
    wide as a path needs up to the pane's width. Status letters and counts take the git colours (theme.css). */
 /* The bar above the diffs, on the pane's surface: Files, the note, then the toggles. */
 /* A size container, for its Files label; a stacking context too, raised so its menu lies over the diffs. */
-.changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-6); box-sizing: border-box; min-height: 32px; padding: var(--vc-space-2) var(--vc-space-6); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-13);
+.changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; min-height: calc(var(--vc-space) * 8); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-body);
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen every icon button in Changes' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
     & :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
-      & > .codicon { font-size: var(--vc-text-20); line-height: 1; }
+      & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
     }
   }
   & > [data-menu] { display: contents; }
   @media (hover: none), (pointer: coarse) {
     @container (max-width: 479px) { & button[data-action="changes-wrap"] { order: 1; } }
   }
-  & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, 24px); height: var(--vc-target, 24px); border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); cursor: pointer;
+  & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
     &:hover { background: var(--vc-toolbar-hover); }
     &:disabled { cursor: default; opacity: 0.6; }
     &[aria-pressed="true"] { background: var(--vc-toolbar-active); }
@@ -29,60 +29,60 @@
     & > button[data-action="changes-hide-viewed"], & > button[data-action="changes-collapse-all"], & > button[data-action="changes-expand-all"], & > button[data-action="changes-wrap"], & > button[data-action="changes-refresh"] { display: none; }
   }
 }
-.changes-goto { flex: none; display: inline-flex; align-items: center; gap: var(--vc-space-4); height: var(--vc-target, 24px); padding: 0 var(--vc-space-6); border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); font: inherit; cursor: pointer;
+.changes-goto { flex: none; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 calc(var(--vc-space) * 1.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; cursor: pointer;
   &:hover, &.open { background: var(--vc-toolbar-hover); }
-  & .codicon { font-size: var(--vc-text-14); }
-  & .codicon-chevron-down { font-size: var(--vc-text-12); }
+  & .codicon { font-size: var(--vc-icon); }
+  & .codicon-chevron-down { font-size: var(--vc-icon-small); }
 }
-.changes-menu { position: absolute; z-index: var(--vc-z-changes-menu); top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: var(--vc-space-4); border-radius: var(--vc-radius-8); font-size: var(--vc-text-13); }
+.changes-menu { position: absolute; z-index: var(--vc-z-changes-menu); top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); }
 .changes-spacer { flex: 1; }
 .changes-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   &.error { color: var(--vc-error); }
 }
 /* After Files, the way back (a file shown, then a range other than every change), then what the diffs compare, cut to its share of the bar. */
-.changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, 24px); height: var(--vc-target, 24px); padding: 0; border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); cursor: pointer;
+.changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
   &:hover { background: var(--vc-toolbar-hover); }
 }
-.changes-range { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: var(--vc-space-4); height: var(--vc-target, 24px); padding: 0 var(--vc-space-2) 0 var(--vc-space-6); color: var(--vc-foreground);
-  & .codicon { flex: none; font-size: var(--vc-text-14); }
+.changes-range { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 calc(var(--vc-space) * 0.5) 0 calc(var(--vc-space) * 1.5); color: var(--vc-foreground);
+  & .codicon { flex: none; font-size: var(--vc-icon); }
 }
 .changes-range-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-option { flex: none; display: flex; align-items: center; gap: var(--vc-space-6); box-sizing: border-box; width: 100%; min-height: var(--vc-target, 26px); padding: var(--vc-space-2) var(--vc-space-8) var(--vc-space-2) var(--vc-space-4); border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
+.menu-option { flex: none; display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, calc(var(--vc-space) * 6.5)); padding: calc(var(--vc-space) * 0.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5) var(--vc-space); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
   &:hover, &:focus-visible { background: var(--vc-hover); outline: none; }
-  & .codicon { flex: none; font-size: var(--vc-text-14); }
+  & .codicon { flex: none; font-size: var(--vc-icon); }
 }
 .menu-option-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-heading { flex: none; margin-top: var(--vc-space-4); padding: var(--vc-space-6) var(--vc-space-8) var(--vc-space-2) var(--vc-space-24); border-top: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-11); font-weight: 600; text-transform: uppercase; }
+.menu-heading { flex: none; margin-top: var(--vc-space); padding: calc(var(--vc-space) * 1.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 6); border-top: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); text-transform: uppercase; }
 /* On a touch screen, whose 44 px buttons leave a bar under 480 px no room for the note, as on a phone, the note takes a row of its own under
    Files and the buttons, so it is not cut where no tooltip shows it whole; Wrap ends that row, leaving the range's name its room above. */
-@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 var(--vc-space-6); } } }
+@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 calc(var(--vc-space) * 1.5); } } }
 .changes-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 0 var(--vc-end); list-style: none;
   & button.change-row { width: 100%; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
     &:hover, &:focus-visible { background: var(--vc-hover); outline: none; }
   }
 }
-.change-row { display: flex; align-items: center; gap: var(--vc-space-6); box-sizing: border-box; height: var(--vc-target, 22px); padding: 0 var(--vc-space-6) 0 var(--vc-space-8); border-radius: var(--vc-radius-4); white-space: nowrap;
-  & > .codicon { flex: none; font-size: var(--vc-text-14); }
+.change-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; height: var(--vc-target, var(--vc-row-height)); padding: 0 calc(var(--vc-space) * 1.5) 0 var(--vc-row-padding-x); border-radius: var(--vc-radius-control); white-space: nowrap;
+  & > .codicon { flex: none; font-size: var(--vc-icon); }
 }
 .change-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis;
   &.deleted { text-decoration: line-through; }
 }
 .change-dir { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.92em; color: var(--vc-muted); }
-.change-counts { flex: none; display: inline-flex; gap: var(--vc-space-4); font-size: 0.92em; color: var(--vc-muted); font-variant-numeric: tabular-nums;
+.change-counts { flex: none; display: inline-flex; gap: var(--vc-space); font-size: var(--vc-em-detail); color: var(--vc-muted); font-variant-numeric: tabular-nums;
   & .added { color: var(--vc-git-added); }
   & .deleted { color: var(--vc-git-deleted); }
 }
-.change-status { flex: none; width: 14px; text-align: center; font-weight: 600; }
+.change-status { flex: none; width: 14px; text-align: center; font-weight: var(--vc-weight-strong); }
 .status-A .change-status, .status-A .change-name { color: var(--vc-git-added); }
 .status-M .change-status, .status-M .change-name { color: var(--vc-git-modified); }
 .status-D .change-status, .status-D .change-name { color: var(--vc-git-deleted); }
 .status-R .change-status, .status-R .change-name { color: var(--vc-git-renamed); }
 .status-U .change-status, .status-U .change-name { color: var(--vc-git-untracked); }
 .status-C .change-status, .status-C .change-name { color: var(--vc-git-conflict); }
-.changes-empty { margin: 0; padding: var(--vc-space-8); color: var(--vc-muted); white-space: normal;
+.changes-empty { margin: 0; padding: calc(var(--vc-space) * 2); color: var(--vc-muted); white-space: normal;
   &.error { color: var(--vc-error); }
 }
-@media (hover: none), (pointer: coarse) { .changes-goto { padding: 0 var(--vc-space-10); } }
+@media (hover: none), (pointer: coarse) { .changes-goto { padding: 0 var(--vc-button-padding-x-compact); } }
 
 /* A file tab, drawn as an artifact's tab: its icon, its name and a close mark. */
 .tab.diff-tab { box-sizing: border-box;
@@ -97,45 +97,48 @@
   & :is(.changes-bar button, .tree-link, .tree-options-button, .tree-toggle button, .tree-menu button):focus-visible { background: var(--vc-toolbar-hover); }
 }
 .file-overlay { position: absolute; inset: 0; z-index: var(--vc-z-changes-file); display: flex; flex-direction: column; background: var(--vc-content); }
-.diff-slot { display: inline-flex; align-items: center; gap: var(--vc-space-6); font-family: var(--vc-font); }
+.diff-slot { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); font-family: var(--vc-font); }
 .diff-from { color: var(--vc-muted); }
 .diff-at { font-family: var(--diffs-font-family); }
-.diff-back { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, 24px); height: var(--vc-target, 24px); margin-right: var(--vc-space-2); border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); cursor: pointer; vertical-align: middle;
+.diff-back { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); margin-right: calc(var(--vc-space) * 0.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; vertical-align: middle;
   &:hover { background: var(--vc-toolbar-hover); }
 }
 /* Wrap at the end of the file view's header, which covers the bar's. */
-.diff-wrap { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, 24px); height: var(--vc-target, 24px); border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); cursor: pointer; vertical-align: middle;
+.diff-wrap { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; vertical-align: middle;
   &:hover { background: var(--vc-toolbar-hover); }
   &[aria-pressed="true"] { background: var(--vc-toolbar-active); }
 }
-.diff-host { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; container-type: inline-size; padding-bottom: var(--vc-end); --diffs-font-family: var(--vc-code-font); --diffs-header-font-family: var(--vc-font); --diffs-font-size: 14px; --diffs-line-height: 19px; --diffs-bg-addition-emphasis-override: var(--vc-diff-added-word); --diffs-bg-deletion-emphasis-override: var(--vc-diff-deleted-word); --diffs-bg-separator-override: var(--vc-chrome);
+/* viewer.ts reads the diff's line height with getComputedStyle; registered as a length, it computes to pixels though it derives from
+   --vc-font-size. */
+@property --diffs-line-height { syntax: '<length>'; inherits: true; initial-value: 19px; }
+.diff-host { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; container-type: inline-size; padding-bottom: var(--vc-end); --diffs-font-family: var(--vc-code-font); --diffs-header-font-family: var(--vc-font); --diffs-font-size: var(--vc-code-diff); --diffs-line-height: var(--vc-code-diff-line); --diffs-bg-addition-emphasis-override: var(--vc-diff-added-word); --diffs-bg-deletion-emphasis-override: var(--vc-diff-deleted-word); --diffs-bg-separator-override: var(--vc-chrome);
   /* The changed lines' tints are set in the viewer (BACKGROUND_CSS); a changed word's is VS Code's diffEditor.insertedTextBackground or removedTextBackground, drawn over its line's. */
-  & > .empty { padding: var(--vc-space-12); color: var(--vc-muted);
-    & .diff-back { margin-right: var(--vc-space-6); }
+  & > .empty { padding: calc(var(--vc-space) * 3); color: var(--vc-muted);
+    & .diff-back { margin-right: calc(var(--vc-space) * 1.5); }
   }
-  @media (max-width: 599px) { --diffs-font-size: 12px; --diffs-line-height: 17px; }
+  @media (max-width: 599px) { --diffs-font-size: var(--vc-code-diff-narrow); --diffs-line-height: var(--vc-code-diff-narrow-line); }
 }
 /* A row's Viewed tick, after its status letter; a viewed row's name dims, as on a pull request. */
 .change-item { display: flex; align-items: center;
   & > .change-row { flex: 1 1 auto; min-width: 0; }
   &.viewed .change-name, &.viewed .change-dir { opacity: 0.6; }
 }
-.change-viewed { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, 28px); cursor: pointer; height: var(--vc-target, auto); }
+.change-viewed { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, calc(var(--vc-space) * 7)); cursor: pointer; height: var(--vc-target, auto); }
 .change-viewed input, .diff-viewed input { margin: 0; accent-color: var(--vc-focus); cursor: pointer; }
 /* Pierre stops pointer events on its headers while the view scrolls; the tick takes them still, so a tap just after a fling lands. */
-.diff-viewed { display: inline-flex; align-items: center; gap: var(--vc-space-4); cursor: pointer; pointer-events: auto; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
+.diff-viewed { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); cursor: pointer; pointer-events: auto; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 /* In a pane under 600 px, as on a phone or in the side column, a file's Viewed tick is its box alone, so its name keeps the header's room. */
 @container (max-width: 599px) { .diff-viewed-label { display: none; } }
 /* A placeholder's counts and state after its name give way first, so the name keeps the header's room. */
 .vc-loading { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A file's collapse chevron, before its name; a collapsed file's header expands it too. */
-.diff-chevron { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, 20px); height: var(--vc-target, 20px); margin-right: var(--vc-space-2); padding: 0; border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); cursor: pointer; pointer-events: auto;
+.diff-chevron { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, calc(var(--vc-space) * 5)); height: var(--vc-target, calc(var(--vc-space) * 5)); margin-right: calc(var(--vc-space) * 0.5); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; pointer-events: auto;
   &:hover { background: var(--vc-toolbar-hover); }
 }
 @media (hover: none), (pointer: coarse) { .change-viewed input, .diff-viewed input { width: 20px; height: 20px; } .diff-viewed { justify-content: center; } }
 /* The tree beside the diffs (changesTree.tsx): pinned in a column of its own the splitter sizes, or a flyout over the diffs from the bar's
    tree button. Rows are VS Code's Source Control rows: 22 px, a twisty, a label, a dim description, then links that are targets of their own. */
-.diff-view > .changes-tree { display: none; flex-direction: column; min-height: 0; overflow: hidden; box-sizing: border-box; background: var(--vc-content); color: var(--vc-foreground); font-size: var(--vc-text-13); }
+.diff-view > .changes-tree { display: none; flex-direction: column; min-height: 0; overflow: hidden; box-sizing: border-box; background: var(--vc-content); color: var(--vc-foreground); font-size: var(--vc-text-body); }
 .diff-view > .tree-splitter { display: none; }
 .diff-view.tree-pinned { display: grid; grid-template-columns: var(--tree-width, 300px) 4px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   & > .changes-tree { display: flex; grid-column: 1; grid-row: 1 / 3; border-right: 1px solid var(--vc-border); }
@@ -152,21 +155,21 @@
 .changes-tree-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
   & > .tree-head, & > .tree-search { flex: none; }
 }
-.tree-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--vc-end, var(--vc-space-8)); }
-.changes-tree-button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+.tree-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--vc-end, calc(var(--vc-space) * 2)); }
+.changes-tree-button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &:hover, &.open { background: var(--vc-toolbar-hover); }
 }
-.tree-head { display: flex; align-items: flex-start; gap: var(--vc-space-4); padding: var(--vc-space-6) var(--vc-space-4) var(--vc-space-2) var(--vc-space-10); }
+.tree-head { display: flex; align-items: flex-start; gap: var(--vc-space); padding: calc(var(--vc-space) * 1.5) var(--vc-space) calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); }
 .tree-names { flex: 1; min-width: 0; }
-.tree-repo, .tree-worktree { display: flex; align-items: baseline; gap: var(--vc-space-8); min-width: 0; white-space: nowrap; overflow: hidden; }
-.tree-repo-name { font-weight: 700; }
-.tree-worktree { margin-bottom: var(--vc-space-4); }
-.tree-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+.tree-repo, .tree-worktree { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 2); min-width: 0; white-space: nowrap; overflow: hidden; }
+.tree-repo-name { font-weight: var(--vc-weight-bold); }
+.tree-worktree { margin-bottom: var(--vc-space); }
+.tree-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: calc(var(--vc-space) * 6.5); height: calc(var(--vc-space) * 6.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &[aria-pressed="true"] { background: var(--vc-selection); color: var(--vc-selection-foreground); }
 }
-.tree-search { display: flex; align-items: center; gap: var(--vc-space-4); margin: var(--vc-space-2) var(--vc-space-8) var(--vc-space-6); padding: var(--vc-space-2) var(--vc-space-4) var(--vc-space-2) var(--vc-space-6); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-4); background: var(--vc-input);
+.tree-search { display: flex; align-items: center; gap: var(--vc-gap-icon); margin: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 0.5) var(--vc-space) calc(var(--vc-space) * 0.5) var(--vc-field-padding-x-compact); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input);
   &:focus-within { border-color: var(--vc-focus); }
-  & input { flex: 1; min-width: 0; height: var(--vc-target, 22px); border: none; outline: none; background: transparent; color: var(--vc-foreground); font: inherit; }
+  & input { flex: 1; min-width: 0; height: var(--vc-target, var(--vc-row-height)); border: none; outline: none; background: transparent; color: var(--vc-foreground); font: inherit; }
 }
 /* The search's options button at the box's right end, one fixed width whatever is on: its badge counts the options on over its corner. Its
    menu lines up with the box's right edge, inside the tree, and lies over the rows under the box. */
@@ -174,12 +177,12 @@
 .tree-options { flex: none;
   & > .menu { left: auto; right: 0; min-width: 0; }
 }
-.tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-3); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+.tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-row-height); padding: 0; border: 1px solid transparent; border-radius: calc(var(--vc-roundness) * 0.75); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &:hover, &[aria-expanded="true"] { background: var(--vc-toolbar-hover); }
   &.active { border-color: var(--vc-border); background: var(--vc-toggle-active, transparent); color: var(--vc-foreground); }
 }
-.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--vc-space-4); border-radius: var(--vc-radius-8); font-size: var(--vc-text-10); line-height: 14px; text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
-.tree-item { position: relative; display: flex; align-items: center; gap: var(--vc-space-6); min-height: 22px; padding: 0 var(--vc-space-8) 0 calc(var(--vc-space-8) + var(--depth, 0) * var(--vc-space-14));
+.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: calc(var(--vc-roundness) * 2); font-size: var(--vc-text-badge); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
+.tree-item { position: relative; display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-row-height); padding: 0 var(--vc-row-padding-x) 0 calc(var(--vc-row-padding-x) + var(--depth, 0) * var(--vc-space) * 3.5);
   &:hover { background: var(--vc-hover); }
   /* No focus outline: a row reached by the keyboard shows as hovered instead. */
   &:has(:focus-visible) { background: var(--vc-hover); }
@@ -190,10 +193,10 @@
   &.commit .tree-sub { flex: none; }
   &.status-D .tree-label { text-decoration: line-through; }
   &.viewed .tree-label { opacity: 0.6; }
-  &.section .tree-label { font-size: var(--vc-text-11); font-weight: 700; letter-spacing: 0.05em; }
+  &.section .tree-label { font-size: var(--vc-text-caption); font-weight: var(--vc-weight-bold); letter-spacing: 0.05em; }
   /* Each level is indented by its depth alone, so a nested chevron always sits further in than its parent's. */
-  &.branch { margin: var(--vc-space-4) var(--vc-space-4) 0 0; background: var(--vc-raised, transparent);
-    &.current .tree-label { font-weight: 600; }
+  &.branch { margin: var(--vc-space) var(--vc-space) 0 0; background: var(--vc-raised, transparent);
+    &.current .tree-label { font-weight: var(--vc-weight-strong); }
     &.base, &.default-branch { border-top: 1px dashed var(--vc-border); }
     &.above { opacity: 0.85; }
   }
@@ -202,22 +205,22 @@
   }
   @media (hover: hover) and (pointer: fine) {
     /* A row keeps one height whether its controls or its age show. */
-    & { height: 22px;
+    & { height: var(--vc-row-height);
       /* A commit's age sits at the row's end, and its diff icon and menu take its place on hover, so the subject keeps the room. */
       &.commit:not(:hover):not(:focus-within) > .tree-link.icon, &.commit:not(:hover):not(:focus-within) > .tree-more:not(:has(.tree-menu)) { display: none; }
       &.commit:is(:hover, :focus-within) .tree-sub, &.commit:has(.tree-menu) .tree-sub { display: none; }
     }
   }
-  &.match .tree-label { font-family: var(--vc-code-font); font-size: var(--vc-text-12); }
+  &.match .tree-label { font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); }
 }
 .changes-tree:focus-within .tree-item.selected { background: var(--vc-selection); }
-.tree-row { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--vc-space-6); min-height: var(--vc-target-small, 22px); padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none; }
-.tree-twisty { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; font-size: var(--vc-text-14); color: var(--vc-muted);
+.tree-row { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target-small, var(--vc-row-height)); padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none; }
+.tree-twisty { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-icon); font-size: var(--vc-icon); color: var(--vc-muted);
   &:has(> *) { color: var(--vc-foreground); }
 }
 .tree-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tree-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--vc-text-11); color: var(--vc-muted); }
-.tree-status { flex: none; width: 14px; text-align: center; font-size: var(--vc-text-12); font-weight: 600; }
+.tree-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--vc-text-caption); color: var(--vc-muted); }
+.tree-status { flex: none; width: 14px; text-align: center; font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); }
 .tree-item.status-A .tree-label, .tree-status.status-A { color: var(--vc-git-added); }
 .tree-item.status-M .tree-label, .tree-status.status-M { color: var(--vc-git-modified); }
 .tree-item.status-D .tree-label, .tree-status.status-D { color: var(--vc-git-deleted); }
@@ -229,41 +232,41 @@
 /* Keep the selected row's label and secondary text readable over selection fills; status letters keep their git colours. */
 .tree-item.selected .tree-label { color: var(--vc-selection-foreground); }
 .tree-item.selected .tree-sub { color: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-selection-foreground)); }
-.tree-section-head { margin-top: var(--vc-space-4); border-top: 1px solid var(--vc-border); }
-.tree-branch-icon { flex: none; font-size: var(--vc-text-14); }
-.tree-link { flex: none; padding: var(--vc-space-2) 0 var(--vc-space-2) var(--vc-space-6); border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-text-12); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap;
+.tree-section-head { margin-top: var(--vc-space); border-top: 1px solid var(--vc-border); }
+.tree-branch-icon { flex: none; font-size: var(--vc-icon); }
+.tree-link { flex: none; padding: calc(var(--vc-space) * 0.5) 0 calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-text-secondary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap;
   &:disabled { color: var(--vc-disabled); text-decoration: none; cursor: default; }
-  &.icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 22px; height: 20px; padding: 0; border-radius: var(--vc-radius-4); text-decoration: none; color: var(--vc-muted);
+  &.icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-row-height); height: calc(var(--vc-space) * 5); padding: 0; border-radius: var(--vc-radius-control); text-decoration: none; color: var(--vc-muted);
     &:hover { background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
   }
 }
 .tree-more { position: relative; flex: none; display: inline-flex; align-items: center; }
-.tree-menu { position: absolute; z-index: var(--vc-z-changes-menu); right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: var(--vc-space-4); border-radius: var(--vc-radius-6);
-  & button { min-height: var(--vc-target, 26px); padding: var(--vc-space-2) var(--vc-space-10); border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
+.tree-menu { position: absolute; z-index: var(--vc-z-changes-menu); right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: var(--vc-popover-padding); border-radius: var(--vc-radius-container);
+  & button { min-height: var(--vc-target, calc(var(--vc-space) * 6.5)); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
     &:hover, &:focus-visible { background: var(--vc-hover); outline: none; }
     &:disabled { opacity: 0.5; cursor: default; }
   }
 }
-.tree-toggle { flex: none; display: inline-flex; margin-left: var(--vc-space-6); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-4); overflow: hidden; font-size: var(--vc-text-11); }
-.tree-toggle button, .file-toggle button { border: none; padding: var(--vc-space-1) var(--vc-space-8); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
+.tree-toggle { flex: none; display: inline-flex; margin-left: calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); overflow: hidden; font-size: var(--vc-text-caption); }
+.tree-toggle button, .file-toggle button { border: none; padding: calc(var(--vc-space) * 0.25) calc(var(--vc-space) * 2); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .tree-toggle button[aria-pressed="true"], .file-toggle button[aria-pressed="true"] { background: var(--vc-button); color: var(--vc-button-foreground); }
 .tree-viewed { flex: none; display: inline-flex; align-items: center; cursor: pointer;
   & input { margin: 0; accent-color: var(--vc-focus); cursor: pointer;
     @media (hover: none), (pointer: coarse) { width: 20px; height: 20px; }
   }
 }
-.tree-note { margin: 0; padding: var(--vc-space-4) var(--vc-space-10) var(--vc-space-4) calc(var(--vc-space-10) + var(--depth, 0) * var(--vc-space-14)); color: var(--vc-muted); font-size: var(--vc-text-12); white-space: normal;
+.tree-note { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 2.5) var(--vc-space) calc(var(--vc-space) * 2.5 + var(--depth, 0) * var(--vc-space) * 3.5); color: var(--vc-muted); font-size: var(--vc-text-secondary); white-space: normal;
   &.error { color: var(--vc-error); }
 }
-.compare-menu { gap: var(--vc-space-4); }
-.compare-head { flex: none; padding: var(--vc-space-4) var(--vc-space-8) 0; color: var(--vc-foreground); }
-.compare-filter { flex: none; box-sizing: border-box; width: 100%; height: var(--vc-target, 26px); padding: var(--vc-space-2) var(--vc-space-8); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-4); background: var(--vc-input); color: var(--vc-foreground); font: inherit;
+.compare-menu { gap: var(--vc-space); }
+.compare-head { flex: none; padding: var(--vc-row-padding-y) var(--vc-row-padding-x) 0; color: var(--vc-foreground); }
+.compare-filter { flex: none; box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height)); padding: calc(var(--vc-space) * 0.5) var(--vc-field-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); font: inherit;
   &:focus { outline: none; }
 }
 .compare-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   & .menu-option:disabled { opacity: 0.5; cursor: default; }
 }
-.compare-sub { flex: none; color: var(--vc-muted); font-size: var(--vc-text-11); }
+.compare-sub { flex: none; color: var(--vc-muted); font-size: var(--vc-text-caption); }
 /* On a phone held sideways its rows pass its height, so it scrolls. */
 .changes-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px)); overflow-y: auto; overscroll-behavior: contain;
   & .more-phone { display: none;
@@ -273,7 +276,7 @@
     @container (max-width: 439px) { display: flex; }
   }
 }
-.file-toggle { display: inline-flex; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-4); overflow: hidden; font-size: var(--vc-text-11); vertical-align: middle; }
+.file-toggle { display: inline-flex; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-control); overflow: hidden; font-size: var(--vc-text-caption); vertical-align: middle; }
 /* The file's own view scrolls (a Markdown preview), or fits (a picture or a PDF). */
 .file-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
   & > .artifact-doc, & > .artifact-frame { flex: 1 1 auto; min-height: 0; }
@@ -281,7 +284,7 @@
 }
 /* The file shown, in the bar after the way back: the file viewer's head (files.css), at least 120 px, so on a narrow bar its tools wrap to a line
    of their own rather than hide the name. */
-.changes-file-head { flex: 1 1 0; min-width: min(120px, 100%); display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-6); padding-left: var(--vc-space-4); color: var(--vc-foreground);
+.changes-file-head { flex: 1 1 0; min-width: min(120px, 100%); display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); padding-left: var(--vc-space); color: var(--vc-foreground);
   & > .file-name { min-width: min(120px, 100%); }
 }
 .body a.path-link.denied, .artifact-doc a.path-link.denied { color: var(--vc-muted); text-decoration: none; cursor: not-allowed; }

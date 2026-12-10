@@ -5,122 +5,122 @@
 .side { flex: none; width: 100%; display: flex; flex-direction: column; background: var(--vc-content); border-right: 1px solid var(--vc-border); }
 /* The list's header, one title row: the icons keep their width at the right. */
 .side-head { flex: none; }
-.list-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vc-space-2); min-height: var(--vc-target, 35px); padding: 0 var(--vc-space-4) 0 var(--vc-space-20); background: var(--vc-bar-background);
+.list-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vc-gap-tight); min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 5); background: var(--vc-bar-background);
   & > .menu-anchor { flex: none; }
-  & button.icon { flex: none; justify-content: center; min-width: var(--vc-target, 26px); height: 26px; min-height: var(--vc-target, auto); }
+  & button.icon { flex: none; justify-content: center; min-width: var(--vc-target, var(--vc-control-height)); height: var(--vc-control-height); min-height: var(--vc-target, auto); }
 }
 /* Outside the phone's layout the header has no title at its left, so its icons take its width; a list too narrow for them all wraps the last
    ones onto a second row rather than lay one over another. */
-:where(html:not(.phone)) .list-header { padding-left: var(--vc-space-4); }
+:where(html:not(.phone)) .list-header { padding-left: var(--vc-space); }
 /* On a phone the list is its own view and no window title names the app, so the header starts with the icon and "Volant Code", which take
    what is left and end in an ellipsis; outside the phone's layout the window or tab title shows it. */
 .list-title { display: none; }
 /* On a phone the list is the whole width, so it has no border at its right, which would make the page 1 px wider than the screen. */
 :where(html.phone) .side { border-right: none; }
-:where(html.phone) .list-title { display: flex; flex: 1; align-items: center; gap: var(--vc-space-6); min-width: 0; font-weight: 600; }
-.list-title-icon { flex: none; width: 16px; height: 16px; }
+:where(html.phone) .list-title { display: flex; flex: 1; align-items: center; gap: var(--vc-gap-inline); min-width: 0; font-weight: var(--vc-weight-strong); }
+.list-title-icon { flex: none; width: var(--vc-icon-large); height: var(--vc-icon-large); }
 .list-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-sources { display: flex; flex: none; }
-.source-logo { display: block; width: 16px; height: 16px; }
+.source-logo { display: block; width: var(--vc-icon-large); height: var(--vc-icon-large); }
 /* A source kind's declared logo colour comes with it as --source-dark and --source-light, its width as --source-icon-width (listHeader.tsx, SourceLogo). */
 .source-color { --source-color: light-dark(var(--source-light), var(--source-dark)); }
 svg.source-logo.source-color { color: var(--source-color); }
 svg.source-logo.wide { width: var(--source-icon-width); }
 .source-logo.off, svg.source-logo.off { color: var(--vc-source-off); }
-.header-separator { flex: none; width: 1px; height: 16px; margin: 0 var(--vc-space-4); background: var(--vc-border); }
+.header-separator { flex: none; width: 1px; height: 16px; margin: 0 var(--vc-space); background: var(--vc-border); }
 /* The search box and its range under the title row while the search is open. */
-.search-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vc-space-4); padding: 0 var(--vc-space-8) var(--vc-space-8) var(--vc-space-8); }
-.search-field { display: flex; align-items: center; box-sizing: border-box; width: 100%; border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-2); background: var(--vc-input);
+.search-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); }
+.search-field { display: flex; align-items: center; box-sizing: border-box; width: 100%; border: 1px solid var(--vc-input-border, transparent); border-radius: calc(var(--vc-roundness) * 0.5); background: var(--vc-input);
   &:focus-within { border-color: var(--vc-focus); }
 }
-.search-box { flex: 1; min-width: 0; box-sizing: border-box; height: var(--vc-target, 26px); padding: 0 var(--vc-space-6); border: none; outline: none; background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-13);
+.search-box { flex: 1; min-width: 0; box-sizing: border-box; height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-field-padding-x-compact); border: none; outline: none; background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body);
   &::placeholder { color: var(--vc-placeholder); }
   &::-webkit-search-cancel-button { display: none; }
 }
-.search-range, .search-end button.link { display: inline-flex; align-items: center; gap: var(--vc-space-4); padding: 0; border: none; background: transparent; color: var(--vc-link); cursor: pointer; min-height: var(--vc-target, auto); }
+.search-range, .search-end button.link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: 0; border: none; background: transparent; color: var(--vc-link); cursor: pointer; min-height: var(--vc-target, auto); }
 .search-range:hover, .search-end button.link:hover { color: var(--vc-link-hover); text-decoration: underline; }
-.search-end { padding: 0 var(--vc-space-8) var(--vc-space-8) var(--vc-space-12); }
-.search-none, .search-note { margin: 0 0 var(--vc-space-4); color: var(--vc-muted); }
-.search-links { display: flex; flex-wrap: wrap; gap: var(--vc-space-12); }
+.search-end { padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); }
+.search-none, .search-note { margin: 0 0 var(--vc-space); color: var(--vc-muted); }
+.search-links { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 3); }
 .search-field button.icon { min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
-.menu-row .source-logo { flex: none; margin-right: var(--vc-space-2); }
+.menu-row .source-logo { flex: none; margin-right: calc(var(--vc-space) * 0.5); }
 /* On a phone the source icons leave the title row for the top of More Actions, as check rows; outside the phone's layout they are in the row. */
 :where(html.phone) .list-header .header-sources, :where(html.phone) .list-header .header-separator { display: none; }
 :where(html:not(.phone)) .more-menu .more-source { display: none; }
 /* The bell: only while an action notice is there, with their count as an amber badge on the icon's
    top-right corner, inside the button's own box, so the button alone takes presses. */
 .notice-bell { position: relative; }
-.notice-count { position: absolute; top: 0; right: 0; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--vc-space-4); border-radius: var(--vc-radius-8); font-size: var(--vc-text-10); font-weight: 600; line-height: 14px; text-align: center; color: var(--vc-notice-count-foreground); background: var(--vc-notice-count);
-  @media (hover: none), (pointer: coarse) { top: 6px; right: 6px; min-width: 16px; height: 16px; border-radius: var(--vc-radius-8); font-size: var(--vc-text-11); line-height: 16px; }
+.notice-count { position: absolute; top: 0; right: 0; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-notice-count-foreground); background: var(--vc-notice-count);
+  @media (hover: none), (pointer: coarse) { top: 6px; right: 6px; min-width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); border-radius: var(--vc-radius-capsule); font-size: calc(var(--vc-font-size) * 11 / 13); line-height: calc(var(--vc-font-size) * 16 / 13); }
 }
 /* Its dropdown, placed as a menu is (menuPlace.ts): a head with Dismiss all, then each notice with its icon, text, time and action, and ×. */
-.menu.notice-panel { width: 360px; padding: 0; white-space: normal; font-size: var(--vc-text-13); }
+.menu.notice-panel { width: 360px; padding: 0; white-space: normal; font-size: var(--vc-text-body); }
 /* On a phone it hangs from the header, not the bell, so it takes the screen's width, up to 480 px, clear of the notch. */
 :where(html.phone) .notice-anchor { position: static; }
 :where(html.phone) .menu.notice-panel { left: max(8px, env(safe-area-inset-left)); width: min(480px, calc(100vw - 16px)); max-width: min(480px, calc(100vw - 16px)); }
-.notice-head { display: flex; align-items: center; gap: var(--vc-space-8); padding: var(--vc-space-8) var(--vc-space-8) var(--vc-space-8) var(--vc-space-12); border-bottom: 1px solid var(--vc-menu-separator); }
-.notice-title { flex: 1; margin: 0; font-size: var(--vc-text-13); font-weight: 600; }
+.notice-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-menu-separator); }
+.notice-title { flex: 1; margin: 0; font-size: var(--vc-text-body); font-weight: var(--vc-weight-strong); }
 .notice-list { margin: 0; padding: 0; list-style: none; }
-.notice { display: flex; align-items: flex-start; gap: var(--vc-space-8); padding: var(--vc-space-8) var(--vc-space-4) var(--vc-space-8) var(--vc-space-12);
+.notice { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3);
   & + .notice { border-top: 1px solid var(--vc-menu-separator); }
   &.action .notice-icon { color: var(--vc-warning); }
   &.transient .notice-icon { color: var(--vc-muted); }
-  & .dismiss { flex: none; justify-content: center; width: var(--vc-target, 24px); height: var(--vc-target, 24px); }
+  & .dismiss { flex: none; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); }
 }
-.notice-icon { flex: none; margin-top: var(--vc-space-2); }
+.notice-icon { flex: none; margin-top: calc(var(--vc-space) * 0.5); }
 .notice-body { flex: 1; min-width: 0; }
 .notice-text { margin: 0; overflow-wrap: anywhere; }
-.notice-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--vc-space-12); margin: var(--vc-space-2) 0 0; color: var(--vc-muted); }
+.notice-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--vc-space) * 3); margin: calc(var(--vc-space) * 0.5) 0 0; color: var(--vc-muted); }
 .notice-link { display: inline-flex; align-items: center; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &:hover { color: var(--vc-link-hover); text-decoration: underline; }
   @media (hover: none), (pointer: coarse) { justify-content: center; }
 }
 @media (hover: none), (pointer: coarse) {
   .notice-head { padding-block: 0;
-    & .notice-link { padding: 0 var(--vc-space-8); }
+    & .notice-link { padding: 0 calc(var(--vc-space) * 2); }
   }
-  .notice { padding-block: var(--vc-space-4); }
-  .notice-icon, .notice-text { margin-top: var(--vc-space-12); }
+  .notice { padding-block: var(--vc-space); }
+  .notice-icon, .notice-text { margin-top: calc(var(--vc-space) * 3); }
 }
 /* The list is a stacking context, so iOS WebKit composites the pinned group headers (z-index 2) inside the list's scroll view, below its
    scroll indicator; otherwise they belong to an outer stacking context, sit above the scroll view and cover the indicator. */
-#list { flex: 1; overflow-y: auto; isolation: isolate; overscroll-behavior: contain; padding-bottom: calc(var(--vc-space-12) + var(--vc-end)); touch-action: pan-y pinch-zoom;
-  & > .empty { padding: 0 var(--vc-space-20); }
+#list { flex: 1; overflow-y: auto; isolation: isolate; overscroll-behavior: contain; padding-bottom: calc(var(--vc-pane-padding-narrow) + var(--vc-end)); touch-action: pan-y pinch-zoom;
+  & > .empty { padding: 0 var(--vc-pane-padding); }
   &:has(.row-menu) { position: relative; z-index: var(--vc-z-bar-menu); }
 }
-.work-list { --group-head-height: 44px;
+.work-list { --group-head-height: calc(var(--vc-space) * 11);
   & ul { list-style: none; margin: 0; padding: 0; }
   & .row, & .row-menu { scroll-margin-top: var(--group-head-height); }
 }
 /* The gap after a group is inside its section, so its pinned header stays until the next group's header reaches it. */
-.group::after { content: ''; display: block; height: 8px; }
+.group::after { content: ''; display: block; height: calc(var(--vc-space) * 2); }
 /* A group's header is a light tint of the focus blue: chevron, the group's codicon, its title and its count. It stays pinned at the
    top of the list while the group's rows scroll under it, until the next group's header pushes it up; mixed with the list's background, so the
    bar is opaque and rows do not show through it. Rows and their menus scroll to below it. */
-.group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--vc-space-6); width: 100%; min-height: var(--vc-target, var(--group-head-height)); padding: var(--vc-space-4) var(--vc-space-8) var(--vc-space-4) var(--vc-space-6); border: none; background: color-mix(in srgb, var(--vc-focus) 10%, var(--vc-content)); color: var(--vc-foreground); text-align: left; cursor: pointer;
+.group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--group-head-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x) var(--vc-row-padding-y) calc(var(--vc-space) * 1.5); border: none; background: color-mix(in srgb, var(--vc-focus) 10%, var(--vc-content)); color: var(--vc-foreground); text-align: left; cursor: pointer;
   &:hover { background: color-mix(in srgb, var(--vc-focus) 16%, var(--vc-content)); }
-  & .group-icon { font-size: var(--vc-text-16); }
+  & .group-icon { font-size: var(--vc-icon-large); }
 }
-.group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
 /* A group's count: a neutral grey chip, muted at zero; Blocked on you's stands out in the warning text colour, whose 4.5:1 against the
    editor background holds both ways, and Ready for review's, when not zero, in the accent badge. */
-.group-count { flex: none; min-width: 18px; padding: 0 var(--vc-space-4); border-radius: var(--vc-radius-10); text-align: center; font-size: var(--vc-text-11); font-weight: 600; line-height: 18px; background: color-mix(in srgb, var(--vc-foreground) 20%, transparent); color: var(--vc-foreground);
+.group-count { flex: none; min-width: calc(var(--vc-font-size) * 18 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); text-align: center; font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 18 / 13); background: color-mix(in srgb, var(--vc-foreground) 20%, transparent); color: var(--vc-foreground);
   &.zero { background: color-mix(in srgb, var(--vc-muted) 18%, transparent); color: var(--vc-muted); }
 }
 .group[data-group="blocked"] .group-count { background: var(--vc-warning); color: var(--vc-content); }
 .group[data-group="review"] .group-count:not(.zero) { background: var(--vc-badge); color: var(--vc-badge-foreground); }
 /* Done's date bands: a muted label with its count and a rule, no tint or stripe, which opens or closes its rows. */
-.band-head { display: flex; align-items: center; gap: var(--vc-space-4); box-sizing: border-box; width: 100%; margin-top: var(--vc-space-6); padding: var(--vc-space-4) var(--vc-space-8); border: none; background: transparent; color: var(--vc-muted); font-size: var(--vc-text-12); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
+.band-head { display: flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; width: 100%; margin-top: calc(var(--vc-space) * 1.5); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; background: transparent; color: var(--vc-muted); font-size: var(--vc-text-secondary); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
   &:hover { background: var(--vc-hover); }
 }
-.band-title { font-weight: 600; }
-.band-count { margin-left: var(--vc-space-2); }
-.band-rule { flex: 1; height: 1px; margin-left: var(--vc-space-8); background: var(--vc-muted); opacity: 0.3; }
-.group-empty { margin: 0; padding: var(--vc-space-6) var(--vc-space-12) var(--vc-space-4) var(--vc-space-12); color: var(--vc-muted); font-style: italic; }
+.band-title { font-weight: var(--vc-weight-strong); }
+.band-count { margin-left: calc(var(--vc-space) * 0.5); }
+.band-rule { flex: 1; height: 1px; margin-left: calc(var(--vc-space) * 2); background: var(--vc-muted); opacity: 0.3; }
+.group-empty { margin: 0; padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3) var(--vc-space) calc(var(--vc-space) * 3); color: var(--vc-muted); font-style: italic; }
 /* A row: three lines, each 18 px tall with 4 px between them, in its 13 px text (line 2 links and Returned at 12 px); a 1 px stripe on its left
    edge, inset so neighbouring stripes stay apart, in its status colour (--vc-status-* in theme.css). Colours: the foreground for
    the title and marks, its muted grey (--vc-row-muted) for line 2 metadata, time, comment and details, and the same colours on the selected row, its muted grey a little lighter there. */
-.row { position: relative; display: flex; flex-direction: column; gap: var(--vc-space-4); width: 100%; min-height: 44px; padding: calc(var(--vc-space-8) - var(--vc-hairline)) var(--vc-space-8) var(--vc-space-8) var(--vc-space-12); border: none; border-top: 1px solid var(--vc-border); background: transparent; color: var(--vc-foreground); line-height: normal; text-align: left; cursor: pointer;
+.row { position: relative; display: flex; flex-direction: column; gap: var(--vc-space); width: 100%; min-height: 44px; padding: calc(calc(var(--vc-space) * 2) - var(--vc-hairline)) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: none; border-top: 1px solid var(--vc-border); background: transparent; color: var(--vc-foreground); line-height: normal; text-align: left; cursor: pointer;
   &::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; opacity: 0.5; }
   &.stripe-warning::before { background: var(--vc-status-warning); }
   &.stripe-error::before { background: var(--vc-status-error); }
@@ -139,8 +139,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* The first row in its band has no rule and no rule's 1 px. */
 .rows > li:first-child > .row { border-top: none; }
 /* Line 1: the primary ticket's source icon (with the priority dot on its top-right corner), the title, the waiting questions and the time at its end, muted. */
-.row-head { display: flex; align-items: center; gap: var(--vc-space-6); height: 18px; min-width: 0;
-  & .row-source { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; height: 18px; border-radius: var(--vc-radius-3);
+.row-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); height: 18px; min-width: 0;
+  & .row-source { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; height: 18px; border-radius: var(--vc-radius-mark);
     & .source-logo { flex: none; width: 14px; height: 14px; }
     & svg.source-logo.wide { width: calc(var(--source-icon-width) * 14 / 16); }
     &:is([data-action], .clickable) { cursor: pointer;
@@ -152,17 +152,17 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   /* The questions waiting on the operator, after the title: the question icon alone, no count or fill (the operator's decision,
      2026-11-25), in the warning text colour the conversation's questions chip gives the same icon, 3:1 or more on every row background and under
      its hover fill; its click opens the work item at its card. */
-  & .questions { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--vc-radius-3); color: var(--vc-warning); cursor: pointer;
-    & .codicon { font-size: var(--vc-text-14); }
+  & .questions { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: calc(var(--vc-font-size) * 18 / 13); height: calc(var(--vc-font-size) * 18 / 13); border-radius: var(--vc-radius-mark); color: var(--vc-warning); cursor: pointer;
+    & .codicon { font-size: var(--vc-icon); }
     &:hover { background: var(--vc-toolbar-hover); }
     &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 1px; }
   }
 }
-.row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
 /* The time: 8 px after the title. */
-.row-time { flex: none; margin-left: var(--vc-space-2); color: var(--vc-row-muted); }
+.row-time { flex: none; margin-left: calc(var(--vc-space) * 0.5); color: var(--vc-row-muted); }
 /* Lines 2 and 3 stay one line; line 3 clips its end. */
-.row-line { display: flex; align-items: center; gap: var(--vc-space-6); height: 18px; min-width: 0; overflow: hidden;
+.row-line { display: flex; align-items: center; gap: var(--vc-gap-inline); height: calc(var(--vc-font-size) * 18 / 13); min-width: 0; overflow: hidden;
   & .mark, & .comment { flex: none; }
   /* The marks and comment icon sit 1 px below the middle of their line, which lines a codicon up with Segoe UI's text. */
   & .mark, & .comment { position: relative; top: 1px; }
@@ -171,8 +171,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .playbook { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--vc-row-muted); }
   /* Ticket numbers (when enabled) and secondary links: borderless inline links, 18 px tall with a 14 px icon and 12 px muted text in tabular
      figures. A link's state colours its icon alone, so numbers stay quiet beside the playbook. */
-  & .row-link { flex: none; display: inline-flex; position: relative; align-items: center; gap: var(--vc-space-2); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: none; border-radius: var(--vc-radius-3); padding: 0 var(--vc-space-2); font-size: var(--vc-text-12); font-variant-numeric: tabular-nums; line-height: 18px; background: transparent; color: var(--vc-row-muted);
-    & .codicon { flex: none; font-size: var(--vc-text-14); }
+  & .row-link { flex: none; display: inline-flex; position: relative; align-items: center; gap: calc(var(--vc-space) * 0.5); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: none; border-radius: var(--vc-radius-mark); padding: 0 calc(var(--vc-space) * 0.5); font-size: var(--vc-text-secondary); font-variant-numeric: tabular-nums; line-height: calc(var(--vc-font-size) * 18 / 13); background: transparent; color: var(--vc-row-muted);
+    & .codicon { flex: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
     & .source-logo { flex: none; width: 14px; height: 14px; color: var(--vc-row-muted); }
     & svg.source-logo.wide { width: calc(var(--source-icon-width) * 14 / 16); }
     /* A key's source label, such as `gh`, which its icon stands for: hidden from view, read with its number. */
@@ -187,21 +187,21 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .row-link-text { position: relative; top: 1px; white-space: nowrap; }
   /* The links sit in a one-line box (.row-links) that takes the room the playbook leaves before Returned; what does not fit drops out whole onto
      the box's clipped second line. An empty ::before lets even the first item wrap away when space is tight. */
-  & .row-links { flex: 1 1 0; min-width: 0; margin-left: calc(-1 * var(--vc-space-4)); display: flex; flex-wrap: wrap; height: 18px; overflow: hidden;
+  & .row-links { flex: 1 1 0; min-width: 0; margin-left: calc(-1 * var(--vc-space)); display: flex; flex-wrap: wrap; height: 18px; overflow: hidden;
     &::before { content: ''; height: 18px; }
-    & > .row-link, & > .row-links-full { margin-left: var(--vc-space-4); }
+    & > .row-link, & > .row-links-full { margin-left: var(--vc-space); }
     /* With numbers shown, the box keeps room for every icon (--icons of them), up to half the line, so the playbook gives way before an icon drops
        out and Returned stays in view. Its width sizes the icon-only copy (100cqw). */
-    &.numbered { min-width: min(calc(var(--icons) * (14px + 2 * var(--vc-space-2) + var(--vc-space-4))), 50%); container-type: inline-size; }
+    &.numbered { min-width: min(calc(var(--icons) * (14px + 2 * calc(var(--vc-space) * 0.5) + var(--vc-space))), 50%); container-type: inline-size; }
   }
   /* The numbered links: when they do not fit they wrap onto the box's hidden second line, and their icon-only copy (.row-links-compact), placed
      one line above them, comes into view; while they fit, the copy sits above the box, out of view. */
-  & .row-links-full { position: relative; display: flex; gap: var(--vc-space-4); height: 18px; }
+  & .row-links-full { position: relative; display: flex; gap: var(--vc-space); height: 18px; }
   /* The copy is as wide as the box, and an icon that does not fit drops out whole onto its clipped second line. */
-  & .row-links-compact { position: absolute; left: 0; top: -18px; display: flex; flex-wrap: wrap; column-gap: var(--vc-space-4); width: calc(100cqw - var(--vc-space-4)); height: 18px; overflow: hidden; }
+  & .row-links-compact { position: absolute; left: 0; top: -18px; display: flex; flex-wrap: wrap; column-gap: var(--vc-space); width: calc(100cqw - var(--vc-space)); height: 18px; overflow: hidden; }
   /* Returned indicator: right-aligned at the end of line 2, warning-coloured icon (and count when > 1), no pill box. */
-  & .returned { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: var(--vc-space-2); height: 18px; font-size: var(--vc-text-12); line-height: 16px; color: var(--vc-warning);
-    & .codicon { flex: none; font-size: var(--vc-text-14); }
+  & .returned { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 0.5); height: 18px; font-size: var(--vc-text-secondary); line-height: calc(var(--vc-font-size) * 16 / 13); color: var(--vc-warning);
+    & .codicon { flex: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
   }
 }
 /* Their texts sit at the line's top, and their icons and links in its middle. */
@@ -212,21 +212,21 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-line .row-link.link.link-color:not(.mentioned) > :not(.row-link-text) { color: var(--link-color); }
 /* Line 3: the mark in the foreground colour, Failed's in the error colour, then the details, muted unless they warn or fail,
    each cut with an ellipsis, with a muted · between them. */
-.row-details .mark { font-size: var(--vc-text-14); }
+.row-details .mark { font-size: var(--vc-icon); }
 .row-details .mark.failed, .row-details .row-detail.error { color: var(--vc-failed); }
 .row-details .row-detail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-row-muted);
   /* The details before the last keep their width, and the last takes the room left. */
   &:not(:last-child) { flex-shrink: 0; max-width: 100%; }
   /* The last detail ends 6 px before the line's end, leaving room for its ellipsis. */
-  &:last-child { margin-right: var(--vc-space-6); }
+  &:last-child { margin-right: calc(var(--vc-space) * 1.5); }
   &.warning { color: var(--vc-warning); }
   &.dim { opacity: 0.6; }
 }
 .row-details .row-detail-separator { flex: none; color: var(--vc-row-muted); }
 /* The details in a box of their own, cut at its end, so the provider's mark after them stays in view. */
-.row-details .row-detail-list { flex: 0 1 auto; align-self: stretch; display: flex; align-items: center; gap: var(--vc-space-6); min-width: 0; overflow: hidden; }
+.row-details .row-detail-list { flex: 0 1 auto; align-self: stretch; display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); min-width: 0; overflow: hidden; }
 /* The latest session's provider's mark, at the line's end, faded in its own colour once that session has ended or failed. */
-.row-details .row-provider { margin-left: auto; font-size: var(--vc-text-14);
+.row-details .row-provider { margin-left: auto; font-size: calc(var(--vc-font-size) * 14 / 13);
   &.idle { opacity: 0.5; }
 }
 /* At most half the page, and what leaves the icon strip (STRIP_WIDTH) and conversation (CHAT_MIN) their least widths; `sideWidth` in layout.ts mirrors this. */
@@ -238,17 +238,17 @@ svg.source-logo.wide { width: var(--source-icon-width); }
  * the conversation area to the right of the strip.
  */
 .icon-strip { display: none; }
-.icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space-4); box-sizing: border-box; width: 48px; padding: var(--vc-space-6) 0 calc(var(--vc-space-6) + var(--vc-end)); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
-.icon-strip-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space-4); width: 100%; }
-.icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-6); background: transparent; color: var(--vc-muted); cursor: pointer;
-  & > .codicon { font-size: var(--vc-text-24); line-height: 1; }
+.icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space); box-sizing: border-box; width: 48px; padding: calc(var(--vc-space) * 1.5) 0 calc(calc(var(--vc-space) * 1.5) + var(--vc-end)); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+.icon-strip-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); width: 100%; }
+.icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
+  & > .codicon { font-size: calc(var(--vc-font-size) * 24 / 13); line-height: 1; }
   &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
   &.empty { opacity: 0.45;
     &:hover { opacity: 0.85; }
   }
   &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) 14%, var(--vc-bar-background)); }
 }
-.icon-strip-badge { position: absolute; right: 3px; bottom: 3px; box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 var(--vc-space-4); border-radius: var(--vc-radius-10); font-size: var(--vc-text-10); font-weight: 600; line-height: 16px; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--vc-foreground) 20%, var(--vc-bar-background)); color: var(--vc-foreground);
+.icon-strip-badge { position: absolute; right: 3px; bottom: 3px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; pointer-events: none; background: color-mix(in srgb, var(--vc-foreground) 20%, var(--vc-bar-background)); color: var(--vc-foreground);
   &.attention { background: var(--vc-notice-count); color: var(--vc-notice-count-foreground); }
   &.error { background: var(--vc-danger); color: var(--vc-danger-foreground); }
   &.review { background: var(--vc-status-turn); color: var(--vc-review-count-foreground); }
@@ -262,13 +262,13 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 :where(html:not(.phone)) #root > .icon-strip { display: flex; }
 /* The sticky bottom navigation bar on a phone (iconStrip.tsx): Work items, Task Manager, and (locally) Settings. */
 .bottom-bar { display: none; }
-:where(html.phone) #root > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space-4); position: relative; z-index: var(--vc-z-bar); padding: var(--vc-space-4) var(--vc-space-8) calc(var(--vc-space-4) + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
-.bottom-bar-button { position: relative; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--vc-space-2); min-width: var(--vc-target, 44px); min-height: var(--vc-target, 44px); padding: var(--vc-space-4) var(--vc-space-8); border: none; border-radius: var(--vc-radius-6); background: transparent; color: var(--vc-muted); cursor: pointer;
-  & > .codicon { font-size: var(--vc-text-20); line-height: 1; }
+:where(html.phone) #root > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space); position: relative; z-index: var(--vc-z-bar); padding: var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
+.bottom-bar-button { position: relative; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--vc-space) * 0.5); min-width: var(--vc-target, 44px); min-height: var(--vc-target, 44px); padding: var(--vc-space) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
+  & > .codicon { font-size: calc(var(--vc-font-size) * 20 / 13); line-height: 1; }
   &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
-  &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) 14%, var(--vc-bar-background)); font-weight: 600; }
+  &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) 14%, var(--vc-bar-background)); font-weight: var(--vc-weight-strong); }
 }
-.bottom-bar-label { font-size: var(--vc-text-11); line-height: 1.2; white-space: nowrap; }
+.bottom-bar-label { font-size: var(--vc-text-caption); line-height: 1.2; white-space: nowrap; }
 .drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer-backdrop); background: var(--vc-drawer-backdrop); }
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop { display: block; }
 .side { position: relative;
@@ -279,7 +279,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 @media (prefers-reduced-motion: reduce) { #root.drawers.drawer-open:not(.listing) > .side { transition: none; } }
 /* With a mouse, the group headers can be more compact. */
 @media (pointer: fine) {
-  :where(html:not(.phone)) .work-list { --group-head-height: 32px; }
+  :where(html:not(.phone)) .work-list { --group-head-height: calc(var(--vc-space) * 8); }
 }
 /* A source's check row (the header's source menu, and More Actions' source rows on a phone) shows it on only by its check, and in More Actions
    also by its logo's colour, so the focus a click or tap leaves on it, while the menu stays open, changes nothing: keyboard focus shows the
@@ -303,6 +303,6 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* On a touch screen every icon button in the list's header, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
   .list-header :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
-    & > .codicon { font-size: var(--vc-text-20); line-height: 1; }
+    & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
   }
 }

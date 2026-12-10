@@ -17,7 +17,7 @@ textarea { overscroll-behavior: none; }
    editor's colour (--vc-content), the deepest of the scheme as in VS Code's 2026 themes; the conversation and the bars take the side bar's
    (--vc-chrome), a step more moderate. */
 :root { --vc-chat-background: var(--vc-chrome); --vc-bar-background: var(--vc-chrome); }
-body { color: var(--vc-foreground); background: var(--vc-content); font-family: var(--vc-font); font-size: var(--vc-font-size); line-height: 1.5;
+body { color: var(--vc-foreground); background: var(--vc-content); font-family: var(--vc-font); font-size: var(--vc-text-body); line-height: 1.5;
   @media (display-mode: standalone) {
     /* The installed app's title bar takes the page's colour, so a line along the band's bottom edge marks where the title bar ends. */
     &::before { content: ''; position: fixed; inset: var(--vc-top) 0 auto 0; z-index: var(--vc-z-top-line); height: 1px; background: var(--vc-raised-border); pointer-events: none; }
@@ -55,34 +55,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  * - terminal-ring, terminal-card: in the console, its focus border over xterm.js's positioned layers, and the Ended card over that.
  */
 :root { --vc-z-menu: 20; --vc-z-changes-file: 4; --vc-z-changes-tree: 6; --vc-z-changes-menu: 30; --vc-z-terminal-ring: 50; --vc-z-terminal-card: 60; }
-/*
- * The size scales: spacing (margin, padding and gap), corner radius and font size. Every stylesheet but theme.css takes those properties'
- * lengths only from these variables (Stylelint, packages/web/.stylelintrc.json), so a size off the scale shows. They are here, not in theme.css,
- * so the page keeps its layout when theme.css fails to load.
- */
-:root {
-  --vc-space-2: 2px; --vc-space-4: 4px; --vc-space-6: 6px; --vc-space-8: 8px; --vc-space-10: 10px; --vc-space-12: 12px; --vc-space-14: 14px; --vc-space-16: 16px; --vc-space-20: 20px; --vc-space-24: 24px; --vc-space-32: 32px; --vc-space-48: 48px;
-  --vc-radius-2: 2px; --vc-radius-3: 3px; --vc-radius-4: 4px; --vc-radius-6: 6px; --vc-radius-8: 8px; --vc-radius-10: 10px; --vc-radius-12: 12px; --vc-radius-14: 14px; --vc-radius-22: 22px;
-  --vc-text-10: 10px; --vc-text-11: 11px; --vc-text-12: 12px; --vc-text-13: 13px; --vc-text-14: 14px; --vc-text-16: 16px; --vc-text-20: 20px; --vc-text-24: 24px;
-}
-/* A hairline: the 1 px of a thin border, for a length that matches or makes up for one (a tab's overlap of the strip's bottom border, the
-   padding beside a row's top border or a thicker border, an inner corner). It is not spacing. */
-:root { --vc-hairline: 1px; }
-/* Sizes off the scales, kept on purpose: the one list of them.
- * - space-1: the 1 px vertical padding of Changes' tree and file toggles, Earlier items, History's key and chips and inline code, the gap in an
- *   answer's quote, and the strip above the column's tabs. No border pairs with it, and 0 or 2 px would change those boxes' heights.
- */
-:root {
-  --vc-space-1: 1px;
-}
-/*
- * The least size of a control a finger presses (WCAG 2.5.5's 44 px), and of a link, a chip or a control in a dense row or table, which keeps
- * 32 px with at least 4 px between two of them (the operator's decisions 2026-11-26 and 2026-11-27). They are set only on a touch screen; with a
- * mouse each control keeps its own size, the fallback where it uses them: var(--vc-target, 26px).
- */
-@media (hover: none), (pointer: coarse) {
-  :root { --vc-target: 44px; --vc-target-small: 32px; }
-}
+/* Sizes: the bases and roles in tokens.css, which the build puts before this file. */
 :is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--vc-z-bar-menu); }
 /* Safe areas (viewport-fit=cover): on a phone the page keeps out of the notch, the rounded corners and the home indicator. The bars' colour
    fills any band under the status bar: #safe-top is a full-width fixed element as tall as the top inset, 0 under an opaque status bar, where
@@ -110,7 +83,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    is the bottom (its footer's buttons move in from the rounded corners instead, below). */
 :root { --vc-end: env(safe-area-inset-bottom); }
 .main:has(#composer:not([hidden])) { --vc-end: 0px; }
-.codicon { font: normal normal normal var(--vc-text-14)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
+.codicon { font: normal normal normal var(--vc-icon)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
 /* The texts of a row of an icon and its label (menu rows, the conversation picker, tabs, group heads, pills, Changes' file rows and Files
    button, the list's title, the New session form's provider switch, the Opening… note, the state's head, History's filter chips): each text's box runs from its cap height to its baseline (text-box), so a row that centres its items centres
    the capitals on the icon, as on every text beside it. A line box centres the font's ascent and descent instead, which in Segoe UI sit
@@ -132,7 +105,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    properties, which Chromium would let override those parts. */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--vc-radius-4); background: var(--vc-scrollbar) padding-box; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--vc-roundness); background: var(--vc-scrollbar) padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--vc-scrollbar-hover); }
 ::-webkit-scrollbar-thumb:active { background-color: var(--vc-scrollbar-active); }
 @supports not selector(::-webkit-scrollbar) {
@@ -140,7 +113,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 }
 button { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
-.empty, .notice { margin: var(--vc-space-8) 0; color: var(--vc-muted); }
+.empty, .notice { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
 .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 :where(html.phone) #root.swiping { user-select: none; -webkit-user-select: none;
   /* Swipe right to go back (swipeBack.ts): while the conversation is dragged right, the list shows under it across the screen, shaded and moved
@@ -153,7 +126,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outl
    invisible until hovered, dragged or focused, then a 4 px line in the sash colour over the edge, taking no width of its own, the page's
    whole height and over the top bars. The work items' sash shows where the list is a column, the conversation's only beside the History and
    Artifacts column. */
-.sash { display: none; flex: none; position: relative; z-index: var(--vc-z-sash); width: 4px; margin: 0 calc(-1 * var(--vc-space-2)); cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s;
+.sash { --vc-sash: 4px; display: none; flex: none; position: relative; z-index: var(--vc-z-sash); width: var(--vc-sash); margin: 0 calc(var(--vc-sash) / -2); cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s;
   &:hover, &.dragging, &:focus-visible { background: var(--vc-focus); outline: none; }
   &.dragging { transition: none; }
 }
@@ -163,7 +136,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outl
 :where(html:not(.phone)) .side-sash { display: block; }
 :where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
 button.icon:hover, a.icon:hover { background: var(--vc-toolbar-hover); }
-button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space-4); border-radius: var(--vc-radius-4); cursor: pointer; }
+button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
 /* Floating layers that overlap content (menus, the @ and / lists, the New messages pill) share one glass, as VS Code's own context menu: the
    menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
 /* The questions-waiting chip shares the glass without its class, since an open .glass layer hides embedded website frames. */
@@ -171,21 +144,21 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting { background: var(--glass-fill); } }
 /* --vc-update-space: room for the Update ready card (connectionDraw.ts), so it covers nothing at a pane's end. */
 /* --vc-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */
-.scroll { --vc-scroll-pad: 20px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-space-20) var(--vc-scroll-pad) calc(var(--vc-space-16) + var(--vc-end) + var(--vc-update-space, 0px)); touch-action: pan-y pinch-zoom;
+.scroll { --vc-scroll-pad: var(--vc-pane-padding); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-pane-padding) var(--vc-scroll-pad) calc(var(--vc-space) * 4 + var(--vc-end) + var(--vc-update-space, 0px)); touch-action: pan-y pinch-zoom;
   /* Chrome and Edge move a touch that starts near a box with a :hover or :active style, such as a tab strip, onto that box (touch adjustment),
      so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
      everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. */
   & :hover { --vc-touch-target: 1; }
   @media (max-width: 600px) {
     /* A narrow screen gives the conversation its width: less padding round the panes' content. */
-    --vc-scroll-pad: 12px; padding: var(--vc-space-12) var(--vc-scroll-pad) calc(var(--vc-space-12) + var(--vc-end) + var(--vc-update-space, 0px));
+    --vc-scroll-pad: var(--vc-pane-padding-narrow); padding: var(--vc-pane-padding-narrow) var(--vc-scroll-pad) calc(var(--vc-space) * 3 + var(--vc-end) + var(--vc-update-space, 0px));
   }
 }
 /* What a pane host shows, in a box of its own that moves with it between hosts (panes.tsx); the box itself takes no part in the layout. */
 .pane-box { display: contents; }
 /* iOS zooms the page into a text field under 16 px when it takes the focus, so on a touch screen every field types at 16 px. */
 @media (hover: none), (pointer: coarse) {
-  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: var(--vc-text-16) !important; }
+  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: var(--vc-text-field-touch) !important; }
 }
 /* Where the composer hides off the Chat tab (below), the other tabs' scrollers keep the home indicator's inset. */
 #root.off-conversation > .main { --vc-end: env(safe-area-inset-bottom); }
@@ -211,7 +184,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 :where(html:not(.phone)) #root.wide.maximized.dictating > .detail { bottom: var(--vc-composer-height, 0px); border-bottom: 1px solid var(--vc-border); }
 /* The column's tab strip starts at the column's top, with no band above, and its tabs keep their own height. One pixel of the strip above
    them keeps the chosen tab's top edge off the window's top edge, which the window's frame can cover. */
-:where(html:not(.phone)) .detail-head { flex: none; display: flex; align-items: flex-start; padding-top: var(--vc-space-1); border-bottom: 1px solid var(--vc-border); }
+:where(html:not(.phone)) .detail-head { flex: none; display: flex; align-items: flex-start; padding-top: var(--vc-hairline); border-bottom: 1px solid var(--vc-border); }
 :where(html:not(.phone)) .detail-head { background: var(--vc-tab-strip);
   & .tabs { flex: 1; min-width: 0; border-bottom: none; }
 }

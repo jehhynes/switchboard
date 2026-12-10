@@ -1,22 +1,22 @@
 /* A work item being opened (opening.tsx): its head, a placeholder, or why it could not be opened, in place of the conversation shown before. */
-button.picker.opening-title { background: transparent; cursor: default; font-weight: 600; }
-.opening-note { display: flex; align-items: center; gap: var(--vc-space-6); margin: 0; color: var(--vc-muted); }
+button.picker.opening-title { background: transparent; cursor: default; font-weight: var(--vc-weight-strong); }
+.opening-note { display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); margin: 0; color: var(--vc-muted); }
 /* The conversation's placeholder takes the timeline's rows (opening.tsx): each line of a reply one line of text tall, a message's bubble one line. */
 .opening-lines { display: flex; flex-direction: column; }
-.opening-line { --vc-bar: 0.8em; display: block; max-width: 100%; height: var(--vc-bar); margin-block: calc((1lh - var(--vc-bar)) / 2); border-radius: var(--vc-radius-4); }
+.opening-line { --vc-bar: 0.8em; display: block; max-width: 100%; height: var(--vc-bar); margin-block: calc((1lh - var(--vc-bar)) / 2); border-radius: var(--vc-roundness); }
 .message .box.opening-box { box-sizing: content-box; max-width: calc(100% - 24px); height: 1lh; }
 :is(.opening-line, .message .box.opening-box, .opening-skeleton) { background: color-mix(in srgb, var(--vc-foreground) 8%, transparent); }
 /* The column right of the conversation: a loading note and two blocks. */
-.opening-side { display: flex; flex-direction: column; gap: var(--vc-space-10); padding: var(--vc-space-12) var(--vc-space-16); }
-.opening-skeleton { height: 46px; width: 85%; border-radius: var(--vc-radius-8);
+.opening-side { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2.5); padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 4); }
+.opening-skeleton { height: 46px; width: 85%; border-radius: calc(var(--vc-roundness) * 2);
   &.short { width: 55%; }
 }
-.opening-failed { margin: auto; max-width: 28rem; padding: var(--vc-space-32) var(--vc-space-20); text-align: center;
-  & h3 { margin: 0 0 var(--vc-space-8); font-size: var(--vc-text-16); font-weight: 600; }
+.opening-failed { margin: auto; max-width: 28rem; padding: calc(var(--vc-space) * 8) calc(var(--vc-space) * 5); text-align: center;
+  & h3 { margin: 0 0 calc(var(--vc-space) * 2); font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); }
 }
-.opening-why { margin: 0 0 var(--vc-space-14); padding: var(--vc-space-8); border-radius: var(--vc-radius-4); color: var(--vc-error); background: color-mix(in srgb, var(--vc-error) 12%, transparent); }
-.opening-actions { display: flex; justify-content: center; gap: var(--vc-space-8); }
-.opening-back { font: inherit; border: 0; padding: var(--vc-space-6) var(--vc-space-10); background: transparent; color: var(--vc-link); cursor: pointer; }
+.opening-why { margin: 0 0 calc(var(--vc-space) * 3.5); padding: calc(var(--vc-space) * 2); border-radius: var(--vc-roundness); color: var(--vc-error); background: color-mix(in srgb, var(--vc-error) 12%, transparent); }
+.opening-actions { display: flex; justify-content: center; gap: var(--vc-gap-stack); }
+.opening-back { font: inherit; border: 0; padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); background: transparent; color: var(--vc-link); cursor: pointer; }
 /* Its tabs, dimmed and inert, and the composer and the note above it kept in their places but hidden, so nothing moves when the work item comes. */
 .opening-tabs { pointer-events: none;
   & .tab { cursor: default; opacity: 0.5; }

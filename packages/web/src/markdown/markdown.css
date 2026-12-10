@@ -8,36 +8,36 @@
      focus ring on keyboard focus. */
   & a, & a:visited { color: var(--vc-link); text-decoration: underline; }
   & a:hover { color: var(--vc-link-hover); }
-  & a:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 1px; border-radius: var(--vc-radius-2); }
+  & a:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 1px; border-radius: var(--vc-radius-small); }
   & a.path-link { cursor: default; }
-  & code { font-family: var(--vc-code-font); font-size: 0.9em; color: var(--vc-inline-code); background: var(--vc-inline-code-background); border-radius: var(--vc-radius-3); padding: var(--vc-space-2) var(--vc-space-4);
+  & code { font-family: var(--vc-code-font); font-size: var(--vc-em-code); color: var(--vc-inline-code); background: var(--vc-inline-code-background); border-radius: var(--vc-radius-mark); padding: calc(var(--vc-space) * 0.5) var(--vc-space);
     &.language-diff .diff-add { color: var(--vc-alert-tip); }
     &.language-diff .diff-del { color: var(--vc-alert-caution); }
     &.language-diff .diff-hunk { color: var(--vc-link); }
   }
-  & pre { margin: var(--vc-space-8) 0; padding: var(--vc-space-8); border-radius: var(--vc-radius-4); overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; background: var(--vc-code-block);
+  & pre { margin: calc(var(--vc-space) * 2) 0; padding: calc(var(--vc-space) * 2); border-radius: var(--vc-radius-control); overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; background: var(--vc-code-block);
     & code { background: none; padding: 0; color: inherit; }
     &.mermaid { text-align: center; }
   }
   /* Code in a link takes the link's colour, on a lighter ground so it keeps its contrast. */
   & a code { color: inherit; background: color-mix(in srgb, var(--vc-inline-code-background) 50%, transparent); }
   & table { display: block; max-width: 100%; overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; border-collapse: collapse; }
-  & th, & td { border: 1px solid var(--vc-input-border); padding: var(--vc-space-2) var(--vc-space-6); }
-  & blockquote { margin: 0 0 var(--vc-space-8); padding: var(--vc-space-2) var(--vc-space-12); border-left: 3px solid var(--vc-border); background: var(--vc-quote); }
+  & th, & td { border: 1px solid var(--vc-input-border); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); }
+  & blockquote { margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3); border-left: 3px solid var(--vc-border); background: var(--vc-quote); }
   & img, & video, & svg, & iframe { max-width: 100%; }
-  &.md-doc { font-size: var(--vc-text-16); line-height: 1.55;
+  &.md-doc { font-size: var(--vc-text-document); line-height: 1.55;
     & p, & ul, & ol { margin: 1em 0; }
-    & ul, & ol { padding-inline-start: var(--vc-space-32); }
+    & ul, & ol { padding-inline-start: calc(var(--vc-space) * 8); }
     & h1, & h2, & h3 { line-height: 1.25; margin: 1.4em 0 0.5em; }
-    & code { font-family: ui-monospace, Consolas, monospace; font-size: var(--vc-text-13); color: inherit; background: var(--vc-border); padding: var(--vc-space-1) var(--vc-space-4); border-radius: var(--vc-radius-4); }
-    & pre { margin: 1em 0; padding: var(--vc-space-10); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-6); overflow-x: auto; background: var(--vc-content);
+    & code { font-family: ui-monospace, Consolas, monospace; font-size: var(--vc-code-doc); color: inherit; background: var(--vc-border); padding: calc(var(--vc-space) * 0.25) var(--vc-space); border-radius: var(--vc-roundness); }
+    & pre { margin: 1em 0; padding: calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-border); border-radius: calc(var(--vc-roundness) * 1.5); overflow-x: auto; background: var(--vc-content);
       & code { background: none; padding: 0; }
       &.mermaid { text-align: center; }
     }
-    & table { border-collapse: collapse; margin: 0 0 var(--vc-space-12); font-size: var(--vc-text-14); display: block; overflow-x: auto; }
-    & th, & td { border: 1px solid var(--vc-border); padding: var(--vc-space-4) var(--vc-space-8); text-align: left; vertical-align: top; }
+    & table { border-collapse: collapse; margin: 0 0 calc(var(--vc-space) * 3); font-size: calc(var(--vc-font-size) * 14 / 13); display: block; overflow-x: auto; }
+    & th, & td { border: 1px solid var(--vc-border); padding: var(--vc-space) calc(var(--vc-space) * 2); text-align: left; vertical-align: top; }
     & th { background: var(--vc-content); }
-    & blockquote { margin: 0 0 var(--vc-space-12); padding: var(--vc-space-2) var(--vc-space-14); border-left: 3px solid var(--vc-border); background: none; color: var(--vc-muted); }
+    & blockquote { margin: 0 0 calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3.5); border-left: 3px solid var(--vc-border); background: none; color: var(--vc-muted); }
   }
   /* Markdown bullets: a disc at the root, then a circle, then a square, in every Markdown surface, whatever list
      (such as the conversation's timeline) the Markdown sits in, which would otherwise make its root a browser's second level. */
@@ -50,10 +50,10 @@
   & details:not(.fold) { margin: 0.5em 0;
     & > summary { cursor: pointer; }
   }
-  & kbd { display: inline-block; padding: var(--vc-space-2) var(--vc-space-4); font: 0.8em/1 var(--vc-code-font, ui-monospace, Consolas, monospace); vertical-align: middle; color: var(--vc-kbd, inherit); background: var(--vc-code-block); border: 1px solid var(--vc-border); border-bottom-color: var(--vc-border); border-radius: var(--vc-radius-4); box-shadow: inset 0 -1px 0 var(--vc-border); }
+  & kbd { display: inline-block; padding: calc(var(--vc-space) * 0.5) var(--vc-space); font: var(--vc-em-kbd)/1 var(--vc-code-font, ui-monospace, Consolas, monospace); vertical-align: middle; color: var(--vc-kbd, inherit); background: var(--vc-code-block); border: 1px solid var(--vc-border); border-bottom-color: var(--vc-border); border-radius: var(--vc-radius-control); box-shadow: inset 0 -1px 0 var(--vc-border); }
   & sub, & sup { line-height: 0; }
   & a.anchor-link { cursor: pointer; }
-  & .footnotes { margin-top: 1.5em; padding-top: 0.5em; border-top: 1px solid var(--vc-border); color: var(--vc-muted); font-size: 0.9em; }
+  & .footnotes { margin-top: 1.5em; padding-top: 0.5em; border-top: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-em-secondary); }
   & hr { height: 0; margin: 1.2em 0; border: 0; border-top: 1px solid var(--vc-border); }
   @container conversation (max-width: 600px) {
     /* In a conversation under 600 px wide, a shallower list indent. */
@@ -65,19 +65,19 @@
 /* A Markdown picture the page cannot show leaves a note naming it in its place (`picture` in markdown.ts). */
 .picture-missing { display: none; }
 .picture.broken > img { display: none; }
-.picture.broken > .picture-missing { display: inline-block; padding: var(--vc-space-2) var(--vc-space-8); border: 1px dashed var(--vc-border); border-radius: var(--vc-radius-4); color: var(--vc-muted); font-size: var(--vc-text-13); }
+.picture.broken > .picture-missing { display: inline-block; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2); border: 1px dashed var(--vc-border); border-radius: var(--vc-radius-control); color: var(--vc-muted); font-size: var(--vc-text-body); }
 .code-block { position: relative;
   & > .copy { position: absolute; top: 4px; right: 4px; background: var(--vc-content); min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-    @media (hover: none), (pointer: coarse) { position: static; flex: none; order: 1; margin-top: var(--vc-space-8); background: transparent; }
+    @media (hover: none), (pointer: coarse) { position: static; flex: none; order: 1; margin-top: calc(var(--vc-space) * 2); background: transparent; }
   }
 }
-.copy { display: inline-flex; padding: var(--vc-space-4); border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-muted); cursor: pointer; opacity: 0; }
+.copy { display: inline-flex; padding: var(--vc-space); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; opacity: 0; }
 .code-block:hover > .copy, .reply:hover .meta .copy, .copy:focus-visible { opacity: 1; }
 .copy.copied { opacity: 1; color: var(--vc-success); }
-.body blockquote.markdown-alert { margin: 0 0 1em; padding: var(--vc-space-8) var(--vc-space-16); border-left: 0.25em solid var(--vc-alert); background: none; color: inherit;
+.body blockquote.markdown-alert { margin: 0 0 1em; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); border-left: 0.25em solid var(--vc-alert); background: none; color: inherit;
   & > :first-child { margin-top: 0; }
   & > :last-child { margin-bottom: 0; }
-  & > .markdown-alert-title { display: flex; align-items: center; gap: var(--vc-space-8); margin: 0 0 var(--vc-space-4); color: var(--vc-alert); font-weight: 500; line-height: 1; }
+  & > .markdown-alert-title { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); margin: 0 0 var(--vc-space); color: var(--vc-alert); font-weight: var(--vc-weight-medium); line-height: 1; }
 }
 .markdown-alert-note { --vc-alert: var(--vc-alert-note); }
 .markdown-alert-tip { --vc-alert: var(--vc-alert-tip); }
@@ -88,7 +88,7 @@
   /* On a touch screen a code block's copy button always shows, beside the code rather than over its first lines; the code scrolls in its own
      box left of it. */
   .code-block > .copy { opacity: 1; align-items: center; justify-content: center; }
-  .code-block { display: flex; align-items: flex-start; gap: var(--vc-space-4);
+  .code-block { display: flex; align-items: flex-start; gap: var(--vc-space);
     & > pre { flex: 1 1 auto; min-width: 0; }
   }
   .md-doc .code-block > .copy { margin-top: 1em; }

@@ -1,9 +1,9 @@
 /* The dialogs over the page (modalFrame.tsx, dialog.tsx) and the controls they share. */
-.dialog-select { box-sizing: border-box; width: 100%; min-height: var(--vc-target, 28px); padding: var(--vc-space-2) var(--vc-space-6); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); border-radius: var(--vc-radius-4); }
-.dialog-error { margin: 0 0 var(--vc-space-12); color: var(--vc-error); }
+.dialog-select { box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: calc(var(--vc-space) * 0.5) var(--vc-field-padding-x-compact); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); border-radius: var(--vc-radius-control); }
+.dialog-error { margin: 0 0 var(--vc-gap-section); color: var(--vc-error); }
 .dialog-field .dialog-error { margin: 0; }
-.dialog-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-4); padding: var(--vc-space-4) var(--vc-space-8); }
-.dialog-note { margin: var(--vc-space-4) 0 0; font-size: var(--vc-text-12); color: var(--vc-muted);
+.dialog-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); }
+.dialog-note { margin: var(--vc-space) 0 0; font-size: var(--vc-text-secondary); color: var(--vc-muted);
   @media (hover: none), (pointer: coarse) {
     /* A keyboard shortcut's hint, only where a keyboard is likely. */
     &.keys { display: none; }
@@ -12,11 +12,11 @@
 /* The dialogs over the page (modalFrame.tsx), drawn as Settings is: a card on the editor's background, the
    side bar's title bar and footer, and a body that alone scrolls, so the title and the buttons stay in view. A group of choices is one of
    Settings' cards, rows between hairlines. */
-.dialog-backdrop { position: fixed; inset: 0; z-index: var(--vc-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(var(--vc-space-16), var(--vc-top)) max(var(--vc-space-16), env(safe-area-inset-right)) max(var(--vc-space-16), env(safe-area-inset-bottom)) max(var(--vc-space-16), env(safe-area-inset-left)); background: var(--vc-backdrop); }
+.dialog-backdrop { position: fixed; inset: 0; z-index: var(--vc-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(calc(var(--vc-space) * 4), var(--vc-top)) max(calc(var(--vc-space) * 4), env(safe-area-inset-right)) max(calc(var(--vc-space) * 4), env(safe-area-inset-bottom)) max(calc(var(--vc-space) * 4), env(safe-area-inset-left)); background: var(--vc-backdrop); }
 /* Two dialog widths: 480 px for a question or a form, and --vc-dialog-wide for a list, a log or Settings. */
 :root { --vc-dialog-wide: 960px; }
-.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-8); box-shadow: 0 8px 32px var(--vc-shadow); background: var(--vc-content); color: var(--vc-foreground);
-  & textarea, & input[type="date"] { box-sizing: border-box; min-height: 28px; font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-4); padding: var(--vc-space-4) var(--vc-space-8); }
+.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); box-shadow: 0 8px 32px var(--vc-shadow); background: var(--vc-content); color: var(--vc-foreground);
+  & textarea, & input[type="date"] { box-sizing: border-box; min-height: var(--vc-control-height-large); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); }
   & :is(textarea, input, select):focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
   /* A dialog's text boxes grow with their text (grow.tsx) up to their max-height, then scroll. */
   & textarea { display: block; width: 100%; resize: none; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4;
@@ -26,37 +26,37 @@
     &.dialog-prompt { max-height: 30vh; }
   }
 }
-.dialog-head { flex: none; display: flex; align-items: center; gap: var(--vc-space-8); box-sizing: border-box; min-height: 44px; padding: 0 var(--vc-space-8) 0 var(--vc-space-20); border-bottom: 1px solid var(--vc-border); background: var(--vc-chrome); }
+.dialog-head { flex: none; display: flex; align-items: center; gap: var(--vc-gap-stack); box-sizing: border-box; min-height: calc(var(--vc-space) * 11); padding: 0 calc(var(--vc-space) * 2) 0 var(--vc-dialog-padding-x); border-bottom: 1px solid var(--vc-border); background: var(--vc-chrome); }
 /* A long title, such as Snooze's work item, takes two lines at most, so the body and the footer keep their room on a short screen. */
 /* The clamped box has no padding, where a third line would show, and is two lines high at most; its margin spaces it in the bar. */
-.dialog-title { flex: 1; min-width: 0; margin: var(--vc-space-10) 0; padding: 0; font-size: var(--vc-text-14); font-weight: 600; line-height: 1.4; max-height: 2.8em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.dialog-titles { flex: 1; min-width: 0; margin: var(--vc-space-8) 0; }
+.dialog-title { flex: 1; min-width: 0; margin: calc(var(--vc-space) * 2.5) 0; padding: 0; font-size: var(--vc-text-heading); font-weight: var(--vc-weight-strong); line-height: 1.4; max-height: 2.8em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.dialog-titles { flex: 1; min-width: 0; margin: calc(var(--vc-space) * 2) 0; }
 .dialog-titles > .dialog-title { margin: 0; }
-.dialog-subtitle { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-muted); font-size: var(--vc-text-12); }
-.dialog-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, 28px); height: var(--vc-target, 28px); padding: 0; border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-muted); cursor: pointer;
+.dialog-subtitle { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-muted); font-size: var(--vc-text-secondary); }
+.dialog-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-large)); height: var(--vc-target, var(--vc-control-height-large)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer;
   &:hover { background: var(--vc-toolbar-hover); }
 }
-.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-space-16) var(--vc-space-20) var(--vc-space-20);
+.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--vc-space) * 4) var(--vc-dialog-padding-x) var(--vc-dialog-padding-x);
   & > :last-child { margin-bottom: 0; }
 }
-.dialog-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vc-space-8); box-sizing: border-box; min-height: 52px; padding: var(--vc-space-8) var(--vc-space-20); border-top: 1px solid var(--vc-border); background: var(--vc-chrome); }
-.dialog-detail { margin: 0 0 var(--vc-space-12); color: var(--vc-muted); }
-.dialog-field { display: flex; flex-direction: column; gap: var(--vc-space-6); min-width: 0; margin: 0 0 var(--vc-space-16); padding: 0; border: none;
+.dialog-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vc-gap-stack); box-sizing: border-box; min-height: var(--vc-action-bar-height); padding: calc(var(--vc-space) * 2) var(--vc-dialog-padding-x); border-top: 1px solid var(--vc-border); background: var(--vc-chrome); }
+.dialog-detail { margin: 0 0 var(--vc-gap-section); color: var(--vc-muted); }
+.dialog-field { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); min-width: 0; margin: 0 0 calc(var(--vc-space) * 4); padding: 0; border: none;
   & > .dialog-label { margin-bottom: 0; }
 }
-.dialog-field legend, .dialog-label { padding: 0; margin: 0 0 var(--vc-space-6); font-size: var(--vc-text-13); font-weight: 600; color: var(--vc-foreground); }
-.dialog-card { overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-6); background: var(--vc-raised, transparent);
+.dialog-field legend, .dialog-label { padding: 0; margin: 0 0 calc(var(--vc-space) * 1.5); font-size: var(--vc-text-body); font-weight: var(--vc-weight-strong); color: var(--vc-foreground); }
+.dialog-card { overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-raised, transparent);
   & > * + * { border-top: 1px solid var(--vc-border); }
-  & > .dialog-choice { min-height: var(--vc-target, 36px); padding: 0 var(--vc-space-12); }
+  & > .dialog-choice { min-height: var(--vc-target, calc(var(--vc-space) * 9)); padding: 0 calc(var(--vc-space) * 3); }
 }
-.dialog-choice { display: flex; align-items: center; gap: var(--vc-space-10); min-height: var(--vc-target, 32px); cursor: pointer;
+.dialog-choice { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-height: var(--vc-target, var(--vc-choice-height)); cursor: pointer;
   & .dialog-date { margin-left: auto; }
   @media (hover: none), (pointer: coarse) { height: auto; }
 }
 .dialog-choice-label { flex: none; }
 .dialog-choice-detail { flex: 1; min-width: 0; text-align: right; color: var(--vc-muted); font-variant-numeric: tabular-nums; }
-.dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--vc-space-8); }
-.dialog-button { min-height: var(--vc-target, 28px); padding: 0 var(--vc-space-14); font: inherit; border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-4); cursor: pointer; min-width: var(--vc-target, auto);
+.dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--vc-gap-stack); }
+.dialog-button { min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x); font: inherit; border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); cursor: pointer; min-width: var(--vc-target, auto);
   &.primary { background: var(--vc-button); color: var(--vc-button-foreground);
     &:hover { background: var(--vc-button-hover); }
   }
@@ -71,11 +71,11 @@
 }
 /* On a phone a dialog spans the width at the bottom, clear of the top safe area, and its last part ends above the home indicator's inset. */
 :where(html.phone) .dialog-backdrop { align-items: flex-end; padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-:where(html.phone) .dialog { width: 100%; border-bottom: none; border-radius: var(--vc-radius-12) var(--vc-radius-12) 0 0;
-  & > .dialog-foot { padding-bottom: calc(var(--vc-space-8) + env(safe-area-inset-bottom)); min-height: calc(52px + env(safe-area-inset-bottom)); }
-  & > .dialog-body:last-child { padding-bottom: calc(var(--vc-space-20) + env(safe-area-inset-bottom)); }
+:where(html.phone) .dialog { width: 100%; border-bottom: none; border-radius: var(--vc-radius-bubble) var(--vc-radius-bubble) 0 0;
+  & > .dialog-foot { padding-bottom: calc(var(--vc-space) * 2 + env(safe-area-inset-bottom)); min-height: calc(var(--vc-action-bar-height) + env(safe-area-inset-bottom)); }
+  & > .dialog-body:last-child { padding-bottom: calc(var(--vc-dialog-padding-x) + env(safe-area-inset-bottom)); }
 }
 a.dialog-button { display: inline-flex; align-items: center; text-decoration: none; }
-.extension-steps { padding-left: var(--vc-space-20);
-  & li { margin-bottom: var(--vc-space-4); }
+.extension-steps { padding-left: calc(var(--vc-space) * 5);
+  & li { margin-bottom: var(--vc-space); }
 }

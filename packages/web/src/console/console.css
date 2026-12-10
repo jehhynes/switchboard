@@ -6,18 +6,18 @@
   /* While it types, a dimmed focus border inside the console's own box, on all four sides: drawn over xterm.js's positioned layers, which cover an
      outline, and inside the box, so the tab strip and the header beside it never cover it; isolated, so it never rises above the page's menus. */
   &.typing::after { content: ''; position: absolute; inset: 0; z-index: var(--vc-z-terminal-ring); border: 1px solid color-mix(in srgb, var(--vc-focus) 45%, transparent); pointer-events: none; }
-  & > .empty { padding: var(--vc-space-20); }
+  & > .empty { padding: var(--vc-pane-padding); }
   & .xterm-viewport { overscroll-behavior: contain; }
   /* xterm.js's scrollbar drawn as the page's own (shell.css): 8 px over a clear track, a 4 px rounded thumb in the slider colours its theme gives it
      (console.ts). xterm.js sets 14 px inline, hence !important; `XTERM_SCROLLBAR_PX` is this width. */
   & .xterm .xterm-scrollable-element > .scrollbar.vertical { width: 8px !important; background: transparent;
-    & > .slider { left: 2px !important; width: 4px !important; border-radius: var(--vc-radius-2); }
+    & > .slider { left: 2px !important; width: 4px !important; border-radius: var(--vc-radius-small); }
   }
   /* Ended, why and Reconnect are a card centred on the screen, which stays dimmed behind it with what the console drew. */
   &.ended > .console-screen { opacity: 0.4; }
-  &.ended > .console-foot { position: absolute; top: 50%; left: 50%; z-index: var(--vc-z-terminal-card); transform: translate(-50%, -50%); box-sizing: border-box; flex-direction: column; gap: var(--vc-space-12); width: max-content; max-width: min(360px, calc(100% - 32px)); padding: var(--vc-space-16) var(--vc-space-20); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-8); background: var(--vc-raised); box-shadow: 0 6px 20px var(--vc-shadow); font-size: var(--vc-text-13); text-align: center; }
+  &.ended > .console-foot { position: absolute; top: 50%; left: 50%; z-index: var(--vc-z-terminal-card); transform: translate(-50%, -50%); box-sizing: border-box; flex-direction: column; gap: calc(var(--vc-space) * 3); width: max-content; max-width: min(360px, calc(100% - 32px)); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); box-shadow: 0 6px 20px var(--vc-shadow); font-size: var(--vc-text-body); text-align: center; }
   &.ended .console-note { flex: none; }
-  &.ended .console-reconnect { min-height: var(--vc-target, 32px); padding: var(--vc-space-4) var(--vc-space-16); border-radius: var(--vc-radius-4); color: var(--vc-button-foreground); background: var(--vc-button); }
+  &.ended .console-reconnect { min-height: var(--vc-target, calc(var(--vc-space) * 8)); padding: var(--vc-button-padding-y) calc(var(--vc-space) * 4); border-radius: var(--vc-radius-control); color: var(--vc-button-foreground); background: var(--vc-button); }
   @media (pointer: coarse) {
     &.typing { padding-bottom: max(var(--vc-keys-lift, 0px), env(keyboard-inset-height, 0px));
       & > .console-keys { display: flex; }
@@ -26,12 +26,12 @@
 }
 /* The console's place in its pane, which holds the console's element as a pane shows it and takes no part in the layout. */
 .console-box { display: contents; }
-.console-reconnect { flex: none; padding: var(--vc-space-2) var(--vc-space-8); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-2); color: var(--vc-button-secondary-foreground); background: var(--vc-button-secondary); font: inherit; cursor: pointer; min-height: var(--vc-target, auto); }
+.console-reconnect { flex: none; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2); border: 1px solid var(--vc-button-border, transparent); border-radius: calc(var(--vc-roundness) * 0.5); color: var(--vc-button-secondary-foreground); background: var(--vc-button-secondary); font: inherit; cursor: pointer; min-height: var(--vc-target, auto); }
 /* The screen never scrolls: the font fits xterm.js's screen into it, and a screen too large even at the smallest font is cut off, so xterm.js's
    scrollbar is the console's only one and its scrollbars never change the area the console fits to. */
-.console-screen { flex: 1; min-height: 0; overflow: hidden; padding: var(--vc-space-4) var(--vc-space-8); }
+.console-screen { flex: 1; min-height: 0; overflow: hidden; padding: var(--vc-space) calc(var(--vc-space) * 2); }
 /* Why it ended or did not type, with Reconnect once it ended. */
-.console-foot { flex: none; display: flex; align-items: center; gap: var(--vc-space-8); padding: var(--vc-space-6) var(--vc-space-10); font-size: var(--vc-text-12);
+.console-foot { flex: none; display: flex; align-items: center; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-secondary);
   &[hidden] { display: none; }
 }
 .console-note { flex: 1; min-width: 0; margin: 0; color: var(--vc-error); }
@@ -40,11 +40,11 @@
    bottom by it, raising the bar over the keyboard and shrinking the screen above it; where the browser lays its keyboard over the page instead
    (the VirtualKeyboard API), env(keyboard-inset-height) does. The bar scrolls sideways where it is narrower than its keys, and each key is a 44 px
    touch target. */
-.console-keys { display: none; flex: none; gap: var(--vc-space-2); padding: var(--vc-space-4); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; border-top: 1px solid var(--vc-border); background: var(--vc-bar-background);
+.console-keys { display: none; flex: none; gap: var(--vc-gap-tight); padding: var(--vc-space); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; border-top: 1px solid var(--vc-border); background: var(--vc-bar-background);
   &::-webkit-scrollbar { display: none; }
 }
-.console-key { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 var(--vc-space-6); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-4); color: var(--vc-button-secondary-foreground); background: var(--vc-button-secondary); font: inherit; font-size: var(--vc-text-13); line-height: 1; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-x; cursor: pointer;
-  & > .codicon { font-size: var(--vc-text-16); line-height: 1; }
+.console-key { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); color: var(--vc-button-secondary-foreground); background: var(--vc-button-secondary); font: inherit; font-size: var(--vc-text-body); line-height: 1; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-x; cursor: pointer;
+  & > .codicon { font-size: var(--vc-icon-large); line-height: 1; }
   &[aria-pressed="true"] { color: var(--vc-button-foreground); background: var(--vc-button); }
   &:active { background: var(--vc-button-secondary-hover); }
 }

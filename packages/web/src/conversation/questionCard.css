@@ -1,6 +1,6 @@
 /* The question card (questionCard.ts). The card never scrolls or takes touch gestures of its own, so a
    vertical pan over it scrolls the conversation. */
-.question-card.qc { position: relative; --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-focus); display: flex; flex-direction: column; gap: var(--vc-space-8); box-sizing: border-box; max-width: 760px; margin: var(--vc-space-8) 0 var(--vc-space-4); padding: var(--vc-space-10) var(--vc-space-14); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-10); background: color-mix(in srgb, var(--vc-raised) 85%, var(--vc-foreground) 4%); color: var(--vc-foreground); overflow: visible; touch-action: auto;
+.question-card.qc { position: relative; --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-focus); display: flex; flex-direction: column; gap: var(--vc-gap-stack); box-sizing: border-box; max-width: 760px; margin: calc(var(--vc-space) * 2) 0 var(--vc-space); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--qc-border); border-radius: calc(var(--vc-roundness) * 2.5); background: color-mix(in srgb, var(--vc-raised) 85%, var(--vc-foreground) 4%); color: var(--vc-foreground); overflow: visible; touch-action: auto;
   &.qc-collapsed { gap: 0; }
   &:focus { outline: none; }
   @media (prefers-reduced-motion: reduce) {
@@ -11,78 +11,78 @@
 }
 /* Header labels, short questions and notes: the description colour taken a little toward the background, quieter than the answers. */
 .question-card.qc, .answers-bubble { --qc-muted: color-mix(in srgb, var(--vc-muted) 85%, var(--vc-content, transparent)); }
-.qc-head { display: flex; align-items: center; gap: var(--vc-space-10); min-width: 0; font-size: 0.9em; line-height: 1.5; }
+.qc-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: var(--vc-em-secondary); line-height: 1.5; }
 .qc-progress { overflow: hidden; color: var(--qc-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.qc-dots { display: inline-flex; gap: var(--vc-space-4); }
+.qc-dots { display: inline-flex; gap: var(--vc-space); }
 /* A step dot is a 22 by 4 px bar centred in its button, which is 24 px tall so a pointer can hit it (and 44 px square on a touch screen, below). */
-.qc-dot { position: relative; flex: none; width: var(--vc-target, 22px); height: var(--vc-target, 24px); padding: 0; border: none; background: transparent; cursor: pointer;
-  &::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: var(--vc-radius-2); transform: translate(-50%, -50%); background: color-mix(in srgb, var(--vc-foreground) 25%, transparent); }
+.qc-dot { position: relative; flex: none; width: var(--vc-target, calc(var(--vc-space) * 5.5)); height: var(--vc-target, calc(var(--vc-space) * 6)); padding: 0; border: none; background: transparent; cursor: pointer;
+  &::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: var(--vc-radius-small); transform: translate(-50%, -50%); background: color-mix(in srgb, var(--vc-foreground) 25%, transparent); }
   &.qc-filled::before { background: color-mix(in srgb, var(--qc-accent) 55%, transparent); }
   &.qc-current::before { background: var(--qc-accent); }
   &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: -1px; }
 }
 .qc-menu-anchor { position: relative; flex: none; margin-left: auto; }
-.qc-menu-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-muted); cursor: pointer; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto); }
+.qc-menu-button { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto); }
 .qc-menu-button:hover, .qc-menu-button:focus-visible { outline: none; background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
-.qc-menu { position: absolute; z-index: 3; top: 100%; right: 0; margin-top: var(--vc-space-4); padding: var(--vc-space-4); border: 1px solid var(--vc-menu-border, var(--qc-border)); border-radius: var(--vc-radius-6); background: var(--vc-raised); box-shadow: 0 2px 8px var(--vc-shadow); white-space: nowrap;
+.qc-menu { position: absolute; z-index: 3; top: 100%; right: 0; margin-top: var(--vc-space); padding: var(--vc-popover-padding); border: 1px solid var(--vc-menu-border, var(--qc-border)); border-radius: var(--vc-radius-container); background: var(--vc-raised); box-shadow: 0 2px 8px var(--vc-shadow); white-space: nowrap;
   /* Above its button where the conversation's room below is short (main.ts, placeCardMenus). */
-  &.flip-y { top: auto; bottom: 100%; margin: 0 0 var(--vc-space-4); }
-  & button { display: block; width: 100%; padding: var(--vc-space-4) var(--vc-space-10); border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
+  &.flip-y { top: auto; bottom: 100%; margin: 0 0 var(--vc-space); }
+  & button { display: block; width: 100%; padding: var(--vc-row-padding-y) calc(var(--vc-space) * 2.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
     &:hover, &:focus-visible { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); }
   }
 }
 /* The topic is a label, not a link: the description colour at full strength, 4.5:1 or more on the card in both themes. */
-.qc-topic { color: var(--vc-muted); font-size: 0.85em; font-weight: 600; }
-.qc-question { font-size: 1.08em; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere;
+.qc-topic { color: var(--vc-muted); font-size: var(--vc-em-meta); font-weight: var(--vc-weight-strong); }
+.qc-question { font-size: 1.08em; font-weight: var(--vc-weight-strong); line-height: 1.4; overflow-wrap: anywhere;
   & p { margin: 0; }
 }
 .qc-context { color: var(--vc-muted); line-height: 1.5; overflow-wrap: anywhere; }
 /* A context's and a description's paragraphs and lists (renderCardText): no outer margins, a small gap between blocks, lists indented for the card's width. */
 :is(.qc-context, .qc-desc) :is(p, ul, ol) { margin: 0;
-  & + :is(p, ul, ol) { margin-top: var(--vc-space-4); }
+  & + :is(p, ul, ol) { margin-top: var(--vc-space); }
 }
 :is(.qc-context, .qc-desc) :is(ul, ol) { padding-left: 1.4em; }
-:is(.qc-context, .qc-desc) li + li, :is(.qc-context, .qc-desc) li > :is(ul, ol) { margin-top: var(--vc-space-2); }
+:is(.qc-context, .qc-desc) li + li, :is(.qc-context, .qc-desc) li > :is(ul, ol) { margin-top: calc(var(--vc-space) * 0.5); }
 :is(.qc-context, .qc-desc) li > p { margin: 0; }
-.qc-options { display: flex; flex-direction: column; gap: var(--vc-space-6); }
-.qc-option { display: flex; align-items: flex-start; gap: var(--vc-space-12); box-sizing: border-box; width: 100%; margin: 0; padding: var(--vc-space-10) var(--vc-space-12); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-6); background: color-mix(in srgb, var(--vc-content, transparent) 60%, transparent); color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+.qc-options { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); }
+.qc-option { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 3); box-sizing: border-box; width: 100%; margin: 0; padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-container); background: color-mix(in srgb, var(--vc-content, transparent) 60%, transparent); color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
   &:hover:not(:disabled) { border-color: color-mix(in srgb, var(--qc-accent) 50%, var(--qc-border)); }
   &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
   /* The chosen option's border is a pixel thicker, and its padding a pixel less, so its content stays where it was. */
-  &.qc-selected { border: 2px solid var(--qc-accent); padding: calc(var(--vc-space-10) - var(--vc-hairline)) calc(var(--vc-space-12) - var(--vc-hairline)); background: color-mix(in srgb, var(--qc-accent) 14%, transparent); }
+  &.qc-selected { border: 2px solid var(--qc-accent); padding: calc(var(--vc-space) * 2.5 - var(--vc-hairline)) calc(var(--vc-space) * 3 - var(--vc-hairline)); background: color-mix(in srgb, var(--qc-accent) 14%, transparent); }
   &:disabled { cursor: default; opacity: 0.75; }
 }
 /* An option's mark in place of a letter: a circle for one choice, a square for several, filled with the accent once picked. */
-.qc-mark { position: relative; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin-top: var(--vc-space-2); border: 1.5px solid color-mix(in srgb, var(--vc-foreground) 45%, transparent); background: transparent; }
+.qc-mark { position: relative; flex: none; box-sizing: border-box; width: var(--vc-icon-large); height: var(--vc-icon-large); margin-top: calc(var(--vc-space) * 0.5); border: 1.5px solid color-mix(in srgb, var(--vc-foreground) 45%, transparent); background: transparent; }
 .qc-mark-radio { border-radius: 50%; }
-.qc-mark-checkbox { border-radius: var(--vc-radius-3); }
+.qc-mark-checkbox { border-radius: var(--vc-radius-mark); }
 .qc-selected .qc-mark { border-color: var(--qc-accent); }
 .qc-selected .qc-mark-radio { box-shadow: inset 0 0 0 3px var(--vc-content); background: var(--qc-accent); }
 .qc-selected .qc-mark-checkbox { background: var(--qc-accent);
   &::after { content: ''; position: absolute; left: 4px; top: 0.5px; width: 4px; height: 8px; border: solid var(--vc-button-foreground); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 }
-.qc-hint { color: var(--qc-muted); font-size: 0.85em; }
-.qc-option-body { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; column-gap: var(--vc-space-8); row-gap: var(--vc-space-2); min-width: 0; }
-.qc-label { font-weight: 600; overflow-wrap: anywhere;
+.qc-hint { color: var(--qc-muted); font-size: var(--vc-em-meta); }
+.qc-option-body { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; column-gap: calc(var(--vc-space) * 2); row-gap: calc(var(--vc-space) * 0.5); min-width: 0; }
+.qc-label { font-weight: var(--vc-weight-strong); overflow-wrap: anywhere;
   & p { margin: 0; display: inline; }
 }
-.qc-recommended { padding: 0 var(--vc-space-6); border-radius: var(--vc-radius-8); background: color-mix(in srgb, var(--vc-success) 22%, transparent); color: color-mix(in srgb, var(--vc-success) 70%, var(--vc-foreground)); font-size: 0.78em; font-weight: 500; }
-.qc-desc { flex-basis: 100%; color: var(--vc-muted); font-size: 0.9em; line-height: 1.45; overflow-wrap: anywhere; }
-.qc-comment-box { display: flex; flex-direction: column; gap: var(--vc-space-4); }
-.qc-comment-label { color: var(--qc-muted); font-size: 0.85em; }
-.qc-comment { box-sizing: border-box; width: 100%; min-height: 48px; padding: var(--vc-space-8) var(--vc-space-10); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-6); outline: none; background: var(--vc-input); color: var(--vc-foreground); font: inherit; resize: vertical;
+.qc-recommended { padding: 0 calc(var(--vc-space) * 1.5); border-radius: calc(var(--vc-roundness) * 2); background: color-mix(in srgb, var(--vc-success) 22%, transparent); color: color-mix(in srgb, var(--vc-success) 70%, var(--vc-foreground)); font-size: 0.78em; font-weight: var(--vc-weight-medium); }
+.qc-desc { flex-basis: 100%; color: var(--vc-muted); font-size: var(--vc-em-secondary); line-height: 1.45; overflow-wrap: anywhere; }
+.qc-comment-box { display: flex; flex-direction: column; gap: var(--vc-space); }
+.qc-comment-label { color: var(--qc-muted); font-size: var(--vc-em-meta); }
+.qc-comment { box-sizing: border-box; width: 100%; min-height: 48px; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); border: 1px solid var(--qc-border); border-radius: calc(var(--vc-roundness) * 1.5); outline: none; background: var(--vc-input); color: var(--vc-foreground); font: inherit; resize: vertical;
   &:focus { border-color: var(--qc-accent); }
   &::placeholder { color: var(--vc-placeholder); }
 }
-.qc-later, .qc-note { margin: 0; color: var(--vc-muted); font-size: 0.85em; }
-.qc-footer { display: flex; align-items: center; gap: var(--vc-space-8); }
-.qc-error { flex: 1; min-width: 0; color: var(--vc-error); font-size: 0.9em; overflow-wrap: anywhere;
+.qc-later, .qc-note { margin: 0; color: var(--vc-muted); font-size: var(--vc-em-meta); }
+.qc-footer { display: flex; align-items: center; gap: var(--vc-gap-stack); }
+.qc-error { flex: 1; min-width: 0; color: var(--vc-error); font-size: var(--vc-em-secondary); overflow-wrap: anywhere;
   & + .qc-primary { margin-left: 0; }
 }
-.qc-primary { margin-left: auto; padding: var(--vc-space-4) var(--vc-space-14); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-4); background: var(--vc-button); color: var(--vc-button-foreground); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
+.qc-primary { margin-left: auto; padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); font: inherit; font-weight: var(--vc-weight-strong); cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
   &:hover:not(:disabled) { background: var(--vc-button-hover); }
 }
-.qc-secondary { padding: var(--vc-space-4) var(--vc-space-14); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-4); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
+.qc-secondary { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
   &:hover:not(:disabled) { background: var(--vc-button-secondary-hover); }
 }
 /* A disabled button loses the accent border too, so the first question's Back looks as disabled as Next before a pick. */
@@ -90,12 +90,12 @@
 .qc-link { padding: 0; border: none; background: transparent; color: var(--vc-link, var(--qc-accent)); font: inherit; cursor: pointer;
   &:hover, &:focus-visible { outline: none; text-decoration: underline; }
 }
-.qc-settled { display: flex; flex-direction: column; gap: var(--vc-space-6); margin: var(--vc-space-2) 0 0; padding: 0; font-size: 0.92em; list-style: none; }
-.qc-open-card .qc-settled, .question-card.qc:not(.qc-settled-card) .qc-settled { padding-top: var(--vc-space-10); border-top: 1px solid var(--qc-border); }
-.qc-row { display: flex; align-items: flex-start; gap: var(--vc-space-8); line-height: 1.5; }
+.qc-settled { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); margin: calc(var(--vc-space) * 0.5) 0 0; padding: 0; font-size: var(--vc-em-detail); list-style: none; }
+.qc-open-card .qc-settled, .question-card.qc:not(.qc-settled-card) .qc-settled { padding-top: var(--vc-card-padding-y); border-top: 1px solid var(--qc-border); }
+.qc-row { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2); line-height: 1.5; }
 /* A row's state as a codicon, shown only when a card's questions differ in state: check answered, close withdrawn, dash dismissed. */
-.qc-state { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 1.5em; color: var(--qc-muted);
-  & .codicon { font-size: var(--vc-text-14); }
+.qc-state { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--vc-icon-large); height: 1.5em; color: var(--qc-muted);
+  & .codicon { font-size: var(--vc-icon); }
 }
 .qc-answered .qc-state { color: var(--vc-success); }
 .qc-row-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -105,20 +105,20 @@
 .qc-struck { text-decoration: line-through; }
 .qc-row-detail { display: block; color: var(--qc-muted); }
 /* An answered row is one line where it fits: "Short question: Choice". */
-.qc-answered .qc-row-detail { display: inline; color: var(--vc-foreground); font-weight: 600; }
+.qc-answered .qc-row-detail { display: inline; color: var(--vc-foreground); font-weight: var(--vc-weight-strong); }
 /* The link between a card and its answer, at the right of the card's header and of the Answers bubble's, alike in both. */
 .qc-cross-link { flex: none; margin-left: auto; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
   &:hover, &:focus-visible { outline: none; text-decoration: underline; }
 }
 /* The Answers bubble: an answer message, its tag hidden, a line per question, "Short question: Choice". Its box matches the card's corners,
    padding and border, without the tail corner of our other messages. */
-.message .box.answers { border: 1px solid color-mix(in srgb, var(--vc-button) 35%, transparent); border-radius: var(--vc-radius-10); padding: var(--vc-space-10) var(--vc-space-14); }
-.answers-bubble { display: flex; flex-direction: column; gap: var(--vc-space-6); }
-.answers-head { display: flex; align-items: baseline; gap: var(--vc-space-10); min-width: 0; font-size: 0.82em; line-height: 1.5; }
+.message .box.answers { border: 1px solid color-mix(in srgb, var(--vc-button) 35%, transparent); border-radius: calc(var(--vc-roundness) * 2.5); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); }
+.answers-bubble { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); }
+.answers-head { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: 0.82em; line-height: 1.5; }
 .answers-title { overflow: hidden; color: var(--qc-muted); text-overflow: ellipsis; white-space: nowrap; }
 .answers-line { overflow-wrap: anywhere; }
 .answers-question { color: var(--qc-muted); }
-.answers-answer { font-weight: 600; }
+.answers-answer { font-weight: var(--vc-weight-strong); }
 .answers-dismissed { color: var(--qc-muted); font-style: italic; }
 
 /* The step's announcement, for assistive readers only. */
@@ -130,11 +130,11 @@
    screen, the card stops at the scroller's gutters (100% plus the scroller's padding and the indent), so the conversation never pans sideways. */
 :is(.reply, .still-open) .question-card.qc { --vc-card-width: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad) + var(--vc-indent)); width: var(--vc-card-width); max-width: none; margin-left: calc((100% - var(--vc-card-width) - var(--vc-indent)) / 2); }
 .scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline, > .pane-box > .still-open) { scrollbar-gutter: stable both-edges; }
-.question-card { display: flex; flex-direction: column; gap: var(--vc-space-16); margin: var(--vc-space-8) 0 var(--vc-space-4); padding: var(--vc-space-8); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-8); background: var(--vc-input); }
-.question-block { display: flex; flex-direction: column; gap: var(--vc-space-8); }
-.question-text { font-weight: 500; }
-.question-options { display: flex; flex-direction: column; gap: var(--vc-space-2); }
-.question-option { display: flex; align-items: flex-start; gap: var(--vc-space-10); padding: var(--vc-space-4); border: none; border-radius: var(--vc-radius-4); background: transparent; color: inherit; font-size: 0.9em; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
+.question-card { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 4); margin: calc(var(--vc-space) * 2) 0 var(--vc-space); padding: calc(var(--vc-space) * 2); border: 1px solid var(--vc-input-border); border-radius: calc(var(--vc-roundness) * 2); background: var(--vc-input); }
+.question-block { display: flex; flex-direction: column; gap: var(--vc-gap-stack); }
+.question-text { font-weight: var(--vc-weight-medium); }
+.question-options { display: flex; flex-direction: column; gap: var(--vc-gap-tight); }
+.question-option { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); padding: var(--vc-space); border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font-size: var(--vc-em-secondary); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
   &:hover:not(:disabled) { background: var(--vc-toolbar-hover); }
   &:disabled { cursor: default; }
   &.dimmed { opacity: 0.6; }
@@ -142,7 +142,7 @@
      (1lh; 2 px where lh is unknown). */
   & .question-letter { flex: none; min-width: 1.4em; }
 }
-.question-mark { display: flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 16px; height: 16px; margin-top: var(--vc-space-2); margin-top: calc((1lh - var(--vc-space-16)) / 2); border: 1.5px solid color-mix(in srgb, var(--vc-muted) 60%, transparent); background: var(--vc-checkbox, transparent);
+.question-mark { display: flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-icon-large); height: var(--vc-icon-large); margin-top: calc(var(--vc-space) * 0.5); margin-top: calc((1lh - var(--vc-icon-large)) / 2); border: 1.5px solid color-mix(in srgb, var(--vc-muted) 60%, transparent); background: var(--vc-checkbox, transparent);
   &.radio { border-radius: 50%; }
   &.checked { border-color: var(--vc-button); }
   &.checkbox.checked { background: var(--vc-button); color: var(--vc-button-foreground); }
@@ -150,17 +150,17 @@
 .radio-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--vc-button); }
 .question-letter { opacity: 0.6; }
 .question-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.question-other { margin-top: var(--vc-space-6); padding: var(--vc-space-6) var(--vc-space-8); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-4); outline: none; background: var(--vc-content); color: inherit; font: inherit; font-size: 0.9em;
+.question-other { margin-top: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 1.5) var(--vc-field-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); outline: none; background: var(--vc-content); color: inherit; font: inherit; font-size: var(--vc-em-secondary);
   &:focus { border-color: var(--vc-border); }
 }
-.question-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--vc-space-8); }
-.question-error { flex: 1; color: var(--vc-error); font-size: 0.9em; }
-.question-state { color: var(--vc-muted); font-size: 0.85em; }
-.question-submit { padding: var(--vc-space-4) var(--vc-space-12); border: none; border-radius: var(--vc-radius-4); background: var(--vc-button); color: var(--vc-button-foreground); font-weight: 500; cursor: pointer; min-height: var(--vc-target, auto);
+.question-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--vc-gap-stack); }
+.question-error { flex: 1; color: var(--vc-error); font-size: var(--vc-em-secondary); }
+.question-state { color: var(--vc-muted); font-size: var(--vc-em-meta); }
+.question-submit { padding: var(--vc-button-padding-y) calc(var(--vc-space) * 3); border: none; border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); font-weight: var(--vc-weight-medium); cursor: pointer; min-height: var(--vc-target, auto);
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 /* A question card on a phone (design § 6): the full width of the timeline at 14 px. */
-:where(html.phone) .question-card.qc { max-width: none; font-size: var(--vc-text-14); }
+:where(html.phone) .question-card.qc { max-width: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
 @media (hover: none), (pointer: coarse) {
   .question-link { min-height: var(--vc-target); }
   /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centred in the row as one block: wrapping makes

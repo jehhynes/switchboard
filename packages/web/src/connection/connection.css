@@ -1,39 +1,39 @@
 /* The connection: the dot in the heads, the offline banner over the list and the
    conversation, the dimmed content it explains, the screen in the page's place, and the Update ready chip. */
-.conn-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin: 0 var(--vc-space-8) 0 var(--vc-space-4); border-radius: 50%; align-self: center;
+.conn-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin: 0 calc(var(--vc-space) * 2) 0 var(--vc-space); border-radius: 50%; align-self: center;
   &.live { background: var(--vc-success); }
   &.waiting { background: var(--vc-warning); }
   &.off { background: var(--vc-muted); }
 }
-.header > .conn-dot { margin-left: var(--vc-space-2); }
+.header > .conn-dot { margin-left: calc(var(--vc-space) * 0.5); }
 .conn-banner-host:empty { display: none; }
-.conn-banner { display: flex; align-items: center; gap: var(--vc-space-8); padding: var(--vc-space-6) var(--vc-space-12); font-size: var(--vc-text-12); color: var(--vc-warning); background: color-mix(in srgb, var(--vc-warning) 14%, var(--vc-content)); border-bottom: 1px solid var(--vc-border, transparent);
+.conn-banner { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); font-size: var(--vc-text-secondary); color: var(--vc-warning); background: color-mix(in srgb, var(--vc-warning) 14%, var(--vc-content)); border-bottom: 1px solid var(--vc-border, transparent);
   & button { min-height: var(--vc-target, auto); }
 }
 .conn-banner-text { flex: 1; min-width: 0; }
-.conn-banner button, .conn-update button, .conn-primary { font: inherit; border: 0; border-radius: var(--vc-radius-2); padding: var(--vc-space-4) var(--vc-space-10); color: var(--vc-button-foreground); background: var(--vc-button); cursor: pointer; text-decoration: none; }
+.conn-banner button, .conn-update button, .conn-primary { font: inherit; border: 0; border-radius: calc(var(--vc-roundness) * 0.5); padding: var(--vc-button-padding-y) var(--vc-button-padding-x-compact); color: var(--vc-button-foreground); background: var(--vc-button); cursor: pointer; text-decoration: none; }
 .conn-banner button:hover, .conn-update button:hover, .conn-primary:hover { background: var(--vc-button-hover); }
 /* Outside the phone's layout the conversation's banner says it for both, since the list and the conversation show side by side. */
 :where(html:not(.phone)) .side > .conn-banner-host { display: none; }
 #root.stale #list, #root.stale #panel, #root.stale .detail-body { opacity: 0.6; }
-.conn-screen { position: fixed; inset: 0; z-index: var(--vc-z-settings); display: grid; place-items: center; padding: var(--vc-top) var(--vc-space-24) env(safe-area-inset-bottom); background: var(--vc-content); color: var(--vc-foreground); text-align: center;
-  & h2 { margin: var(--vc-space-14) 0 var(--vc-space-6); font-size: var(--vc-text-16); font-weight: 600; }
-  & p { margin: 0 0 var(--vc-space-14); color: var(--vc-muted); }
+.conn-screen { position: fixed; inset: 0; z-index: var(--vc-z-settings); display: grid; place-items: center; padding: var(--vc-top) calc(var(--vc-space) * 6) env(safe-area-inset-bottom); background: var(--vc-content); color: var(--vc-foreground); text-align: center;
+  & h2 { margin: calc(var(--vc-space) * 3.5) 0 calc(var(--vc-space) * 1.5); font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); }
+  & p { margin: 0 0 calc(var(--vc-space) * 3.5); color: var(--vc-muted); }
 }
 .conn-screen-body { max-width: 28rem; }
 .conn-screen-icon { display: block; width: 48px; height: 48px; margin: 0 auto; }
-.conn-primary { display: inline-block; padding: var(--vc-space-6) var(--vc-space-14); }
-.conn-screen-start { margin-top: var(--vc-space-14);
+.conn-primary { display: inline-block; padding: calc(var(--vc-space) * 1.5) var(--vc-button-padding-x); }
+.conn-screen-start { margin-top: calc(var(--vc-space) * 3.5);
   & a { color: var(--vc-link); }
 }
 /* Update ready: a card above the composer with an icon, a line saying what Reload does and Reload as the primary button, in the accent
    colour so it is noticed on a wide desktop page; within the viewport on a phone. */
-.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: var(--vc-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: var(--vc-space-12); width: max-content; max-width: calc(100vw - 24px); padding: var(--vc-space-10) var(--vc-space-10) var(--vc-space-10) var(--vc-space-14); border: 1px solid var(--vc-focus); border-left-width: 4px; border-radius: var(--vc-radius-8); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-14); line-height: 1.4; box-shadow: 0 6px 20px var(--vc-shadow);
-  & .codicon.conn-update-icon { flex: none; font-size: var(--vc-text-20); color: var(--vc-focus); }
-  & button.conn-reload { flex: none; height: 28px; padding: 0 var(--vc-space-16); border-radius: var(--vc-radius-4); font-weight: 600; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto); }
+.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: var(--vc-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: calc(var(--vc-space) * 3); width: max-content; max-width: calc(100vw - 24px); padding: var(--vc-card-padding-y) calc(var(--vc-space) * 2.5) var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-focus); border-left-width: 4px; border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-notice); line-height: 1.4; box-shadow: 0 6px 20px var(--vc-shadow);
+  & .codicon.conn-update-icon { flex: none; font-size: var(--vc-icon-bar); color: var(--vc-focus); }
+  & button.conn-reload { flex: none; height: var(--vc-control-height-large); padding: 0 calc(var(--vc-space) * 4); border-radius: var(--vc-radius-control); font-weight: var(--vc-weight-strong); min-height: var(--vc-target, auto); min-width: var(--vc-target, auto); }
 }
 .conn-update-text { display: flex; flex-direction: column; min-width: 0;
-  & strong { font-weight: 600; }
-  & span { color: var(--vc-muted); font-size: var(--vc-text-13); }
+  & strong { font-weight: var(--vc-weight-strong); }
+  & span { color: var(--vc-muted); font-size: var(--vc-text-body); }
 }
-.conn-primary { padding: var(--vc-space-6) var(--vc-space-14); }
+.conn-primary { padding: calc(var(--vc-space) * 1.5) var(--vc-button-padding-x); }

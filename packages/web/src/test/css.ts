@@ -1,7 +1,42 @@
-import { PAGE_ASSETS } from '@volant/web';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-/** The size scales' variables in shell.css (`--vc-space-*`, `--vc-radius-*`, `--vc-text-*`), the hairline (`--vc-hairline`) and the touch sizes (`--vc-target`, `--vc-target-small`), with their values. */
-const SCALE = new Map([...PAGE_ASSETS['page.css']!.body.matchAll(/(--vc-(?:(?:space|radius|text)-\w+|hairline|target(?:-small)?)): ([^;]+);/g)].map((match) => [match[1]!, match[2]!]));
+/** The size variables tokens.css declares (bases, roles, and the touch sizes from its touch block), with their values as written. */
+const SIZES = new Map([...readFileSync(join(__dirname, '../tokens.css'), 'utf8').matchAll(/(--vc-[\w-]+): ([^;]+);/g)].map((match) => [match[1]!, match[2]!.trim()]));
+
+/** A px length's text, as a browser writes it. */
+const px = (value: number): string => `${Math.round(value * 1000) / 1000}px`;
+
+/**
+ * `text` with each size variable written as its value and each calc(), min() or max() of px lengths and numbers computed, innermost first.
+ * Anything else (a percentage, env(), another variable) stays as written, and so does the call around it.
+ */
+export function resolveSizes(text: string): string {
+  let out = text;
+
+  for (let pass = 0; pass < 20; pass++) {
+    const next = out
+      .replace(/var\((--vc-[\w-]+)\)/g, (call, name: string) => SIZES.get(name) ?? call)
+      // A product of a px length inside a longer calc(), such as calc(4px * 3 + var(--vc-end)).
+      .replace(/(?<![\w.-])(-?[\d.]+)px \* (-?[\d.]+)(?: \/ ([\d.]+))?(?![\d.]| \*)/g, (_product, length: string, factor: string, divisor?: string) => px((Number(length) * Number(factor)) / Number(divisor ?? 1)))
+      .replace(/calc\(([^()]*)\)/g, (call, body: string) => {
+        if (!/^[\d.\s*/+-]*(?:px[\d.\s*/+-]*)*$/.test(body) || !/\d/.test(body)) return call;
+        const value = Function(`return (${body.replace(/px/g, '')});`)() as number;
+
+        return /px/.test(body) ? px(value) : String(value);
+      })
+      .replace(/\b(min|max)\(([^()]*)\)/g, (call, fn: string, body: string) => {
+        const parts = body.split(',').map((part) => part.trim());
+
+        if (!parts.every((part) => /^-?[\d.]+px$/.test(part))) return call;
+        return px(Math[fn as 'min' | 'max'](...parts.map((part) => parseFloat(part))));
+      });
+
+    if (next === out) return out;
+    out = next;
+  }
+  return out;
+}
 
 /** The index past the comment or string that starts at `at`, or `at` when none does. */
 function skip(css: string, at: number): number {
@@ -114,15 +149,7 @@ export function flatten(css: string): string {
   }
 }
 
-/** A stylesheet's text flattened, with each use of a size scale's, the hairline's or a touch size's variable written as its value (a touch size only where it has no
- * fallback, so inside a touch block), as the tests that read rules read it. */
+/** A stylesheet's text flattened, with its size variables written as their values and their arithmetic computed (resolveSizes), as the tests that read rules read it. */
 export function stylesheet(css: string): string {
-  const value = (name: string): string => {
-    const found = SCALE.get(name);
-
-    if (found === undefined) throw new Error(`${name} is not on a scale in shell.css`);
-    return found;
-  };
-
-  return flatten(css).replace(/calc\(-1 \* var\((--vc-(?:(?:space|radius|text)-\w+|hairline))\)\)/g, (_call, name: string) => `-${value(name)}`).replace(/var\((--vc-(?:(?:space|radius|text)-\w+|hairline|target(?:-small)?))\)/g, (_call, name: string) => value(name));
+  return resolveSizes(flatten(css));
 }

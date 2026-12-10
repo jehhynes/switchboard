@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
-import { schemeVariables } from './schemes.js';
+import { schemeColours, schemeVariables } from './schemes.js';
 import { stylesheet } from './css.js';
 
 /** The theme copy's variables as 2026 Dark and 2026 Light compute them. */
-const blocks = (): { dark: Map<string, string>; light: Map<string, string> } => schemeVariables(PAGE_ASSETS['theme.css']!.body);
+const blocks = (): { dark: Map<string, string>; light: Map<string, string> } => schemeColours(PAGE_ASSETS['theme.css']!.body);
 
 /** A #rgb, #rrggbb or #rrggbbaa colour's relative luminance over `under`, by WCAG 2. */
 function luminance(colour: string, under = '#ffffff'): number {

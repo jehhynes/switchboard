@@ -1,28 +1,28 @@
 /* The New session form: the folder combo box and its list, the provider switch, Run as and More options, and the folder browser. */
 .folder-field { position: relative; }
 .folder-combo { display: flex; align-items: stretch;
-  & .folder-input { flex: 1; min-width: 0; padding: var(--vc-space-2) var(--vc-space-6); border-top-right-radius: 0; border-bottom-right-radius: 0; }
-  & .folder-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: var(--vc-target, 26px); border: 1px solid var(--vc-dropdown-border, transparent); border-left: none; border-radius: 0 var(--vc-radius-2) var(--vc-radius-2) 0; background: var(--vc-input); color: var(--vc-foreground); min-height: var(--vc-target, auto); }
+  & .folder-input { flex: 1; min-width: 0; padding: calc(var(--vc-space) * 0.5) var(--vc-field-padding-x-compact); border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  & .folder-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: var(--vc-target, var(--vc-control-height)); border: 1px solid var(--vc-dropdown-border, transparent); border-left: none; border-radius: 0 calc(var(--vc-roundness) * 0.5) calc(var(--vc-roundness) * 0.5) 0; background: var(--vc-input); color: var(--vc-foreground); min-height: var(--vc-target, auto); }
 }
-.folder-menu { position: absolute; z-index: 1; background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); box-shadow: 0 4px 12px var(--vc-shadow); top: 100%; left: 0; right: 0; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; margin: var(--vc-space-2) 0 0; padding: var(--vc-space-4) 0; list-style: none; border-radius: var(--vc-radius-6); }
+.folder-menu { position: absolute; z-index: 1; background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); box-shadow: 0 4px 12px var(--vc-shadow); top: 100%; left: 0; right: 0; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; margin: calc(var(--vc-space) * 0.5) 0 0; padding: var(--vc-popover-padding) 0; list-style: none; border-radius: var(--vc-radius-container); }
 .folder-menu, .folder-browser { list-style: none; }
-.folder-group { padding: var(--vc-space-6) var(--vc-space-10) var(--vc-space-2); font-size: var(--vc-text-11); color: var(--vc-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.folder-row { display: flex; align-items: center; gap: var(--vc-space-6); width: 100%; min-height: var(--vc-target, 26px); padding: var(--vc-space-2) var(--vc-space-10); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+.folder-group { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 0.5); font-size: var(--vc-text-caption); color: var(--vc-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.folder-row { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   &:hover, &:focus-visible { background: var(--vc-hover); }
   &[aria-selected="true"] { background: var(--vc-selection); color: var(--vc-selection-foreground); }
   &.browse { border-top: 1px solid var(--vc-raised-border, transparent); color: var(--vc-link); }
 }
 .folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.folder-browser { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; margin: 0 0 var(--vc-space-12); padding: var(--vc-space-4) 0; border: 1px solid var(--vc-raised-border, transparent); border-radius: var(--vc-radius-4); }
-.folder-empty { padding: var(--vc-space-6) var(--vc-space-10); color: var(--vc-muted); }
-.folder-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-4); margin: 0 0 var(--vc-space-8); overflow-wrap: anywhere; }
+.folder-browser { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; margin: 0 0 calc(var(--vc-space) * 3); padding: var(--vc-popover-padding) 0; border: 1px solid var(--vc-raised-border, transparent); border-radius: var(--vc-radius-control); }
+.folder-empty { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); color: var(--vc-muted); }
+.folder-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-icon); margin: 0 0 var(--vc-gap-stack); overflow-wrap: anywhere; }
 .folder-crumb-gap { color: var(--vc-muted); }
-.provider-switch { display: inline-flex; align-self: flex-start; border: 1px solid var(--vc-raised-border, transparent); border-radius: var(--vc-radius-4); overflow: hidden; }
-.provider-option { display: inline-flex; align-items: center; gap: var(--vc-space-6); min-height: var(--vc-target, 26px); padding: 0 var(--vc-space-14); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
+.provider-switch { display: inline-flex; align-self: flex-start; border: 1px solid var(--vc-raised-border, transparent); border-radius: var(--vc-radius-control); overflow: hidden; }
+.provider-option { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
   & + .provider-option { border-left: 1px solid var(--vc-raised-border, transparent); }
   &[aria-pressed="true"] { background: var(--vc-button); color: var(--vc-button-foreground); }
 }
-.provider-option-mark { display: inline-flex; font-size: var(--vc-text-14); }
-.run-as .dialog-choice { min-height: var(--vc-target, 32px); padding: 0 var(--vc-space-12); }
-.more-options-toggle { display: inline-flex; align-items: center; gap: var(--vc-space-4); align-self: flex-start; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-height: var(--vc-target, auto); }
-.more-options .dialog-field { margin: var(--vc-space-8) 0 0; }
+.provider-option-mark { display: inline-flex; font-size: var(--vc-icon); }
+.run-as .dialog-choice { min-height: var(--vc-target, var(--vc-choice-height)); padding: 0 calc(var(--vc-space) * 3); }
+.more-options-toggle { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); align-self: flex-start; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-height: var(--vc-target, auto); }
+.more-options .dialog-field { margin: var(--vc-gap-stack) 0 0; }

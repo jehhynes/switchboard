@@ -95,9 +95,6 @@
   --vc-terminal-bright-magenta: #D670D6;
   --vc-terminal-bright-cyan: #29B8DB;
   --vc-terminal-bright-white: light-dark(#A5A5A5, #E5E5E5);
-  --vc-font: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif;
-  --vc-font-size: 13px;
-  --vc-code-font: Consolas, "Courier New", monospace;
   --vc-status-warning: light-dark(#A37A00, #F2CC0C);
   --vc-status-error: light-dark(#8F0A14, #F14C4C);
   --vc-status-turn: light-dark(#005FB8, #3794FF);

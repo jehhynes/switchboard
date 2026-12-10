@@ -1,0 +1,172 @@
+/*
+ * The page's size variables: a few bases and the roles derived from them. Colours are in theme.css. The build puts this file first in
+ * page.css, so the layout keeps when theme.css fails to load. Stylesheets take sizes from the roles here and from their component's
+ * variables; a length that fits no role is a multiple of its base in place, such as calc(var(--vc-space) * 2.5). Either way a theme changes
+ * one base and every size derived from it follows. Layout widths, breakpoints and one-off geometry (a sash, a dot) are not derived.
+ *
+ * - font-size: the page's text size; every text, icon and line height derives from it, each as a ratio of 13 px, the default, so the default
+ *   computes to whole pixels (multiplied first, then divided).
+ * - space: the spacing unit; every margin, padding, gap and control height derives from it, as a multiple of 4 px, the default.
+ * - roundness: the corner unit; every corner radius derives from it, as a multiple of 4 px, the default; 0 squares every corner but a circle's.
+ * - hairline: a thin border's width, and a length that matches or makes up for one. Not derived: a border stays 1 px at any density.
+ * - target, target-small: the least size of a control a finger presses (WCAG 2.5.5's 44 px), and of a link, chip or control in a dense row
+ *   (32 px), set only on a touch screen (operator decisions 2026-11-26 and 2026-11-27). Fixed: a denser theme never shrinks a touch target.
+ *   With a mouse each control keeps its own size, the fallback where it uses them: var(--vc-target, var(--vc-control-height)).
+ */
+:root {
+  --vc-font: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif;
+  --vc-code-font: Consolas, "Courier New", monospace;
+  --vc-font-size: 13px;
+  --vc-space: 4px;
+  --vc-roundness: 4px;
+  --vc-hairline: 1px;
+}
+@media (hover: none), (pointer: coarse) {
+  :root { --vc-target: 44px; --vc-target-small: 32px; }
+}
+
+/*
+ * Text sizes.
+ * - body: the page's text, menus, tabs and labels.
+ * - secondary: a line under or beside the main text: meta lines, help, notes, timestamps, banners.
+ * - caption: a small label: group and section labels in capitals, counts, sub-lines.
+ * - badge: the number in a count badge.
+ * - heading: a section's or a dialog's title.
+ * - notice: a toast's, Update ready's or an empty pane's message.
+ * - title: a screen's heading (the connection screen, a failed opening, History's headlines).
+ * - page-title: History's and Settings' page titles.
+ * - display: the pairing code.
+ * - document: a Markdown document's body, drawn as a reader's page.
+ * - field-touch: a text field's text on a touch screen, at least 16 px, under which iOS zooms into the field.
+ */
+:root {
+  --vc-text-body: var(--vc-font-size);
+  --vc-text-secondary: calc(var(--vc-font-size) * 12 / 13);
+  --vc-text-caption: calc(var(--vc-font-size) * 11 / 13);
+  --vc-text-badge: calc(var(--vc-font-size) * 10 / 13);
+  --vc-text-heading: calc(var(--vc-font-size) * 14 / 13);
+  --vc-text-notice: calc(var(--vc-font-size) * 14 / 13);
+  --vc-text-title: calc(var(--vc-font-size) * 16 / 13);
+  --vc-text-page-title: calc(var(--vc-font-size) * 20 / 13);
+  --vc-text-display: calc(var(--vc-font-size) * 24 / 13);
+  --vc-text-document: calc(var(--vc-font-size) * 16 / 13);
+  --vc-text-field-touch: max(16px, calc(var(--vc-font-size) * 16 / 13));
+}
+/*
+ * Text sizes relative to the text around them, for parts of the conversation, which scales with its reply (--vc-reply-scale).
+ * - em-meta: a message's meta line, a hint, a small label.
+ * - em-secondary: a secondary line: a question's options and notes, an attachment, a day.
+ * - em-detail: a detail beside the main text: a note, a fold, a path.
+ * - em-code, em-kbd: inline code and a key.
+ */
+:root { --vc-em-meta: 0.85em; --vc-em-secondary: 0.9em; --vc-em-detail: 0.92em; --vc-em-code: 0.9em; --vc-em-kbd: 0.8em; }
+/*
+ * Code sizes.
+ * - code-diff, code-diff-narrow: the diff viewer's code, and under 600 px; line heights for each.
+ * - code-doc: code in a Markdown document.
+ * - code-log: the server log.
+ */
+:root {
+  --vc-code-diff: calc(var(--vc-font-size) * 14 / 13); --vc-code-diff-line: calc(var(--vc-font-size) * 19 / 13);
+  --vc-code-diff-narrow: calc(var(--vc-font-size) * 12 / 13); --vc-code-diff-narrow-line: calc(var(--vc-font-size) * 17 / 13);
+  --vc-code-doc: var(--vc-font-size);
+  --vc-code-log: calc(var(--vc-font-size) * 12 / 13);
+}
+/*
+ * Icon sizes, codicons' glyphs and the boxes of other icons.
+ * - icon: an icon beside text, the codicon default.
+ * - icon-small: an icon in a secondary line (meta, pills).
+ * - icon-inline: an icon as tall as the body text it marks (a state, a chip).
+ * - icon-large: a prominent icon in a row or a tool button, and an icon's box (file and source icons).
+ * - icon-bar: a top bar's buttons on a touch screen, a toast's icon.
+ * - icon-strip: the icon strip's buttons.
+ */
+:root {
+  --vc-icon: calc(var(--vc-font-size) * 14 / 13);
+  --vc-icon-small: calc(var(--vc-font-size) * 12 / 13);
+  --vc-icon-inline: var(--vc-font-size);
+  --vc-icon-large: calc(var(--vc-font-size) * 16 / 13);
+  --vc-icon-bar: calc(var(--vc-font-size) * 20 / 13);
+  --vc-icon-strip: calc(var(--vc-font-size) * 24 / 13);
+}
+/* Weights: strong for titles and labels, medium for a lighter emphasis, bold for a tree's or a section's name in capitals. */
+:root { --vc-weight-strong: 600; --vc-weight-medium: 500; --vc-weight-bold: 700; }
+
+/*
+ * Spacing.
+ * - gap-tight: between controls of one group (keys, a composer's controls, a list of options).
+ * - gap-icon: an icon and its label, chips in a run.
+ * - gap-inline: items in a row.
+ * - gap-stack: blocks stacked in a card or a form, and the buttons of a row of actions.
+ * - gap-section: sections and cards.
+ * - button-padding-y, button-padding-x, button-padding-x-compact: a text button's padding, and a small one's in a line of text or a bar.
+ * - field-padding-y, field-padding-x, field-padding-x-compact: a text field's, and a compact field's or a select's.
+ * - row-padding-y, row-padding-x: a list's or a menu's row.
+ * - card-padding-y, card-padding-x: a card (a question, the composer's field, a settings row).
+ * - popover-padding: the inset of a menu's rows.
+ * - pane-padding, pane-padding-narrow: a scrolling pane's content, and on a narrow screen.
+ * - dialog-padding-x: a dialog's and Settings' sides.
+ */
+:root {
+  --vc-gap-tight: calc(var(--vc-space) * 0.5);
+  --vc-gap-icon: var(--vc-space);
+  --vc-gap-inline: calc(var(--vc-space) * 1.5);
+  --vc-gap-stack: calc(var(--vc-space) * 2);
+  --vc-gap-section: calc(var(--vc-space) * 3);
+  --vc-button-padding-y: var(--vc-space);
+  --vc-button-padding-x: calc(var(--vc-space) * 3.5);
+  --vc-button-padding-x-compact: calc(var(--vc-space) * 2.5);
+  --vc-field-padding-y: var(--vc-space);
+  --vc-field-padding-x: calc(var(--vc-space) * 2);
+  --vc-field-padding-x-compact: calc(var(--vc-space) * 1.5);
+  --vc-row-padding-y: var(--vc-space);
+  --vc-row-padding-x: calc(var(--vc-space) * 2);
+  --vc-card-padding-y: calc(var(--vc-space) * 2.5);
+  --vc-card-padding-x: calc(var(--vc-space) * 3.5);
+  --vc-popover-padding: var(--vc-space);
+  --vc-pane-padding: calc(var(--vc-space) * 5);
+  --vc-pane-padding-narrow: calc(var(--vc-space) * 3);
+  --vc-dialog-padding-x: calc(var(--vc-space) * 5);
+}
+/*
+ * Control heights with a mouse; a touch screen raises them to --vc-target where a control uses it.
+ * - row-height: a tree's or a file list's row, a compact field.
+ * - control-height-compact: a toolbar's icon button in a dense pane (Changes, a card's menu, a notice).
+ * - control-height: a button or a field in a bar or a form.
+ * - control-height-large: a dialog's or a menu's control.
+ * - choice-height: a choice in a dialog's card, the conversation picker.
+ * - bar-height: a tab strip's and a top bar's height.
+ * - list-row-height: a work item's row.
+ * - action-bar-height: a dialog's and Settings' footer of buttons.
+ */
+:root {
+  --vc-row-height: calc(var(--vc-space) * 5.5);
+  --vc-control-height-compact: calc(var(--vc-space) * 6);
+  --vc-control-height: calc(var(--vc-space) * 6.5);
+  --vc-control-height-large: calc(var(--vc-space) * 7);
+  --vc-choice-height: calc(var(--vc-space) * 8);
+  --vc-bar-height: calc(var(--vc-space) * 8.75);
+  --vc-list-row-height: calc(var(--vc-space) * 11);
+  --vc-action-bar-height: calc(var(--vc-space) * 13);
+}
+/*
+ * Corner radii.
+ * - radius-small: a focus outline's or a thin bar's corner.
+ * - radius-mark: a checkbox, inline code, a small badge.
+ * - radius-control: a button, a field, a row, a code block.
+ * - radius-container: a card, an option, a small menu.
+ * - radius-popover: a menu, a dialog, a toast, the composer.
+ * - radius-pill: a pill, a count.
+ * - radius-capsule: a chip whose ends are half circles at any height.
+ * - radius-bubble: a message bubble's, and a phone's dialog sheet's, round corners.
+ */
+:root {
+  --vc-radius-small: calc(var(--vc-roundness) * 0.5);
+  --vc-radius-mark: calc(var(--vc-roundness) * 0.75);
+  --vc-radius-control: var(--vc-roundness);
+  --vc-radius-container: calc(var(--vc-roundness) * 1.5);
+  --vc-radius-popover: calc(var(--vc-roundness) * 2);
+  --vc-radius-pill: calc(var(--vc-roundness) * 2.5);
+  --vc-radius-capsule: calc(var(--vc-roundness) * 250);
+  --vc-radius-bubble: calc(var(--vc-roundness) * 3);
+}
