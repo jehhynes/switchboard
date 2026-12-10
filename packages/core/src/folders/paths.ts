@@ -19,10 +19,10 @@ export function serverBundlePath(home: string): string {
 
 
 /**
- * The folder holding settings.json from a typed path, such as the `switchboard.configDir` setting, with a leading `~` meaning
- * `osHome`, or the Volant Code folder when the path is empty. A relative path is an error, which names the path as `name`.
+ * The folder holding settings.json from a typed `configDir` path, with a leading `~` meaning `osHome`, or the Volant Code folder when the path is
+ * empty. A relative path is an error.
  */
-export function resolveConfigDir(setting: string, home: string, osHome: string, name = 'switchboard.configDir'): { dir: string } | { error: string } {
+export function resolveConfigDir(setting: string, home: string, osHome: string): { dir: string } | { error: string } {
   const value = setting.trim();
 
   if (value === '') {
@@ -31,7 +31,7 @@ export function resolveConfigDir(setting: string, home: string, osHome: string, 
 
   const expanded = value === '~' || /^~[\\/]/.test(value) ? join(osHome, value.slice(1)) : value;
 
-  return isAbsolute(expanded) ? { dir: resolve(expanded) } : { error: `${name} must be an absolute path or start with ~: ${value}` };
+  return isAbsolute(expanded) ? { dir: resolve(expanded) } : { error: `configDir must be an absolute path or start with ~: ${value}` };
 }
 /**
  * A work item's artifact folder, `<session folder>/.wip/artifacts/w<work item ID>`: its own, so a later work item

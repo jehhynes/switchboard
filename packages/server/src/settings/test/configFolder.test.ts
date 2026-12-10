@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { serverConfigPath, writeServerConfig } from '@volant/core/folders/serverConfig';
 import { volantFolderOf } from '@volant/core/folders/paths';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CONFIG_USAGE, loadConfigFolder, parseJsonc, runConfig, vscodeSettingsPath } from '../configFolder.js';
+import { CONFIG_USAGE, loadConfigFolder, runConfig } from '../configFolder.js';
 import type { ConfigCli, ConfigFolderDeps } from '../configFolder.js';
 
 let home: string;
@@ -12,63 +12,24 @@ let deps: ConfigFolderDeps;
 
 beforeEach(() => {
   home = resolve(mkdtempSync(join(tmpdir(), 'volant-config-folder-')));
-  // osHome is another folder, so the environment's VS Code settings are never read: the settings path is under the scratch home.
-  deps = { home, osHome: join(home, 'not-this-home'), platform: process.platform, env: { APPDATA: join(home, 'env-appdata'), XDG_CONFIG_HOME: join(home, 'env-xdg') } };
+  deps = { home };
 });
 
 afterEach(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const writeVscode = (text: string): void => {
-  const path = vscodeSettingsPath(deps);
-
-  mkdirSync(join(path, '..'), { recursive: true });
-  writeFileSync(path, text);
-};
-
 const stored = (): unknown => JSON.parse(readFileSync(serverConfigPath(home), 'utf8'));
 
-describe('parseJsonc', () => {
-  it("reads VS Code's settings.json with comments and trailing commas, and keeps them inside strings", () => {
-    expect(parseJsonc('{\n  // a comment\n  "a": "x // y, }", /* block */ "b": [1, 2,],\n  "c": "q\\"/*",\n}\n')).toEqual({ a: 'x // y, }', b: [1, 2], c: 'q"/*' });
-    expect(parseJsonc('{"a": }')).toBeNull();
-    expect(parseJsonc('')).toBeNull();
-  });
-});
-
-describe('vscodeSettingsPath', () => {
-  it("uses the environment's folders only for the user's own home", () => {
-    expect(vscodeSettingsPath({ home: 'C:\\Users\\me', osHome: 'c:\\users\\ME', platform: 'win32', env: { APPDATA: 'D:\\Roaming' } })).toBe('D:\\Roaming\\Code\\User\\settings.json');
-    expect(vscodeSettingsPath({ home: 'D:\\scratch', osHome: 'C:\\Users\\me', platform: 'win32', env: { APPDATA: 'D:\\Roaming' } })).toBe('D:\\scratch\\AppData\\Roaming\\Code\\User\\settings.json');
-    expect(vscodeSettingsPath({ home: '/home/me', osHome: '/home/me', platform: 'linux', env: { XDG_CONFIG_HOME: '/xdg' } })).toBe('/xdg/Code/User/settings.json');
-    expect(vscodeSettingsPath({ home: '/tmp/s', osHome: '/home/me', platform: 'linux', env: { XDG_CONFIG_HOME: '/xdg' } })).toBe('/tmp/s/.config/Code/User/settings.json');
-    expect(vscodeSettingsPath({ home: '/Users/me', osHome: '/Users/me', platform: 'darwin', env: {} })).toBe('/Users/me/Library/Application Support/Code/User/settings.json');
-  });
-});
-
 describe('loadConfigFolder', () => {
-  it("imports VS Code's switchboard.configDir once, with ~ as the Volant Code folder, and then reads config.json whatever the setting says", () => {
-    writeVscode('{\n  // mine\n  "switchboard.configDir": "~/repo/volant",\n}');
-
-    expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(home, 'repo', 'volant'), source: 'vscode', notices: [] });
-    expect(stored()).toEqual({ configDir: resolve(home, 'repo', 'volant') });
-
-    writeVscode('{"switchboard.configDir": "~/elsewhere"}');
-    expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(home, 'repo', 'volant'), source: 'file', notices: [] });
-  });
-
-  it("imports the running server's folder before the VS Code setting, so an upgrade keeps the folder the server runs on", () => {
-    writeVscode('{"switchboard.configDir": "~/stale"}');
-
+  it("imports the running server's folder without --config, so an upgrade keeps the folder the server runs on, and then reads config.json", () => {
     expect(loadConfigFolder(deps, null, { running: join(home, 'running') })).toEqual({ dir: resolve(home, 'running'), source: 'server', notices: [] });
     expect(stored()).toEqual({ configDir: resolve(home, 'running') });
+    expect(loadConfigFolder(deps, null, { running: join(home, 'other') })).toEqual({ dir: resolve(home, 'running'), source: 'file', notices: [] });
   });
 
-  it('prefers --config to the VS Code setting on the import, and ignores a --config that differs from config.json, saying so', () => {
-    writeVscode('{"switchboard.configDir": "~/vscode"}');
-
-    expect(loadConfigFolder(deps, join(home, 'flag'))).toMatchObject({ dir: resolve(home, 'flag'), source: 'flag' });
+  it("imports --config before the running server's folder, and ignores a --config that differs from config.json, saying so", () => {
+    expect(loadConfigFolder(deps, join(home, 'flag'), { running: join(home, 'running') })).toMatchObject({ dir: resolve(home, 'flag'), source: 'flag' });
 
     const ignored = loadConfigFolder(deps, join(home, 'other'));
 
@@ -76,29 +37,19 @@ describe('loadConfigFolder', () => {
     expect(loadConfigFolder(deps, join(home, 'flag'))).toEqual({ dir: resolve(home, 'flag'), source: 'file', notices: [] });
   });
 
-  it('falls back to the Volant Code folder, and reports a setting it cannot import', () => {
-    writeVscode('{"switchboard.configDir": "relative/cfg"}');
-
-    expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(volantFolderOf(home)), source: 'default', notices: ['switchboard.configDir must be an absolute path or start with ~: relative/cfg, so it was not imported.'] });
-
-    rmSync(serverConfigPath(home));
-    writeVscode('{ not json');
-
-    expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(volantFolderOf(home)), source: 'default', notices: [`${vscodeSettingsPath(deps)} could not be read as JSON, so switchboard.configDir was not imported.`] });
+  it('falls back to the Volant Code folder when nothing names another', () => {
+    expect(loadConfigFolder(deps, null)).toEqual({ dir: resolve(volantFolderOf(home)), source: 'default', notices: [] });
     expect(stored()).toEqual({ configDir: resolve(volantFolderOf(home)) });
   });
 
   it('imports without writing config.json when asked not to persist, as for a dry run', () => {
-    writeVscode('{"switchboard.configDir": "~/cfg"}');
-
-    expect(loadConfigFolder(deps, null, { persist: false })).toEqual({ dir: resolve(home, 'cfg'), source: 'vscode', notices: [] });
+    expect(loadConfigFolder(deps, join(home, 'cfg'), { persist: false })).toEqual({ dir: resolve(home, 'cfg'), source: 'flag', notices: [] });
     expect(() => readFileSync(serverConfigPath(home))).toThrow();
   });
 
   it('refuses a config.json it cannot use rather than import over it or fall back to the Volant Code folder', () => {
     mkdirSync(volantFolderOf(home), { recursive: true });
     writeFileSync(serverConfigPath(home), '{"configDir": "cfg"}');
-    writeVscode('{"switchboard.configDir": "~/vscode"}');
 
     expect(loadConfigFolder(deps, join(home, 'flag'))).toEqual({ error: `${serverConfigPath(home)} must name configDir, an absolute path; fix it, or run server.js config set configDir <folder>` });
     expect(readFileSync(serverConfigPath(home), 'utf8')).toBe('{"configDir": "cfg"}');
@@ -131,7 +82,6 @@ describe('server.js config', () => {
   };
 
   it('shows the folder and where it came from, prints it alone with get, and says when the running server reads another', async () => {
-    writeVscode('{"switchboard.configDir": "~/cfg"}');
     writeServerConfig(home, join(home, 'cfg'));
 
     const shown = fake(resolve(home, 'old'));
@@ -150,7 +100,7 @@ describe('server.js config', () => {
     const got = fake(null);
 
     expect(await runConfig(['get', 'configDir'], got.cli)).toBe(0);
-    expect(got.out).toEqual([`${resolve(home, 'cfg')}\n`]);
+    expect(got.out).toEqual([`${resolve(volantFolderOf(home))}\n`]);
   });
 
   it('sets an existing folder, with ~ as the Volant Code folder, and restarts a running server that reads another folder only', async () => {

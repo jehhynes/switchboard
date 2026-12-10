@@ -1,11 +1,10 @@
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serverBundlePath, serverLogPath, serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
-import { buildOf, runServer, vscodeSettingsPath } from '@volant/server';
+import { buildOf, runServer } from '@volant/server';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, writeBuildFolder, start, launch, record, recorded, until, stopAndWait, pageStreamStatus, pageCookie, get, serverLog } from './serverProcess.js';
 
@@ -190,13 +189,7 @@ describe('server entry point', () => {
 
     writeBuildFolder(dist, `import(${JSON.stringify(pathToFileURL(main).href)});\n`, holderBuild);
 
-    // A scratch VS Code setting under the test Volant Code folder, and a running server on another folder: the install imports the running server's folder, which
-    // its restart onto the new build then reads, rather than the setting.
-    const vscode = vscodeSettingsPath({ home: resolve(home), osHome: homedir(), platform: process.platform, env: process.env });
-
-    mkdirSync(dirname(vscode), { recursive: true });
-    writeFileSync(vscode, JSON.stringify({ 'switchboard.configDir': '~/cfg' }));
-
+    // A running server on another folder: the install imports the running server's folder, which its restart onto the new build then reads.
     const httpServer = createServer((_req, res) => res.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid })));
 
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));

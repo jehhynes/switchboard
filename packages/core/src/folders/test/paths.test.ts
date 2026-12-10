@@ -21,8 +21,7 @@ describe('paths', () => {
     expect(resolveConfigDir(`~${sep}cfg`, home, osHome)).toEqual({ dir: resolve(osHome, 'cfg') });
     expect(resolveConfigDir('~', home, osHome)).toEqual({ dir: resolve(osHome) });
     expect(resolveConfigDir(resolve('D:/git/cfg/'), home, osHome)).toEqual({ dir: resolve('D:/git/cfg') });
-    expect(resolveConfigDir('cfg', home, osHome)).toEqual({ error: 'switchboard.configDir must be an absolute path or start with ~: cfg' });
-    expect(resolveConfigDir('~other/cfg', home, osHome)).toEqual({ error: 'switchboard.configDir must be an absolute path or start with ~: ~other/cfg' });
-    expect(resolveConfigDir('cfg', home, osHome, 'configDir')).toEqual({ error: 'configDir must be an absolute path or start with ~: cfg' });
+    expect(resolveConfigDir('cfg', home, osHome)).toEqual({ error: 'configDir must be an absolute path or start with ~: cfg' });
+    expect(resolveConfigDir('~other/cfg', home, osHome)).toEqual({ error: 'configDir must be an absolute path or start with ~: ~other/cfg' });
   });
 });

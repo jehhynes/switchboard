@@ -476,8 +476,8 @@ async function autostart(home: string, rest: readonly string[]): Promise<number>
   });
 }
 
-function configDeps(home: string): { home: string; osHome: string; platform: NodeJS.Platform; env: NodeJS.ProcessEnv } {
-  return { home: resolve(home), osHome: homedir(), platform: process.platform, env: process.env };
+function configDeps(home: string): { home: string } {
+  return { home: resolve(home) };
 }
 
 /** Shows or sets the config folder in config.json. Exit codes as `runConfig`'s. */
