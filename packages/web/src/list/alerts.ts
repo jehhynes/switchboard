@@ -39,6 +39,11 @@ export function playChime(): void {
   }
 }
 
+/** Strips the wire `Volant Code: ` prefix from a needs-you message before showing it inside the page or as a browser notification body. */
+export function needsText(message: string): string {
+  return message.replace(/^Volant Code: /, '');
+}
+
 /**
  * Shows each message as a silent browser notification, one per work item, whose click brings the page forward and shows that work item; nothing
  * until the operator allowed notifications.
@@ -51,7 +56,7 @@ export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: numb
   }
 
   for (const item of items) {
-    const notice = new Notice('Volant Code', { body: item.message.replace(/^Volant Code: /, ''), tag: `volant-needs-${item.workItemId}`, silent: true });
+    const notice = new Notice('Volant Code', { body: needsText(item.message), tag: `volant-needs-${item.workItemId}`, silent: true });
 
     notice.onclick = () => {
       window.focus();
