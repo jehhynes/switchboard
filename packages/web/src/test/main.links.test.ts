@@ -113,7 +113,7 @@ describe('the page in use', () => {
     source.emit('needs', { items: [{ workItemId: 2, message: 'Volant Code: Side — Review, then approve' }], sound: false });
     await rendered();
     expect(notices).toEqual([]);
-    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Volant Code: Side — Review, then approve');
+    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Side — Review, then approve');
 
     FakeNotice.permission = 'granted';
     source.emit('needs', { items: [{ workItemId: 2, message: 'Volant Code: Side — Review, then approve' }], sound: false });

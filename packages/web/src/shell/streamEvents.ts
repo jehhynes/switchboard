@@ -7,7 +7,7 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Documents } from '../documents/documents.js';
 import type { Interactions } from '../conversation/interactions.js';
 import type { ListSlice } from '../list/listSlice.js';
-import { notifyNeeds, playChime } from '../list/alerts.js';
+import { needsText, notifyNeeds, playChime } from '../list/alerts.js';
 import type { RowControlSlice } from '../list/rowControl.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
@@ -150,7 +150,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       const last = data.items.at(-1);
 
       if (last !== undefined) {
-        toast.show(last.message, 'info', () => void selecting.select(last.workItemId));
+        toast.show(needsText(last.message), 'info', () => void selecting.select(last.workItemId));
       }
 
       notifyNeeds(data.items, (workItemId) => void selecting.select(workItemId));
