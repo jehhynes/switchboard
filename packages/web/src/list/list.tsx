@@ -4,7 +4,9 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MARK_ICONS, SPINNING_MARKS } from '@volant/shared/list/marks';
 import { bandOpen, rowKey } from './listState.js';
 import type { PageGroup, PageHeader, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import { SourceLogo } from './listHeader.js';
+import { ProviderMark } from '../shell/providerIcons.js';
 import { WindowRows } from './windowRows.js';
 import { kept } from '../shell/island.js';
 import { handlersContext } from '../shell/handlersContext.js';
@@ -65,10 +67,10 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * A row of the list, drawn in three lines from the server's list row: line 1 the primary ticket's source logo (with the priority dot on its
  * top-right corner), the title, the questions waiting and the time; line 2 the comment icon, the playbook (without its namespace prefix, full
  * name in tooltip), optional ticket number when item numbers are shown, secondary links (icon-only by default, with numbers when shown) and
- * Returned right-aligned at the end; line 3 the mark and the details, a muted " · " between them, in their tones. The row's stripe is on its
- * left edge.
+ * Returned right-aligned at the end; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
+ * provider's mark right-aligned (`providers`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
  */
-function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean }) {
+function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, providers }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; providers: readonly ProviderDescriptor[] }) {
   const actions = ListActionsContext.use();
   const kind = row.mark?.kind;
   // The questions waiting on the operator: an icon after the title on line 1, where only the title gives up room, so it is never cut or left out;
@@ -269,10 +271,11 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 {returned}
               </span>
             )}
-            {mark === null && details.length === 0 ? null : (
+            {mark === null && details.length === 0 && row.provider === undefined ? null : (
               <span class="row-line row-details">
                 {mark}
-                {details}
+                {details.length === 0 ? null : <span class="row-detail-list">{details}</span>}
+                <ProviderMark provider={row.provider?.id} mark={providers.find((one) => one.id === row.provider?.id)} class={`provider row-provider${row.provider?.live === false ? ' idle' : ''}`} />
               </span>
             )}
           </div>
@@ -371,17 +374,17 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
  * hover and an open row menu never move it, and the focus shows only as the focus ring (list.css).
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour. A row's menu closes when its
- * `closeOn(rowKey)` changes.
+ * `closeOn(rowKey)` changes. `providers` are the registered providers, whose marks end the rows' line 3.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, providers: readonly ProviderDescriptor[] = []): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Volant Code starts one.</p>;
   }
 
-  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} />;
+  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} providers={providers} />;
 }
 
-function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>>; closeOn: (row: string) => string; showItemNumbers: boolean }) {
+function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, providers }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>>; closeOn: (row: string) => string; showItemNumbers: boolean; providers: readonly ProviderDescriptor[] }) {
   const actions = ListActionsContext.use();
 
   return (
@@ -393,12 +396,12 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
             <WindowRows rows={shown} selected={typeof selected === 'number' ? selected : null} renderRow={(row, index) => (
-              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} showItemNumbers={showItemNumbers} />
+              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} showItemNumbers={showItemNumbers} providers={providers} />
             )} />
           ) : (
             <ul class="rows">
               {shown.map((row) => (
-                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} showItemNumbers={showItemNumbers} />
+                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} showItemNumbers={showItemNumbers} providers={providers} />
               ))}
             </ul>
           );

@@ -427,7 +427,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     useLayoutEffect(() => {
       document.title = title;
     }, [title]);
-    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn, itemNumbers.get()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
+    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn, itemNumbers.get(), listed.providers()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
   /** The left vertical icon strip, drawn into its host by the page's tree. */
   const IconStrip = (): ComponentChild =>

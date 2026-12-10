@@ -56,6 +56,8 @@ export interface PageRow {
   questions?: number;
   /** The ticket whose History the row's menu opens: its ID and key; null when the row offers none. */
   history: { ticketId: number; key: string } | null;
+  /** The provider of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent with no session. */
+  provider?: { id: string; live: boolean };
 }
 
 /**

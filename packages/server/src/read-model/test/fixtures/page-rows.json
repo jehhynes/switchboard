@@ -680,6 +680,10 @@
         "history": {
           "ticketId": 32,
           "key": "gh 132"
+        },
+        "provider": {
+          "id": "claude",
+          "live": true
         }
       },
       {
@@ -804,6 +808,10 @@
         "history": {
           "ticketId": 34,
           "key": "gh 134"
+        },
+        "provider": {
+          "id": "claude",
+          "live": false
         }
       },
       {
@@ -1048,6 +1056,10 @@
         "history": {
           "ticketId": 24,
           "key": "gh 124"
+        },
+        "provider": {
+          "id": "claude",
+          "live": true
         }
       },
       {
@@ -1172,6 +1184,10 @@
         "history": {
           "ticketId": 33,
           "key": "gh 133"
+        },
+        "provider": {
+          "id": "claude",
+          "live": true
         }
       },
       {
@@ -1268,6 +1284,10 @@
         "history": {
           "ticketId": 36,
           "key": "gh 136"
+        },
+        "provider": {
+          "id": "claude",
+          "live": true
         }
       }
     ]
@@ -2055,6 +2075,10 @@
         "history": {
           "ticketId": 26,
           "key": "gh 126"
+        },
+        "provider": {
+          "id": "claude",
+          "live": false
         }
       },
       {

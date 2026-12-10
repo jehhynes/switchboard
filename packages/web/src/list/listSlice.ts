@@ -3,9 +3,12 @@
 import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
+import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { Store } from '../shell/store.js';
 import { sourceIcons } from './list.js';
 import { rowKey } from './listState.js';
+
+const NO_PROVIDERS: readonly ProviderDescriptor[] = [];
 
 export interface Listed {
   readonly groups: readonly PageGroup[];
@@ -46,6 +49,8 @@ export function listSlice(store: Store, connection: { local(): boolean }, sessio
     rowByKey: (key: string): Readonly<PageRow> | null => rows().find((one) => rowKey(one) === key) ?? null,
     /** The source kinds' declared logos by kind, from the list's header. */
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
+    /** The registered providers, whose marks the rows draw, from the list's header. */
+    providers: (): readonly ProviderDescriptor[] => slice.get().header?.providers ?? NO_PROVIDERS,
     /** The page's title: "(2) Volant Code" while the Blocked on you group holds two work items, else "Volant Code". */
     title: (): string => {
       const needs = slice.get().groups.find((group) => group.key === 'blocked')?.rows.length ?? 0;

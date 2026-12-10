@@ -134,6 +134,10 @@
           "history": {
             "ticketId": 3,
             "key": "gh 77"
+          },
+          "provider": {
+            "id": "claude",
+            "live": true
           }
         },
         {
@@ -257,6 +261,10 @@
           "history": {
             "ticketId": 5,
             "key": "schedule review"
+          },
+          "provider": {
+            "id": "claude",
+            "live": true
           }
         },
         {
@@ -379,6 +387,10 @@
           "history": {
             "ticketId": 6,
             "key": "adhoc 3"
+          },
+          "provider": {
+            "id": "claude",
+            "live": true
           }
         }
       ]
@@ -943,6 +955,10 @@
           "history": {
             "ticketId": 4,
             "key": "schedule cleanup"
+          },
+          "provider": {
+            "id": "claude",
+            "live": true
           }
         }
       ]

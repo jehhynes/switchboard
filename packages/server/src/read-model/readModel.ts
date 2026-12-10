@@ -119,6 +119,8 @@ export interface PageRow {
   questions: number;
   /** The ticket whose History the row's menu opens: its ID and key. */
   history: { ticketId: number; key: string } | null;
+  /** The provider of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent on a row with no session. */
+  provider?: { id: string; live: boolean };
 }
 
 /** A group of the page's list, with its codicon glyph. */
@@ -248,6 +250,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
   const lines = 'status' in entry ? itemLines(entry, now, group === 'review', snapshot.repoKeys) : poolLines(entry, now);
   const report = 'status' in entry && entry.status === 'awaiting-approval' ? (entry.approval?.draft ?? null) : null;
   const ticketGlyph = entry.ticket.url === '' ? null : issueGlyph(linkKinds, entry.ticket.url);
+  const latest = 'status' in entry ? entry.sessions.at(-1) : undefined;
 
   return {
     workItemId: 'status' in entry ? entry.id : null,
@@ -275,6 +278,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     band,
     questions: 0,
     history: { ticketId: entry.ticket.id, key: ticketKey(entry.ticket, snapshot.repoKeys.labels) },
+    ...(latest === undefined ? {} : { provider: { id: latest.provider, live: latest.state !== 'ended' && latest.state !== 'failed' } }),
   };
 }
 

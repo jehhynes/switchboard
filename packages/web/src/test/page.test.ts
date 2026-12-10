@@ -653,13 +653,29 @@ describe('drawing', () => {
       ['row-detail', 'Post the reply', null],
     ]);
     expect(line3!.querySelectorAll('.row-detail-separator')).toHaveLength(2);
-    expect(line3!.children[1]!.className).toBe('row-detail warning');
+    expect(line3!.querySelector('.row-detail-list')!.children[0]!.className).toBe('row-detail warning');
     // A bare row draws its source icon on line 1, playbook on line 2, and no line 3.
     root.innerHTML = html(renderList([listGroup('progress', [listRow(2)])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON }));
     const bare = root.querySelector<HTMLElement>('[data-work-item="2"]')!;
     expect(bare.children).toHaveLength(2);
     expect(bare.querySelector('.priority, .row-time, .comment, .row-links, .returned, .row-details')).toBeNull();
     expect(bare.querySelector('.row-source')!.getAttribute('title')).toBe('gh 2');
+  });
+
+  it("ends line 3 with the latest session's provider's mark, muted once its session ends, which alone draws the line", () => {
+    const root = document.createElement('div');
+    const details = [{ text: 'Waiting', title: null, tone: null }];
+
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { details, provider: { id: 'codex', live: true } }), listRow(2, { provider: { id: 'claude', live: false } }), listRow(3, { provider: { id: 'other', live: true } })])], null, new Set(), false, undefined, new Map(), false, {}, undefined, false, PROVIDERS));
+    const line3 = (id: number) => root.querySelector<HTMLElement>(`[data-work-item="${id}"] .row-details`)!;
+
+    expect([...line3(1).children].map((child) => child.className)).toEqual(['row-detail-list', 'provider row-provider']);
+    expect(line3(1).querySelector('.row-provider')!.getAttribute('aria-label')).toBe('Codex');
+    expect(line3(1).querySelector('.row-provider path')!.getAttribute('d')).toBe(PROVIDERS[1]!.icon);
+    // Muted once the session has ended or failed.
+    expect([...line3(2).children].map((child) => [child.className, child.getAttribute('title')])).toEqual([['provider row-provider idle', 'Claude']]);
+    // A provider without a descriptor shows its ID.
+    expect(line3(3).querySelector('.row-provider')!.textContent).toBe('other');
   });
 
   it("shows each source logo on line 1, ticket numbers on line 2 when enabled, and hides the playbook namespace while preserving it in title", () => {

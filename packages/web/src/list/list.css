@@ -223,6 +223,12 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &.dim { opacity: 0.6; }
 }
 .row-details .row-detail-separator { flex: none; color: var(--vc-row-muted); }
+/* The details in a box of their own, cut at its end, so the provider's mark after them stays in view. */
+.row-details .row-detail-list { flex: 0 1 auto; align-self: stretch; display: flex; align-items: center; gap: var(--vc-space-6); min-width: 0; overflow: hidden; }
+/* The latest session's provider's mark, at the line's end, faded in its own colour once that session has ended or failed. */
+.row-details .row-provider { margin-left: auto; font-size: var(--vc-text-14);
+  &.idle { opacity: 0.5; }
+}
 /* At most half the page, and what leaves the icon strip (STRIP_WIDTH) and conversation (CHAT_MIN) their least widths; `sideWidth` in layout.ts mirrors this. */
 :where(html:not(.phone)) .side { width: var(--side-width, clamp(260px, 30vw, 340px)); min-width: 200px; max-width: min(50vw, calc(100vw - 448px)); }
 /*
