@@ -4,8 +4,10 @@
  * first item after a day's divider shows its time, and the others have it as their tooltip.
  */
 import type { VNode } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { timeAt } from '@volant/shared/time';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
+import { COPIED_MS } from '../shell/clipboard.js';
 import { fullTime } from '../shell/formatTime.js';
 
 /** An item's time as shown: hour and minute, its full time as the tooltip. */
@@ -75,11 +77,59 @@ export function deliveryMark(item: MessageView, resend?: () => void): VNode | nu
   ) : null;
 }
 
-/** The copy button under a reply, shown on hover or focus; it copies the reply's text. */
-export function CopyReply({ onCopy }: { onCopy: () => void }): VNode {
+/** The copy button under a reply, shown on hover or focus; it copies the reply's text and briefly confirms when copied. */
+export function CopyReply({ onCopy }: { onCopy: () => Promise<boolean> | void }): VNode {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+    };
+  }, []);
+
+  const click = (): void => {
+    void Promise.resolve()
+      .then<boolean | void>(onCopy)
+      .then(
+        (ok) => {
+          if (ok !== true || !mounted.current) {
+            return;
+          }
+
+          if (timer.current !== null) {
+            clearTimeout(timer.current);
+          }
+
+          setCopied(true);
+          timer.current = setTimeout(() => {
+            timer.current = null;
+
+            if (mounted.current) {
+              setCopied(false);
+            }
+          }, COPIED_MS);
+        },
+        () => {},
+      );
+  };
+
   return (
-    <button class="copy" type="button" title="Copy reply" aria-label="Copy reply to clipboard" onClick={onCopy}>
-      <span class="codicon codicon-copy" aria-hidden="true"></span>
+    <button
+      class={`copy${copied ? ' copied' : ''}`}
+      type="button"
+      title={copied ? 'Copied' : 'Copy reply'}
+      aria-label={copied ? 'Copied' : 'Copy reply to clipboard'}
+      onClick={click}
+    >
+      <span class={`codicon ${copied ? 'codicon-check' : 'codicon-copy'}`} aria-hidden="true"></span>
     </button>
   );
 }

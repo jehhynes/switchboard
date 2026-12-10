@@ -34,7 +34,7 @@ import { backgroundLabel } from '@volant/domain/list/group';
 export interface TimelineActions {
   /** Puts an unconfirmed message's text back in the composer, to read and send again; never sends it, since the session may have it. */
   resend(message: MessageView): void;
-  copyReply(reply: ReplyView): void;
+  copyReply(reply: ReplyView): Promise<boolean> | void;
   /** Opens a folded reply for good. */
   openReply(id: string): void;
   /** Reads the page of items before the oldest the page holds. */

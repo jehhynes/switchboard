@@ -73,6 +73,7 @@
 }
 .copy { display: inline-flex; padding: var(--vc-space-4); border: none; border-radius: var(--vc-radius-4); background: transparent; color: var(--vc-muted); cursor: pointer; opacity: 0; }
 .code-block:hover > .copy, .reply:hover .meta .copy, .copy:focus-visible { opacity: 1; }
+.copy.copied { opacity: 1; color: var(--vc-success); }
 .body blockquote.markdown-alert { margin: 0 0 1em; padding: var(--vc-space-8) var(--vc-space-16); border-left: 0.25em solid var(--vc-alert); background: none; color: inherit;
   & > :first-child { margin-top: 0; }
   & > :last-child { margin-bottom: 0; }
