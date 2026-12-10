@@ -422,15 +422,19 @@
           "mark": {
             "kind": "failed",
             "glyph": "",
-            "title": "Failed"
+            "title": "Setup ended without a worktree."
           },
           "details": [
             {
               "text": "Setup ended without a worktree.",
               "title": null,
-              "tone": "warning"
+              "tone": null
             }
           ],
+          "issue": {
+            "tone": "error",
+            "text": "Setup ended without a worktree."
+          },
           "stripe": "error",
           "dim": false,
           "actions": [

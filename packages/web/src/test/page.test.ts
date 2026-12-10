@@ -527,7 +527,14 @@ describe('drawing', () => {
     const root = document.createElement('div');
     const groups = [
       listGroup('review', [listRow(1, { title: 'Fix <the> badge', stripe: 'turn', mark: { kind: 'review', glyph: '\u{ea70}', title: 'Review, then approve' } }), listRow(2, { dim: true, stripe: 'warning', sourceKind: 'zoho', ticket: 'zd 7', playbook: 'triage' })], { title: 'Ready for review' }),
-      listGroup('progress', [listRow(3, { mark: { kind: 'running', glyph: '\u{eb19}', title: 'Running' } }), listRow(4, { stripe: 'error', mark: { kind: 'failed', glyph: '\u{ea87}', title: 'Failed' } }), listRow(9, { title: 'Side chat', playbook: 'session' })]),
+      listGroup('progress', [
+        listRow(3, { mark: { kind: 'running', glyph: '\u{eb19}', title: 'Running' } }),
+        listRow(4, { stripe: 'error', mark: { kind: 'failed', glyph: '\u{ea87}', title: 'Failed' } }),
+        listRow(5, { stripe: 'warning', mark: { kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: 'Still assigned.', tone: 'attention' } }),
+        listRow(6, { stripe: 'warning', mark: { kind: 'blocked', glyph: '\u{ead1}', title: 'Stopped by you.', tone: 'muted' } }),
+        listRow(7, { mark: { kind: 'running', glyph: '\u{ea6c}', icon: 'warning', title: 'Working\nSession start pending.', tone: 'attention' } }),
+        listRow(9, { title: 'Side chat', playbook: 'session' }),
+      ]),
       listGroup('unstarted', [], { empty: 'Nothing waits to be started.' }),
     ];
 
@@ -535,7 +542,7 @@ describe('drawing', () => {
 
     expect([...root.querySelectorAll('.group-head')].map((head) => [head.querySelector('.group-title')!.textContent, head.querySelector('.group-count')!.textContent, head.getAttribute('aria-expanded')])).toEqual([
       ['Ready for review', '2', 'true'],
-      ['progress', '3', 'true'],
+      ['progress', '6', 'true'],
       ['unstarted', '0', 'true'],
     ]);
     expect(root.querySelector('[data-group="unstarted"] .group-count')!.classList.contains('zero')).toBe(true);
@@ -559,9 +566,15 @@ describe('drawing', () => {
     expect(root.querySelectorAll('.voice-mark')).toHaveLength(0);
     expect(root.querySelector('[data-work-item="2"] .row-head .row-source .source-logo path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
     expect(root.querySelector('[data-work-item="2"] .playbook')!.textContent).toBe('triage');
-    // A running mark spins; a failed one is marked for the error colour, and no mark takes a tone.
+    // A running mark spins; failed, attention and muted marks carry their severity icon and tone class.
     expect(root.querySelector('[data-work-item="3"] .mark')!.className).toBe('codicon codicon-loading mark codicon-modifier-spin');
     expect(root.querySelector('[data-work-item="4"] .mark')!.className).toBe('codicon codicon-error mark failed');
+    expect(root.querySelector('[data-work-item="5"] .mark')!.className).toBe('codicon codicon-warning mark attention');
+    expect(root.querySelector('[data-work-item="5"] .mark')!.getAttribute('title')).toBe('Still assigned.');
+    expect(root.querySelector('[data-work-item="6"] .mark')!.className).toBe('codicon codicon-debug-pause mark muted');
+    expect(root.querySelector('[data-work-item="6"] .mark')!.getAttribute('title')).toBe('Stopped by you.');
+    // An overridden warning icon on a running mark does not spin.
+    expect(root.querySelector('[data-work-item="7"] .mark')!.className).toBe('codicon codicon-warning mark attention');
     expect(root.querySelector('[data-work-item="3"]')!.className).toBe('row selected');
     expect(root.querySelector('[data-work-item="3"]')!.getAttribute('aria-current')).toBe('true');
     expect(root.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
@@ -914,6 +927,8 @@ describe("the list's CSS", () => {
     expect(one('.row-details .mark')).toContain('font-size: 14px');
     expect(one('.row-details .mark')).not.toMatch(/(^|[ ;])color:/);
     expect(one('.row-details .mark.failed')).toContain('color: var(--vc-failed)');
+    expect(one('.row-details .mark.attention')).toContain('color: var(--vc-warning)');
+    expect(one('.row-details .mark.muted')).toContain('color: var(--vc-row-muted)');
     expect(PAGE_ASSETS['theme.css']!.body).toMatch(/^:root \{[^}]*--vc-row-muted: var\(--vc-muted\);/m);
     expect(one('.row-time')).toContain('color: var(--vc-row-muted)');
   });

@@ -193,11 +193,16 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const drafting = (): boolean => composer.newDraft.drafting(session.scope()?.workItemId ?? null);
   /** The ended session's note's Resume, and the earlier session's Show current session. */
   const endedActions: EndedNoteActions = { resume: () => void resuming.resume(), showCurrent: (workItemId) => openWorkItem(workItemId) };
-  /** The note above the composer: New session in this work item…'s draft, or the ended or earlier session's. */
-  const noteTree = (): ComponentChild =>
+  /** The note above the composer: New session in this work item…'s draft, or the work item's issue, ended or earlier session's note. */
+  const noteTree = (): ComponentChild => {
+    const scope = session.scope();
+    const selected = scope !== null && owners.opening() === null && pool.row() === null ? listed.row() : null;
+    const issue = selected !== null && selected.workItemId === scope!.workItemId ? (selected.issue ?? null) : null;
+
     // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does; the page resumes it in the
     // terminal holder, or a Codex thread in its daemon, without a terminal.
-    createPortal(composer.draftNote() ?? renderEndedNote(session.session(), resuming.resuming(), endedActions, session.scope()?.earlier === true ? (session.scope()!.workItemId ?? null) : null), hosts.note);
+    return createPortal(composer.draftNote() ?? renderEndedNote(session.session(), resuming.resuming(), endedActions, scope?.earlier === true ? (scope.workItemId ?? null) : null, issue), hosts.note);
+  };
   /** Each pane host's occupant; each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`). */
   const panesTree = (main: PaneShown | null, side: PaneShown | null): ComponentChild =>
     h(DiagramsContext.Provider, { value: owners.diagrams }, h(MarkdownLinksContext.Provider, { value: owners.markdownLinks }, h(Panes, { hosts: [[hosts.panel, main], [hosts.detailBody, side]] })));

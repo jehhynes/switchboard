@@ -94,6 +94,37 @@ describe('the conversation status row and question card', () => {
     expect(note.querySelector('[data-action="resume"]')).not.toBeNull();
   });
 
+  it('combines a work item issue with Resume into one calm note with its severity icon, and yields to an earlier session note', () => {
+    const actions = { resume: () => {}, showCurrent: () => {} };
+    const note = document.createElement('div');
+
+    // Attention issue on an ended resumable session: one .session-note with warning icon, full message and Resume.
+    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only' }), false, actions, null, { tone: 'attention', text: 'The session reported done, but the ticket is still assigned to you.' }));
+    expect(note.querySelectorAll('.session-note')).toHaveLength(1);
+    expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-warning state-icon tone-attention');
+    expect(note.querySelector('.session-note-text')!.textContent).toBe('The session reported done, but the ticket is still assigned to you.');
+    expect(note.querySelector('[data-action="resume"]')!.textContent).toBe('Resume');
+
+    // Routine stop on a live idle session: muted pause icon, full message and no Resume button.
+    note.innerHTML = html(renderEndedNote(session({ state: 'idle', conversation: 'full' }), false, actions, null, { tone: 'muted', text: 'The session finished its turn without reporting done.' }));
+    expect(note.querySelectorAll('.session-note')).toHaveLength(1);
+    expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-debug-pause state-icon tone-muted');
+    expect(note.querySelector('.session-note-text')!.textContent).toBe('The session finished its turn without reporting done.');
+    expect(note.querySelector('[data-action="resume"]')).toBeNull();
+
+    // Real failure with no session: error icon, full message and no Resume button.
+    note.innerHTML = html(renderEndedNote(null, false, actions, null, { tone: 'error', text: 'Setup ended without a worktree.' }));
+    expect(note.querySelectorAll('.session-note')).toHaveLength(1);
+    expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-error state-icon tone-error');
+    expect(note.querySelector('.session-note-text')!.textContent).toBe('Setup ended without a worktree.');
+    expect(note.querySelector('[data-action="resume"]')).toBeNull();
+
+    // An earlier read-only session still shows its own read-only note rather than the work item's issue.
+    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only' }), false, actions, 7, { tone: 'error', text: 'Setup ended without a worktree.' }));
+    expect(note.querySelector('.session-note-text')!.textContent).toBe('Earlier session, read-only.');
+    expect(note.querySelector('[data-action="select"]')).not.toBeNull();
+  });
+
   it('says to answer here or in the terminal on a prompt card with options', () => {
     const card = document.createElement('div');
 

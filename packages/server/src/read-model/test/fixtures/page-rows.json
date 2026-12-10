@@ -467,15 +467,19 @@
         "mark": {
           "kind": "failed",
           "glyph": "",
-          "title": "Failed"
+          "title": "Setup ended without a worktree."
         },
         "details": [
           {
             "text": "Setup ended without a worktree.",
             "title": null,
-            "tone": "warning"
+            "tone": null
           }
         ],
+        "issue": {
+          "tone": "error",
+          "text": "Setup ended without a worktree."
+        },
         "stripe": "error",
         "dim": false,
         "actions": [
@@ -706,8 +710,10 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "title": "Blocked"
+          "glyph": "",
+          "icon": "warning",
+          "title": "Blocked",
+          "tone": "attention"
         },
         "details": [
           {
@@ -1658,12 +1664,16 @@
         "links": [],
         "returned": 0,
         "comment": null,
-        "mark": null,
+        "mark": {
+          "kind": "failed",
+          "glyph": "",
+          "title": "Triage timed out."
+        },
         "details": [
           {
             "text": "Triage timed out.",
             "title": null,
-            "tone": "warning"
+            "tone": null
           }
         ],
         "stripe": null,
@@ -1796,8 +1806,10 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "title": "Blocked"
+          "glyph": "",
+          "icon": "warning",
+          "title": "Blocked",
+          "tone": "attention"
         },
         "details": [
           {

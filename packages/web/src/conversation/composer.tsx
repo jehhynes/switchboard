@@ -1,6 +1,8 @@
 // The composer: its Sent line, its box with the `@` and `/` lists, the attached files, the text and the live words,
 // the footer's controls, and the notes above it; each control with its handler.
 import type { ComponentProps, RefObject, VNode } from 'preact';
+import type { IconTone } from '@volant/shared/list/marks';
+import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
@@ -247,12 +249,17 @@ export interface EndedNoteActions {
   showCurrent(workItemId: number): void;
 }
 
+const ISSUE_ICONS: Record<IconTone, string> = {
+  error: 'error',
+  attention: 'warning',
+  muted: 'debug-pause',
+};
+
 /**
- * The note above the composer while the session has ended, with Resume; a session the page cannot talk to at all
- * (`none`) gets only its reason. A session that still takes a message (`full`, a Codex app-server thread) resumes on one, so the note says
- * either works; a read-only one resumes only by Resume.
+ * The note above the composer for an earlier session, an active work item error or warning, or an ended session, with Resume when resumable.
+ * When a work item has an active error or warning and its session has ended, both combine into one calm note with Resume beside the message.
  */
-export function renderEndedNote(session: SessionView | null, resuming: boolean, actions: EndedNoteActions, earlierOf: number | null = null): VNode | null {
+export function renderEndedNote(session: SessionView | null, resuming: boolean, actions: EndedNoteActions, earlierOf: number | null = null, issue: PageRowIssue | null = null): VNode | null {
   // An earlier session of work item `earlierOf` is only read, so it offers no Resume, ended or not, but a way back to the current one.
   if (earlierOf !== null && session !== null) {
     return (
@@ -266,16 +273,28 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
     );
   }
 
-  if (session?.state !== 'ended') {
+  const ended = session?.state === 'ended';
+
+  if (!ended && issue === null) {
     return null;
   }
 
-  const resumable = session.conversation !== 'none';
+  const resumable = ended && session.conversation !== 'none';
+  const icon = issue !== null ? ISSUE_ICONS[issue.tone] : 'stop-circle';
+  const tone = issue !== null ? issue.tone : 'muted';
+  const text =
+    issue !== null
+      ? issue.text
+      : session!.conversation === 'full'
+        ? 'The session has ended. Send a message or press Resume to continue it.'
+        : resumable
+          ? 'The session has ended. Resume it to send a message.'
+          : (session!.reason ?? 'The session has ended.');
 
   return (
     <div class="session-note" role="status">
-      <span class="codicon codicon-stop-circle state-icon tone-muted" aria-hidden="true"></span>
-      <span class="session-note-text">{session.conversation === 'full' ? 'The session has ended. Send a message or press Resume to continue it.' : resumable ? 'The session has ended. Resume it to send a message.' : (session.reason ?? 'The session has ended.')}</span>
+      <span class={`codicon codicon-${icon} state-icon tone-${tone}`} aria-hidden="true"></span>
+      <span class="session-note-text">{text}</span>
       {resumable ? (
         <button type="button" class="session-resume" data-action="resume" disabled={resuming} onClick={actions.resume}>
           {resuming ? 'Resuming…' : 'Resume'}

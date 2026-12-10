@@ -238,6 +238,15 @@ describe('the page', () => {
     await rendered();
     expect(root.querySelector('#note .session-note-text')?.textContent).toBe('Open it in Claude to talk to it.');
     expect(root.querySelector('#note [data-action="resume"]')).toBeNull();
+
+    // When the open work item has an active issue and its session has ended and is resumable, one calm note shows the issue and Resume together.
+    source.emit('list', { groups: [listGroup('blocked', [listRow(1, { issue: { tone: 'attention', text: 'The session reported done, but the ticket is still assigned to you.' } })])] });
+    source.emit('session', { session: session({ state: 'ended', conversation: 'read-only' }) });
+    await rendered();
+    expect(root.querySelectorAll('#note .session-note')).toHaveLength(1);
+    expect(root.querySelector('#note .state-icon')?.className).toBe('codicon codicon-warning state-icon tone-attention');
+    expect(root.querySelector('#note .session-note-text')?.textContent).toBe('The session reported done, but the ticket is still assigned to you.');
+    expect(root.querySelector('#note [data-action="resume"]')?.textContent).toBe('Resume');
     page.close();
   });
 

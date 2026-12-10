@@ -1174,8 +1174,10 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "title": "Blocked"
+          "glyph": "",
+          "icon": "warning",
+          "title": "Blocked",
+          "tone": "attention"
         },
         "details": [
           {
@@ -1452,8 +1454,10 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "title": "Blocked"
+          "glyph": "",
+          "icon": "warning",
+          "title": "Blocked",
+          "tone": "attention"
         },
         "details": [
           {
@@ -1584,8 +1588,10 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "title": "Blocked"
+          "glyph": "",
+          "icon": "warning",
+          "title": "Blocked",
+          "tone": "attention"
         },
         "details": [
           {
@@ -2738,8 +2744,10 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "title": "Blocked"
+          "glyph": "",
+          "icon": "warning",
+          "title": "Blocked",
+          "tone": "attention"
         },
         "details": [
           {
@@ -2870,8 +2878,10 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "title": "Blocked"
+          "glyph": "",
+          "icon": "warning",
+          "title": "Blocked",
+          "tone": "attention"
         },
         "details": [
           {
@@ -3148,8 +3158,10 @@
         "comment": null,
         "mark": {
           "kind": "blocked",
-          "glyph": "",
-          "title": "Blocked"
+          "glyph": "",
+          "icon": "warning",
+          "title": "Blocked",
+          "tone": "attention"
         },
         "details": [
           {

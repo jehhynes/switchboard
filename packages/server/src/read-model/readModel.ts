@@ -2,11 +2,13 @@ import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { Provider } from '@volant/domain/model';
 import type { LinkState, LinkView } from '@volant/domain/contract/linkKind';
-import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import type { PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { stateStale } from '@volant/domain/conversation/conversation';
 import { markOf, turnOf } from '@volant/domain/list/group';
+import { STOPPED } from '@volant/domain/transitions/sessionStop';
+import { NOTHING_NEW } from '@volant/domain/transitions/triage';
 import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
-import type { Mark } from '@volant/shared/list/marks';
+import type { IconTone, Mark } from '@volant/shared/list/marks';
 import { wakeText } from '@volant/shared/list/snooze';
 import { issueGlyph, linkKey, linkView, type LinkKinds } from '@volant/domain/links/linkKinds';
 import { heldTexts } from '../sessions/held.js';
@@ -24,6 +26,7 @@ import { windowOf } from '../access/workspaces.js';
 import type { RowTarget } from './rowTarget.js';
 import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, playbookText, priorityTitle, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, shownNumber, waitTexts, limitTexts, blockerTexts } from './rows.js';
 import type { KeyLabels, RepoKeys, RowGroup } from './rows.js';
+import { SESSION_ENDED_MESSAGE, TURN_ENDED_MESSAGE } from '../transitions/statusStore.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 
 /** A piece of a row's third line: its text, its tooltip, and `warning` or `error` to colour it. */
@@ -98,9 +101,11 @@ export interface PageRow {
   links: RowLink[];
   returned: number;
   comment: { glyph: string; title: string } | null;
-  /** Line 3: the mark, its codicon glyph and its meaning in words, then waits, wake time, warning and error, the parent, and the stage or approval summary. */
-  mark: { kind: Mark; glyph: string; title: string } | null;
+  /** Line 3: the mark, its codicon glyph and its meaning in words, then waits, wake time, the parent, and the stage or approval summary. */
+  mark: { kind: Mark; glyph: string; title: string; icon?: string; tone?: IconTone } | null;
   details: RowText[];
+  /** The work item's active error or warning, shown in the open work item above the composer; absent when none. */
+  issue?: PageRowIssue;
   /** The left stripe's colour: failed, blocked or asking, the operator's turn, or none on the agent's turn. */
   stripe: 'error' | 'warning' | 'turn' | null;
   /** A Ready for review row on the agent's turn, which the list dims. */
@@ -269,6 +274,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     comment: 'status' in entry ? commentOf(entry) : null,
     mark: lines.mark,
     details: lines.details,
+    ...(lines.issue === undefined ? {} : { issue: lines.issue }),
     stripe: 'status' in entry ? stripeOf(entry) : null,
     dim: lines.dim,
     actions: offered,
@@ -305,23 +311,84 @@ export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
   });
 }
 
-type RowLines = Pick<PageRow, 'time' | 'mark' | 'details' | 'dim'>;
+type RowLines = Pick<PageRow, 'time' | 'mark' | 'details' | 'issue' | 'dim'>;
+
+/** The codicon glyph for `warning`, shown on blocked work items that need the operator's attention. */
+const WARNING_GLYPH = '\u{ea6c}';
+
+/** Routine stop reasons that pause a work item calmly rather than alerting with a warning icon. */
+const ROUTINE_STOPS: ReadonlySet<string> = new Set([TURN_ENDED_MESSAGE, SESSION_ENDED_MESSAGE, STOPPED, NOTHING_NEW]);
+
+/** The work item's active error or warning and its severity tier, or null when it has neither. */
+function itemIssue(item: WorkItemView): PageRowIssue | null {
+  // Done preserves an earlier error in the store, so only an intentional done warning remains active.
+  const notes = (item.status === 'done' ? [item.warning] : [item.error, item.warning]).filter((note): note is string => note !== null);
+
+  if (notes.length === 0) {
+    return null;
+  }
+
+  const tone: IconTone = item.status === 'failed' ? 'error' : item.warning === null && item.error !== null && ROUTINE_STOPS.has(item.error) ? 'muted' : 'attention';
+
+  return { tone, text: notes.join('\n') };
+}
+
+/** Line 3's mark with its severity icon, tone and full tooltip when the work item has an error or warning. */
+function itemMark(kind: Mark | null, issue: PageRowIssue | null): PageRow['mark'] {
+  if (kind === null) {
+    return null;
+  }
+
+  if (kind === 'failed' || issue?.tone === 'error') {
+    return {
+      kind,
+      glyph: MARK_GLYPHS.failed,
+      ...(kind === 'failed' ? {} : { icon: 'error', tone: 'error' as const }),
+      title: issue?.text ?? MARK_TITLES.failed,
+    };
+  }
+
+  if (kind === 'blocked') {
+    if (issue?.tone === 'muted') {
+      return { kind, glyph: MARK_GLYPHS.blocked, title: issue.text, tone: 'muted' };
+    }
+
+    return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: issue?.text ?? MARK_TITLES.blocked, tone: 'attention' };
+  }
+
+  if (issue?.tone === 'attention') {
+    return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: `${MARK_TITLES[kind]}\n${issue.text}`, tone: 'attention' };
+  }
+
+  return { kind, glyph: MARK_GLYPHS[kind], title: issue === null ? MARK_TITLES[kind] : `${MARK_TITLES[kind]}\n${issue.text}` };
+}
 
 /** A work item's line 1 time and line 3; a row in Ready for review, `review`, is dimmed on the agent's turn. */
 function itemLines(item: WorkItemView, now: number, review: boolean, keys: RepoKeys): RowLines {
   const kind = markOf(item);
   const turn = item.ticket.snoozed ? null : turnOf(item);
+  const issue = itemIssue(item);
+  const details: RowText[] =
+    item.status === 'failed'
+      ? orMarkTitle(kind, issue === null ? [] : [clipped(issue.text, CAPS.note, null)])
+      : kind === null
+        ? [
+            ...blockerTexts(item.ticket, item.status).map(({ text, title }) => ({ text, title, tone: 'warning' as const })),
+            ...wake(item.ticket),
+            ...(issue === null ? [] : [clipped(issue.text, CAPS.note, null)]),
+          ]
+        : orMarkTitle(kind, [
+            ...[...startPromptText(item), ...limitTexts(item, now), ...waitTexts(item)].map(({ text, title }) => ({ text, title, tone: null })),
+            ...blockerTexts(item.ticket, item.status).map(({ text, title }) => ({ text, title, tone: 'warning' as const })),
+            ...wake(item.ticket),
+            ...(kind === 'question' || kind === 'permission' ? [] : progress(item, now)),
+          ]);
 
   return {
     time: rowTime(item, now),
-    mark: kind === null ? null : { kind, glyph: MARK_GLYPHS[kind], title: MARK_TITLES[kind] },
-    details: orMarkTitle(kind, [
-      ...[...startPromptText(item), ...limitTexts(item, now), ...waitTexts(item)].map(({ text, title }) => ({ text, title, tone: null })),
-      ...blockerTexts(item.ticket, item.status).map(({ text, title }) => ({ text, title, tone: 'warning' as const })),
-      ...wake(item.ticket),
-      ...[item.warning, item.error].filter((note): note is string => note !== null).map((note) => clipped(note, CAPS.note, 'warning')),
-      ...(kind === 'question' || kind === 'permission' ? [] : progress(item, now)),
-    ]),
+    mark: itemMark(kind, issue),
+    details,
+    ...(issue === null ? {} : { issue }),
     dim: review && turn === 'agent',
   };
 }
@@ -334,14 +401,20 @@ function orMarkTitle(kind: Mark | null, details: RowText[]): RowText[] {
 function poolLines(entry: PoolView, now: number): RowLines {
   const { ticket, triage } = entry;
   const triaging = triage !== null && triage.endedAt === null;
+  const error = !triaging && triage?.error != null ? triage.error : null;
+  const mark: PageRow['mark'] = triaging
+    ? { kind: 'triaging', glyph: MARK_GLYPHS.triaging, title: MARK_TITLES.triaging }
+    : error === null
+      ? null
+      : { kind: 'failed', glyph: MARK_GLYPHS.failed, title: error };
 
   return {
     time: queuedTime(ticket.arrivedAt === null ? null : { since: ticket.arrivedAt, label: 'In the pool since' }, null, now),
-    mark: triaging ? { kind: 'triaging', glyph: MARK_GLYPHS.triaging, title: MARK_TITLES.triaging } : null,
-    details: orMarkTitle(triaging ? 'triaging' : null, [
+    mark,
+    details: orMarkTitle(mark?.kind ?? null, [
       ...blockerTexts(ticket, null).map(({ text, title }) => ({ text, title, tone: 'warning' as const })),
       ...wake(ticket),
-      ...(triage?.error == null ? [] : [clipped(triage.error, CAPS.note, 'warning')]),
+      ...(error === null ? [] : [clipped(error, CAPS.note, null)]),
     ]),
     dim: false,
   };

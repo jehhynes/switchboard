@@ -79,7 +79,12 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const waitingText = `${waiting} question${waiting === 1 ? '' : 's'} waiting`;
   const mark =
     row.mark === null || kind === undefined ? null : (
-      <span class={`codicon codicon-${MARK_ICONS[kind]} mark${SPINNING_MARKS.has(kind) ? ' codicon-modifier-spin' : ''}${kind === 'failed' ? ' failed' : ''}`} role="img" title={row.mark.title} aria-label={row.mark.title}></span>
+      <span
+        class={`codicon codicon-${row.mark.icon ?? MARK_ICONS[kind]} mark${row.mark.icon === undefined && SPINNING_MARKS.has(kind) ? ' codicon-modifier-spin' : ''}${kind === 'failed' || row.mark.tone === 'error' ? ' failed' : row.mark.tone === 'attention' ? ' attention' : row.mark.tone === 'muted' ? ' muted' : ''}`}
+        role="img"
+        title={row.mark.title}
+        aria-label={row.mark.title}
+      ></span>
     );
   const colon = row.playbook.indexOf(':');
   const playbook =

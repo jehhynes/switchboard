@@ -210,10 +210,12 @@ svg.source-logo.wide { width: var(--source-icon-width); }
    it colours the icon alone. A mentioned link's icon stays muted. */
 .link-color { --link-color: light-dark(var(--link-light), var(--link-dark)); }
 .row-line .row-link.link.link-color:not(.mentioned) > :not(.row-link-text) { color: var(--link-color); }
-/* Line 3: the mark in the foreground colour, Failed's in the error colour, then the details, muted unless they warn or fail,
-   each cut with an ellipsis, with a muted · between them. */
+/* Line 3: the mark in the foreground colour (failed in error, attention in warning, routine stops muted), then the details,
+   muted unless they warn or fail, each cut with an ellipsis, with a muted · between them. */
 .row-details .mark { font-size: var(--vc-icon); }
 .row-details .mark.failed, .row-details .row-detail.error { color: var(--vc-failed); }
+.row-details .mark.attention { color: var(--vc-warning); }
+.row-details .mark.muted { color: var(--vc-row-muted); }
 .row-details .row-detail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-row-muted);
   /* The details before the last keep their width, and the last takes the room left. */
   &:not(:last-child) { flex-shrink: 0; max-width: 100%; }

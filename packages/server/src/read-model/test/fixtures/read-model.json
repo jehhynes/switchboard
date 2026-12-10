@@ -244,16 +244,22 @@
           "comment": null,
           "mark": {
             "kind": "blocked",
-            "glyph": "",
-            "title": "Blocked"
+            "glyph": "",
+            "icon": "warning",
+            "title": "The session ended without a report.",
+            "tone": "attention"
           },
           "details": [
             {
-              "text": "The session ended without a report.",
+              "text": "Blocked",
               "title": null,
-              "tone": "warning"
+              "tone": null
             }
           ],
+          "issue": {
+            "tone": "attention",
+            "text": "The session ended without a report."
+          },
           "stripe": "warning",
           "dim": false,
           "actions": [
@@ -954,15 +960,19 @@
           "mark": {
             "kind": "failed",
             "glyph": "",
-            "title": "Failed"
+            "title": "Triage timed out."
           },
           "details": [
             {
               "text": "Triage timed out.",
               "title": null,
-              "tone": "warning"
+              "tone": null
             }
           ],
+          "issue": {
+            "tone": "error",
+            "text": "Triage timed out."
+          },
           "stripe": null,
           "dim": false,
           "actions": [

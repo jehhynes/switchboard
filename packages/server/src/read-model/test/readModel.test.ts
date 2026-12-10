@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { PERMISSION_PROMPT, heldRecord } from '@volant/claude';
 import { MESSAGES } from '../../flow/flow.js';
 import { QUESTION_CARD, turnOf } from '@volant/domain/list/group';
+import { DONE_STILL_ASSIGNED } from '@volant/domain/transitions/doneCheck';
+import { STOPPED } from '@volant/domain/transitions/sessionStop';
+import { SESSION_ENDED_MESSAGE, TURN_ENDED_MESSAGE, TURN_ENDED_WITHOUT_APPROVAL } from '../../transitions/statusStore.js';
 import { wakeText } from '@volant/shared/list/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
@@ -140,11 +143,12 @@ describe('readModel', () => {
       ticket: 'gh 107',
       sourceKind: 'github',
       url: 'https://github.com/o/r/issues/107',
-      mark: { kind: 'question', glyph: '\u{eb32}', title: 'Answer a question' },
+      mark: { kind: 'question', glyph: '\u{ea6c}', icon: 'warning', title: 'Answer a question\nTicket left the assigned state', tone: 'attention' },
       stripe: 'warning',
       details: [
-        { text: 'Ticket left the assigned state', title: null, tone: 'warning' },
+        { text: 'Answer a question', title: null, tone: null },
       ],
+      issue: { tone: 'attention', text: 'Ticket left the assigned state' },
     });
     // The question is answered in Claude, so line 3 names the mark in place of the state.
     expect(row(item(7, { sessions: [session({ state: 'waiting' })], state: workState('checking refunds', NOW - 60_000) })).details).toEqual([{ text: 'Answer a question', title: null, tone: null }]);
@@ -170,7 +174,77 @@ describe('readModel', () => {
   });
 
   it('says why an unstarted work item waits when nothing is newer than the earlier work item', () => {
-    expect(row(item(1, { status: 'unstarted', error: MESSAGES.nothingNew })).details).toEqual([{ text: 'Nothing new since the earlier work item', title: null, tone: 'warning' }]);
+    const waiting = row(item(1, { status: 'unstarted', error: MESSAGES.nothingNew }));
+
+    expect(waiting.details).toEqual([{ text: 'Nothing new since the earlier work item', title: null, tone: null }]);
+    expect(waiting.issue).toEqual({ tone: 'muted', text: 'Nothing new since the earlier work item' });
+  });
+
+  it('shows three calm severity tiers for work item errors, warnings and routine stops', () => {
+    // Routine stops: muted pause icon with full stop sentence in tooltip, line 3 shows only progress (no error prose).
+    const turnEnded = row(item(1, { status: 'blocked', error: TURN_ENDED_MESSAGE, state: workState('checking tests', NOW - 60_000), sessions: [session({ state: 'idle' })] }));
+    expect(turnEnded.mark).toEqual({ kind: 'blocked', glyph: '\u{ead1}', title: TURN_ENDED_MESSAGE, tone: 'muted' });
+    expect(turnEnded.details).toEqual([{ text: 'checking tests · 1m', title: 'checking tests\nAs of the last turn', tone: 'dim' }]);
+    expect(turnEnded.issue).toEqual({ tone: 'muted', text: TURN_ENDED_MESSAGE });
+
+    const stopped = row(item(2, { status: 'blocked', error: STOPPED }));
+    expect(stopped.mark).toEqual({ kind: 'blocked', glyph: '\u{ead1}', title: STOPPED, tone: 'muted' });
+    expect(stopped.details).toEqual([{ text: 'Blocked', title: null, tone: null }]);
+    expect(stopped.issue).toEqual({ tone: 'muted', text: STOPPED });
+
+    const sessionEnded = row(item(3, { status: 'blocked', error: SESSION_ENDED_MESSAGE }));
+    expect(sessionEnded.mark).toEqual({ kind: 'blocked', glyph: '\u{ead1}', title: SESSION_ENDED_MESSAGE, tone: 'muted' });
+    expect(sessionEnded.issue).toEqual({ tone: 'muted', text: SESSION_ENDED_MESSAGE });
+
+    // Needs attention: warning icon with full sentence in tooltip, line 3 shows only progress/state (no yellow prose).
+    const stillAssigned = row(item(4, { status: 'blocked', error: DONE_STILL_ASSIGNED, state: workState('opened PR', NOW - 120_000), sessions: [session({ state: 'idle' })] }));
+    expect(stillAssigned.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: DONE_STILL_ASSIGNED, tone: 'attention' });
+    expect(stillAssigned.details).toEqual([{ text: 'opened PR · 2m', title: 'opened PR\nAs of the last turn', tone: 'dim' }]);
+    expect(stillAssigned.issue).toEqual({ tone: 'attention', text: DONE_STILL_ASSIGNED });
+
+    const withoutApproval = row(item(5, { status: 'blocked', error: TURN_ENDED_WITHOUT_APPROVAL }));
+    expect(withoutApproval.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: TURN_ENDED_WITHOUT_APPROVAL, tone: 'attention' });
+    expect(withoutApproval.details).toEqual([{ text: 'Blocked', title: null, tone: null }]);
+    expect(withoutApproval.issue).toEqual({ tone: 'attention', text: TURN_ENDED_WITHOUT_APPROVAL });
+
+    const agentBlocked = row(item(6, { status: 'blocked', error: 'Needs staging credentials.' }));
+    expect(agentBlocked.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: 'Needs staging credentials.', tone: 'attention' });
+    expect(agentBlocked.details).toEqual([{ text: 'Blocked', title: null, tone: null }]);
+    expect(agentBlocked.issue).toEqual({ tone: 'attention', text: 'Needs staging credentials.' });
+
+    // Real errors: red error icon with full error in tooltip, line 3 shows only muted error text (no competing progress, blockers or snooze).
+    const failed = row(item(7, { status: 'failed', error: 'Setup ended without a worktree.', state: workState('creating worktree', NOW - 60_000), sessions: [session({ state: 'ended' })] }));
+    expect(failed.mark).toEqual({ kind: 'failed', glyph: '\u{ea87}', title: 'Setup ended without a worktree.' });
+    expect(failed.details).toEqual([{ text: 'Setup ended without a worktree.', title: null, tone: null }]);
+    expect(failed.issue).toEqual({ tone: 'error', text: 'Setup ended without a worktree.' });
+
+    const failedWithExtras = row(
+      item(8, {
+        status: 'failed',
+        error: 'Setup ended without a worktree.',
+        ticket: { ...item(8).ticket, snoozed: true, snoozedUntil: NOW + 86_400_000, blockers: [{ url: 'https://github.com/o/r/issues/12', ref: '#12', title: 'Migrate' }] },
+      }),
+    );
+    expect(failedWithExtras.details).toEqual([{ text: 'Setup ended without a worktree.', title: null, tone: null }]);
+
+    // Warnings on non-blocked marks (setup/running) surface a warning icon/attention tone rather than hiding behind a muted icon.
+    const setupWarn = row(item(9, { status: 'setup', warning: 'Session start pending.', state: workState('creating worktree', NOW - 60_000), sessions: [session()] }));
+    expect(setupWarn.mark).toEqual({ kind: 'setup', glyph: '\u{ea6c}', icon: 'warning', title: 'Setting up\nSession start pending.', tone: 'attention' });
+    expect(setupWarn.details).toEqual([{ text: 'creating worktree · 1m', title: null, tone: null }]);
+    expect(setupWarn.issue).toEqual({ tone: 'attention', text: 'Session start pending.' });
+
+    const failedWaiting = row(item(10, { status: 'failed', error: 'Process exited.', sessions: [session({ state: 'waiting' })] }));
+    expect(failedWaiting.mark).toEqual({ kind: 'question', glyph: '\u{ea87}', icon: 'error', tone: 'error', title: 'Process exited.' });
+    expect(failedWaiting.issue).toEqual({ tone: 'error', text: 'Process exited.' });
+
+    // Done excludes retained errors from earlier failed/blocked states, keeping only an intentional warning.
+    const doneAfterFail = row(item(11, { status: 'done', doneAt: NOW, error: 'Setup ended without a worktree.' }));
+    expect(doneAfterFail.issue).toBeUndefined();
+    expect(doneAfterFail.mark).toEqual({ kind: 'done-session', glyph: '\u{eab2}', title: 'Finished by the session' });
+
+    const doneWithWarning = row(item(12, { status: 'done', doneAt: NOW, error: STOPPED, warning: 'Ticket left the assigned state.' }));
+    expect(doneWithWarning.issue).toEqual({ tone: 'attention', text: 'Ticket left the assigned state.' });
+    expect(doneWithWarning.mark).toEqual({ kind: 'done-session', glyph: '\u{ea6c}', icon: 'warning', title: 'Finished by the session\nTicket left the assigned state.', tone: 'attention' });
   });
 
   it('names the open blockers on line 3 of an open work item or pool row, as a wait reason once queued, and not once done', () => {
@@ -283,8 +357,8 @@ describe('readModel', () => {
     const failed = item(7, { status: 'failed', error: 'Timed out.', playbook: null, triage: triage({ playbook: null, error: 'Timed out.' }) });
 
     expect(readModel(snapshot([failed]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
-    expect(row(failed)).toMatchObject({ mark: { kind: 'failed', glyph: '\u{ea87}' }, stripe: null });
-    expect(row(failed).details).toEqual([{ text: 'Timed out.', title: null, tone: 'warning' }]);
+    expect(row(failed)).toMatchObject({ mark: { kind: 'failed', glyph: '\u{ea87}', title: 'Timed out.' }, stripe: null, issue: { tone: 'error', text: 'Timed out.' } });
+    expect(row(failed).details).toEqual([{ text: 'Timed out.', title: null, tone: null }]);
     expect(row(failed).actions[0]).toEqual({ id: 'retry', label: 'Retry', icon: 'refresh', group: 'main', form: null });
 
     const started = item(7, { status: 'failed', error: 'Workspace not trusted', triage: triage() });
@@ -391,7 +465,8 @@ describe('readModel', () => {
 
     expect(triaging!.history).toEqual({ ticketId: 4, key: 'gh 104' });
     expect(failed!.actions.filter((action) => action.group === 'main').map((action) => action.id)).toEqual(['triage-again']);
-    expect(failed!.details).toEqual([{ text: 'timed out', title: null, tone: 'warning' }]);
+    expect(failed!.mark).toEqual({ kind: 'failed', glyph: '\u{ea87}', title: 'timed out' });
+    expect(failed!.details).toEqual([{ text: 'timed out', title: null, tone: null }]);
     expect(failed!.actions.map((action) => action.id)).toEqual(['triage-again', 'snooze']);
   });
 

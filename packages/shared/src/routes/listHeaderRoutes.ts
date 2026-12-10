@@ -1,13 +1,19 @@
 // The page's list and its header: the rows and groups, the header's sources, notices and choices,
 // and the header's routes: the source toggles, Check sources now, the bell's dismissals, the search further back and the list read whole.
-import type { Mark } from '../list/marks.js';
+import type { IconTone, Mark } from '../list/marks.js';
 import type { ProviderDescriptor } from './newSessionRoutes.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
 import { actionIdSchema } from './workItemActionRoutes.js';
 import type { PageAction } from './workItemActionRoutes.js';
-import { arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, stringSchema, textUpTo, viewOf } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, textUpTo, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
+
+/** The work item's active error or warning, shown in the open work item above the composer; absent when none. */
+export interface PageRowIssue {
+  tone: IconTone;
+  text: string;
+}
 
 /** A row of the page's list: the server's list row's three lines, mark and stripe (`PageRow` in the server's `readModel.ts`). */
 export interface PageRow {
@@ -35,8 +41,10 @@ export interface PageRow {
   returned: number;
   comment: { glyph: string; title: string } | null;
   /** Line 3: the mark, then the details, each coloured by its tone. */
-  mark: { kind: Mark; glyph: string; title: string } | null;
+  mark: { kind: Mark; glyph: string; title: string; icon?: string; tone?: IconTone } | null;
   details: Array<{ text: string; title: string | null; tone: 'warning' | 'error' | 'dim' | null }>;
+  /** The work item's active error or warning, shown in the open work item above the composer; absent when none. */
+  issue?: PageRowIssue;
   stripe: 'error' | 'warning' | 'turn' | null;
   dim: boolean;
   /** The row's controls the page offers, in the row menu's order. */
@@ -138,6 +146,7 @@ export const pageRowSchema = viewOf<PageRow>({
   actions: arrayOf(viewOf<PageAction>({ id: actionIdSchema, label: stringSchema })),
   opens: arrayOf(viewOf<PageRow['opens'][number]>({ label: stringSchema })),
   details: arrayOf(viewOf<PageRow['details'][number]>({ text: stringSchema })),
+  issue: absentOr(objectOf<PageRowIssue>({ tone: oneOf<IconTone>('muted', 'attention', 'error'), text: stringSchema })),
   search: stringSchema,
 });
 
