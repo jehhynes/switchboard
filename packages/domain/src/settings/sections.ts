@@ -83,6 +83,13 @@ export const WEB_FIELDS: readonly Field[] = [
     default: false,
   },
   { key: 'foldReplyDetails', label: 'Fold reply details', type: 'boolean', help: "Fold a reply's details under a fade until you open it; the newest reply shows in full.", default: false },
+  {
+    key: 'holdToTalk',
+    label: 'Hold to talk (experimental)',
+    type: 'boolean',
+    help: "On a touch screen, a round mic button at the bottom right of an open work item, on every tab. Hold it and speak, release to send what you said to the work item's session; slide off it to cancel. Your draft stays as it is.",
+    default: false,
+  },
 ];
 
 /**

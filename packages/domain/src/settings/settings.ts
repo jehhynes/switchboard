@@ -65,6 +65,8 @@ export interface ViewSettings {
   foldReplyDetails: boolean;
   /** Show message times and notes (`web.messageTimes`). */
   messageTimes: boolean;
+  /** Hold to talk (`web.holdToTalk`). */
+  holdToTalk: boolean;
 }
 
 /** The web page. */
@@ -89,6 +91,8 @@ export interface WebSettings {
    * comes; off, every reply shows whole.
    */
   foldReplyDetails: boolean;
+  /** The experimental hold-to-talk mic button on a touch screen; off by default. */
+  holdToTalk: boolean;
 }
 
 /** A DNS name with at least two labels, lowercase, that is not an IP address: the form a remote host takes. */

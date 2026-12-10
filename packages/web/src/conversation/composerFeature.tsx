@@ -606,6 +606,8 @@ export function composerFeature(
     newDraft: { subscribe: newSession.subscribe, drafting: newSession.drafting },
     /** Whether dictation is on, which shows the composer on every tab. */
     dictating: (): boolean => slice.get().dictation !== 'off',
+    /** Whether the session shown takes a message: Send's condition, which the hold-to-talk button shares. */
+    talks,
     hidden,
     Shows,
     /**
@@ -645,6 +647,27 @@ export function composerFeature(
       box.current?.focus();
     },
     giveBack,
+    /**
+     * Sends dictated words alone to a work item's current session, through Send's path, while the composer still shows that work item and
+     * session and it takes a message; the box and its draft stay as they are. Words not sent go back below the draft, with why.
+     */
+    async sendWords(workItemId: number, sessionId: string, words: string): Promise<void> {
+      const current = session.session();
+
+      if (words.trim() === '' || shown() !== workItemId || current?.id !== sessionId || !talks()) {
+        return;
+      }
+
+      const answer = await sends.send(workItemId, () => session.scope()?.scopeGen ?? -1, { sessionId: current.id, launch: current.launch }, words, false, true);
+
+      if ('taken' in answer) {
+        if (workItemId === shown()) {
+          confirmSent();
+        }
+      } else {
+        giveBack(workItemId, words, 'refused' in answer ? answer.refused : answer.failed, true);
+      }
+    },
     /** A not-sent event for a message no card took: its text goes back to its own work item's draft when it is this page's or the server gives it back. */
     notSent(message: MessageView, error: string, back: boolean): void {
       if (sends.notSent(message, error, back)) {

@@ -11,6 +11,7 @@ import type { CardLinks } from '../conversation/cardLinks.js';
 import { renderEndedNote } from '../conversation/composer.js';
 import type { EndedNoteActions } from '../conversation/composer.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
+import type { HoldToTalk } from '../conversation/holdToTalk.js';
 import { HeaderActionsContext, renderHeader, renderPoolHead } from '../conversation/header.js';
 import type { HeaderActions } from '../conversation/header.js';
 import type { Resume } from '../conversation/resume.js';
@@ -58,7 +59,7 @@ import type { ComponentChild } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 
 /** The hosts the tree draws into through portals. */
-export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer'>;
+export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer' | 'holdTalk'>;
 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
 export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held' | 'restart' | 'toast'> & {
@@ -82,6 +83,7 @@ export interface PageTreeOwners {
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
   readonly composer: Pick<ComposerFeature, 'Shows' | 'newSession' | 'draftNote' | 'newDraft' | 'dictating' | 'hidden' | 'subscribe'>;
+  readonly holdTalk: Pick<HoldToTalk, 'Button'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming'>;
   readonly history: Pick<HistoryFeature, 'open'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
@@ -291,13 +293,14 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     ];
   };
   /**
-   * The changes the page's tree draws again on, at most once a frame: every slice but the composer's own, which it draws itself; of those, only
-   * dictation's.
+   * The changes the page's tree draws again on, at most once a frame: every slice but the composer's own, which it draws itself, and the
+   * hold-to-talk button's, which draws itself again on its own; of the composer's, only dictation's and the end of a stopped dictation's live words.
    */
   const pageDraws = perFrame(
     [
-      store.changes(['composer', 'composerList', 'contextMenu', 'attachments']).subscribe,
-      (run) => composer.subscribe((next, before) => next.dictation !== before.dictation && run()),
+      store.changes(['composer', 'composerList', 'contextMenu', 'attachments', 'holdToTalk']).subscribe,
+      // The hold-to-talk button shows again once the last words of the composer's stopped dictation are in.
+      (run) => composer.subscribe((next, before) => (next.dictation !== before.dictation || (next.dictation === 'off' && next.live === '' && before.live !== '')) && run()),
     ],
     ports.frame ?? nextFrame,
   );
@@ -324,6 +327,12 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       for (const [name, on] of classes) root.classList.toggle(name, on);
     }, classes.flat());
     return null;
+  };
+  /** Whether Settings, Task Manager, a pool ticket or another work item opening covers the work item shown, so the hold-to-talk button hides. */
+  const holdCovered = (): boolean => {
+    const { settingsOpen, taskManager, pool: poolRow, pending } = shownNow();
+
+    return settingsOpen || taskManager || poolRow !== null || pending !== null;
   };
   /** The mobile sticky bottom navigation bar, drawn into its host by the page's tree. */
   const PhoneBar = (): ComponentChild => {
@@ -377,6 +386,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       createPortal(h(list.IconStrip, null), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),
+      createPortal(h(owners.holdTalk.Button, { covered: holdCovered() }), hosts.holdTalk),
       // Before the panes, so a pane that focuses what it drew has the last word.
       h(focus.Take, null),
       createPortal(h(list.Form, null), hosts.dialog),

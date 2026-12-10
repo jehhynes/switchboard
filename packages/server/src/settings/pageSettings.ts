@@ -4,7 +4,7 @@ import type { PageEvents } from '../page/pageEvents.js';
 
 /** The settings the page's views read, from `web`. */
 function viewSettings(web: WebSettings): ViewSettings {
-  return { foldReplyDetails: web.foldReplyDetails, messageTimes: web.messageTimes, iframeBrowser: web.iframeBrowser };
+  return { foldReplyDetails: web.foldReplyDetails, messageTimes: web.messageTimes, iframeBrowser: web.iframeBrowser, holdToTalk: web.holdToTalk };
 }
 
 /**

@@ -140,7 +140,7 @@ describe('drawing the page', () => {
     page.close();
   });
 
-  it("draws the page's tree again for no live words, and once for a changed reply", async () => {
+  it("draws the page's tree again for no live words, once for a changed reply, and once when a stopped dictation's last words are in", async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     onTestFinished(() => void vi.unstubAllGlobals());
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
@@ -168,6 +168,14 @@ describe('drawing the page', () => {
     source.emit('reply', { reply: reply('r1', 1, { opening: 'Fixed it.' }) });
     await rendered();
     expect(renders.count()).toBe(before + 1);
+
+    // Stopped, the mic's change draws it once, and its last words coming in once more, so the hold-to-talk button can show again.
+    root.querySelector<HTMLButtonElement>('button.mic')!.click();
+    await rendered();
+    expect(renders.count()).toBe(before + 2);
+    FakeRecognition.last!.end();
+    await rendered();
+    expect(renders.count()).toBe(before + 3);
     page.close();
   });
 

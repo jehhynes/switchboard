@@ -133,7 +133,7 @@ describe('Settings on the web page', () => {
     await settle();
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
-    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Embedded browser'], labels: ['Show alerts in', 'Needs-you sound', 'Show message times and notes', 'Fold reply details', 'Embedded browser tabs'] });
+    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Embedded browser'], labels: ['Show alerts in', 'Needs-you sound', 'Show message times and notes', 'Fold reply details', 'Hold to talk (experimental)', 'Embedded browser tabs'] });
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
@@ -165,6 +165,7 @@ describe('Settings on the web page', () => {
       ['display', 'alerts.surface', 'system', 'system'],
       ['display', 'alerts.needsYouSound', false, false],
       ['display', 'web.foldReplyDetails', true, true],
+      ['display', 'web.holdToTalk', true, true],
       ['display', 'web.iframeBrowser', true, true],
       ['devices', 'web.tailscale', true, true],
       ['devices', 'web.remoteHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],

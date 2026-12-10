@@ -1,5 +1,6 @@
 // Dictation with the browser's own speech recognition: Chrome, Edge and Safari have it, Firefox does not. What
-// you say goes into the composer's box, where you edit it and press Send; nothing is sent by itself.
+// you say with the composer's mic goes into its box, where you edit it and press Send; nothing is sent by itself. The hold-to-talk button
+// (holdToTalk.tsx) sends what you say on its release.
 import type { MicState } from './voiceControls.js';
 
 /** The part of the Web Speech API's `SpeechRecognition` the page uses. */
@@ -64,9 +65,11 @@ export interface DictationDeps {
   set(state: MicState): void;
   /** Dictation stopped for this reason. */
   failed(error: string): void;
+  /** The recognition ended and every word it heard was given, after `failed` for one that failed. */
+  ended?(): void;
 }
 
-/** One recognition at a time, started and stopped by the mic button; events from a recognition already ended change nothing. */
+/** One recognition at a time, started and stopped by its button; events from a recognition already ended change nothing. */
 export class Dictation {
   #recognition: Recognition | null = null;
   /** The words of the current recognition that may still change; '' for none. */
@@ -141,8 +144,7 @@ export class Dictation {
       const error = current() ? dictationError(event.error) : null;
 
       if (error !== null) {
-        this.#end(true);
-        this.deps.failed(error);
+        this.#end(true, error);
       }
     };
     recognition.onend = () => {
@@ -155,8 +157,7 @@ export class Dictation {
     try {
       recognition.start();
     } catch (error) {
-      this.#end(false);
-      this.deps.failed(`Dictation did not start: ${(error as Error).message}`);
+      this.#end(false, `Dictation did not start: ${(error as Error).message}`);
       return;
     }
 
@@ -195,8 +196,11 @@ export class Dictation {
     }
   }
 
-  /** Ends the current recognition; with `keep`, its words that may still change are added as they are, as when the browser ends it before they are final. */
-  #end(keep: boolean): void {
+  /**
+   * Ends the current recognition; with `keep`, its words that may still change are added as they are, as when the browser ends it before they
+   * are final, and with `error`, says why it stopped.
+   */
+  #end(keep: boolean, error: string | null = null): void {
     const words = this.#live;
 
     clearTimeout(this.#stopping);
@@ -209,5 +213,11 @@ export class Dictation {
 
     this.deps.interim('');
     this.deps.set('off');
+
+    if (error !== null) {
+      this.deps.failed(error);
+    }
+
+    this.deps.ended?.();
   }
 }

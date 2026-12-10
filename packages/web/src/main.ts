@@ -45,7 +45,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     root,
     shell,
     {
-      store, link, listed, list, header: page.header, session, selecting, layout, choice, kinds: page.tabKinds, tabFit: page.tabFit, tabs, composer,
+      store, link, listed, list, header: page.header, session, selecting, layout, choice, kinds: page.tabKinds, tabFit: page.tabFit, tabs, composer, holdTalk: page.holdTalk,
       resuming: page.resuming, history: page.history, pool: links.pool, links, layers: page.layers, consoles: page.consoles, seen: page.seen,
       cards: page.cards, workTabs, browsing, connection, focus, opening: page.opening, openingActions: answers.opening,
       diagrams: page.diagrams, markdownLinks: page.markdownLinks,

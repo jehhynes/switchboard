@@ -47,7 +47,7 @@ describe('parseSettings', () => {
         adhoc: { repoRoot: '', order: 0 },
         schedules: {},
         alerts: { surface: 'auto', needsYouSound: true },
-        web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false },
+        web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false },
       },
     });
   });
@@ -72,7 +72,7 @@ describe('parseSettings', () => {
           github: { pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true },
+        web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
       }), PROVIDERS
     );
 
@@ -95,7 +95,7 @@ describe('parseSettings', () => {
         adhoc: { repoRoot: '', order: 0 },
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true },
+        web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
       },
     });
   });

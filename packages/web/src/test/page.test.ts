@@ -940,8 +940,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.header > .back-toggle' || selector === '.side-sash')).toEqual([]);
   });
 
-  it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the drawer and its backdrop over all of them, the icon strip over the drawer, and Update ready and the toast over every sheet and dialog', () => {
-    const order = ['bar', 'sash', 'bar-menu', 'drawer-backdrop', 'drawer', 'icon-strip', 'maximized', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
+  it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the drawer and its backdrop over all of them, the icon strip over the drawer, the hold-to-talk button over the maximized column, and Update ready and the toast over every sheet and dialog', () => {
+    const order = ['bar', 'sash', 'bar-menu', 'drawer-backdrop', 'drawer', 'icon-strip', 'maximized', 'hold-talk', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
     const parts = ['menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
     const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));

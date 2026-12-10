@@ -7,7 +7,7 @@ import { PageSettings } from '../pageSettings.js';
 function setup() {
   const pages = new Set(['p1', 'p2']);
   const pageEvents = new PageEvents({ isPage: (key) => pages.has(key), now: () => 0 });
-  let web: WebSettings = { ...DEFAULT_SETTINGS.web, foldReplyDetails: true, messageTimes: false, iframeBrowser: true };
+  let web: WebSettings = { ...DEFAULT_SETTINGS.web, foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true };
   const settings = new PageSettings(pageEvents, () => web);
   const open = (key: string) => {
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
@@ -23,7 +23,7 @@ describe('PageSettings', () => {
   it("puts the page's view settings, and only those, in each hello", () => {
     const { open } = setup();
 
-    expect(open('p1')[0]!['settings']).toEqual({ foldReplyDetails: true, messageTimes: false, iframeBrowser: true });
+    expect(open('p1')[0]!['settings']).toEqual({ foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true });
   });
 
   it("sends every page its view settings as they are now on a reload, and its Settings settings-reloaded", () => {
@@ -33,10 +33,10 @@ describe('PageSettings', () => {
 
     // A stream whose page key closed gets neither.
     pages.delete('p2');
-    setWeb({ foldReplyDetails: false });
+    setWeb({ foldReplyDetails: false, holdToTalk: false });
     settings.reloaded();
 
-    expect(page.slice(1)).toMatchObject([{ type: 'settings', settings: { foldReplyDetails: false, messageTimes: false, iframeBrowser: true } }, { type: 'settings-reloaded' }]);
+    expect(page.slice(1)).toMatchObject([{ type: 'settings', settings: { foldReplyDetails: false, messageTimes: false, iframeBrowser: true, holdToTalk: false } }, { type: 'settings-reloaded' }]);
     expect(closing.slice(1)).toEqual([]);
   });
 

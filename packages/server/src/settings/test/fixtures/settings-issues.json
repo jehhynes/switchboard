@@ -42,7 +42,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -96,7 +97,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "settings.json is not valid JSON: Unexpected end of JSON input",
@@ -153,7 +155,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "settings.json must contain an object.",
@@ -216,7 +219,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "settings.extra is not a setting.",
@@ -284,7 +288,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "playbooks must be an object. sessions must be an object. triage must be an object. sources must be an object. schedules must be an object. alerts must be an object. web must be an object.",
@@ -381,7 +386,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "triage.speed is not a setting. triage.model must be a string. triage.concurrency must be a whole number of at least 1. triage.timeoutSeconds must be a whole number of at least 1.",
@@ -470,7 +476,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "web.other is not a setting. web.port must be a whole number from 0 to 65535. web.iframeBrowser must be true or false. web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port. web.remoteLogins must be a list of logins without spaces. web.tailscale must be true or false. web.messageTimes must be true or false.",
@@ -567,7 +574,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "alerts.needsYouSound must be true or false. web.foldReplyDetails must be true or false.",
@@ -637,7 +645,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "alerts.extra is not a setting. alerts.surface must be one of auto, web, system.",
@@ -714,7 +723,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.codex must be an object. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.model must be a string. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.claudePath must be a path. sessions.codeMode must be true or false. sessions.nodePath must be a path to node or node.exe with no spaces or shell characters. sessions.installHooks must be true or false.",
@@ -823,7 +833,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.codex.sandbox is not a setting. sessions.codexPath must be a path. sessions.codex.model must be a string. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
@@ -902,7 +913,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
@@ -967,7 +979,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -1025,7 +1038,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "plugins must list module paths, each absolute or starting with ~.",
@@ -1087,7 +1101,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "plugins must list module paths, each absolute or starting with ~.",
@@ -1167,7 +1182,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sources.Bad_Name: a source's name must be lowercase letters, digits and hyphens. sources.schedule: schedules are set under schedules. sources.adhoc.kind is not a setting; adhoc holds only the ad-hoc repo root. sources.gh2.enabled is not a setting; turn a source on and off in the list's header.",
@@ -1246,7 +1262,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sources.github must be an object.",
@@ -1328,7 +1345,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sources.github.repoRoot may hold {name} and {owner} at most once each. sources.github.kind must be a string. sources.github.pollIntervalSeconds must be a whole number of at least 10. sources.github.triagePlaybook must be a string. sources.github.setupPrompt must be a string. sources.github.namespace must be a string. sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
@@ -1432,7 +1450,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sources.github.repoRoot holds {owner} without {name}.",
@@ -1498,7 +1517,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.",
@@ -1572,7 +1592,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
@@ -1771,7 +1792,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -1918,7 +1940,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -2017,7 +2040,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -2126,7 +2150,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -2209,7 +2234,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
@@ -2288,7 +2314,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sources.zoho: zoho is a source kind, so a source of kind github needs another name.",
@@ -2379,7 +2406,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sources.github.labels.acme/web: github names a source. sources.gh-two.labels.acme/other: api already labels acme/api. sources.gh-two.project: sources.github already reads project acme/1.",
@@ -2465,7 +2493,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sources.github.repo cannot change from acme/old while the source has tickets; add another source for acme/app.",
@@ -2571,7 +2600,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -2668,7 +2698,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens. schedules.nightly.extra is not a setting. schedules.nightly.playbook must name a task playbook. schedules.nightly.repoRoot must be set. schedules.weekly.repoRoot names one folder and cannot hold {name} or {owner}. schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun. schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.monthly.day must be a whole number from 1 to 31. schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.hand.day applies only to a weekly or monthly schedule. schedules.hand.at applies only with every. schedules.often.every must be one of day, week, month. schedules.often.at must be a time from 00:00 to 23:59, such as 09:00. schedules.entry must be an object. schedules.entry.playbook must name a task playbook. schedules.entry.repoRoot must be set.",
@@ -2870,7 +2901,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -3004,7 +3036,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -3340,7 +3373,8 @@
           ],
           "tailscale": true,
           "messageTimes": true,
-          "foldReplyDetails": true
+          "foldReplyDetails": true,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -3546,7 +3580,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -3819,7 +3854,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,

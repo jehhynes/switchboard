@@ -6,7 +6,7 @@ import { fixedPage } from '../settingsPage.js';
 function displayFields(): Section[] {
   return [
     { heading: 'Notifications', fields: [declaredAt(ALERTS_FIELDS, 'alerts', 'surface'), declaredAt(ALERTS_FIELDS, 'alerts', 'needsYouSound')] },
-    { heading: 'Conversations', fields: [declaredAt(WEB_FIELDS, 'web', 'messageTimes'), declaredAt(WEB_FIELDS, 'web', 'foldReplyDetails')] },
+    { heading: 'Conversations', fields: [declaredAt(WEB_FIELDS, 'web', 'messageTimes'), declaredAt(WEB_FIELDS, 'web', 'foldReplyDetails'), declaredAt(WEB_FIELDS, 'web', 'holdToTalk')] },
     { heading: 'Embedded browser', block: 'browser', fields: [declaredAt(WEB_FIELDS, 'web', 'iframeBrowser')] },
   ];
 }

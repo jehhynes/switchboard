@@ -1,0 +1,519 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { h } from 'preact';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import { failureOf } from '../../connection/request.js';
+import { mount } from '../../shell/island.js';
+import { pageLayout } from '../../shell/pageLayout.js';
+import { Store } from '../../shell/store.js';
+import { toast } from '../../shell/toast.js';
+import { FakeRecognition } from '../../test/fakeRecognition.js';
+import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
+import { composerFeature } from '../composerFeature.js';
+import { speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import { HOLD_CANCEL, HOLD_LISTENING, HOLD_NAME, holdToTalk } from '../holdToTalk.js';
+
+const flush = async () => {
+  for (let i = 0; i < 5; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+};
+const timers = { setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
+
+interface Shown {
+  readonly connected: boolean;
+  readonly scope: typeof scope | null;
+  readonly session: SessionView | null;
+}
+
+interface Options {
+  /** `web.holdToTalk`. */
+  on?: boolean;
+  /** Whether the device has a touch screen. */
+  touch?: boolean;
+  /** Whether the browser has speech recognition. */
+  recognition?: boolean;
+  /** A send's answer: taken unless it names a failure, or held until the test gives it. */
+  send?: { fail: [status: number, error: string] } | 'held' | null;
+}
+
+/**
+ * The hold-to-talk button over a real composer, which sends its words: the session and the connection in the test's slices, the button drawn
+ * again on each change of them, of the setting and of the composer, as the page's tree draws it. Each send is recorded.
+ */
+function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null }: Options = {}) {
+  if (recognition) {
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+  }
+
+  const composerHost = document.createElement('div');
+  const holdHost = document.createElement('div');
+  const toastHost = document.createElement('div');
+  const closing = new AbortController();
+  const store = new Store();
+  const initial: Shown = { connected: true, scope, session: session(), ...patch };
+  const shown = store.own<'shown', Shown>('shown', initial);
+  const setting = store.own<'setting', { on: boolean }>('setting', { on });
+  const toastBox = toast(toastHost);
+  const sends: Array<Record<string, unknown>> = [];
+  const held: Array<() => void> = [];
+  let ops = 0;
+  let ends = 0;
+  let covered = false;
+  const route = (declared: { path: string }, body: Record<string, unknown>) => {
+    const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
+
+    if (name !== 'send') {
+      return Promise.resolve({ failed: { status: 404, body: { error: `No answer for ${name}.` }, failure: failureOf(404) } });
+    }
+
+    sends.push(body);
+
+    if (send === 'held') {
+      return new Promise((resolve) => held.push(() => resolve({ value: sendAnswer(`m${sends.length}`) })));
+    }
+
+    return Promise.resolve(send === null ? { value: sendAnswer(`m${sends.length}`) } : { failed: { status: send.fail[0], body: { error: send.fail[1] }, failure: failureOf(send.fail[0]) } });
+  };
+  const layout = pageLayout(store, document.createElement('div'), { wanted: () => 1 }, () => true);
+  const media = { matches: touch, changed: [] as Array<() => void> };
+  const session_ = { scope: () => shown.get().scope, session: () => shown.get().session, subscribe: shown.subscribe as never };
+  const composer = composerFeature(
+    {
+      store,
+      host: composerHost,
+      server: {
+        requests: { ...timers, fetch: vi.fn() },
+        callRoute: ((declared: { path: string }, input: Record<string, unknown>) => route(declared, input)) as never,
+        callRetrying: ((declared: { path: string }, build: () => Record<string, unknown>) => route(declared, build())) as never,
+        newOp: () => `op-${++ops}`,
+      },
+      signal: closing.signal,
+    },
+    {
+      session: session_,
+      connection: { connected: () => shown.get().connected, key: () => 'pk', state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
+      selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} },
+      layout,
+      tabs: { homeShown: () => true, homeChosen: () => true, showHome: () => {} },
+      cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
+      parts: () => ({ links: { pool: { row: () => null } } }),
+    },
+  );
+  const hold = holdToTalk(
+    {
+      store,
+      Recognition: speechRecognition(window),
+      touch: { get matches() { return media.matches; }, addEventListener: ((_type: string, listener: () => void) => media.changed.push(listener)) as never },
+      signal: closing.signal,
+    },
+    { settings: { holdToTalk: () => setting.get().on }, session: session_, composer, layout, conversation: { toEnd: () => void ends++ } },
+  );
+  const draw = (): void => mount(holdHost, h(hold.Button, { covered }));
+
+  for (const one of [shown, setting, composer]) one.subscribe(draw);
+  document.body.append(composerHost, holdHost);
+  draw();
+
+  const box = composerHost.querySelector('textarea')!;
+  const button = (): HTMLButtonElement | null => holdHost.querySelector<HTMLButtonElement>('button.hold-talk');
+  /** A pointer event on the button at (x, y); the button's box is jsdom's empty one at (0, 0), so a point more than 12 px away is off it. */
+  const pointer = (type: string, x = 0, y = 0, pointerId = 1): boolean => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+
+    Object.defineProperty(event, 'pointerId', { value: pointerId });
+    return button()!.dispatchEvent(event);
+  };
+
+  return {
+    hold,
+    composer,
+    box,
+    sends,
+    /** Answers the oldest send held. */
+    answer: (): void => held.shift()!(),
+    button,
+    pointer,
+    /** The line beside the button, or null. */
+    line: (): HTMLElement | null => holdHost.querySelector<HTMLElement>('.hold-talk-line'),
+    /** The italic words that may still change on the line, or null. */
+    live: (): string | null => holdHost.querySelector('.hold-talk-live')?.textContent ?? null,
+    ends: () => ends,
+    show: (change: Partial<Shown>): void => shown.set({ ...shown.get(), ...change }),
+    turn: (value: boolean): void => setting.set({ on: value }),
+    /** The device gains or loses its touch screen, as a tablet's keyboard cover does. */
+    touch: (value: boolean): void => {
+      media.matches = value;
+      for (const one of media.changed) one();
+    },
+    cover: (value: boolean): void => {
+      covered = value;
+      draw();
+    },
+    type: (text: string): void => {
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+    },
+    mic: () => composerHost.querySelector<HTMLButtonElement>('button.mic')!,
+    error: (): string | null => (toastBox.current()?.tone === 'warning' ? toastBox.current()!.text : null),
+    close: () => {
+      closing.abort();
+      toastBox.close();
+      composerHost.remove();
+      holdHost.remove();
+    },
+  };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  delete (window as { SpeechRecognition?: unknown }).SpeechRecognition;
+  delete (document as { visibilityState?: unknown }).visibilityState;
+  FakeRecognition.made = [];
+});
+
+describe('the hold-to-talk button', () => {
+  it('shows with the setting on, on a touch screen with speech recognition, while the work item shown has a session that takes a message', async () => {
+    const { button, show, turn, touch, cover, close } = start();
+
+    expect(button()!.getAttribute('aria-label')).toBe(HOLD_NAME);
+    expect(button()!.className).toBe('hold-talk idle off');
+
+    // A Claude session that stopped takes a message, which resumes it.
+    show({ session: session({ state: 'ended', conversation: 'full' }) });
+    expect(button()).not.toBeNull();
+
+    const hidden: Array<[string, () => void, () => void]> = [
+      ['the setting off', () => turn(false), () => turn(true)],
+      ['no touch screen', () => touch(false), () => touch(true)],
+      ['no work item', () => show({ scope: null }), () => show({ scope })],
+      ['a session that takes no message', () => show({ session: session({ state: 'ended', conversation: 'none' }) }), () => show({ session: session() })],
+      ['no session yet', () => show({ session: null }), () => show({ session: session() })],
+      ['offline', () => show({ connected: false }), () => show({ connected: true })],
+      ['a layer over the work item', () => cover(true), () => cover(false)],
+    ];
+
+    for (const [why, hide, back] of hidden) {
+      hide();
+      await flush();
+      expect(button(), why).toBeNull();
+      back();
+      await flush();
+      expect(button(), why).not.toBeNull();
+    }
+
+    close();
+  });
+
+  it('does not show where the browser has no speech recognition or the device no touch screen', () => {
+    const none = start({}, { recognition: false });
+
+    expect(none.button()).toBeNull();
+    none.close();
+
+    const mouse = start({}, { touch: false });
+
+    expect(mouse.button()).toBeNull();
+    mouse.close();
+  });
+
+  it('listens while held, shows the words on its line with those that may still change in italics, and on release sends only them, once, when they are final', async () => {
+    const { pointer, button, line, live, sends, type, box, ends, close } = start();
+
+    type('a draft I am typing');
+    expect(pointer('pointerdown')).toBe(false);
+    await flush();
+
+    const recognition = FakeRecognition.last!;
+
+    expect(recognition.started).toBe(true);
+    expect(button()!.className).toBe('hold-talk held starting');
+    expect(line()!.textContent).toBe(HOLD_LISTENING);
+
+    recognition.listen();
+    recognition.hear(['check the', false]);
+    await flush();
+    expect(button()!.className).toBe('hold-talk held listening');
+    expect([line()!.textContent, live()]).toEqual(['check the', 'check the']);
+
+    recognition.hear(['check the logs', true], ['and the', false]);
+    await flush();
+    expect([line()!.textContent, live()]).toEqual(['check the logs and the', ' and the']);
+
+    pointer('pointerup');
+    await flush();
+    expect(recognition.stopped).toBe(true);
+    // Nothing goes until the last words are final.
+    expect(sends).toEqual([]);
+
+    recognition.heardFrom(1, ['check the logs', true], ['and the tests', true]);
+    recognition.end();
+    await flush();
+    expect(sends).toMatchObject([{ sessionId: 's', launch: 'L', text: 'check the logs and the tests', dictated: true }]);
+    expect(sends[0]!['command']).toBeUndefined();
+    expect(ends()).toBe(1);
+    expect(line()).toBeNull();
+    expect(button()!.className).toBe('hold-talk idle off');
+    // The draft stays as it was typed.
+    expect(box.value).toBe('a draft I am typing');
+    expect(JSON.parse(localStorage.getItem('volant.drafts')!)).toEqual({ 1: 'a draft I am typing' });
+    close();
+  });
+
+  it('sends the words still changing when the browser does not end the recognition within the stop wait', async () => {
+    vi.useFakeTimers();
+    const { pointer, sends, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['run the', false]);
+    pointer('pointerup');
+    vi.advanceTimersByTime(STOP_WAIT_MS);
+    await vi.runAllTimersAsync();
+    expect(sends.map((one) => one['text'])).toEqual(['run the']);
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    close();
+  });
+
+  it('shows the cancel look while the finger is off the button, and sends nothing when it is released there', async () => {
+    const { pointer, button, line, sends, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['delete everything', true]);
+    pointer('pointermove', 200, 0);
+    await flush();
+    expect(button()!.className).toContain('cancel');
+    expect(button()!.querySelector('.codicon-close')).not.toBeNull();
+    expect(line()!.className).toBe('hold-talk-line cancel');
+    expect(line()!.textContent).toBe(HOLD_CANCEL);
+
+    // Back on the button, the words show again.
+    pointer('pointermove', 5, 5);
+    await flush();
+    expect(line()!.textContent).toBe('delete everything');
+
+    pointer('pointermove', 0, 200);
+    pointer('pointerup', 0, 200);
+    await flush();
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends).toEqual([]);
+    expect(line()).toBeNull();
+    close();
+  });
+
+  it('sends nothing for a hold that heard nothing, or one the browser took for a gesture', async () => {
+    const { pointer, sends, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.listen();
+    pointer('pointerup');
+    FakeRecognition.last!.end();
+    await flush();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['scroll down', true]);
+    pointer('pointercancel');
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends).toEqual([]);
+    close();
+  });
+
+  it('keeps the words of a recognition the browser ended while held, and sends them on release', async () => {
+    const { pointer, line, sends, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['open the', false]);
+    FakeRecognition.last!.end();
+    await flush();
+    expect(line()!.textContent).toBe('open the');
+    pointer('pointerup');
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['open the']);
+    close();
+  });
+
+  it('drops the words of a recognition that failed and says why', async () => {
+    const { pointer, sends, error, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['fix it', true]);
+    pointer('pointerup');
+    FakeRecognition.last!.fail('network');
+    await flush();
+    expect(sends).toEqual([]);
+    expect(error()).toBe('Dictation stopped: the browser could not reach its speech service.');
+    close();
+  });
+
+  it('starts no hold until the last one was answered, so the same words twice are two messages', async () => {
+    const { pointer, sends, answer, button, close } = start({}, { send: 'held' });
+    const say = async (): Promise<void> => {
+      pointer('pointerdown');
+      FakeRecognition.last?.hear(['continue', true]);
+      pointer('pointerup');
+      FakeRecognition.last?.end();
+      await flush();
+    };
+
+    await say();
+    expect(button()!.getAttribute('aria-busy')).toBe('true');
+    const made = FakeRecognition.made.length;
+
+    pointer('pointerdown');
+    expect(FakeRecognition.made).toHaveLength(made);
+    pointer('pointerup');
+    answer();
+    await flush();
+    expect(button()!.getAttribute('aria-busy')).toBeNull();
+    await say();
+    answer();
+    await flush();
+    expect(sends.map((one) => [one['text'], one['opId']])).toEqual([
+      ['continue', 'op-1'],
+      ['continue', 'op-2'],
+    ]);
+    close();
+  });
+
+  it('drops a hold whose button lost the pointer before its release', async () => {
+    const { pointer, sends, button, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['lost', true]);
+    pointer('lostpointercapture');
+    await flush();
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(button()!.className).toBe('hold-talk idle off');
+    pointer('pointerup');
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends).toEqual([]);
+    close();
+  });
+
+  it('ignores a second finger while one holds it', async () => {
+    const { pointer, sends, close } = start();
+
+    pointer('pointerdown', 0, 0, 1);
+    pointer('pointerdown', 0, 0, 2);
+    expect(FakeRecognition.made).toHaveLength(1);
+    FakeRecognition.last!.hear(['one', true]);
+    pointer('pointerup', 0, 0, 2);
+    pointer('pointerup', 0, 0, 1);
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['one']);
+    close();
+  });
+
+  it('drops a hold when the work item or its session changes, the session stops taking messages or the page is hidden', async () => {
+    const { pointer, show, sends, button, close } = start();
+    const changes: Array<[string, () => void, () => void]> = [
+      ['another work item', () => show({ scope: { ...scope, workItemId: 2 } }), () => show({ scope })],
+      ['another session', () => show({ session: session({ id: 's2' }) }), () => show({ session: session() })],
+      ['no message taken', () => show({ session: session({ conversation: 'none' }) }), () => show({ session: session() })],
+      [
+        'the page hidden',
+        () => {
+          Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        },
+        () => delete (document as { visibilityState?: unknown }).visibilityState,
+      ],
+    ];
+
+    for (const [why, change, back] of changes) {
+      pointer('pointerdown');
+      FakeRecognition.last!.hear(['send this', true]);
+      change();
+      await flush();
+      expect(FakeRecognition.last!.aborted, why).toBe(true);
+      back();
+      await flush();
+      pointer('pointerup');
+      FakeRecognition.last!.end();
+      await flush();
+      expect(sends, why).toEqual([]);
+      expect(button()!.className, why).toBe('hold-talk idle off');
+    }
+
+    // Released, it waits for the last words; a change meanwhile sends nothing either.
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['send this', true]);
+    pointer('pointerup');
+    show({ scope: { ...scope, workItemId: 2 } });
+    await flush();
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends).toEqual([]);
+    close();
+  });
+
+  it("hides while the composer's mic is on, and a hold ends when the composer's mic starts", async () => {
+    const { pointer, button, mic, sends, box, close } = start();
+
+    mic().click();
+    await flush();
+    expect(button()).toBeNull();
+    mic().click();
+    FakeRecognition.last!.end();
+    await flush();
+    expect(button()).not.toBeNull();
+
+    pointer('pointerdown');
+    const held = FakeRecognition.last!;
+
+    held.hear(['from the button', true]);
+    // A second finger on the composer's mic.
+    mic().click();
+    await flush();
+    expect(held.aborted).toBe(true);
+    expect(button()).toBeNull();
+    held.end();
+    await flush();
+    expect(sends).toEqual([]);
+    expect(box.value).toBe('');
+
+    // Released and finishing, the mic starting drops it at once, before the page draws again.
+    mic().click();
+    FakeRecognition.last!.end();
+    await flush();
+    pointer('pointerdown');
+    const finishing = FakeRecognition.last!;
+
+    finishing.hear(['too late', true]);
+    pointer('pointerup');
+    mic().click();
+    finishing.end();
+    await flush();
+    expect(sends).toEqual([]);
+    close();
+  });
+
+  it('puts words the server refused below the draft, as dictated, with why', async () => {
+    const { pointer, sends, box, type, error, close } = start({}, { send: { fail: [409, 'The session ended.'] } });
+
+    type('my draft');
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['check it', true]);
+    pointer('pointerup');
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['check it']);
+    expect(box.value).toBe('my draft\n\ncheck it');
+    expect(error()).toBe('The session ended.');
+    close();
+  });
+
+  it('keeps no long-press menu', () => {
+    const { pointer, close } = start();
+
+    expect(pointer('contextmenu')).toBe(false);
+    close();
+  });
+});

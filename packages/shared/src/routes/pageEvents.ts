@@ -26,12 +26,14 @@ export interface PageSettings {
   foldReplyDetails?: boolean;
   messageTimes?: boolean;
   iframeBrowser?: boolean;
+  holdToTalk?: boolean;
 }
 
 const settings = objectOf<PageSettings>({
   foldReplyDetails: absentOr(booleanSchema),
   messageTimes: absentOr(booleanSchema),
   iframeBrowser: absentOr(booleanSchema),
+  holdToTalk: absentOr(booleanSchema),
 });
 
 /** The server's whole state for the stream's window: on each new stream, and again when its scope changes. */

@@ -13,7 +13,9 @@ import { cardLinks } from '../conversation/cardLinks.js';
 import { composerFeature } from '../conversation/composerFeature.js';
 import { conversationPane } from '../conversation/conversationPane.js';
 import { conversationKind as newConversationKind } from '../conversation/conversationTab.js';
+import { speechRecognition } from '../conversation/dictation.js';
 import { earlierItems } from '../conversation/earlierItems.js';
+import { holdToTalk, TOUCH_QUERY } from '../conversation/holdToTalk.js';
 import { cardsSending, interactions } from '../conversation/interactions.js';
 import { replyFades } from '../conversation/replyFades.js';
 import { resume } from '../conversation/resume.js';
@@ -442,6 +444,12 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const fades = replyFades(root, timeline, signal);
   const conversation = conversationPane(panel, tabStorage, signal, { session, tabs, pool: links.pool, opened, cards, fades }, timeline);
 
+  // The experimental hold-to-talk button (holdToTalk.tsx), which sends through the composer.
+  const holdTalk = holdToTalk(
+    { store, Recognition: speechRecognition(window), touch: typeof window.matchMedia === 'function' ? window.matchMedia(TOUCH_QUERY) : null, signal },
+    { settings: settingsShown, session, composer, layout: shownLayout, conversation },
+  );
+
   // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.
   signal.addEventListener(
     'abort',
@@ -474,6 +482,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     selecting,
     cards,
     composer,
+    holdTalk,
     repository,
     layers,
     history: historyTab,

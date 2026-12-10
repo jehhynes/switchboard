@@ -33,6 +33,8 @@ export interface Frame {
   readonly panel: HTMLElement;
   readonly note: HTMLElement;
   readonly composer: HTMLElement;
+  /** The hold-to-talk button's place, at the bottom right of the conversation's pane, above the note and the composer. */
+  readonly holdTalk: HTMLElement;
   readonly chatSash: HTMLElement;
   /** The History and Artifacts column's strip and pane. */
   readonly detailHead: HTMLElement;
@@ -49,7 +51,7 @@ export interface Frame {
 
 /**
  * The frame: the left icon strip; the list's column with its header, banner, list and the drawer's sash; the list's sash and the open
- * drawer's backdrop; the conversation's header, banner, pane, note and composer; the conversation's sash; the History and Artifacts column;
+ * drawer's backdrop; the conversation's header, banner, pane, hold-to-talk button, note and composer; the conversation's sash; the History and Artifacts column;
  * the list header's dialog, the page's dialog, History's States dialog, the connection screen, the live region, the toast and Settings.
  */
 export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
@@ -68,6 +70,7 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div id="head"></div>
         <div class="conn-banner-host"></div>
         <div id="panel" class="scroll"></div>
+        <div id="hold-talk"></div>
         <div id="note"></div>
         <div id="composer" hidden></div>
       </main>
@@ -115,6 +118,7 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     panel: main.querySelector<HTMLElement>('#panel')!,
     note: main.querySelector<HTMLElement>('#note')!,
     composer: main.querySelector<HTMLElement>('#composer')!,
+    holdTalk: main.querySelector<HTMLElement>('#hold-talk')!,
     chatSash: host('.chat-sash'),
     detailHead: detail.querySelector<HTMLElement>('.detail-head')!,
     detailBody: detail.querySelector<HTMLElement>('.detail-body')!,

@@ -42,7 +42,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -116,7 +117,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -173,7 +175,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -233,7 +236,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -305,7 +309,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.codex.sandbox is not a setting. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.model must be a string. sessions.claudePath must be a path. sessions.codexPath must be a path. sessions.nodePath must be a path. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. sessions.codex.model must be a string. sessions.installHooks must be true or false. sessions.codeMode must be true or false.",
@@ -377,7 +382,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.provider must be one of claude, codex.",
@@ -436,7 +442,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.codex must be an object.",
@@ -497,7 +504,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
@@ -557,7 +565,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.claudePath must be a path. sessions.codexPath must be a path.",
@@ -617,7 +626,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.codeMode must be true or false.",
@@ -679,7 +689,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.model must be a string. sessions.codex.model must be a string.",
@@ -741,7 +752,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.codex.sandbox is not a setting.",
@@ -856,7 +868,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -1035,7 +1048,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": null,
@@ -1146,7 +1160,8 @@
           "remoteLogins": [],
           "tailscale": false,
           "messageTimes": false,
-          "foldReplyDetails": false
+          "foldReplyDetails": false,
+          "holdToTalk": false
         }
       },
       "settingsError": "sessions.provider must be one of claude, codex.",
