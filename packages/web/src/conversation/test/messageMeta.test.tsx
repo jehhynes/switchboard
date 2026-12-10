@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { MetaLine, stamped, voiceMark } from '../messageMeta.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { COPIED_MS } from '../../shell/clipboard.js';
+import { mount, unmount } from '../../shell/island.js';
+import { CopyReply, MetaLine, stamped, voiceMark } from '../messageMeta.js';
 import { html } from '../../test/html.js';
+
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
 
 const at = new Date(2026, 10, 20, 9, 5, 7).getTime();
 
@@ -19,5 +26,43 @@ describe('the message meta line the web page draws', () => {
     expect(voiceMark({ origin: 'voice' }, false)).toBeNull();
     expect(voiceMark({ origin: 'typed' }, true)).toBeNull();
     expect(html(voiceMark({ origin: 'voice' }, true))).toBe('<span class="voice-mark" title="Dictated"><span class="codicon codicon-mic" aria-hidden="true"></span><span>dictated</span></span>');
+  });
+
+  it('shows the copied indicator on CopyReply when copying succeeds, resets on repeat clicks, and stays unchanged on failure', async () => {
+    vi.useFakeTimers();
+    let ok = true;
+    const host = document.createElement('div');
+
+    document.body.append(host);
+    mount(host, <CopyReply onCopy={async () => ok} />);
+
+    const button = host.querySelector<HTMLButtonElement>('button.copy')!;
+    const icon = () => button.querySelector('.codicon')!;
+
+    button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(button.classList.contains('copied')).toBe(true);
+    expect(button.getAttribute('title')).toBe('Copied');
+    expect(button.getAttribute('aria-label')).toBe('Copied');
+    expect(icon().classList.contains('codicon-check')).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(COPIED_MS - 400);
+    button.click();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(button.classList.contains('copied')).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(COPIED_MS - 500);
+    expect(button.classList.contains('copied')).toBe(false);
+    expect(button.getAttribute('title')).toBe('Copy reply');
+    expect(button.getAttribute('aria-label')).toBe('Copy reply to clipboard');
+    expect(icon().classList.contains('codicon-copy')).toBe(true);
+
+    ok = false;
+    button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(button.classList.contains('copied')).toBe(false);
+    expect(icon().classList.contains('codicon-copy')).toBe(true);
+
+    unmount(host);
   });
 });

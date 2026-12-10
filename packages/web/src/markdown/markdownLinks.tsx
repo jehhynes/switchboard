@@ -2,6 +2,7 @@
 // and one delegated handler on the element that holds the output (`MarkdownBody`) runs them, with what the page that draws it opens.
 import type { ComponentChildren } from 'preact';
 import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
+import { COPIED_MS, copyText } from '../shell/clipboard.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { DiagramsContext } from './diagrams.js';
 import { webLink } from './markdown.js';
@@ -21,11 +22,88 @@ export interface MarkdownLinks {
 /** The links of the page that draws Markdown output. */
 export const MarkdownLinksContext = handlersContext<MarkdownLinks>('Markdown output');
 
+interface CopiedState {
+  timer: ReturnType<typeof setTimeout>;
+  title: string | null;
+  label: string | null;
+  text: string;
+}
+
+/** The text a code block's copy button copies, without its trailing newline. */
+function codeBlockText(button: HTMLElement): string {
+  return (button.parentElement?.querySelector('pre')?.textContent ?? '').replace(/\n$/, '');
+}
+
+/** Cancels a copy button's active timer and restores its default attributes when still connected. */
+function revertCopied(active: Map<HTMLElement, CopiedState>, button: HTMLElement): void {
+  const state = active.get(button);
+
+  if (state === undefined) {
+    return;
+  }
+
+  clearTimeout(state.timer);
+  active.delete(button);
+
+  if (!button.isConnected) {
+    return;
+  }
+
+  button.classList.remove('copied');
+
+  if (state.title === null) {
+    button.removeAttribute('title');
+  } else {
+    button.setAttribute('title', state.title);
+  }
+
+  if (state.label === null) {
+    button.removeAttribute('aria-label');
+  } else {
+    button.setAttribute('aria-label', state.label);
+  }
+
+  const icon = button.querySelector('.codicon');
+
+  icon?.classList.remove('codicon-check');
+  icon?.classList.add('codicon-copy');
+}
+
+/** Shows the copied confirmation on a Markdown copy button and reverts it after `COPIED_MS`, resetting any active timer. */
+function markCopied(active: Map<HTMLElement, CopiedState>, button: HTMLElement, text: string): void {
+  const existing = active.get(button);
+  const title = existing !== undefined ? existing.title : button.getAttribute('title');
+  const label = existing !== undefined ? existing.label : button.getAttribute('aria-label');
+
+  if (existing !== undefined) {
+    clearTimeout(existing.timer);
+  }
+
+  button.classList.add('copied');
+  button.setAttribute('title', 'Copied');
+  button.setAttribute('aria-label', 'Copied');
+
+  const icon = button.querySelector('.codicon');
+
+  icon?.classList.remove('codicon-copy');
+  icon?.classList.add('codicon-check');
+
+  const timer = setTimeout(() => revertCopied(active, button), COPIED_MS);
+
+  active.set(button, { timer, title, label, text });
+}
+
 /**
  * Runs a press on Markdown output drawn in `holder`; true when it was one of the output's links or copy buttons. Web links are the page's only
  * where `webLinks`.
  */
-export function markdownClick(links: MarkdownLinks, event: MouseEvent, holder: HTMLElement, webLinks = true): boolean {
+export function markdownClick(
+  links: MarkdownLinks,
+  event: MouseEvent,
+  holder: HTMLElement,
+  webLinks = true,
+  onCopied?: (button: HTMLElement, text: string) => void,
+): boolean {
   const target = event.target as HTMLElement;
   const found = target.closest<HTMLElement>('[data-action]');
   const control = found !== null && holder.contains(found) ? found : null;
@@ -43,9 +121,16 @@ export function markdownClick(links: MarkdownLinks, event: MouseEvent, holder: H
       place?.scrollIntoView?.({ block: 'start' });
       return true;
     }
-    case 'copy-code':
-      void navigator.clipboard?.writeText((control.parentElement?.querySelector('pre')?.textContent ?? '').replace(/\n$/, ''));
+    case 'copy-code': {
+      const text = codeBlockText(control);
+
+      void copyText(text).then((ok) => {
+        if (ok && control.isConnected && holder.contains(control) && codeBlockText(control) === text) {
+          onCopied?.(control, text);
+        }
+      });
       return true;
+    }
     case 'local-file':
       links.openFile(control.dataset['target'] ?? '');
       return true;
@@ -93,18 +178,39 @@ export function MarkdownBody({ tag = 'div', class: name, webLinks = true, onClic
   const links = MarkdownLinksContext.use();
   const diagrams = useContext(DiagramsContext);
   const holder = useRef<HTMLDivElement & HTMLSpanElement>(null);
+  const copied = useRef(new Map<HTMLElement, CopiedState>());
   const Tag = tag;
 
   useLayoutEffect(() => {
-    if (diagrams !== null && holder.current !== null) diagrams.draw(holder.current);
+    const element = holder.current;
+
+    if (element !== null) {
+      for (const [button, state] of [...copied.current.entries()]) {
+        if (!button.isConnected || !element.contains(button) || codeBlockText(button) !== state.text) {
+          revertCopied(copied.current, button);
+        }
+      }
+
+      if (diagrams !== null) diagrams.draw(element);
+    }
   });
+
+  useLayoutEffect(() => {
+    const active = copied.current;
+
+    return () => {
+      for (const button of [...active.keys()]) {
+        revertCopied(active, button);
+      }
+    };
+  }, []);
 
   return (
     <Tag
       ref={holder}
       class={name}
       onClick={(event) => {
-        if (!markdownClick(links, event, event.currentTarget, webLinks)) {
+        if (!markdownClick(links, event, event.currentTarget, webLinks, (button, text) => markCopied(copied.current, button, text))) {
           onClick?.(event);
         }
       }}

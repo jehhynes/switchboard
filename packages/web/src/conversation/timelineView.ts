@@ -5,6 +5,7 @@ import type { Documents } from '../documents/documents.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { ListSlice } from '../list/listSlice.js';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
+import { copyText } from '../shell/clipboard.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerFeature } from './composerFeature.js';
 import type { CardLinks } from './cardLinks.js';
@@ -95,7 +96,7 @@ export function timelineView(
   const timelineActions: TimelineActions = {
     // Back in the composer to read and send again; never sent from here, since the session may have it.
     resend: (message) => composer.giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
-    copyReply: (reply) => void navigator.clipboard?.writeText(reply.opening),
+    copyReply: (reply) => copyText(reply.opening),
     openReply,
     earlier: () => void earlier.read(),
     promptKey: (key) => asked.pressPromptKey(key),
