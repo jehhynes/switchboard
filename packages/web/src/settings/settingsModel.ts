@@ -22,8 +22,12 @@ const SETTINGS_PAGES: readonly SettingsPage[] = [
   ADVANCED,
 ];
 
+/** Pages hidden on linked/paired devices (`!local`). */
+const LOCAL_ONLY_PAGES: ReadonlySet<string> = new Set(['devices', 'advanced']);
+
 export class EditorState {
-  readonly pages = SETTINGS_PAGES;
+  readonly local: boolean;
+  readonly pages: readonly SettingsPage[];
   page = SESSIONS_PAGE;
   /** The unsaved settings.json, or null when there are no unsaved changes. */
   draft: JsonObject | null = null;
@@ -41,7 +45,10 @@ export class EditorState {
   /** The name typed and kind chosen on the New source page, empty for the first kind, and whether Create was pressed. */
   newSource = { name: '', kind: '', touched: false };
 
-  constructor(public config: EditorConfig) {}
+  constructor(public config: EditorConfig, local = true) {
+    this.local = local;
+    this.pages = local ? SETTINGS_PAGES : SETTINGS_PAGES.filter((entry) => !LOCAL_ONLY_PAGES.has(entry.key));
+  }
 
   /** The playbook being created on the New playbook page; `touched` once Create was pressed, so an empty name shows its error. */
   newPlaybook: NewPlaybook = emptyNewPlaybook();
@@ -209,7 +216,7 @@ export function typeNewName(state: EditorState, part: NamePart, text: string): v
 
 /** The navigation, in the order a ticket takes: its source, its playbook, the schedules that start playbooks; then the app's own pages. */
 export function nav(state: EditorState): NavCategory[] {
-  return (['Work', 'App'] as const).map((label) => ({ label, entries: SETTINGS_PAGES.filter((entry) => entry.category === label).map((entry) => entry.entry(state)) }));
+  return (['Work', 'App'] as const).map((label) => ({ label, entries: state.pages.filter((entry) => entry.category === label).map((entry) => entry.entry(state)) }));
 }
 
 /**

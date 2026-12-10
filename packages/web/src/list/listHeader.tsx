@@ -12,7 +12,6 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { Settings } from '../settings/settings.js';
 import type { Toast } from '../shell/toast.js';
-import type { HeaderDialog } from './headerDialog.js';
 import type { RestartHolder } from './holderRestart.js';
 import type { ListSlice } from './listSlice.js';
 import type { NewSession } from './newSession.js';
@@ -134,21 +133,14 @@ const Separator = ({ classes = 'menu-separator' }: { classes?: string }) => <li 
 interface MoreActions {
   turn(name: string): void;
   toggleItemNumbers(): void;
-  held(): void;
   poll(): void;
-  reload(): void;
-  log(): void;
-  extension(): void;
-  shortcut(): void;
-  settings(page?: string): void;
 }
 
 /**
- * More actions, in groups: Task Manager; Show item numbers; Check sources now, Reload page, Show server log and Get the browser extension…; then Pair a
- * device…, which opens Settings at Devices, and Settings…, on this computer's page only. On a phone, where the header has no room for them, the
+ * More actions: Show item numbers and Check sources now. On a phone, where the header has no room for them, the
  * source icons come first as a check row per source.
  */
-function MoreMenu({ header, local, showItemNumbers, actions }: { header: PageHeader | null; local: boolean; showItemNumbers: boolean; actions: MoreActions }) {
+function MoreMenu({ header, showItemNumbers, actions }: { header: PageHeader | null; showItemNumbers: boolean; actions: MoreActions }) {
   const sources = (header?.sources ?? []).flatMap((group) =>
     group.sources.map((one) => (
       <li role="none" class="more-source">
@@ -163,8 +155,6 @@ function MoreMenu({ header, local, showItemNumbers, actions }: { header: PageHea
   return (
     <ul class="glass menu more-menu" role="menu" aria-label="More actions">
       {sources.length === 0 ? null : [...sources, <Separator classes="menu-separator more-source" />]}
-      <MoreRow action="list-later-held" icon="pulse" label="Task Manager" run={actions.held} />
-      <Separator />
       <li role="none">
         <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={showItemNumbers} data-action="list-item-numbers" onClick={actions.toggleItemNumbers}>
           <Gutter checked={showItemNumbers} />
@@ -173,17 +163,6 @@ function MoreMenu({ header, local, showItemNumbers, actions }: { header: PageHea
       </li>
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label="Check sources now" run={actions.poll} />
-      <MoreRow action="list-reload" icon="debug-restart" label="Reload page" run={actions.reload} />
-      <MoreRow action="list-log" icon="output" label="Show server log" run={actions.log} />
-      <MoreRow action="list-extension" icon="extensions" label="Get the browser extension…" run={actions.extension} />
-      <MoreRow action="list-shortcut" icon="desktop-download" label="Download app shortcut…" run={actions.shortcut} />
-      {local ? (
-        <>
-          <Separator />
-          <MoreRow action="list-devices" icon="device-mobile" label="Pair a device…" run={() => actions.settings('devices')} />
-          <MoreRow action="list-settings" icon="settings-gear" label="Settings…" run={() => actions.settings()} />
-        </>
-      ) : null}
     </ul>
   );
 }
@@ -191,11 +170,8 @@ function MoreMenu({ header, local, showItemNumbers, actions }: { header: PageHea
 export interface ListHeaderProps {
   /** The server's latest list header and list; the search takes a key of a listed row at once. */
   list: Pick<ListSlice, 'get'>;
-  /**
-   * The connection's dot beside the title; whether the page is this computer's, which offers Pair a device, Open Settings and Restart and resume;
-   * and Reload page, for an installed app with no browser reload.
-   */
-  connection: Pick<ConnectionSlice, 'dot' | 'local' | 'reload'>;
+  /** The connection's dot beside the title, and whether the page is this computer's, which offers Restart and resume. */
+  connection: Pick<ConnectionSlice, 'dot' | 'local'>;
   now: number;
   /** Whether the list is pinned, for the pin button at the header's end; left out, the header has no pin. */
   pinned?: boolean | undefined;
@@ -206,7 +182,6 @@ export interface ListHeaderProps {
   /** Toggles whether the list shows ticket and link numbers on this device. */
   toggleItemNumbers(): void;
   search: ListSearch;
-  dialogs: HeaderDialog;
   newSession: NewSession;
   held: HeldSessions;
   restart: RestartHolder;
@@ -214,7 +189,7 @@ export interface ListHeaderProps {
   post: Post;
   /** The page's toast, which shows why the header's action failed. */
   toast: Pick<Toast, 'refuse'>;
-  /** Settings, which More actions and a notice open. */
+  /** Settings, which a notice opens. */
   settings: Pick<Settings, 'open'>;
 }
 
@@ -223,7 +198,7 @@ export interface ListHeaderProps {
  * actions and the pin; and the box and the searched range under it while the search is open. Each menu is a `Menu`, which holds whether it is
  * open and takes its keys.
  */
-export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, dialogs, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
+export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLInputElement>(null);
   /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
@@ -326,18 +301,11 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
               return (
                 <MoreMenu
                   header={header}
-                  local={local}
                   showItemNumbers={showItemNumbers}
                   actions={{
                     turn,
                     toggleItemNumbers,
-                    held: then(() => held.open()),
                     poll: then(poll),
-                    reload: then(connection.reload),
-                    log: then(() => dialogs.open('log')),
-                    extension: then(() => dialogs.open('extension')),
-                    shortcut: then(() => dialogs.open('shortcut')),
-                    settings: (page) => then(() => openSettings(page))(),
                   }}
                 />
               );

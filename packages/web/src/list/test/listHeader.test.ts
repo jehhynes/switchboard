@@ -432,7 +432,7 @@ describe('the list header', () => {
     await hello(source);
     await click('.more-actions');
     expect(root.querySelector('.more-actions')?.getAttribute('aria-expanded')).toBe('true');
-    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Task Manager', '-', 'Show item numbers', '-', 'Check sources now', 'Reload page', 'Show server log', 'Get the browser extension…', 'Download app shortcut…', '-', 'Pair a device…', 'Settings…']);
+    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Show item numbers', '-', 'Check sources now']);
     // The source rows are the phone's: page.css hides them outside the phone's layout, where the icons are in the header.
     expect([...root.querySelectorAll('.more-menu .more-source')]).toHaveLength(4);
     expect(root.querySelector('.more-menu [data-source="help"]')?.getAttribute('aria-checked')).toBe('false');
@@ -443,9 +443,9 @@ describe('the list header', () => {
 
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [] }) });
     await rendered();
-    expect(menuRows()[0]).toBe('Task Manager');
+    expect(menuRows()).toEqual(['Show item numbers', '-', 'Check sources now']);
 
-    // Refresh sources polls; the server's refusal shows in the toast.
+    // Check sources now polls; the server's refusal shows in the toast.
     answers['/page-poll'] = { status: 409, body: { error: 'Every source is off.' } };
     await click('.more-menu [data-action="list-poll"]');
     await flush();
@@ -453,54 +453,6 @@ describe('the list header', () => {
     expect(posts.at(-1)?.url).toBe('/v1/conversation/page-poll');
     expect(root.querySelector('.more-menu')).toBeNull();
     expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Every source is off.');
-
-    // Reload reloads the page, for an installed app with no browser reload, and closes the menu.
-    const before = reloads;
-
-    await click('.more-actions');
-    await click('.more-menu [data-action="list-reload"]');
-    expect(reloads).toBe(before + 1);
-    expect(root.querySelector('.more-menu')).toBeNull();
-
-    await click('.more-actions');
-    await click('.more-menu [data-action="list-log"]');
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Server log');
-    expect(root.querySelector('[aria-label="Filter log"]')).not.toBeNull();
-    await click('#list-dialog .dialog-close');
-
-    // Get the browser extension downloads this computer's copy and says how to load it unpacked.
-    await click('.more-actions');
-    await click('.more-menu [data-action="list-extension"]');
-    expect(root.querySelector('.more-menu')).toBeNull();
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Get the browser extension');
-    expect(root.querySelector('#list-dialog a.dialog-button.primary')?.getAttribute('href')).toBe('/page/volant-extension.zip');
-    expect(root.querySelector('#list-dialog a.dialog-button.primary')?.getAttribute('download')).toBe('volant-extension.zip');
-    expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toContain('reaches Volant Code on this computer');
-    expect([...root.querySelectorAll('#list-dialog .extension-steps li')].map((li) => li.textContent)).toEqual([
-      'Download the extension and extract the zip.',
-      'Open chrome://extensions in Chrome or edge://extensions in Edge, and turn on Developer mode.',
-      'Select Load unpacked and choose the extracted volant-extension folder.',
-    ]);
-    expect(posts.map((one) => one.url)).not.toContain('/v1/conversation/page-extension');
-    await click('#list-dialog .dialog-close');
-    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
-
-    // Open Settings opens the page's Settings in the app's panes, which reads settings.json from the server.
-    await click('.more-actions');
-    await click('.more-menu [data-action="list-settings"]');
-    await flush();
-    expect(root.querySelector('.more-menu')).toBeNull();
-    expect(root.querySelector('.side .settings-nav')).not.toBeNull();
-    expect(root.querySelector('.main .settings-main')).not.toBeNull();
-    expect(posts.map((one) => one.url)).toContain('/v1/conversation/page-settings-read');
-    // Settings lives in the panes, so .side and .main stay interactive (no modal inert state unless a confirmation dialog opens).
-    expect(root.querySelector('[inert]')).toBeNull();
-    // The toast stays live over it: a failure is read out and Dismiss works.
-    expect(root.querySelector('#toast')?.closest('[inert]')).toBeNull();
-    root.querySelector<HTMLButtonElement>('.settings-main-head .settings-close')!.click();
-    await rendered();
-    expect(root.querySelector('.settings-main')).toBeNull();
-    expect(root.querySelector('[inert]')).toBeNull();
 
     page.close();
   });
@@ -619,9 +571,9 @@ describe('the list header', () => {
     expect(document.documentElement.classList.contains('phone')).toBe(false);
     await click('.more-actions');
     await key('ArrowDown', root.querySelector('.more-actions')!);
-    expect(document.activeElement).toBe(root.querySelector('.more-menu [data-action="list-later-held"]'));
+    expect(document.activeElement).toBe(root.querySelector('.more-menu [data-action="list-item-numbers"]'));
     await key('ArrowUp');
-    expect(document.activeElement).toBe(root.querySelector('.more-menu [data-action="list-later-held"]'));
+    expect(document.activeElement).toBe(root.querySelector('.more-menu [data-action="list-item-numbers"]'));
     page.close();
   });
 
@@ -671,8 +623,7 @@ describe('the list header', () => {
     answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
     answers['/page-settings-read'] = read('v1', 2);
     await hello(source);
-    await click('.more-actions');
-    await click('.more-menu [data-action="list-settings"]');
+    await click('[data-action="icon-strip-settings"]');
     await flush();
     await flush();
     root.querySelector<HTMLButtonElement>('.settings-nav-entry')!.click();
@@ -770,42 +721,6 @@ describe('the list header', () => {
     expect(root.querySelector('.dialog-error')?.textContent).toBe('That did not work. Try again.');
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/held-list answered in another form: held: \[0\] item: /));
     page.close();
-  });
-
-  it('opens Settings at Devices from Pair a device…, which lists the signed-in devices there', async () => {
-    const { page, source } = start();
-    const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', createdAt: 1, usedAt: 1, current: false };
-
-    answers['/page-settings-read'] = { status: 200, body: { settings: { path: 'C:/s.json', version: 'v1', value: {}, error: null }, providers: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' } };
-    answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
-    answers['/page-devices'] = { status: 200, body: { devices: [phone] } };
-    await hello(source);
-    await click('.more-actions');
-    await click('.more-menu [data-action="list-devices"]');
-    await flush();
-    await flush();
-    expect(root.querySelector('.more-menu')).toBeNull();
-    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
-    expect(root.querySelector('.settings-page-title h2')?.textContent).toBe('Devices');
-    expect([...root.querySelectorAll('.settings-devices .device-name')].map((one) => one.textContent)).toEqual(['Android · Chrome']);
-    expect(posts.filter((one) => one.url === '/v1/conversation/page-pair')).toHaveLength(0);
-    page.close();
-  });
-
-  it('offers a shortcut download on this computer and on a paired device, without a local server command', async () => {
-    for (const local of [true, false]) {
-      const { page, source } = start(local); await hello(source);
-      await click('.more-actions'); await click('.more-menu [data-action="list-shortcut"]');
-      expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Download app shortcut');
-      expect(root.querySelector<HTMLButtonElement>('#list-dialog button.primary')?.disabled).toBe(false);
-      expect(root.querySelector('#list-dialog button.primary')?.textContent).toBe('Download shortcut');
-      expect(root.querySelector<HTMLInputElement>('#list-dialog input')?.value).toBe('Default');
-      expect(document.activeElement?.tagName).toBe('SELECT');
-      expect(root.querySelector('#list-dialog')?.textContent).toContain('No installer is needed.');
-      await click('#list-dialog .dialog-close');
-      expect(root.querySelector('#list-dialog .dialog')).toBeNull(); page.close();
-    }
-    expect(posts.every((post) => post.url === '/v1/conversation/page-focus')).toBe(true);
   });
 
   it("asks before the holder notice's Restart and resume, posts the detail it showed, and keeps a refusal in the sheet", async () => {
@@ -911,14 +826,6 @@ describe('the list header', () => {
     expect(root.querySelector('[inert]')).toBeNull();
     // Back to New session, not More Actions.
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-new-session"]'));
-
-    // One opened from More Actions' menu gives it back to More Actions.
-    await press('.more-actions');
-    await press('.more-menu [data-action="list-extension"]');
-    root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await rendered();
-    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
-    expect(document.activeElement).toBe(root.querySelector('.more-actions'));
     page.close();
   });
 

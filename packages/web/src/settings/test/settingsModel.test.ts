@@ -53,7 +53,7 @@ describe('the Settings model (settingsModel.ts)', () => {
       ],
     });
     const [experiments, programs] = pageSections(state, 'advanced');
-    expect(experiments!.fields.map((field) => field.path)).toEqual(['sessions.acme.fast', 'web.iframeBrowser']);
+    expect(experiments!.fields.map((field) => field.path)).toEqual(['sessions.acme.fast']);
     expect(experiments!.fields[0]).toEqual({ path: 'sessions.acme.fast', label: 'Fast Acme', kind: 'boolean', help: '', fallback: true });
     expect(programs!.fields.map((field) => field.path)).toEqual(['sessions.acmePath', 'sessions.nodePath', 'sessions.installHooks']);
     expect(programs!.fields[0]).toEqual({ path: 'sessions.acmePath', label: 'Acme path', kind: 'text', help: '', placeholder: 'acme' });

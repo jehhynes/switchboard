@@ -53,7 +53,7 @@ export const WEB_FIELDS: readonly Field[] = [
     key: 'iframeBrowser',
     label: 'Embedded browser tabs',
     type: 'boolean',
-    help: 'Open links in tabs inside the page, in Chrome or Edge 145 or later with the browser extension from More actions. Reload the page after a change.',
+    help: 'Open links in tabs inside the page, in Chrome or Edge 145 or later with the browser extension below. Reload the page after a change.',
     default: false,
   },
   {

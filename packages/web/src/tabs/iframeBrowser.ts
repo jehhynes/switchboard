@@ -5,7 +5,6 @@ import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@volant/s
 import { frameUrl } from './linkTab.js';
 import type { FrameLink, LinkSet } from './linkTab.js';
 import type { LinksSlice } from './linksSlice.js';
-import type { HeaderDialog } from '../list/headerDialog.js';
 
 /** Must match the key-derived ID verified by extensions/chrome/src/test/manifest.test.ts. */
 export const IFRAME_EXTENSION_ID = BROWSER_EXTENSION_ID;
@@ -91,8 +90,6 @@ export interface IframeBrowserDeps {
   tabs: LinksSlice;
   send(message: Record<string, unknown>): Promise<unknown>;
   external(url: string): void;
-  /** The list header's dialogs, where Get the browser extension offers the extension's download. */
-  dialogs: Pick<HeaderDialog, 'open'>;
 }
 
 /**

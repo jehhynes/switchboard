@@ -4,8 +4,17 @@
 .task-manager-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-14); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-manager-refresh { flex: none; }
 
-#panel.task-manager-pane { background: var(--vc-content); padding: var(--vc-space-16) var(--vc-space-20) calc(var(--vc-space-16) + var(--vc-end) + var(--vc-update-space, 0px)); }
-.task-manager { display: flex; flex-direction: column; gap: var(--vc-space-12); width: 100%; max-width: 1120px; margin: 0 auto; min-width: 0; }
+#panel.task-manager-pane { display: flex; flex-direction: column; background: var(--vc-content); padding: var(--vc-space-16) var(--vc-space-20) calc(var(--vc-space-16) + var(--vc-end) + var(--vc-update-space, 0px)); }
+.task-manager { display: flex; flex-direction: column; gap: var(--vc-space-12); width: 100%; max-width: 1120px; margin: 0 auto; min-width: 0;
+  &.log-active { flex: 1; min-height: 0; }
+}
+.task-manager-tabs { flex: none; display: flex; gap: var(--vc-space-4); border-bottom: 1px solid var(--vc-border); }
+.task-manager-tab { position: relative; min-height: var(--vc-target, 32px); padding: var(--vc-space-6) var(--vc-space-12); border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--vc-muted); font: inherit; font-weight: 500; cursor: pointer;
+  &:hover { color: var(--vc-foreground); }
+  &.active { color: var(--vc-foreground); border-bottom-color: var(--vc-accent, var(--vc-button)); }
+}
+.task-manager-panel { display: flex; flex-direction: column; gap: var(--vc-space-12); min-width: 0; }
+.task-manager-log-panel { flex: 1; min-height: 0; }
 .task-manager-subtitle { margin: 0; color: var(--vc-muted); }
 .task-manager-result { margin: 0; color: var(--vc-foreground); }
 .task-manager-empty { margin: var(--vc-space-8) 0; color: var(--vc-muted); }

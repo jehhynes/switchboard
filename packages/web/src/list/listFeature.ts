@@ -468,18 +468,16 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         held.toggle();
       },
       settingsOpen: settings.isOpen(),
-      onToggleSettings: connection.local()
-        ? () => {
-            if (settings.isOpen()) {
-              settings.requestClose();
-              return;
-            }
+      onToggleSettings: () => {
+        if (settings.isOpen()) {
+          settings.requestClose();
+          return;
+        }
 
-            drawer.close();
-            held.close();
-            settings.open();
-          }
-        : undefined,
+        drawer.close();
+        held.close();
+        settings.open();
+      },
     });
   /** A row control's form, drawn into the page's dialog host by the page's tree. */
   const Form = (): ComponentChild => renderDialog(rowAction.dialog(), rowAction.acting(), dialogActions);

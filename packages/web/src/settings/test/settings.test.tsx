@@ -50,7 +50,7 @@ describe('Settings on the web page', () => {
     vi.useRealTimers();
   });
 
-  const start = () => {
+  const start = (local = true) => {
     const closed = vi.fn();
     const post = vi.fn(async (name: string, body: Record<string, unknown>) => {
       posts.push({ name, body });
@@ -64,15 +64,15 @@ describe('Settings on the web page', () => {
     onTestFinished(() => ended.abort());
 
     const pane = settings(host, {
-      signal: ended.signal, post, closed });
+      signal: ended.signal, post, closed, local: () => local });
 
     return { pane, closed, end: () => ended.abort() };
   };
   const settle = async (ms = 0) => {
     await vi.advanceTimersByTimeAsync(ms);
   };
-  const opened = async () => {
-    const started = start();
+  const opened = async (local = true) => {
+    const started = start(local);
 
     started.pane.open();
     await settle();
@@ -133,12 +133,12 @@ describe('Settings on the web page', () => {
     await settle();
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
-    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations'], labels: ['Show alerts in', 'Needs-you sound', 'Show message times and notes', 'Fold reply details'] });
+    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Embedded browser'], labels: ['Show alerts in', 'Needs-you sound', 'Show message times and notes', 'Fold reply details', 'Embedded browser tabs'] });
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
-    expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Experiments', 'Programs', 'Settings file'], labels: ['Code Mode', 'Embedded browser tabs', 'Claude Code path', 'Codex path', 'Node.js path', 'Install hooks'] });
+    expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Experiments', 'Programs', 'Settings file'], labels: ['Code Mode', 'Claude Code path', 'Codex path', 'Node.js path', 'Install hooks'] });
     // Install hooks shows the file's false over its default true.
     expect(field<HTMLInputElement>('sessions.installHooks').checked).toBe(false);
     // The server keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's colour.
@@ -165,11 +165,11 @@ describe('Settings on the web page', () => {
       ['display', 'alerts.surface', 'system', 'system'],
       ['display', 'alerts.needsYouSound', false, false],
       ['display', 'web.foldReplyDetails', true, true],
+      ['display', 'web.iframeBrowser', true, true],
       ['devices', 'web.tailscale', true, true],
       ['devices', 'web.remoteHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],
       ['devices', 'web.remoteLogins', 'a@b.c', ['a@b.c']],
       ['advanced', 'sessions.codeMode', true, true],
-      ['advanced', 'web.iframeBrowser', true, true],
       ['advanced', 'sessions.claudePath', 'C:/claude', 'C:/claude'],
       ['advanced', 'sessions.codexPath', 'C:/codex', 'C:/codex'],
       ['advanced', 'sessions.nodePath', 'C:/node', 'C:/node'],
@@ -887,5 +887,49 @@ describe('Settings on the web page', () => {
 
     row.querySelector<HTMLElement>('.settings-help')!.click();
     expect(codeMode.checked).toBe(!was);
+  });
+
+  it('shows Browser extension and App shortcut on Alerts and display only when Embedded browser tabs is enabled, adapting copy for remote devices', async () => {
+    await opened(true);
+    await go('display');
+    expect(host.querySelector('[data-key="settings-extension"]')).toBeNull();
+    expect(host.querySelector('[data-key="settings-shortcut"]')).toBeNull();
+
+    // Toggling Embedded browser tabs on reveals both blocks with local copy.
+    field<HTMLInputElement>('web.iframeBrowser').click();
+    await settle();
+    expect(host.querySelector('[data-key="settings-extension"]')?.textContent).toContain('reaches Volant Code on this computer');
+    expect(host.querySelector<HTMLAnchorElement>('[data-key="settings-extension"] a.dialog-button.primary')?.getAttribute('href')).toBe('/page/volant-extension.zip');
+    expect(host.querySelector('[data-key="settings-shortcut"]')).not.toBeNull();
+
+    // Toggling off hides both blocks again.
+    field<HTMLInputElement>('web.iframeBrowser').click();
+    await settle();
+    expect(host.querySelector('[data-key="settings-extension"]')).toBeNull();
+    expect(host.querySelector('[data-key="settings-shortcut"]')).toBeNull();
+
+    // On a linked/paired device (`local: false`), extension copy explains that it reaches Volant Code through this page.
+    answers['page-settings-read'] = { status: 200, body: config({ web: { iframeBrowser: true } }) };
+    const remote = await opened(false);
+
+    await go('display');
+    expect(host.querySelector('[data-key="settings-extension"]')?.textContent).toContain('reaches Volant Code through this page');
+    expect(host.querySelector('[data-key="settings-shortcut"]')).not.toBeNull();
+    remote.end();
+  });
+
+  it('hides Devices and Advanced on linked devices and redirects attempts to open them', async () => {
+    const remote = start(false);
+
+    remote.pane.open('devices');
+    await settle();
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display']);
+    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+    expect(posts.some((one) => one.name === 'page-devices')).toBe(false);
+
+    remote.pane.open('advanced');
+    await settle();
+    expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
+    remote.end();
   });
 });

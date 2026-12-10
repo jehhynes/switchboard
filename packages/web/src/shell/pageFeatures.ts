@@ -278,7 +278,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       panes: [detailBody, panel],
       moments,
     },
-    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, dialogs: headerDialogs, layout: shownLayout, history: historyTab, rows: () => listView, workTabs: () => workTabs },
+    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, openExtension: () => settingsPane.open('display'), layout: shownLayout, history: historyTab, rows: () => listView, workTabs: () => workTabs },
   );
   const linksKind = links.kind;
   // The session's Console (consoleFeature.ts), which ends with the page.
@@ -310,6 +310,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     {
       post,
       root,
+      local: link.local,
       focusAfterDraw: focus.after,
       opened: () => {
         listView.drawer.close();
@@ -336,7 +337,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const held = heldSessions(store, post, signal, {
     onOpen: () => {
       listView.drawer.close();
-      focus.after(() => head.querySelector<HTMLElement>('[data-action="list-held-refresh"]'));
+      focus.after(() => head.querySelector<HTMLElement>('[data-action="list-held-refresh"]') ?? panel.querySelector<HTMLElement>('.task-manager-tab[aria-selected="true"]'));
     },
     onClose: (restoreFocus) => {
       if (!restoreFocus) return;

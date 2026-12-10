@@ -700,7 +700,15 @@ describe('the page in use', () => {
     const opened = vi.fn();
     const page = startPage(root, {
       linkKinds: LINK_KINDS,
-      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+      fetch: (async (url: string, init?: { body?: string }) => {
+        if (url.endsWith('/page-settings-read')) {
+          return { status: 200, ok: true, json: async () => ({ settings: { path: 'C:/s.json', version: 'v1', value: { web: { iframeBrowser: true } }, error: null }, providers: [], providerLabels: {}, providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: 'C:/c' }) };
+        }
+        if (url.endsWith('/page-settings-check')) {
+          return { status: 200, ok: true, json: async () => ({ issues: [] }) };
+        }
+        return { status: 200, ok: true, json: async () => serverAnswer(url, init) };
+      }) as unknown as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false, standalone: () => false, openUrl: opened,
       extensionInstallable: () => true, toExtension: async () => null,
     });
@@ -720,9 +728,9 @@ describe('the page in use', () => {
     expect(opened.mock.calls).toEqual([[pr.url]]);
     button('Get the browser extension')!.click();
     await rendered(); await flush();
-    expect(root.querySelector('#list-dialog .dialog')?.textContent).toContain('Get the browser extension');
-    expect(root.querySelector('#list-dialog a[download]')?.getAttribute('href')).toBe('/page/volant-extension.zip');
-    await click('#list-dialog .dialog-close'); await flush();
+    expect(root.querySelector('[data-key="settings-extension"]')?.textContent).toContain('Get the browser extension');
+    expect(root.querySelector('[data-key="settings-extension"] a[download]')?.getAttribute('href')).toBe('/page/volant-extension.zip');
+    await click('.settings-main-head .settings-close'); await flush();
     await click(`#detail [data-action="iframe-open"][data-url="${issue}"]`); await flush();
     expect(selected()).toBe(issue);
     button('Open in a browser tab')!.click();

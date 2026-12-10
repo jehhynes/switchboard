@@ -2,8 +2,8 @@
 // dialog keeps its own state in its own slice.
 import type { Store } from '../shell/store.js';
 
-/** A dialog of the header: New session, the server log, Get the browser extension, the app shortcut, or Restart held sessions. */
-export type HeaderDialogKind = 'new' | 'log' | 'extension' | 'shortcut' | 'holder';
+/** A dialog of the header: New session or Restart held sessions. */
+export type HeaderDialogKind = 'new' | 'holder';
 
 export function headerDialog(store: Store) {
   const slice = store.own<'headerDialog', HeaderDialogKind | null>('headerDialog', null);

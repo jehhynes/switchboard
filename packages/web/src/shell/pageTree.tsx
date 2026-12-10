@@ -17,6 +17,7 @@ import type { Resume } from '../conversation/resume.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { HistoryFeature } from '../history/historyFeature.js';
+import type { HeaderDialog } from '../list/headerDialog.js';
 import { HeaderDialogs } from '../list/headerDialogs.js';
 import { PhoneNavBar } from '../list/iconStrip.js';
 import { ListHeader } from '../list/listHeader.js';
@@ -60,7 +61,8 @@ import { useLayoutEffect } from 'preact/hooks';
 export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer'>;
 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
-export type HeaderParts = Pick<ListHeaderProps, 'search' | 'dialogs' | 'newSession' | 'held' | 'restart' | 'toast'> & {
+export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held' | 'restart' | 'toast'> & {
+  readonly dialogs: HeaderDialog;
   readonly post: Post;
   readonly settings: Pick<Settings, 'open' | 'requestClose' | 'isOpen' | 'drill' | 'SideHead' | 'SideNav' | 'MainHead' | 'MainBody'>;
 };
@@ -145,11 +147,17 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         togglePin: () => list.drawer.pin(!list.drawer.pinned()),
         showItemNumbers: list.showItemNumbers(),
         toggleItemNumbers: list.toggleItemNumbers,
-        ...header,
+        search: header.search,
+        newSession: header.newSession,
+        held: header.held,
+        restart: header.restart,
+        post: header.post,
+        toast: header.toast,
+        settings: header.settings,
       }),
       hosts.sideHead,
     ),
-    createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local(), fetch: readLog }), hosts.listDialog),
+    createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local() }), hosts.listDialog),
   ];
   /**
    * Shows a work item's current session: the dropdown's row or the note's button of the shown work item shows it in place, from an earlier
@@ -225,7 +233,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     if (settingsOpen) {
       return [
         createPortal(barFrame(header.settings.SideHead()), hosts.sideHead),
-        createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local(), fetch: readLog }), hosts.listDialog),
+        createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local() }), hosts.listDialog),
         createPortal(barFrame(header.settings.MainHead()), hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
@@ -242,7 +250,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
           ),
         ),
         null,
-        { id: 'task-manager', classes: ['task-manager-pane'], content: h(TaskManagerPane, { held: header.held, onOpenWorkItem: openWorkItem }) },
+        { id: 'task-manager', classes: ['task-manager-pane'], content: h(TaskManagerPane, { held: header.held, fetch: readLog, onOpenWorkItem: openWorkItem }) },
         null,
       );
     }
@@ -321,7 +329,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     return h(PhoneNavBar, {
       active,
-      local: link.local(),
       onWorkItems: () => {
         if (header.settings.isOpen()) {
           header.settings.requestClose(() => {
@@ -347,7 +354,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         }
       },
       onSettings: () => {
-        if (!link.local() || header.settings.isOpen()) {
+        if (header.settings.isOpen()) {
           return;
         }
 

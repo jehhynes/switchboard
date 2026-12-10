@@ -1,4 +1,4 @@
-// The Settings editor's routes: reading, checking and saving settings.json from this computer's web page.
+// The Settings editor's routes: reading, checking and saving settings.json from local and paired web pages.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Field } from '../settings/field.js';
 import type { Issue } from '../settings/issue.js';
@@ -122,7 +122,7 @@ export const SETTINGS_READ: Route<Record<string, never>, EditorConfig> = {
   input: object('Expected {}.', () => ({})),
   // The file and its folder must be named; the editor's offers default to none.
   response: object('Expected {settings, configDir}.', (body) => (isObject(body['settings']) && typeof body['settings']['path'] === 'string' && typeof body['configDir'] === 'string' ? parseConfig(body) : null)),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -132,7 +132,7 @@ export const SETTINGS_CHECK: Route<{ settings: unknown }, SettingsCheck> = {
   path: `${PAGE_COMMAND_PATH}page-settings-check`,
   input: object('Expected {settings}.', (body) => ('settings' in body ? { settings: body['settings'] } : null)),
   response: object('Expected {issues}, each with path, message and scope.', (body) => (Array.isArray(body['issues']) && body['issues'].every(isIssue) ? { issues: body['issues'] } : null)),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -149,7 +149,7 @@ export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
       : null;
   }),
   response: object('Expected {saved, version}.', (body) => (body['saved'] === true && typeof body['version'] === 'string' ? { saved: true, version: body['version'] } : null)),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 

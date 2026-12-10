@@ -81,7 +81,7 @@ describe('the link tabs (linksFeature.ts)', () => {
         ready: () => void calls.push('ready'),
       },
       seen: { hostFocus: () => {} },
-      dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
+      openExtension: () => void calls.push('openExtension'),
       layout: { listing: () => false, maximize: () => undefined },
       history: { kind: { shows: () => true } },
       workTabs: () => ({ remember: () => undefined }),

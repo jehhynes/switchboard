@@ -175,6 +175,12 @@ textarea.settings-text { resize: vertical;
   & .device-list { align-self: stretch; margin-bottom: var(--vc-space-4); }
   & .pair { align-self: stretch; margin-top: var(--vc-space-8); }
 }
+/* Browser extension and app shortcut blocks under Embedded browser tabs. */
+.settings-browser-block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vc-space-8); padding: var(--vc-space-12) var(--vc-space-14);
+  & .extension-steps { margin: 0; padding-left: var(--vc-space-20); display: flex; flex-direction: column; gap: var(--vc-space-4); }
+}
+.settings-shortcut-fields { display: flex; flex-direction: column; gap: var(--vc-space-8); width: 100%; max-width: 400px; }
+.settings-browser-actions { display: flex; gap: var(--vc-space-8); align-items: center; }
 .settings-bar { flex: none; display: flex; align-items: center; gap: var(--vc-space-12); min-height: 52px; box-sizing: border-box; padding: var(--vc-space-8) var(--vc-space-16); border-top: 1px solid var(--vc-border); background: var(--vc-chrome); }
 .settings-bar-text { flex: 1; min-width: 0; max-height: 25vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--vc-space-4); }
 .settings-status { color: var(--vc-muted); }

@@ -25,16 +25,27 @@ describe('Settings in app panes', () => {
     await rendered();
   };
 
-  it('renders Settings nav in .side and page in .main, hides #detail, and toggles from the icon strip gear (local only)', async () => {
+  it('renders Settings nav in .side and page in .main, hides #detail, and toggles from the icon strip gear on local and paired devices', async () => {
     window.innerWidth = 1600;
     withSettings();
 
-    // Non-local page hides the Settings gear icon in .icon-strip and Settings tab in .bottom-bar.
+    // Paired/remote page shows Settings gear and bottom-bar tab, hiding Devices and Advanced in navigation.
     const remote = start(false);
 
     await hello(remote.source, { groups: [listGroup('progress', [listRow(1)])], scope });
-    expect(root.querySelector('[data-action="icon-strip-settings"]')).toBeNull();
-    expect(root.querySelector('[data-action="bottom-bar-settings"]')).toBeNull();
+    expect(root.querySelector('[data-action="icon-strip-settings"]')).not.toBeNull();
+    expect(root.querySelector('[data-action="bottom-bar-settings"]')).not.toBeNull();
+    await click('[data-action="icon-strip-settings"]');
+    await flush();
+    expect(root.classList.contains('settings-open')).toBe(true);
+    expect([...root.querySelectorAll('.side .settings-nav-entry .settings-nav-label')].map((one) => one.textContent)).toEqual([
+      'Sessions',
+      'Triage',
+      'Sources',
+      'Playbooks',
+      'Schedules',
+      'Alerts and display',
+    ]);
     remote.page.close();
 
     // Local page shows the Settings gear icon below Task Manager.

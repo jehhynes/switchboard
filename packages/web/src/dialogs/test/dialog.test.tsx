@@ -126,13 +126,12 @@ describe('the dialogs over the page', () => {
   });
 
   it("closes the header's tool sheets with an X and keeps the forms' Cancel and the folder browser's Back", () => {
-    const tools: HeaderDialogKind[] = ['log', 'extension', 'shortcut', 'holder'];
-    const read = async () => new Response('');
+    const tools: HeaderDialogKind[] = ['holder'];
     const store = new Store();
     const post = async () => ({ status: 200, body: {} });
     const signal = new AbortController().signal;
     const dialogs = headerDialog(store);
-    const props = { dialogs, newSession: newSession(store, post, dialogs, { get: () => ({ groups: [], header: null }) }, { select: async () => {} }, () => 0, signal), restart: restartHolder(store, post, dialogs), header: null, local: true, fetch: read };
+    const props = { dialogs, newSession: newSession(store, post, dialogs, { get: () => ({ groups: [], header: null }) }, { select: async () => {} }, () => 0, signal), restart: restartHolder(store, post, dialogs), header: null, local: true };
 
     for (const kind of tools) {
       dialogs.open(kind);

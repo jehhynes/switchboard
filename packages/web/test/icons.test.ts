@@ -54,6 +54,7 @@ describe("the page's extra icons", () => {
     expect(codes.filter((code) => code >= EXTRA_RANGE.first && code <= EXTRA_RANGE.last)).toEqual([]);
     expect(own).not.toMatch(/\.codicon-vc-/);
     expect(glyphOf('vc-hourglass')).toBe('\u{f700}');
+    expect(glyphOf('vc-work-items')).toBe('\u{f701}');
   });
 });
 

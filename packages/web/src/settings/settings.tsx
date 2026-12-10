@@ -12,7 +12,7 @@ import { applyPlaybookField, setPlaybook, withPlaybook } from './pages/playbooks
 import { SESSIONS_PAGE } from './pages/sessions.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, nav, typeNewName } from './settingsModel.js';
-import { type NamePart, navEntry, navPathTo, type PageButton, pageSections } from './settingsPage.js';
+import { type NamePart, navEntry, navPathTo, pageOf, type PageButton, pageSections } from './settingsPage.js';
 import { type Handlers, navOpen, renderSettings, renderSettingsAsk, renderSettingsMainBody, renderSettingsMainHead, renderSettingsSideHead, renderSettingsSideNav, type View } from './settingsView.js';
 
 export type Answer = { status: number; body: Record<string, unknown> };
@@ -35,6 +35,8 @@ export interface SettingsDeps {
   focusAfterDraw?(find: () => HTMLElement | null): void;
   /** Root element for Settings DOM queries and keyboard shortcuts in pane mode; defaults to `host`. */
   root?: HTMLElement;
+  /** Whether the page is this computer's (shows Devices and Advanced when true); defaults to true. */
+  local?(): boolean;
   /** Ends the window listeners with the page. */
   signal: AbortSignal;
 }
@@ -80,6 +82,7 @@ const CLOSED_SLICE: SettingsSliceState = { open: false, drill: 'nav', depth: 0, 
  */
 export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<Layers, 'sync'>, store?: Store): Settings {
   const paneMode = store !== undefined;
+  const isLocal = (): boolean => deps.local?.() ?? true;
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
@@ -166,7 +169,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
 
     // Devices lists the paired devices when it first shows.
-    if (state?.page === 'devices' && !devicesAsked) {
+    if (isLocal() && state?.page === 'devices' && !devicesAsked) {
       devicesAsked = true;
       void devices();
     }
@@ -259,7 +262,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const shown = state?.signature();
 
     if (state === null) {
-      state = new EditorState(config);
+      state = new EditorState(config, isLocal());
     } else {
       state.refresh(config);
     }
@@ -628,14 +631,16 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       return;
     }
 
-    state.page = page;
+    const target = pageOf(state, page) !== null ? page : SESSIONS_PAGE;
+
+    state.page = target;
     view.drill = 'page';
     // The group holding the new page opens, even one the operator closed.
     view.collapsed.clear();
 
     // On a phone Back goes up the new page's own lists, as if the operator had drilled to it, also from a link on another page.
     if (isPhone()) {
-      view.navPath = navPathTo(nav(state), page);
+      view.navPath = navPathTo(nav(state), target);
     }
 
     redraw();

@@ -1,0 +1,110 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { pluginSet } from '../../sources/plugins.js';
+import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
+import { settingsRoutes } from '../settingsRoutes.js';
+
+describe('settingsRoutes remote allowlist and plugin isolation', () => {
+  const dirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  function setup(onDisk: Record<string, unknown>) {
+    const configDir = mkdtempSync(join(tmpdir(), 'volant-settings-routes-'));
+
+    dirs.push(configDir);
+    writeFileSync(join(configDir, 'settings.json'), JSON.stringify(onDisk, null, 2));
+
+    const resolved = pluginSet();
+    const resolve = vi.fn(async (_paths: readonly string[]) => resolved);
+    const routes = settingsRoutes({
+      configDir,
+      providers: BUILT_IN_PROVIDERS,
+      plugins: { current: resolved, resolve },
+      config: () => ({ settings: DEFAULT_SETTINGS, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] }),
+      enabled: () => new Set(),
+      recorded: () => ({}),
+      snapshot: () => ({ workItems: [] } as never),
+    });
+
+    const route = (path: string) => routes.find((one) => one.route.path === path)!;
+
+    return {
+      configDir,
+      resolve,
+      read: route(SETTINGS_READ.path),
+      check: route(SETTINGS_CHECK.path),
+      save: route(SETTINGS_SAVE.path),
+    };
+  }
+
+  it('never calls plugins.resolve on remote-supplied plugin paths and resolves only locally stored plugins', async () => {
+    const { resolve, read, check, save } = setup({
+      plugins: ['/local/approved-plugin.mjs'],
+      sessions: { installHooks: false, nodePath: 'node', concurrency: 2 },
+      web: { port: 47616, tailscale: false, iframeBrowser: false },
+    });
+
+    // Remote check with a remote-supplied plugin path is refused before plugins.resolve is called.
+    expect(await check.answer({ settings: { plugins: ['/tmp/remote-evil.mjs'] } }, { key: 'p2', remote: true })).toEqual({
+      status: 403,
+      body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
+    });
+    expect(resolve).not.toHaveBeenCalled();
+
+    // Remote save with a remote-supplied plugin path is also refused before plugins.resolve is called.
+    const r = await read.answer({}, { key: 'p2', remote: true });
+    const version = (r.body as { settings: { version: string } }).settings.version;
+
+    expect(await save.answer({ value: { plugins: ['/tmp/remote-evil.mjs'] }, version }, { key: 'p2', remote: true })).toEqual({
+      status: 403,
+      body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
+    });
+    expect(resolve).not.toHaveBeenCalled();
+
+    // Remote check on an allowlisted draft resolves only the on-disk locally stored plugins.
+    await check.answer({ settings: { sessions: { concurrency: 3 } } }, { key: 'p2', remote: true });
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(resolve).toHaveBeenCalledWith(['/local/approved-plugin.mjs']);
+
+    // Remote save of `{}` preserves on-disk plugins and local-only settings, resolving only on-disk plugins.
+    resolve.mockClear();
+    const saved = await save.answer({ value: {}, version }, { key: 'p2', remote: true });
+
+    expect(saved).toMatchObject({ status: 200, body: { saved: true } });
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(resolve).toHaveBeenCalledWith(['/local/approved-plugin.mjs']);
+  });
+
+  it('preserves local-only keys on remote save while filtering them from remote read', async () => {
+    const { configDir, read, save } = setup({
+      plugins: ['/local/approved-plugin.mjs'],
+      sessions: { installHooks: false, nodePath: '/opt/node', concurrency: 2 },
+      web: { port: 47616, tailscale: true, remoteHosts: ['pc.tail.ts.net'], iframeBrowser: false },
+    });
+
+    const remoteRead = await read.answer({}, { key: 'p2', remote: true });
+    const { value, version } = (remoteRead.body as { settings: { value: unknown; version: string } }).settings;
+
+    expect(value).toEqual({
+      sessions: { concurrency: 2 },
+      web: { iframeBrowser: false },
+    });
+
+    const saved = await save.answer({ value: { sessions: { concurrency: 5 }, web: { iframeBrowser: true } }, version }, { key: 'p2', remote: true });
+
+    expect(saved).toMatchObject({ status: 200, body: { saved: true } });
+    expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({
+      plugins: ['/local/approved-plugin.mjs'],
+      sessions: { installHooks: false, nodePath: '/opt/node', concurrency: 5 },
+      web: { port: 47616, tailscale: true, remoteHosts: ['pc.tail.ts.net'], iframeBrowser: true },
+    });
+  });
+});

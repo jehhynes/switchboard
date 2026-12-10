@@ -78,7 +78,7 @@
     "placed": [
       {"message": "web.other is not a setting.", "field": null, "page": "advanced"},
       {"message": "web.port must be a whole number from 0 to 65535.", "field": null, "page": "advanced"},
-      {"message": "web.iframeBrowser must be true or false.", "field": "web.iframeBrowser", "page": "advanced"},
+      {"message": "web.iframeBrowser must be true or false.", "field": "web.iframeBrowser", "page": "display"},
       {
         "message": "web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.",
         "field": "web.remoteHosts",

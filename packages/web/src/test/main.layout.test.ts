@@ -77,15 +77,13 @@ describe('the page in use', () => {
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
     await click('.icon-strip [data-group="progress"]');
     expect(isOpen()).toBe(true);
-    act(() => root.querySelector<HTMLElement>('.more-actions')!.click());
-    await rendered();
-    act(() => root.querySelector<HTMLElement>('.more-menu [data-action="list-extension"]')!.click());
+    act(() => root.querySelector<HTMLElement>('[data-action="list-new-session"]')!.click());
     await rendered();
     expect(root.querySelector('#list-dialog .dialog')).not.toBeNull();
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await rendered();
     expect(isOpen()).toBe(true);
-    root.querySelector<HTMLElement>('#list-dialog .dialog-close')!.click();
+    root.querySelector<HTMLElement>('#list-dialog [data-dismiss]')!.click();
     await rendered();
     expect(isOpen()).toBe(true);
     page.close();

@@ -92,7 +92,7 @@ export function StatusIconStrip({ groups, pinned = false, onOpen, onWorkItems, t
           aria-pressed={workItemsActive}
           onClick={onWorkItems}
         >
-          <span class="codicon codicon-list-flat" aria-hidden="true"></span>
+          <span class="codicon codicon-vc-work-items" aria-hidden="true"></span>
         </button>
       ) : (
         orderedStripEntries(groups).map((entry) => {
@@ -158,14 +158,13 @@ export type PhoneNavTab = 'work' | 'task-manager' | 'settings';
 
 export interface PhoneNavBarProps {
   active: PhoneNavTab;
-  local: boolean;
   onWorkItems(): void;
   onTaskManager(): void;
   onSettings(): void;
 }
 
-/** The sticky bottom navigation bar in the phone layout: Work items, Task Manager, and (locally) Settings. */
-export function PhoneNavBar({ active, local, onWorkItems, onTaskManager, onSettings }: PhoneNavBarProps): VNode {
+/** The sticky bottom navigation bar in the phone layout: Work items, Task Manager, and Settings. */
+export function PhoneNavBar({ active, onWorkItems, onTaskManager, onSettings }: PhoneNavBarProps): VNode {
   return (
     <>
       <button
@@ -177,7 +176,7 @@ export function PhoneNavBar({ active, local, onWorkItems, onTaskManager, onSetti
         aria-current={active === 'work' ? 'page' : undefined}
         onClick={onWorkItems}
       >
-        <span class="codicon codicon-list-flat" aria-hidden="true"></span>
+        <span class="codicon codicon-vc-work-items" aria-hidden="true"></span>
         <span class="bottom-bar-label">Work items</span>
       </button>
       <button
@@ -192,20 +191,18 @@ export function PhoneNavBar({ active, local, onWorkItems, onTaskManager, onSetti
         <span class="codicon codicon-pulse" aria-hidden="true"></span>
         <span class="bottom-bar-label">Task Manager</span>
       </button>
-      {local ? (
-        <button
-          type="button"
-          class={`bottom-bar-button${active === 'settings' ? ' active' : ''}`}
-          data-action="bottom-bar-settings"
-          aria-label="Settings"
-          title="Settings"
-          aria-current={active === 'settings' ? 'page' : undefined}
-          onClick={onSettings}
-        >
-          <span class="codicon codicon-settings-gear" aria-hidden="true"></span>
-          <span class="bottom-bar-label">Settings</span>
-        </button>
-      ) : null}
+      <button
+        type="button"
+        class={`bottom-bar-button${active === 'settings' ? ' active' : ''}`}
+        data-action="bottom-bar-settings"
+        aria-label="Settings"
+        title="Settings"
+        aria-current={active === 'settings' ? 'page' : undefined}
+        onClick={onSettings}
+      >
+        <span class="codicon codicon-settings-gear" aria-hidden="true"></span>
+        <span class="bottom-bar-label">Settings</span>
+      </button>
     </>
   );
 }

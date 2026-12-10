@@ -17,6 +17,7 @@ import type { HttpServer, PageRoutes } from '../http.js';
 import type { RemoteAccess } from '../../access/pageAccess.js';
 import { createHash } from 'node:crypto';
 import { REFUSAL } from '@volant/shared/routes/route';
+import { DEVICES } from '@volant/shared/routes/deviceRoutes';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
 import { Store } from '../../db/store.js';
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
@@ -795,14 +796,18 @@ describe('the web page routes', () => {
     const fromPhone = (command: string, body: Record<string, unknown> = {}, origin = 'https://pc.tail.ts.net') => post(command, { ...ts, Cookie: phone, Origin: origin }, { pageKey: 'page-2', ...body });
     const local = { settings: {}, value: {}, version: null, scopeGen: 1, opId: 'o1', workItemId: 4, label: 'Open in VS Code', url: 'https://example.com/', id: 'h1' };
 
-    // A paired device posts from its own origin and may not pair, list devices, sign a device out, drive the browser pane, open a link or VS Code on this computer, restart the holder, or use Settings.
+    // A paired device posts from its own origin and may not pair, list devices, sign a device out, open a link or VS Code on this computer, or restart the holder.
     expect((await fromPhone('held-list', {}, here)).status).toBe(403);
     expect((await fromPhone('held-list')).status).toBe(200);
-    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
+    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart']) {
       const refused = await fromPhone(command, local);
 
       expect(refused.status).toBe(403);
       expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' });
+    }
+    // A paired device may read, check, and save Settings from its own page.
+    for (const command of ['page-settings-read', 'page-settings-check', 'page-settings-save']) {
+      expect((await fromPhone(command, local)).status).toBe(200);
     }
 
     // A paired device lists and stops held sessions, from its own page only.
@@ -1722,7 +1727,7 @@ describe('the web page routes', () => {
     // The server token reaches no page command.
     expect((await send(http.port, 'POST', SETTINGS_READ.path, { Authorization: `Bearer ${http.token}`, 'Content-Type': 'application/json' }, { pageKey: 'page-1' })).status).toBe(404);
 
-    // A paired device's own page is refused a local-only route.
+    // A paired device's own page is allowed Settings routes, and refused a local-only route (Devices).
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'ada@example.com' };
     const phone = await signIn(ts, '/page/pair');
@@ -1730,7 +1735,12 @@ describe('the web page routes', () => {
 
     await until(() => (http.clients() === 2 ? true : null));
 
-    const remote = await send(http.port, 'POST', SETTINGS_READ.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { pageKey: 'page-2' });
+    const remoteSettings = await send(http.port, 'POST', SETTINGS_READ.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { pageKey: 'page-2' });
+
+    expect(remoteSettings.status).toBe(200);
+    posted.length = 0;
+
+    const remote = await send(http.port, 'POST', DEVICES.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { pageKey: 'page-2' });
 
     expect([remote.status, JSON.parse(remote.body)]).toEqual([403, { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' }]);
     expect(posted).toEqual([]);

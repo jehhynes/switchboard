@@ -3,6 +3,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { FieldRow, NameFields } from './fieldRows.js';
 import { type Field, type SectionView } from './fields.js';
 import { FileBlock } from './pages/advanced.js';
+import { BrowserBlock } from './pages/browser.js';
 import { DevicesBlock, type RemoteView } from './pages/devices.js';
 import { Table } from './pages/playbooks.js';
 import { bar, EditorState, nav, pageView } from './settingsModel.js';
@@ -353,6 +354,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {rows}
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} on={on} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
+          {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
         </div>
       </section>
     );

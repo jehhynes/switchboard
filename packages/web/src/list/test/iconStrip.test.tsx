@@ -73,7 +73,7 @@ describe('the status icon strip', () => {
     expect(workButton.title).toBe('Work items');
     expect(workButton.getAttribute('aria-pressed')).toBe('true');
     expect(workButton.classList.contains('active')).toBe(true);
-    expect(workButton.querySelector('.codicon-list-flat')).not.toBeNull();
+    expect(workButton.querySelector('.codicon-vc-work-items')).not.toBeNull();
     workButton.click();
     expect(onWorkItems).toHaveBeenCalledTimes(1);
 
@@ -191,28 +191,29 @@ describe('the status icon strip', () => {
     expect(openGear.classList.contains('active')).toBe(true);
   });
 
-  it('renders PhoneNavBar with Work items, Task Manager, and local-only Settings with active state', () => {
+  it('renders PhoneNavBar with Work items, Task Manager, and Settings with active state', () => {
     const onWork = vi.fn();
     const onTask = vi.fn();
     const onSettings = vi.fn();
-    const remoteHost = document.createElement('div');
+    const workHost = document.createElement('div');
 
-    hosts.push(remoteHost);
-    mount(remoteHost, <PhoneNavBar active="work" local={false} onWorkItems={onWork} onTaskManager={onTask} onSettings={onSettings} />);
-    expect([...remoteHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-task-manager']);
-    expect(remoteHost.querySelector('[data-action="bottom-bar-work"]')?.classList.contains('active')).toBe(true);
-    expect(remoteHost.querySelector('[data-action="bottom-bar-work"]')?.getAttribute('aria-current')).toBe('page');
+    hosts.push(workHost);
+    mount(workHost, <PhoneNavBar active="work" onWorkItems={onWork} onTaskManager={onTask} onSettings={onSettings} />);
+    expect([...workHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-task-manager', 'bottom-bar-settings']);
+    expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.classList.contains('active')).toBe(true);
+    expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.getAttribute('aria-current')).toBe('page');
+    expect(workHost.querySelector('[data-action="bottom-bar-work"] .codicon-vc-work-items')).not.toBeNull();
 
-    const localHost = document.createElement('div');
+    const settingsHost = document.createElement('div');
 
-    hosts.push(localHost);
-    mount(localHost, <PhoneNavBar active="settings" local={true} onWorkItems={onWork} onTaskManager={onTask} onSettings={onSettings} />);
-    expect([...localHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-task-manager', 'bottom-bar-settings']);
-    expect(localHost.querySelector('[data-action="bottom-bar-settings"]')?.classList.contains('active')).toBe(true);
-    expect(localHost.querySelector('[data-action="bottom-bar-settings"]')?.getAttribute('aria-current')).toBe('page');
-    localHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-work"]')!.click();
-    localHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-task-manager"]')!.click();
-    localHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-settings"]')!.click();
+    hosts.push(settingsHost);
+    mount(settingsHost, <PhoneNavBar active="settings" onWorkItems={onWork} onTaskManager={onTask} onSettings={onSettings} />);
+    expect([...settingsHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-task-manager', 'bottom-bar-settings']);
+    expect(settingsHost.querySelector('[data-action="bottom-bar-settings"]')?.classList.contains('active')).toBe(true);
+    expect(settingsHost.querySelector('[data-action="bottom-bar-settings"]')?.getAttribute('aria-current')).toBe('page');
+    settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-work"]')!.click();
+    settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-task-manager"]')!.click();
+    settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-settings"]')!.click();
     expect(onWork).toHaveBeenCalledTimes(1);
     expect(onTask).toHaveBeenCalledTimes(1);
     expect(onSettings).toHaveBeenCalledTimes(1);

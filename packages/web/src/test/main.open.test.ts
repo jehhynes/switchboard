@@ -433,8 +433,7 @@ describe('the page in use', () => {
     await hello(FakeSource.last!, { key: 'pk2' });
     expect(root.querySelector('.conn-dot.live')).not.toBeNull();
     expect(root.querySelector('.conn-update')).not.toBeNull();
-    await act(() => click('[data-action="list-more"]'));
-    await act(() => click('[data-action="list-settings"]'));
+    await act(() => click('[data-action="icon-strip-settings"]'));
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
     expect(root.querySelector('.main .settings-main')).not.toBeNull();

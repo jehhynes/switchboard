@@ -357,4 +357,108 @@ describe('createServerApp', () => {
     expect(app.routes?.some((one) => one.route.path === SEND.path)).toBe(true);
   });
 
+  it('filters remote SETTINGS_READ, refuses disallowed keys on remote check/save, never resolves remote plugins, and preserves local-only keys when saving {}', async () => {
+    // Include valid local-only keys plus extra/unknown keys on disk to prove read filters them out and check/save never leak or erase them.
+    writeSettings({
+      sessions: { installHooks: false, nodePath: 'node', concurrency: 2 },
+      alerts: { needsYouSound: true },
+      web: { port: 47616, tailscale: false, iframeBrowser: false, bind: '127.0.0.1' },
+      hooks: { preStart: 'echo hi' },
+      remote: { secret: 'local-only' },
+      extra: 'keep-local',
+    });
+    const app = await start();
+    const readRoute = app.routes.find((one) => one.route.path === SETTINGS_READ.path)!;
+    const checkRoute = app.routes.find((one) => one.route.path === SETTINGS_CHECK.path)!;
+    const saveRoute = app.routes.find((one) => one.route.path === SETTINGS_SAVE.path)!;
+
+    // 1. Remote SETTINGS_READ omits hooks, remote, plugins, web.bind, web.port, web.tailscale, sessions.nodePath, sessions.installHooks, and unknown keys.
+    const remoteRead = await readRoute.answer({}, { key: 'page-2', remote: true });
+
+    expect(remoteRead.status).toBe(200);
+    expect((remoteRead.body as { settings: { value: unknown } }).settings.value).toEqual({
+      sessions: { concurrency: 2 },
+      alerts: { needsYouSound: true },
+      web: { iframeBrowser: false },
+    });
+
+    // Local SETTINGS_READ still returns the full file.
+    const localRead = await readRoute.answer({}, { key: 'page-1', remote: false });
+
+    expect((localRead.body as { settings: { value: Record<string, unknown> } }).settings.value).toMatchObject({
+      hooks: { preStart: 'echo hi' },
+      remote: { secret: 'local-only' },
+      extra: 'keep-local',
+    });
+
+    // 2. Remote SETTINGS_CHECK refuses any non-allowlisted key (including plugins, hooks, remote, web.bind, web.port, web.tailscale, sessions.nodePath, sessions.installHooks, unknown keys, or non-object scoped sections) with 403 local-only.
+    const disallowedDrafts: unknown[] = [
+      { plugins: ['/tmp/evil-plugin.mjs'] },
+      { hooks: { preStart: 'pwn' } },
+      { remote: { secret: 'x' } },
+      { unknownKey: true },
+      { web: { port: 1234 } },
+      { web: { bind: '0.0.0.0' } },
+      { web: { tailscale: true } },
+      { web: 'not-an-object' },
+      { sessions: { installHooks: true } },
+      { sessions: { nodePath: '/custom/node' } },
+      { sessions: 'not-an-object' },
+    ];
+
+    for (const settings of disallowedDrafts) {
+      expect(await checkRoute.answer({ settings }, { key: 'page-2', remote: true })).toEqual({
+        status: 403,
+        body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
+      });
+    }
+
+    // 3. Remote SETTINGS_SAVE preserves all local-only keys on disk even when saving `{}` or editing allowed keys.
+    // Use a valid settings file with local-only keys (port, tailscale, nodePath, installHooks) so saveSettings writes it cleanly.
+    writeSettings({
+      sessions: { installHooks: false, nodePath: 'node', concurrency: 2 },
+      alerts: { needsYouSound: true },
+      web: { port: 47616, tailscale: false, iframeBrowser: false },
+    });
+    const readClean = await readRoute.answer({}, { key: 'page-2', remote: true });
+    const version1 = (readClean.body as { settings: { version: string } }).settings.version;
+
+    // Allowed remote check succeeds on an allowlisted draft.
+    expect(await checkRoute.answer({ settings: { sessions: { concurrency: 4 }, web: { iframeBrowser: true } } }, { key: 'page-2', remote: true })).toEqual({
+      status: 200,
+      body: { issues: [] },
+    });
+
+    // Allowed remote save updates only allowlisted keys while preserving local-only keys on disk.
+    const saved1 = await saveRoute.answer(
+      { value: { sessions: { concurrency: 4 }, web: { iframeBrowser: true } }, version: version1 },
+      { key: 'page-2', remote: true },
+    );
+
+    expect(saved1).toMatchObject({ status: 200, body: { saved: true } });
+    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({
+      sessions: { installHooks: false, nodePath: 'node', concurrency: 4 },
+      web: { port: 47616, tailscale: false, iframeBrowser: true },
+    });
+
+    // Saving `{}` from a paired device preserves every local-only key (never erases web.port, web.tailscale, sessions.nodePath, sessions.installHooks).
+    const version2 = (saved1.body as { version: string }).version;
+    const savedEmpty = await saveRoute.answer({ value: {}, version: version2 }, { key: 'page-2', remote: true });
+
+    expect(savedEmpty).toMatchObject({ status: 200, body: { saved: true } });
+    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({
+      sessions: { installHooks: false, nodePath: 'node' },
+      web: { port: 47616, tailscale: false },
+    });
+
+    // Remote save with any disallowed key is refused with 403 local-only.
+    const version3 = (savedEmpty.body as { version: string }).version;
+
+    for (const value of disallowedDrafts) {
+      expect(await saveRoute.answer({ value, version: version3 }, { key: 'page-2', remote: true })).toEqual({
+        status: 403,
+        body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
+      });
+    }
+  });
 });

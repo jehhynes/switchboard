@@ -45,7 +45,7 @@ describe('Task Manager sorting helpers', () => {
 });
 
 describe('heldSessions (Task Manager)', () => {
-  it('lists held sessions in the Task Manager table from More actions and Review, confirms Stop, refreshes, and shows server refusals verbatim', async () => {
+  it('lists held sessions in the Task Manager table from the icon strip and Review, confirms Stop, refreshes, and shows server refusals verbatim', async () => {
     const { page, source } = start(false);
     const orphan = { session: 'orphan', item: 'No work item', workItemId: null, nativeSessionId: '-', cwd: 'D:/scratch/<folder>', state: 'live', idle: '2h 5m', memory: '128 MB', clients: 0, orphan: true, exited: false };
     const owned = { ...orphan, session: 'owned', item: 'gh 8 · Fix login', workItemId: 8, nativeSessionId: 'native-8', state: 'idle', clients: 2, orphan: false };
@@ -53,8 +53,7 @@ describe('heldSessions (Task Manager)', () => {
 
     answers['/held-list'] = { status: 200, body: { held: [orphan, owned, { ...owned, session: 'exited', state: 'exited', exited: true }] }, wait: new Promise<void>((resolve) => (list = resolve)) };
     await hello(source, { header: header({ notices: [orphans] }) });
-    await click('.more-actions');
-    await click('[data-action="list-later-held"]');
+    await click('[data-action="icon-strip-task-manager"]');
     expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
     expect(root.querySelector('.task-manager-header .task-manager-back .codicon-arrow-left')).not.toBeNull();
     expect(root.querySelector('.task-manager-header .list-toggle')).toBeNull();
@@ -213,8 +212,7 @@ describe('heldSessions (Task Manager)', () => {
 
     answers['/held-list'] = { status: 200, body: { held: [row] } };
     await hello(source);
-    await click('.more-actions');
-    await click('[data-action="list-later-held"]');
+    await click('[data-action="icon-strip-task-manager"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
     const button = root.querySelector<HTMLElement>('[data-action="list-held-stop"]')!;
@@ -320,8 +318,7 @@ describe('heldSessions (Task Manager)', () => {
 
     answers['/held-list'] = { status: 200, body: { held: [] }, wait: new Promise<void>((resolve) => (release = resolve)) };
     await hello(source);
-    await click('.more-actions');
-    await click('[data-action="list-later-held"]');
+    await click('[data-action="icon-strip-task-manager"]');
     page.close();
     release();
     await vi.advanceTimersByTimeAsync(20000);
@@ -330,15 +327,13 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.querySelector('.task-manager')).toBeNull();
   });
 
-  it('closes More actions, focuses Refresh when Task Manager opens, and restores focus to the icon strip button on close', async () => {
+  it('focuses Refresh when Task Manager opens and restores focus to the icon strip button on close', async () => {
     window.innerWidth = 1440;
     const { page, source } = start();
 
     answers['/held-list'] = { status: 200, body: { held: [] } };
     await hello(source);
-    await click('.more-actions');
-    await click('[data-action="list-later-held"]');
-    expect(root.querySelector('.more-menu')).toBeNull();
+    await click('[data-action="icon-strip-task-manager"]');
     expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-held-refresh"]'));
     await flush();
@@ -400,9 +395,8 @@ describe('heldSessions (Task Manager)', () => {
       expect(document.documentElement.classList.contains('phone')).toBe(true);
       expect(root.classList.contains('listing')).toBe(true);
 
-      // Open Task Manager from More actions on phone: pushes a history entry and focuses Refresh.
-      await click('.more-actions');
-      await click('[data-action="list-later-held"]');
+      // Open Task Manager from the phone bottom bar: pushes a history entry and focuses Refresh.
+      await click('[data-action="bottom-bar-task-manager"]');
       await flush();
       expect(root.querySelector('.task-manager')).not.toBeNull();
       expect(root.classList.contains('listing')).toBe(false);
@@ -420,8 +414,7 @@ describe('heldSessions (Task Manager)', () => {
       expect(document.activeElement).toBe(root.querySelector('.side-head .more-actions'));
 
       // Reopen Task Manager, then close via the phone Back button: pops the history entry and restores focus.
-      await click('.more-actions');
-      await click('[data-action="list-later-held"]');
+      await click('[data-action="bottom-bar-task-manager"]');
       await flush();
       expect((history.state as Record<string, unknown> | null)?.['volantTaskManager']).toBe(true);
       const poppedBack = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
@@ -446,8 +439,7 @@ describe('heldSessions (Task Manager)', () => {
 
     answers['/held-list'] = { status: 200, body: { held: [row] } };
     await hello(source);
-    await click('.more-actions');
-    await click('[data-action="list-later-held"]');
+    await click('[data-action="icon-strip-task-manager"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
     await click('[data-action="list-held-stop"]');
@@ -461,6 +453,56 @@ describe('heldSessions (Task Manager)', () => {
     await rendered();
     expect(root.querySelector('.held-confirm')).toBeNull();
     expect(reads()).toBe(asked + 1);
+    page.close();
+  });
+
+  it('switches between Sessions and Server log tabs, rendering LogViewer directly and pausing held-sessions polling on Server log', async () => {
+    vi.useFakeTimers();
+    const { page, source } = start();
+    const reads = () => posts.filter((post) => post.url.endsWith('/held-list')).length;
+
+    answers['/held-list'] = { status: 200, body: { held: [] } };
+    answers['/v1/page/server-log?lines=500'] = { status: 200, body: { text: '2026-12-10T10:00:00.000Z info server: ready\n', more: false, limited: false, missing: false, file: 'server.log', size: 43 } };
+    await hello(source);
+    await click('[data-action="icon-strip-task-manager"]');
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+
+    const sessionsTab = () => root.querySelector<HTMLButtonElement>('[role="tab"][data-tab="sessions"]')!;
+    const logTab = () => root.querySelector<HTMLButtonElement>('[role="tab"][data-tab="log"]')!;
+
+    expect(sessionsTab().getAttribute('aria-selected')).toBe('true');
+    expect(logTab().getAttribute('aria-selected')).toBe('false');
+    expect(root.querySelector('[data-action="list-held-refresh"]')).not.toBeNull();
+    expect(root.querySelector('.server-log')).toBeNull();
+    expect(reads()).toBe(1);
+
+    // Switching to Server log renders LogViewer inline, hides Refresh, and pauses held-sessions polling.
+    await click('[role="tab"][data-tab="log"]');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    await rendered();
+    expect(sessionsTab().getAttribute('aria-selected')).toBe('false');
+    expect(logTab().getAttribute('aria-selected')).toBe('true');
+    expect(root.querySelector('[data-action="list-held-refresh"]')).toBeNull();
+    expect(root.querySelector('.server-log')).not.toBeNull();
+    expect(root.querySelector('.server-log-output')?.textContent).toContain('server: ready');
+
+    const beforeWait = reads();
+
+    await vi.advanceTimersByTimeAsync(15000);
+    await rendered();
+    expect(reads()).toBe(beforeWait);
+
+    // Switching back to Sessions resumes held-sessions polling and restores Refresh.
+    await click('[role="tab"][data-tab="sessions"]');
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+    expect(sessionsTab().getAttribute('aria-selected')).toBe('true');
+    expect(root.querySelector('[data-action="list-held-refresh"]')).not.toBeNull();
+    expect(root.querySelector('.server-log')).toBeNull();
+    expect(reads()).toBe(beforeWait + 1);
     page.close();
   });
 });

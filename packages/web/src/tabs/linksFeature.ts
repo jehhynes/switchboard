@@ -13,7 +13,6 @@ import type { TabSetPart } from './tabSets.js';
 import { useAfterDraw } from '../shell/frame.js';
 import type { Store } from '../shell/store.js';
 import type { SelectionSlice } from '../shell/selection.js';
-import type { HeaderDialog } from '../list/headerDialog.js';
 import type { ListSlice } from '../list/listSlice.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
@@ -78,8 +77,8 @@ export interface LinksOwners {
   tabs: Pick<TabCommands, 'shown' | 'choose' | 'show' | 'saveTab' | 'closeTab' | 'ready'>;
   /** The extension's host says whether it has the focus, for the page's seen marks. */
   seen: Pick<SeenMarks, 'hostFocus'>;
-  /** The list header's dialogs, where Get the browser extension offers the extension's download. */
-  dialogs: Pick<HeaderDialog, 'open'>;
+  /** Opens the browser extension download in Settings. */
+  openExtension(): void;
   /** Whether the phone's list shows in the conversation's place, where no website frame shows; a pool ticket shown restores the maximized column. */
   layout: Pick<PageLayoutSlice, 'listing' | 'maximize'>;
   /** History's tab kind: a work item with links opens on Browser while History is closed. */
@@ -318,8 +317,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   const external = (url: string): void => {
     if (frameUrl(url)) ports.openNewTab(url);
   };
-  /** Offers the extension's download, as the Browser pane does without the extension. */
-  const getExtension = (): void => owners.dialogs.open('extension');
+  /** Offers the extension's download in Settings, as the Browser pane does without the extension. */
+  const getExtension = (): void => owners.openExtension();
   const kind: TabKind = linksKind({
     open: showTab,
     close: closeTab,
@@ -348,7 +347,6 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     tabs,
     send: (message) => toExtension(IFRAME_EXTENSION_ID, message),
     external: (url) => external(url),
-    dialogs: owners.dialogs,
   });
 
   // What the extension answered changed: the work item opens on its opening tabs again the first time it embeds them since it stopped, and what

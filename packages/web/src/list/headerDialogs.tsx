@@ -1,49 +1,10 @@
 // The list header's dialogs, drawn as the page's other dialogs: the one the `headerDialog` slice shows.
-import { EXTENSION_DOWNLOAD } from '@volant/shared/routes/pageRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
-import { LogViewer } from '../log/logViewer.js';
-import { AppShortcut } from './appShortcut.js';
 import type { HeaderDialog } from './headerDialog.js';
 import { RestartHolderDialog } from './holderRestart.js';
 import type { RestartHolder } from './holderRestart.js';
-import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import type { NewSession } from './newSession.js';
 import { NewSessionForm } from './newSessionForm.js';
-
-/**
- * Get the browser extension: the download and how to load it unpacked in Chrome or Edge. A paired device's copy reaches the server through
- * this page's address with this browser's sign-in, so it is loaded in the browser the page is open in.
- */
-function ExtensionDialog({ remote, dismiss }: { remote: boolean; dismiss: () => void }) {
-  return (
-    <Frame
-      title="Get the browser extension"
-      close
-      dismiss={dismiss}
-      focus=".dialog-button.primary"
-      buttons={
-        <a class="dialog-button primary" href={EXTENSION_DOWNLOAD.path} download={EXTENSION_DOWNLOAD.filename}>
-          Download
-        </a>
-      }
-    >
-      <p class="dialog-detail">
-        {remote
-          ? 'The extension shows Volant Code on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Volant Code through this page, signed in as this browser is, so load it in this browser.'
-          : 'The extension shows Volant Code on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Volant Code on this computer.'}
-      </p>
-      <ol class="dialog-detail extension-steps">
-        <li>Download the extension and extract the zip.</li>
-        <li>
-          Open <code>chrome://extensions</code> in Chrome or <code>edge://extensions</code> in Edge, and turn on Developer mode.
-        </li>
-        <li>
-          Select Load unpacked and choose the extracted <code>volant-extension</code> folder.
-        </li>
-      </ol>
-    </Frame>
-  );
-}
 
 export interface HeaderDialogsProps {
   dialogs: HeaderDialog;
@@ -53,28 +14,14 @@ export interface HeaderDialogsProps {
   header: PageHeader | null;
   /** Whether the page is this computer's. */
   local: boolean;
-  /** Reads the server log. */
-  fetch: typeof fetch;
 }
 
-/** The dialog that shows: New session and its folder browser, the server log, Get the browser extension, the app shortcut, or Restart held sessions. */
-export function HeaderDialogs({ dialogs, newSession, restart, header, local, fetch }: HeaderDialogsProps) {
-  const close = (): void => dialogs.close();
-
+/** The dialog that shows: New session and its folder browser, or Restart held sessions. */
+export function HeaderDialogs({ dialogs, newSession, restart, header, local }: HeaderDialogsProps) {
   // Keyed by kind, so each dialog opens with its own focus.
   switch (dialogs.shown()) {
     case 'new':
       return <NewSessionForm key="new" session={newSession} header={header} local={local} />;
-    case 'log':
-      return (
-        <Frame key="log" title="Server log" wide="server-log-dialog" close dismiss={close} focus="input">
-          <LogViewer fetch={fetch} />
-        </Frame>
-      );
-    case 'extension':
-      return <ExtensionDialog key="extension" remote={!local} dismiss={close} />;
-    case 'shortcut':
-      return <AppShortcut key="shortcut" dismiss={close} />;
     case 'holder':
       return <RestartHolderDialog key="holder" restart={restart} header={header} />;
     case null:

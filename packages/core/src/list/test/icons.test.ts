@@ -56,7 +56,10 @@ function folder(): string {
 
 describe('the extra icons', () => {
   it('draw the usage limit mark and session state as the hourglass, by its vc- name and its code point', () => {
-    expect(extraIcons()).toEqual([{ name: 'vc-hourglass', code: 0xf700, file: 'f700-hourglass.svg' }]);
+    expect(extraIcons()).toEqual([
+      { name: 'vc-hourglass', code: 0xf700, file: 'f700-hourglass.svg' },
+      { name: 'vc-work-items', code: 0xf701, file: 'f701-work-items.svg' },
+    ]);
     expect(MARK_ICONS.limited).toBe('vc-hourglass');
     expect(SESSION_ICONS.limited).toBe('vc-hourglass');
     expect(MARK_GLYPHS.limited).toBe('\u{f700}');
@@ -84,7 +87,8 @@ describe('the extra icons', () => {
     expect(font.readUInt16BE(head + 18)).toBe(1600);
     expect([font.readInt16BE(hhea + 4), font.readInt16BE(hhea + 6)]).toEqual([1600, 0]);
     expect(index).toBeGreaterThan(0);
-    expect(glyphIndex(font, 0xf701)).toBe(0);
+    expect(glyphIndex(font, 0xf701)).toBeGreaterThan(0);
+    expect(glyphIndex(font, 0xf702)).toBe(0);
     // Two contours: the glass and its hollow, inside the em.
     expect(font.readInt16BE(glyf + offset(index))).toBe(2);
     // svg2ttf's box always takes in the origin; its top right is the glass's, 1 px in from the em's top and about 3 px from its right.
@@ -98,6 +102,7 @@ describe('the extra icons', () => {
     expect(css).toContain('@font-face {\n\tfont-family: "codicon";\n\tfont-display: block;\n\tsrc: url("./volant-icons-abc.ttf") format("truetype");\n\tunicode-range: U+F700-F7FF;\n}');
     expect(EXTRA_UNICODE_RANGE).toBe('U+F700-F7FF');
     expect(css).toContain('.codicon-vc-hourglass:before { content: "\\f700" }');
+    expect(css).toContain('.codicon-vc-work-items:before { content: "\\f701" }');
     expect(css).toContain('Permission is hereby granted, free of charge');
     expect(css).toContain('Copyright (c) 2020 Microsoft Corporation');
     // The licence sits in one comment that nothing in it ends early.

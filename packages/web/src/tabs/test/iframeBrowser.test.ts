@@ -18,7 +18,7 @@ async function rig(answer: unknown = { ok: true }) {
   const external = vi.fn();
   const extension = vi.fn();
   const tabs = linksSlice(new Store(), LINK_KINDS);
-  const browser = new IframeBrowser({ tabs, send, external, dialogs: { open: extension } });
+  const browser = new IframeBrowser({ tabs, send, external });
   const host = document.createElement('div');
   const tree = document.createElement('div');
   /** Shows the Browser pane for a row in the host, as the page does. */
@@ -159,7 +159,7 @@ describe('embedded browser tabs', () => {
   });
   it('ignores enable answers after disable and offers recovery for missing extensions', async () => {
     let resolve!: (value: unknown) => void;
-    const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), external: vi.fn(), dialogs: { open: vi.fn() } });
+    const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), external: vi.fn() });
     browser.configure(true); browser.configure(false); resolve({ ok: true });
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); expect(browser.ready).toBe(false);
     const r = await rig(null); r.browser.follow(row());
