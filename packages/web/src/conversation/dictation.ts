@@ -49,6 +49,9 @@ export function dictationError(error: string): string | null {
   }
 }
 
+/** How long a recognition stopped by the mic button has to end before its live words are added and it is ended. */
+export const STOP_WAIT_MS = 3_000;
+
 export interface DictationDeps {
   /** The language to recognise, as `navigator.language`. */
   lang(): string;
@@ -66,6 +69,9 @@ export interface DictationDeps {
 /** One recognition at a time, started and stopped by the mic button; events from a recognition already ended change nothing. */
 export class Dictation {
   #recognition: Recognition | null = null;
+  /** The words of the current recognition that may still change; '' for none. */
+  #live = '';
+  #stopping: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly Class: RecognitionClass | null,
@@ -82,8 +88,8 @@ export class Dictation {
       return;
     }
 
-    // One still finishing after a stop ends now.
-    this.abort();
+    // One still finishing after a stop ends now, its words that may still change added.
+    this.#close(true);
 
     const recognition = new this.Class();
     const current = (): boolean => this.#recognition === recognition;
@@ -112,35 +118,36 @@ export class Dictation {
 
       let interim = '';
 
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      // Only the results from `resultIndex` on are new or changed, so only they can be newly final; the words that may still change are those
+      // of every result not final, as one before `resultIndex` can still be.
+      for (let i = 0; i < event.results.length; i++) {
         const result = event.results[i]!;
         const text = result[0].transcript;
 
-        if (result.isFinal) {
-          if (text.trim() !== '') {
-            this.deps.final(text.trim());
-          }
-        } else {
+        if (!result.isFinal) {
           interim += text;
+        } else if (i >= event.resultIndex && text.trim() !== '') {
+          this.deps.final(text.trim());
         }
       }
 
       // A result means the browser listens, even where it sent no start event.
       listening();
 
-      this.deps.interim(interim.trim());
+      this.#live = interim.trim();
+      this.deps.interim(this.#live);
     };
     recognition.onerror = (event) => {
       const error = current() ? dictationError(event.error) : null;
 
       if (error !== null) {
-        this.#end();
+        this.#end(true);
         this.deps.failed(error);
       }
     };
     recognition.onend = () => {
       if (current()) {
-        this.#end();
+        this.#end(true);
       }
     };
     this.#recognition = recognition;
@@ -148,7 +155,7 @@ export class Dictation {
     try {
       recognition.start();
     } catch (error) {
-      this.#end();
+      this.#end(false);
       this.deps.failed(`Dictation did not start: ${(error as Error).message}`);
       return;
     }
@@ -159,28 +166,47 @@ export class Dictation {
     }
   }
 
-  /** The mic button's stop: the words still being heard are finished and added. */
+  /**
+   * The mic button's stop: the words still being heard are finished and added. A browser that has not ended the recognition after
+   * {@link STOP_WAIT_MS} has its words that may still change added as they are, so they cannot hold Send back.
+   */
   stop(): void {
     const recognition = this.#recognition;
 
     if (recognition !== null) {
       this.deps.set('off');
       recognition.stop();
+      clearTimeout(this.#stopping);
+      this.#stopping = setTimeout(() => this.#recognition === recognition && this.#close(true), STOP_WAIT_MS);
     }
   }
 
   /** Stops at once and adds nothing more, as on Send or when the page leaves the conversation. */
   abort(): void {
+    this.#close(false);
+  }
+
+  #close(keep: boolean): void {
     const recognition = this.#recognition;
 
     if (recognition !== null) {
-      this.#end();
+      this.#end(keep);
       recognition.abort();
     }
   }
 
-  #end(): void {
+  /** Ends the current recognition; with `keep`, its words that may still change are added as they are, as when the browser ends it before they are final. */
+  #end(keep: boolean): void {
+    const words = this.#live;
+
+    clearTimeout(this.#stopping);
     this.#recognition = null;
+    this.#live = '';
+
+    if (keep && words !== '') {
+      this.deps.final(words);
+    }
+
     this.deps.interim('');
     this.deps.set('off');
   }

@@ -10,6 +10,7 @@ import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { message, PROVIDERS, scope, sendAnswer, session } from '../../test/pageFixtures.js';
+import { SEND_WAIT_TIP } from '../composer.js';
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
 import { keepNewDraft } from '../drafts.js';
 import { MIC_LISTENING_TIP, MIC_OFF_TIP, MIC_STARTING_TIP } from '../voiceControls.js';
@@ -564,6 +565,56 @@ describe("the composer's sends", () => {
     key('Enter');
     await flush();
     expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
+    close();
+  });
+
+  it('holds Send and Enter while dictated words may still change, and sends them once they are final or the browser ends dictation', async () => {
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+
+    const { host, box, typeIn, key, send, sends, pending, mic, close } = start();
+    const live = () => host.querySelector<HTMLElement>('.live-words')!;
+
+    mic()!.click();
+    FakeRecognition.last!.listen();
+    typeIn('Please');
+    FakeRecognition.last!.hear(['fix the', false]);
+    expect([send().disabled, send().title, send().getAttribute('aria-label')]).toEqual([true, SEND_WAIT_TIP, `Send. ${SEND_WAIT_TIP}`]);
+
+    // Enter sends nothing and adds no line while the words may still change.
+    expect(key('Enter')).toBe(false);
+    send().click();
+    await flush();
+    expect(sends()).toEqual([]);
+    expect(box.value).toBe('Please');
+    expect(FakeRecognition.last!.aborted).toBe(false);
+
+    // Final, they join the box and Send takes the whole message.
+    FakeRecognition.last!.hear(['fix the login', true]);
+    expect([send().disabled, send().title, send().getAttribute('aria-label')]).toEqual([false, 'Send (Enter)', 'Send']);
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'Please fix the login' });
+    pending.shift()!.answer(sendAnswer('m1'));
+    await flush();
+
+    // Stopped by the mic with words that may still change: Send waits until the browser ends, which adds them.
+    mic()!.click();
+    FakeRecognition.last!.hear(['check the logs', false]);
+    mic()!.click();
+    expect([mic()!.getAttribute('aria-pressed'), send().disabled, live().hidden]).toEqual(['false', true, false]);
+    FakeRecognition.last!.end();
+    expect([box.value, send().disabled, live().hidden]).toEqual(['check the logs', false, true]);
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
+    pending.shift()!.answer(sendAnswer('m2'));
+    await flush();
+
+    // A recognition error keeps the words heard so far.
+    mic()!.click();
+    FakeRecognition.last!.hear(['run the tests', false]);
+    FakeRecognition.last!.fail('network');
+    expect([box.value, send().disabled, live().hidden]).toEqual(['run the tests', false, true]);
     close();
   });
 

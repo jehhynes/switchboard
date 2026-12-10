@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Dictation, dictationError, speechRecognition } from '../dictation.js';
+import { Dictation, dictationError, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import type { MicState } from '../voiceControls.js';
 
@@ -73,6 +73,101 @@ describe('dictation with the browser speech recognition', () => {
     throwing.start();
     expect(two.state()).toBe('off');
     expect(two.failed).toHaveBeenCalledWith('Dictation did not start: already started');
+  });
+
+  it('adds words that may still change when the browser ends or fails before they are final, and drops them on an abort', () => {
+    const one = deps();
+    const dictation = new Dictation(FakeRecognition, one);
+
+    // Ended by the browser with words not yet final: they are added, and no live words are left.
+    dictation.start();
+    FakeRecognition.last!.hear(['fix the', true], ['login', false]);
+    expect(one.interim).toHaveBeenLastCalledWith('login');
+    FakeRecognition.last!.end();
+    expect(one.final.mock.calls).toEqual([['fix the'], ['login']]);
+    expect(one.interim).toHaveBeenLastCalledWith('');
+    expect(one.state()).toBe('off');
+
+    // Failed with words not yet final: they are added, and the error is said.
+    dictation.start();
+    FakeRecognition.last!.hear(['the page', false]);
+    FakeRecognition.last!.fail('network');
+    expect(one.final).toHaveBeenLastCalledWith('the page');
+    expect(one.failed).toHaveBeenCalledWith('Dictation stopped: the browser could not reach its speech service.');
+    expect(one.interim).toHaveBeenLastCalledWith('');
+
+    // Words made final before the end are added once.
+    dictation.start();
+    FakeRecognition.last!.hear(['now', false]);
+    FakeRecognition.last!.hear(['now', true]);
+    FakeRecognition.last!.end();
+    expect(one.final.mock.calls.filter(([words]) => words === 'now')).toHaveLength(1);
+
+    // Results before the first changed one keep their words that may still change, and the end adds them all, once each final one is added.
+    one.final.mockClear();
+    dictation.start();
+    FakeRecognition.last!.heardFrom(0, ['done', true], ['fix the', false], [' login', false]);
+    FakeRecognition.last!.heardFrom(2, ['done', true], ['fix the', false], [' login page', false]);
+    expect(one.interim).toHaveBeenLastCalledWith('fix the login page');
+    // The changed result dropped: the earlier one still may change.
+    FakeRecognition.last!.heardFrom(2, ['done', true], ['fix the', false]);
+    expect(one.interim).toHaveBeenLastCalledWith('fix the');
+    FakeRecognition.last!.end();
+    expect(one.final.mock.calls).toEqual([['done'], ['fix the']]);
+
+    // An abort, as on leaving the work item, adds nothing.
+    one.final.mockClear();
+    dictation.start();
+    FakeRecognition.last!.hear(['scratch', false]);
+    dictation.abort();
+    expect(one.final).not.toHaveBeenCalled();
+    expect(one.interim).toHaveBeenLastCalledWith('');
+
+    // A start while a stopped one finishes adds its words that may still change before it ends it.
+    dictation.start();
+    const stopped = FakeRecognition.last!;
+
+    stopped.hear(['almost', false]);
+    dictation.stop();
+    dictation.start();
+    expect(stopped.aborted).toBe(true);
+    expect(one.final).toHaveBeenLastCalledWith('almost');
+  });
+
+  it('adds the words that may still change of a stopped recognition the browser does not end, so they cannot hold Send back', () => {
+    vi.useFakeTimers();
+
+    try {
+      const one = deps();
+      const dictation = new Dictation(FakeRecognition, one);
+
+      dictation.start();
+      const recognition = FakeRecognition.last!;
+
+      recognition.hear(['fix the login', false]);
+      dictation.stop();
+      vi.advanceTimersByTime(STOP_WAIT_MS - 1);
+      expect(one.final).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(one.final).toHaveBeenCalledWith('fix the login');
+      expect(one.interim).toHaveBeenLastCalledWith('');
+      expect(recognition.aborted).toBe(true);
+      // Its late events change nothing.
+      recognition.hear(['fix the login', true]);
+      expect(one.final).toHaveBeenCalledTimes(1);
+
+      // A browser that ends in time leaves nothing for the wait to add.
+      dictation.start();
+      FakeRecognition.last!.hear(['page', false]);
+      dictation.stop();
+      FakeRecognition.last!.hear(['page', true]);
+      FakeRecognition.last!.end();
+      vi.advanceTimersByTime(STOP_WAIT_MS);
+      expect(one.final.mock.calls).toEqual([['fix the login'], ['page']]);
+      expect(FakeRecognition.last!.aborted).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('starts the browser recognition before the mic says it starts, so a listener that ends dictation then ends the recognition it started, and a browser that listens at once shows listening', () => {

@@ -183,10 +183,12 @@ export function composerFeature(
   };
   /** Whether the composer takes files now: a conversation shown whose session can take a message. */
   const canAttach = (): boolean => shown() !== null && connection.key() !== null && session.scope() !== null && connection.connected() && session.session()?.conversation === 'full';
-  // New session in this work item…'s draft sends its text alone, with no session yet to take files or commands.
+  // New session in this work item…'s draft sends its text alone, with no session yet to take files or commands. Dictated words that may still
+  // change are not in the text yet, so Send waits for them.
   const canSend = (): boolean =>
     connection.connected() &&
     !slice.get().sending &&
+    slice.get().live === '' &&
     (newSession.shown() ? !newSession.sending() && newSession.modelReady() && text().trim() !== '' : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || shownFiles().length > 0));
   /** The box's placeholder: what it types, or why it cannot send. */
   const placeholder = (full: boolean): string => {
@@ -227,6 +229,7 @@ export function composerFeature(
           readOnly: sending || newSession.sending(),
           attach: talks(),
           send: canSend(),
+          waiting: live !== '',
           meter: meter.meter(talks(), (error) => refuse(workItemId, error)),
           mic: talks() && dictation.supported ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop() } : null,
           box,
@@ -312,6 +315,10 @@ export function composerFeature(
     set({ errors: withError(workItemId, error) });
   };
   const submit = async (): Promise<void> => {
+    if (slice.get().live !== '') {
+      return;
+    }
+
     if (newSession.shown()) {
       const from = shown();
 

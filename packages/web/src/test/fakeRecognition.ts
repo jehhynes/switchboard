@@ -41,7 +41,12 @@ export class FakeRecognition implements Recognition {
 
   /** The results from the first changed one on, each its words and whether they are final. */
   hear(...results: Array<[text: string, final: boolean]>): void {
-    this.onresult?.({ resultIndex: 0, results: results.map(([text, final]) => ({ isFinal: final, 0: { transcript: text } })) });
+    this.heardFrom(0, ...results);
+  }
+
+  /** Every result of the recognition so far, those from `resultIndex` on new or changed. */
+  heardFrom(resultIndex: number, ...results: Array<[text: string, final: boolean]>): void {
+    this.onresult?.({ resultIndex, results: results.map(([text, final]) => ({ isFinal: final, 0: { transcript: text } })) });
   }
 
   fail(error: string): void {
