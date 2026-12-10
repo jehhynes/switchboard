@@ -108,6 +108,24 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
   - **Extension port (fixed loopback `127.0.0.1:47615`):** Read-only routes for the local browser extension, with no CORS headers and strict loopback `Host` checks against DNS rebinding.
 - **Shutdown and cleanup:** Stopping the server pauses new work, waits boundedly for in-flight operations under an activity tracker, and closes the conversation service, snapshot worker, and store in order.
 
+## Theme variables
+
+The web page's styles take every size and colour from `--vc-*` custom properties in three tiers, so a theme changes a few bases and everything derived from them follows. A theme is a stylesheet loaded after `page.css` that overrides variables on `:root`.
+
+| Tier | Where | Examples | A theme changes it to |
+|---|---|---|---|
+| Bases | [tokens.css](../packages/web/src/tokens.css), [theme.css](../packages/web/src/theme.css) | `--vc-font-size`, `--vc-space`, `--vc-roundness`, `--vc-accent`, `--vc-tint` | Change the whole page's density, corners or accent. |
+| Roles | the same files | `--vc-text-secondary`, `--vc-control-height`, `--vc-radius-popover`, `--vc-selected`, `--vc-shadow-popover` | Change one kind of thing everywhere it appears. |
+| Component variables | each component's stylesheet | `--vc-tab-pad`, `--diffs-line-height`, the composer's and picker's colours | Change one component. |
+
+- A role names what it styles (a card's corner, a field's padding), never a step on a scale; there is no `--vc-space-3` or `--vc-text-12`.
+- A role derives from its base: a text size is `calc(var(--vc-font-size) * N / 13)`, a length a multiple of `--vc-space`, a radius a multiple of `--vc-roundness`. Each default computes to the same whole pixels the page drew before.
+- A length that fits no role is written as a multiple of its base where it is used, such as `calc(var(--vc-space) * 2.5)`, so it still follows the base.
+- The accent family derives from `--vc-accent` with fixed OKLCH offsets (`oklch(from var(--vc-accent) …)`) and alpha channels (`rgb(from … r g b / a)`); tints are ratios of `--vc-tint` inside `color-mix()`.
+- Touch targets (`--vc-target`, `--vc-target-small`) are fixed and set only on a touch screen, so a denser theme never shrinks them.
+- Not derived: layout widths, breakpoints, one-off geometry (a sash, a dot), the terminal's colours (consoleColors.ts reads literal `light-dark()` pairs) and the console's font size (xterm takes a number).
+- A variable that TypeScript reads as a number is registered with `@property` as a `<length>`, so `getComputedStyle` returns pixels rather than an unevaluated `calc()`.
+
 ## Core contracts
 
 - **Flow and transitions:** External events (source polls, operator actions, session reports, provider observations, timers) enter the flow, execute pure domain transitions paired with atomic SQLite writes, record typed History facts, and trigger side effects (triage, session starts/stops, snapshot rebuilds). Deleting a work item cascades to all work-item-owned rows while preserving ticket links and worktrees.

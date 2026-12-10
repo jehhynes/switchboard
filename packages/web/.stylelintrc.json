@@ -1,12 +1,13 @@
 {
   "rules": {
+    "custom-property-pattern": ["^(?!vc-(space|radius|text|font-size)-\\d)", { "message": "Name a size variable for its role, not a step on a scale (tokens.css)" }],
     "color-no-hex": true,
     "color-named": "never",
     "function-disallowed-list": [
       "/^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)$/i"
     ],
     "declaration-property-value-disallowed-list": {
-      "/^(margin|padding)(-.+)?$|^(row-|column-)?gap$|^border(-.+)?-radius$|^font(-size)?$/i": [
+      "/^(margin|padding)(-.+)?$|^(row-|column-)?gap$|^border(-.+)?-radius$|^font(-size)?$|^line-height$/i": [
         "/(?<![\\w.-])-?(?=[\\d.]*[1-9])[\\d.]+px/i"
       ]
     }
