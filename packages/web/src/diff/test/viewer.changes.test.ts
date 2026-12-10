@@ -334,4 +334,56 @@ describe('mountChanges', () => {
     mount.scrollToLine('nope', 1, 'additions');
     expect(view.scrolls).toEqual([{ type: 'line', id: 'b.ts', lineNumber: 1, side: 'additions', align: 'start', behavior: 'instant' }]);
   });
+
+  it('passes host itemMetrics to CodeView and updates them when the host resizes across breakpoints', () => {
+    const observers: Array<{ callback: ResizeObserverCallback; disconnected: boolean }> = [];
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+
+    class FakeResizeObserver {
+      readonly record: { callback: ResizeObserverCallback; disconnected: boolean };
+
+      constructor(callback: ResizeObserverCallback) {
+        this.record = { callback, disconnected: false };
+        observers.push(this.record);
+      }
+
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {
+        this.record.disconnected = true;
+      }
+    }
+
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+
+    const host = document.createElement('div');
+
+    document.body.append(host);
+
+    try {
+      const { mount, view } = mounted(undefined, host);
+      const setOptions = vi.spyOn(view, 'setOptions');
+      const observer = observers.at(-1)!;
+
+      expect(view.options['itemMetrics']).toEqual({ lineHeight: 19, diffHeaderHeight: 43, spacing: 8 });
+
+      // Resizing with unchanged metrics does not reconfigure CodeView.
+      observer.callback([], {} as ResizeObserver);
+      expect(setOptions).not.toHaveBeenCalled();
+
+      // Crossing to narrow/phone metrics updates CodeView's itemMetrics while preserving layout and wrap.
+      mount.set('stacked', true);
+      setOptions.mockClear();
+      host.style.setProperty('--diffs-line-height', '17px');
+      observer.callback([], {} as ResizeObserver);
+      expect(setOptions).toHaveBeenCalledTimes(1);
+      expect(view.options).toMatchObject({ diffStyle: 'unified', overflow: 'wrap', itemMetrics: { lineHeight: 17, diffHeaderHeight: 41, spacing: 8 } });
+
+      mount.dispose();
+      expect(observer.disconnected).toBe(true);
+    } finally {
+      host.remove();
+      vi.stubGlobal('ResizeObserver', OriginalResizeObserver);
+    }
+  });
 });

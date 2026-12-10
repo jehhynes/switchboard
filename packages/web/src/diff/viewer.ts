@@ -99,7 +99,24 @@ export function diffItem(data: DiffData, version: string): CodeViewItem<undefine
   return fileDiff === undefined ? null : { id: data.path, type: 'diff', fileDiff };
 }
 
-function options(layout: 'split' | 'stacked', wrap: boolean): CodeViewOptions<undefined, undefined> {
+/**
+ * Reads the host's rendered line and header heights so Pierre's virtualized window matches changes.css (`--diffs-line-height`,
+ * 19 px desktop and 17 px under 600 px; Pierre's 20 px default otherwise under-counts lines per viewport and drops the last lines).
+ */
+export function hostMetrics(host: HTMLElement): { lineHeight: number; diffHeaderHeight: number; spacing: number } {
+  const style = getComputedStyle(host);
+  const lineHeight = parseFloat(style.getPropertyValue('--diffs-line-height')) || 19;
+  const target = parseFloat(style.getPropertyValue('--vc-target')) || 0;
+  const spacing = 8;
+
+  return { lineHeight, diffHeaderHeight: Math.max(lineHeight + spacing * 3, target), spacing };
+}
+
+function metricsKey(metrics: { lineHeight: number; diffHeaderHeight: number; spacing: number }): string {
+  return `${metrics.lineHeight}:${metrics.diffHeaderHeight}:${metrics.spacing}`;
+}
+
+function options(host: HTMLElement, layout: 'split' | 'stacked', wrap: boolean, itemMetrics = hostMetrics(host)): CodeViewOptions<undefined, undefined> {
   return {
     theme: THEME,
     themeType: 'system',
@@ -114,6 +131,7 @@ function options(layout: 'split' | 'stacked', wrap: boolean): CodeViewOptions<un
     enableLineSelection: true,
     // Each click on a hunk separator shows 20 more unchanged lines.
     expansionLineCount: 20,
+    itemMetrics,
     layout: { paddingTop: 0, paddingBottom: 16, gap: 8 },
   };
 }
@@ -126,24 +144,54 @@ export function mountDiff(host: HTMLElement, data: DiffData, version: string, mo
     return null;
   }
 
+  let layout = mount.layout;
+  let wrap = mount.wrap;
+  let metrics = hostMetrics(host);
+  let lastMetrics = metricsKey(metrics);
   const callbacks = {
     onLineNumberClick: (props: { lineNumber: number; annotationSide?: 'deletions' | 'additions' }) => mount.onLine?.(props.annotationSide === 'deletions' ? 'old' : 'new', props.lineNumber),
     renderHeaderMetadata: () => mount.meta ?? null,
   };
-  const view = new CodeView<undefined, undefined>({ ...options(mount.layout, mount.wrap), ...callbacks } as CodeViewOptions<undefined, undefined>, workers());
+  const view = new CodeView<undefined, undefined>({ ...options(host, layout, wrap, metrics), ...callbacks } as CodeViewOptions<undefined, undefined>, workers());
+  const resize =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          const next = hostMetrics(host);
+          const nextKey = metricsKey(next);
+
+          if (nextKey !== lastMetrics) {
+            metrics = next;
+            lastMetrics = nextKey;
+            view.setOptions({ ...options(host, layout, wrap, metrics), ...callbacks } as CodeViewOptions<undefined, undefined>);
+          }
+        })
+      : null;
 
   keepAtTop(view);
   view.setup(host);
+  resize?.observe(host);
   view.setItems([item]);
 
   return {
-    set: (layout, wrap) => view.setOptions({ ...options(layout, wrap), ...callbacks } as CodeViewOptions<undefined, undefined>),
-    dispose: () => view.cleanUp(),
+    set: (nextLayout, nextWrap) => {
+      layout = nextLayout;
+      wrap = nextWrap;
+      metrics = hostMetrics(host);
+      lastMetrics = metricsKey(metrics);
+      view.setOptions({ ...options(host, layout, wrap, metrics), ...callbacks } as CodeViewOptions<undefined, undefined>);
+    },
+    dispose: () => {
+      resize?.disconnect();
+      view.cleanUp();
+    },
   };
 }
 
 /** Draws a whole file read-only into `host`, scrolled to `line` and with it selected. */
 export function mountFile(host: HTMLElement, data: FileData, version: string, mount: FileMountOptions): FileMount {
+  let wrap = mount.wrap;
+  let metrics = hostMetrics(host);
+  let lastMetrics = metricsKey(metrics);
   const callbacks = {
     renderHeaderPrefix: () => mount.prefix ?? null,
     renderHeaderFilenameSuffix: () => mount.suffix ?? null,
@@ -152,11 +200,25 @@ export function mountFile(host: HTMLElement, data: FileData, version: string, mo
   };
   // Without its header, the file starts 8 px under whatever names it, as the diffs start under theirs.
   const headless = mount.header === false ? { disableFileHeader: true, layout: { paddingTop: 8, paddingBottom: 16, gap: 8 } } : {};
-  const view = new CodeView<undefined, undefined>({ ...options('stacked', mount.wrap), ...callbacks, ...headless }, workers());
+  const view = new CodeView<undefined, undefined>({ ...options(host, 'stacked', wrap, metrics), ...callbacks, ...headless }, workers());
   const item: CodeViewItem<undefined> = { id: data.path, type: 'file', file: { name: data.path, contents: data.contents ?? '', cacheKey: version } };
+  const resize =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          const next = hostMetrics(host);
+          const nextKey = metricsKey(next);
+
+          if (nextKey !== lastMetrics) {
+            metrics = next;
+            lastMetrics = nextKey;
+            view.setOptions({ ...options(host, 'stacked', wrap, metrics), ...callbacks, ...headless });
+          }
+        })
+      : null;
 
   keepAtTop(view);
   view.setup(host);
+  resize?.observe(host);
   view.setItems([item]);
 
   if (mount.line !== null && mount.line > 0) {
@@ -165,9 +227,17 @@ export function mountFile(host: HTMLElement, data: FileData, version: string, mo
   }
 
   return {
-    set: (_layout, wrap) => view.setOptions({ ...options('stacked', wrap), ...callbacks, ...headless }),
+    set: (_layout, nextWrap) => {
+      wrap = nextWrap;
+      metrics = hostMetrics(host);
+      lastMetrics = metricsKey(metrics);
+      view.setOptions({ ...options(host, 'stacked', wrap, metrics), ...callbacks, ...headless });
+    },
     update: (contents, nextVersion) => view.setItems([{ ...item, file: { ...item.file, contents, cacheKey: nextVersion } }]),
-    dispose: () => view.cleanUp(),
+    dispose: () => {
+      resize?.disconnect();
+      view.cleanUp();
+    },
   };
 }
 
@@ -354,9 +424,13 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
       });
     }
   };
-  const optionsFor = (layout: 'split' | 'stacked', wrap: boolean): CodeViewOptions<undefined, undefined> =>
+  let currentLayout = mount.layout;
+  let currentWrap = mount.wrap;
+  let metrics = hostMetrics(host);
+  let lastMetrics = metricsKey(metrics);
+  const optionsFor = (layout: 'split' | 'stacked', wrap: boolean, itemMetrics = metrics): CodeViewOptions<undefined, undefined> =>
     ({
-      ...options(layout, wrap),
+      ...options(host, layout, wrap, itemMetrics),
       unsafeCSS: BACKGROUND_CSS + CHANGES_CSS,
       loadDiffFiles: async (fileDiff: FileDiffMetadata) => {
         const path = [...items.values()].find((item) => item.fileDiff === fileDiff)?.id ?? (items.has(fileDiff.name) ? fileDiff.name : undefined);
@@ -390,12 +464,26 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
       onLineNumberClick: (props: { lineNumber: number; annotationSide?: 'deletions' | 'additions' }, context: { item: { id: string } }) => mount.onLine?.(context.item.id, props.annotationSide === 'deletions' ? 'old' : 'new', props.lineNumber),
       onSelectedLinesChange: (selection: { id: string; range: LineRange } | null) => mount.onSelect?.(selection?.id ?? null, selection?.range ?? null),
     }) as unknown as CodeViewOptions<undefined, undefined>;
-  const view = new CodeView<undefined, undefined>(optionsFor(mount.layout, mount.wrap), workers());
+  const view = new CodeView<undefined, undefined>(optionsFor(currentLayout, currentWrap, metrics), workers());
 
   keepAtTop(view);
 
   const unsubscribe = view.subscribeToScroll(want);
-  const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(want) : null;
+  const resize =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          const next = hostMetrics(host);
+          const nextKey = metricsKey(next);
+
+          if (nextKey !== lastMetrics) {
+            metrics = next;
+            lastMetrics = nextKey;
+            view.setOptions(optionsFor(currentLayout, currentWrap, metrics));
+          }
+
+          want();
+        })
+      : null;
   const indexOf = (path: string): number => order.findIndex((row) => row.path === path);
   const top = (index: number): number => view.getTopForItem(order[index]!.path) ?? 0;
   const drawAll = (): void => view.setItems(order.map((row) => items.get(row.path)!));
@@ -543,12 +631,18 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
       }
     },
     linesFor(pixels) {
-      const lineHeight = parseFloat(getComputedStyle(host).getPropertyValue('--diffs-line-height')) || 19;
+      const { lineHeight, diffHeaderHeight, spacing } = hostMetrics(host);
 
       // Less the header and the gap after it.
-      return Math.max(1, Math.round((pixels - 52) / lineHeight));
+      return Math.max(1, Math.round((pixels - diffHeaderHeight - spacing) / lineHeight));
     },
-    set: (layout, wrap) => view.setOptions(optionsFor(layout, wrap)),
+    set: (layout, wrap) => {
+      currentLayout = layout;
+      currentWrap = wrap;
+      metrics = hostMetrics(host);
+      lastMetrics = metricsKey(metrics);
+      view.setOptions(optionsFor(layout, wrap, metrics));
+    },
     dispose: () => {
       cancelAnimationFrame(frame);
       host.removeEventListener('click', headerClick);

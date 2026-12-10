@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { diffItem, mountDiff, mountFile } from '../viewer.js';
+import { diffItem, hostMetrics, mountDiff, mountFile } from '../viewer.js';
 
 // Pierre's CodeView, recorded: the options each view is made and set with.
 const views = vi.hoisted(() => [] as Array<{ options: Record<string, unknown>[]; items: unknown[][]; scrolls: number }>);
@@ -95,5 +95,80 @@ describe("the diff viewer's file view", () => {
       [{ id: 'a.ts', type: 'file', file: { name: 'a.ts', contents: 'y', cacheKey: 'v2' } }],
     ]);
     expect(view.scrolls).toBe(1);
+  });
+});
+
+describe("the diff viewer's host metrics", () => {
+  it('reads line and header heights from the host styles and updates CodeView when they change on resize', () => {
+    const observers: Array<{ callback: ResizeObserverCallback; disconnected: boolean }> = [];
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+
+    class FakeResizeObserver {
+      readonly record: { callback: ResizeObserverCallback; disconnected: boolean };
+
+      constructor(callback: ResizeObserverCallback) {
+        this.record = { callback, disconnected: false };
+        observers.push(this.record);
+      }
+
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {
+        this.record.disconnected = true;
+      }
+    }
+
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+
+    const host = document.createElement('div');
+
+    document.body.append(host);
+
+    try {
+      expect(hostMetrics(host)).toEqual({ lineHeight: 19, diffHeaderHeight: 43, spacing: 8 });
+
+      host.style.setProperty('--diffs-line-height', '17px');
+      expect(hostMetrics(host)).toEqual({ lineHeight: 17, diffHeaderHeight: 41, spacing: 8 });
+
+      host.style.setProperty('--vc-target', '44px');
+      expect(hostMetrics(host)).toEqual({ lineHeight: 17, diffHeaderHeight: 44, spacing: 8 });
+
+      const diffMount = mountDiff(host, { path: 'a.ts', status: 'M', patch, old: null, new: null, binary: false, tooLarge: null }, 'v1', { layout: 'split', wrap: true })!;
+      const diffView = views.at(-1)!;
+      const diffObserver = observers.at(-1)!;
+
+      expect(diffView.options[0]!['itemMetrics']).toEqual({ lineHeight: 17, diffHeaderHeight: 44, spacing: 8 });
+
+      // Resizing with unchanged metrics does not reconfigure CodeView.
+      diffObserver.callback([], {} as ResizeObserver);
+      expect(diffView.options).toHaveLength(1);
+
+      // Crossing back to desktop metrics updates CodeView's itemMetrics.
+      host.style.setProperty('--diffs-line-height', '19px');
+      host.style.removeProperty('--vc-target');
+      diffObserver.callback([], {} as ResizeObserver);
+      expect(diffView.options).toHaveLength(2);
+      expect(diffView.options[1]!['itemMetrics']).toEqual({ lineHeight: 19, diffHeaderHeight: 43, spacing: 8 });
+
+      diffMount.dispose();
+      expect(diffObserver.disconnected).toBe(true);
+
+      const fileMount = mountFile(host, { path: 'a.ts', side: 'disk', contents: 'x', binary: false, tooLarge: false }, 'v1', { wrap: true, line: null });
+      const fileView = views.at(-1)!;
+      const fileObserver = observers.at(-1)!;
+
+      expect(fileView.options[0]!['itemMetrics']).toEqual({ lineHeight: 19, diffHeaderHeight: 43, spacing: 8 });
+
+      host.style.setProperty('--diffs-line-height', '17px');
+      fileObserver.callback([], {} as ResizeObserver);
+      expect(fileView.options).toHaveLength(2);
+      expect(fileView.options[1]!['itemMetrics']).toEqual({ lineHeight: 17, diffHeaderHeight: 41, spacing: 8 });
+
+      fileMount.dispose();
+      expect(fileObserver.disconnected).toBe(true);
+    } finally {
+      host.remove();
+      vi.stubGlobal('ResizeObserver', OriginalResizeObserver);
+    }
   });
 });
