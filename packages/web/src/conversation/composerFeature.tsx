@@ -21,7 +21,7 @@ import type { Attached } from './attachments.js';
 import type { CardLinks } from './cardLinks.js';
 import { Composer, DraftNote } from './composer.js';
 import type { ComposerActions } from './composer.js';
-import { composerInput, mentionOf, sentTexts } from './composerInput.js';
+import { composerInput, mentionOf } from './composerInput.js';
 import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
@@ -75,13 +75,13 @@ export interface ComposerPorts {
 }
 
 /**
- * The owners of the page's state the composer follows: the session shown, with its scope and the messages Up and Down recall; the connection;
+ * The owners of the page's state the composer follows: the session shown, with its scope; the connection;
  * the page's choice of a work item or session, which New session in this work item… and the `@` list consult, and the work item being opened,
  * which keeps its composer's place; the layout, whose phone list leaves the conversation; the tab choice, for where a send or a drop shows; the
  * question cards' chip, which the composer draws; and, built after it, the pool ticket shown, which has no conversation.
  */
 export interface ComposerOwners {
-  readonly session: Pick<SessionSlice, 'scope' | 'session' | 'items' | 'subscribe'>;
+  readonly session: Pick<SessionSlice, 'scope' | 'session' | 'subscribe'>;
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key' | 'state' | 'check' | 'subscribe'>;
   readonly selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted' | 'placeholder' | 'subscribe'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'subscribe'>;
@@ -439,20 +439,6 @@ export function composerFeature(
       }
 
       if (used !== false) {
-        return;
-      }
-
-      // Up and Down at the box's first and last lines walk the session's earlier messages, and give the draft back after the newest.
-      // A recalled `/name` goes escaped; the draft given back after the newest keeps the command chosen in it.
-      if ((event.key === 'ArrowUp' && !element.value.slice(0, element.selectionStart).includes('\n')) || (event.key === 'ArrowDown' && editing.walking && !element.value.slice(element.selectionEnd).includes('\n'))) {
-        const recalled = editing.recall(event.key === 'ArrowUp', element.value, sentTexts(session.items()));
-
-        if (recalled === null) {
-          return;
-        }
-
-        event.preventDefault();
-        set({ text: recalled });
         return;
       }
 

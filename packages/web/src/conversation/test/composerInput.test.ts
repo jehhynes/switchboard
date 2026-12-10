@@ -29,33 +29,9 @@ describe('the composer input state', () => {
     expect(box.asCommand('/review ')).toBe(false);
   });
 
-  it('recalls earlier messages with nothing chosen, and gives back the draft with its chosen command after the newest', () => {
+  it("drops the list's request on a cancel, a change of the text, a choice or a reset", () => {
     const box = composerInput();
-    const texts = ['first', '/compact'];
-
-    box.choose('review');
-    expect(box.recall(false, '/review ', texts)).toBeNull();
-    expect(box.recall(true, '/review ', texts)).toBe('/compact');
-    expect(box.walking).toBe(true);
-    expect(box.asCommand('/compact')).toBe(false);
-    expect(box.recall(true, '/compact', texts)).toBe('first');
-    expect(box.recall(true, 'first', texts)).toBeNull();
-    expect(box.recall(false, 'first', texts)).toBe('/compact');
-    expect(box.recall(false, '/compact', texts)).toBe('/review ');
-    expect(box.walking).toBe(false);
-    expect(box.asCommand('/review ')).toBe(true);
-
-    // Typing ends the walk, and the recalled text stays as typed.
-    expect(box.recall(true, '', texts)).toBe('/compact');
-    box.changed('/compact again');
-    expect(box.walking).toBe(false);
-    expect(box.asCommand('/compact again')).toBe(false);
-    expect(composerInput().recall(true, '', [])).toBeNull();
-  });
-
-  it("drops the list's request on a cancel, a change of the text, a choice, a recall or a reset", () => {
-    const box = composerInput();
-    const steps: Array<() => unknown> = [() => box.cancel(), () => box.changed('x'), () => box.choose('clear'), () => box.recall(true, '', ['a']), () => box.reset()];
+    const steps: Array<() => unknown> = [() => box.cancel(), () => box.changed('x'), () => box.choose('clear'), () => box.reset()];
 
     for (const step of steps) {
       const token = box.ask();

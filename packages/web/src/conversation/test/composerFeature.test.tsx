@@ -136,7 +136,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
       signal: closing.signal,
     },
     {
-      session: { scope: () => shownSession.get().scope, session: () => shownSession.get().session, items: () => shownSession.get().items, subscribe: shownSession.subscribe as never },
+      session: { scope: () => shownSession.get().scope, session: () => shownSession.get().session, subscribe: shownSession.subscribe as never },
       connection: { connected: () => shownConnection.get().connected, key: () => shownConnection.get().key, state: () => 'live', check: () => {}, subscribe: (listener) => shownConnection.subscribe(() => listener()) },
       selection,
       layout,
@@ -655,7 +655,7 @@ describe("the composer's sends", () => {
 describe('the composer list', () => {
   const commands = { value: { commands: [{ name: 'compact', description: 'Compact it' }, { name: 'clear', description: '' }] } };
 
-  it('lists files after @ and commands after /, inserts the choice, and walks earlier messages with Up', async () => {
+  it('lists files after @ and commands after /, inserts the choice, and leaves Up and Down to the box when the list is closed', async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ files: [{ path: 'src/my file.ts', dir: false }] }), { status: 200 }));
     const answers = { commands: { value: { commands: [{ name: 'review', description: 'Review it' }, { name: 'clear', description: '' }] } } };
     const { box: input, menu, sends, close } = start({ items: [message('m1', 1)] }, { fetch: fetch as unknown as typeof globalThis.fetch, hold: null, answers });
@@ -682,10 +682,17 @@ describe('the composer list', () => {
 
     input.value = '';
     input.setSelectionRange(0, 0);
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
-    expect(input.value).toBe('text m1');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true }))).toBe(true);
     expect(input.value).toBe('');
+    expect(input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }))).toBe(true);
+    expect(input.value).toBe('');
+
+    input.value = 'draft';
+    input.setSelectionRange(5, 5);
+    expect(input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true }))).toBe(true);
+    expect(input.value).toBe('draft');
+    expect(input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }))).toBe(true);
+    expect(input.value).toBe('draft');
     close();
   });
 
@@ -704,8 +711,8 @@ describe('the composer list', () => {
     close();
   });
 
-  it('sends a /name recalled or typed again by hand escaped, and the chosen one as a command while the text starts with it', async () => {
-    const { box: input, typeIn, key, sends, pending, close } = start({ items: [message('m1', 1, { text: '/compact' })] }, { hold: /commands/ });
+  it('sends a /name typed again by hand escaped, and the chosen one as a command while the text starts with it', async () => {
+    const { box: input, typeIn, key, sends, pending, close } = start({}, { hold: /commands/ });
     const choose = async () => {
       typeIn('/co');
       pending.shift()!.answer(commands.value);
@@ -714,22 +721,8 @@ describe('the composer list', () => {
       expect(input.value).toBe('/compact ');
     };
 
-    // Chosen, then emptied: an earlier /compact recalled goes as a message.
+    // Chosen from the list: goes as a command.
     await choose();
-    typeIn('');
-    key('ArrowUp');
-    expect(input.value).toBe('/compact');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: '/compact' });
-    expect(sends().at(-1)).not.toHaveProperty('command');
-
-    // Chosen, a walk up and back down: the draft comes back still chosen.
-    await choose();
-    key('ArrowUp');
-    expect(input.value).toBe('/compact');
-    key('ArrowDown');
-    expect(input.value).toBe('/compact ');
     key('Enter');
     await flush();
     expect(sends().at(-1)).toMatchObject({ text: '/compact ', command: true });
@@ -745,7 +738,7 @@ describe('the composer list', () => {
     await flush();
     expect(sends().at(-1)).toMatchObject({ text: '/compact' });
     expect(sends().at(-1)).not.toHaveProperty('command');
-    expect(sends()).toHaveLength(3);
+    expect(sends()).toHaveLength(2);
     close();
   });
 
@@ -870,6 +863,9 @@ describe('the composer list', () => {
     key('ArrowDown');
     expect(selected()).toEqual(['false', 'true']);
     expect(document.getElementById(input.getAttribute('aria-activedescendant')!)!.textContent).toContain('/clear');
+    key('ArrowUp');
+    expect(selected()).toEqual(['true', 'false']);
+    expect(document.getElementById(input.getAttribute('aria-activedescendant')!)!.textContent).toContain('/compact');
     key('Escape');
     expect(input.hasAttribute('aria-activedescendant')).toBe(false);
 
