@@ -65,4 +65,27 @@ describe('the layout slice', () => {
     layout.fit({ list: true, wide: false }, false);
     expect([layout.maximized(), root.classList.contains('maximized')]).toEqual([false, false]);
   });
+
+  it("clears the phone's list choice when leaving the phone's layout, and ignores it outside a phone", () => {
+    const { page, layout } = setup({ wanted: 7, phone: true });
+
+    layout.fit({ list: false, wide: false }, true);
+    layout.chooseList(true);
+    expect([layout.listChosen(), layout.workItemOpen(), layout.listing()]).toEqual([true, false, true]);
+
+    page.phone = false;
+    layout.fit({ list: false, wide: true }, false);
+    expect([layout.listChosen(), layout.workItemOpen(), layout.listing()]).toEqual([false, true, false]);
+
+    // Returning to a phone does not bring back the stale list choice.
+    page.phone = true;
+    layout.fit({ list: false, wide: false }, true);
+    expect([layout.listChosen(), layout.workItemOpen(), layout.listing()]).toEqual([false, true, false]);
+
+    // Outside the phone's layout, choosing the list is ignored.
+    page.phone = false;
+    layout.fit({ list: false, wide: true }, false);
+    layout.chooseList(true);
+    expect([layout.listChosen(), layout.workItemOpen()]).toEqual([false, true]);
+  });
 });
