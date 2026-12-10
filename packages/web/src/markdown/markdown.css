@@ -22,7 +22,12 @@
   /* Code in a link takes the link's colour, on a lighter ground so it keeps its contrast. */
   & a code { color: inherit; background: color-mix(in srgb, var(--vc-inline-code-background) 50%, transparent); }
   & table { display: block; max-width: 100%; overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; border-collapse: collapse; }
-  & th, & td { border: 1px solid var(--vc-input-border); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); }
+  /* A table's cells wrap only between words (break-word, not anywhere, which would let the table shrink a column to one character, splitting
+     numbers and headings), so a short column keeps its longest word whole and a long-text column takes the wrapping; code and links in a cell may
+     still break anywhere, so a long path does not widen the table. A table wider than its box scrolls. */
+  & th, & td { border: 1px solid var(--vc-input-border); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); overflow-wrap: break-word; }
+  & :is(th, td) :is(code, a) { overflow-wrap: anywhere; }
+  & th { text-wrap: balance; }
   & blockquote { margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3); border-left: 3px solid var(--vc-border); background: var(--vc-quote); }
   & img, & video, & svg, & iframe { max-width: 100%; }
   &.md-doc { font-size: var(--vc-text-document); line-height: 1.55;
