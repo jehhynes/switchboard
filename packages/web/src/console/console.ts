@@ -21,6 +21,7 @@ export interface ConsoleTerm {
   open(parent: HTMLElement): void;
   write(data: string): void;
   resize(cols: number, rows: number): void;
+  scrollLines(amount: number): void;
   reset(): void;
   focus(): void;
   dispose(): void;
@@ -70,6 +71,15 @@ export const REPORT_MODES: ReadonlySet<number> = new Set([9, 1000, 1001, 1002, 1
 const MOUSE_REPORT = /^\u001b\[(?:M[\s\S]{3}|<\d+;\d+;\d+[mM])$/;
 /** The width of xterm.js's own scrollbar, drawn over the right edge of its screen: the page's 8 px (shell.css) rather than xterm.js's 14 px. */
 export const XTERM_SCROLLBAR_PX = 8;
+/** How far a finger moves before the console reads its direction, so a tap never scrolls. */
+export const TOUCH_SLOP_PX = 10;
+/** A finger held this long before it moves is a long press, which selects rather than scrolls. */
+export const TOUCH_HOLD_MS = 500;
+/** A fling's speed at release is read over the finger's last this many milliseconds. */
+export const FLING_WINDOW_MS = 100;
+/** The share of its speed a fling keeps each millisecond, and the speed, in pixels per millisecond, below which it stops. */
+export const FLING_DECAY = 0.995;
+export const FLING_STOP = 0.05;
 /** The fonts the console draws with: VS Code's editor font. */
 const FONT_FAMILY = 'Consolas, "Courier New", monospace';
 /** The media query under which the page draws Light Modern (theme.css), and the console its light colours. */
@@ -331,6 +341,127 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       send(term.modes?.applicationCursorKeysMode === true ? key.data.replace(/^\u001b\[([ABCD])$/, '\u001bO$1') : key.data);
     }
   });
+
+  /**
+   * Scrolls the scrollback under a finger dragged up or down, as a mouse wheel does, then flings on at the release's speed. xterm.js 6.0 has
+   * no touch scrolling: its viewport scrolls only by wheel and scrollbar. A drag first moved sideways, a long press and a tap are left to the
+   * page and xterm.js. In the alternate screen, which has no scrollback, it does nothing, as the wheel does: xterm.js turns the wheel into
+   * arrow keys there, which the console never types.
+   */
+  let touch: { id: number; x: number; y: number; at: number; scrolling: boolean | null; moves: Array<{ y: number; at: number }> } | null = null;
+  /** The pixels dragged but not yet a whole row, and the drawn row's height, read as a touch starts. */
+  let dragged = 0;
+  let rowPx = 1;
+  let fling = 0;
+  const scrollPx = (pixels: number): void => {
+    dragged += pixels;
+    const lines = Math.trunc(dragged / rowPx);
+
+    if (lines !== 0) {
+      dragged -= lines * rowPx;
+      term.scrollLines(lines);
+    }
+  };
+  const stopFling = (): void => {
+    if (fling !== 0) {
+      cancelAnimationFrame(fling);
+      fling = 0;
+    }
+  };
+  const flingAt = (speed: number): void => {
+    let last = performance.now();
+    const step = (now: number): void => {
+      const elapsed = Math.max(0, now - last);
+
+      const kept = FLING_DECAY ** elapsed;
+
+      last = now;
+      // The distance the slowing fling covers in `elapsed`, so a frame late after the tab was hidden never jumps further than the fling goes.
+      scrollPx((speed * (1 - kept)) / -Math.log(FLING_DECAY));
+      speed *= kept;
+      fling = Math.abs(speed) < FLING_STOP || disposed ? 0 : requestAnimationFrame(step);
+    };
+
+    if (Math.abs(speed) >= FLING_STOP && typeof requestAnimationFrame === 'function') {
+      fling = requestAnimationFrame(step);
+    }
+  };
+  const touchStart = (event: TouchEvent): void => {
+    stopFling();
+    const first = event.touches.length === 1 ? event.touches[0]! : null;
+
+    touch = first === null ? null : { id: first.identifier, x: first.clientX, y: first.clientY, at: performance.now(), scrolling: null, moves: [] };
+
+    if (first !== null) {
+      const drawn = term.element?.querySelector<HTMLElement>('.xterm-screen')?.getBoundingClientRect();
+
+      dragged = 0;
+      rowPx = drawn !== undefined && drawn.height > 0 && term.rows > 0 ? drawn.height / term.rows : Math.ceil((term.options.fontSize ?? CONSOLE_FONT_PX) * 1.2);
+    }
+  };
+  const touchMove = (event: TouchEvent): void => {
+    const now = performance.now();
+    const moved = touch === null ? undefined : [...event.changedTouches].find((one) => one.identifier === touch!.id);
+
+    if (touch === null || moved === undefined || touch.scrolling === false) {
+      return;
+    }
+
+    if (event.touches.length !== 1) {
+      touch = null;
+      return;
+    }
+
+    if (touch.scrolling === null) {
+      const dx = Math.abs(moved.clientX - touch.x);
+      const dy = Math.abs(moved.clientY - touch.y);
+
+      if (Math.max(dx, dy) < TOUCH_SLOP_PX) {
+        return;
+      }
+
+      touch.scrolling = dy > dx && now - touch.at < TOUCH_HOLD_MS;
+
+      if (!touch.scrolling) {
+        return;
+      }
+    }
+
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+
+    // A finger moving up shows later rows.
+    const previous = touch.moves.at(-1)?.y ?? touch.y;
+
+    scrollPx(previous - moved.clientY);
+    touch.moves = [...touch.moves.filter((one) => now - one.at <= FLING_WINDOW_MS), { y: moved.clientY, at: now }];
+  };
+  const touchEnd = (event: TouchEvent): void => {
+    const ended = touch;
+
+    touch = null;
+
+    if (event.type !== 'touchend' || ended?.scrolling !== true) {
+      return;
+    }
+
+    const now = performance.now();
+    const recent = ended.moves.filter((one) => now - one.at <= FLING_WINDOW_MS);
+
+    if (recent.length >= 2) {
+      const first = recent[0]!;
+      const last = recent.at(-1)!;
+
+      flingAt(last.at > first.at ? (first.y - last.y) / (last.at - first.at) : 0);
+    }
+  };
+
+  screen.addEventListener('touchstart', touchStart, { passive: true });
+  // Not passive: a vertical drag keeps the browser from also panning or refreshing the page.
+  screen.addEventListener('touchmove', touchMove, { passive: false });
+  screen.addEventListener('touchend', touchEnd);
+  screen.addEventListener('touchcancel', touchEnd);
 
   /**
    * Keeps the keys bar and the screen above the on-screen keyboard. A phone's browser keeps the page's layout when its keyboard opens and only
@@ -686,6 +817,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   return {
     dispose: () => {
       disposed = true;
+      stopFling();
       source?.close();
       scheme?.removeEventListener('change', schemeChanged);
       viewport?.removeEventListener('resize', placeKeys);

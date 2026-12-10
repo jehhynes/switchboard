@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
-import { CONSOLE_FONT_PX, CONSOLE_INPUT_CHARS, CONSOLE_KEYS, CONSOLE_MIN_FONT_PX, fittedFont, fittedSize, keptModes, LIGHT_SCHEME, mountConsole, withCtrl, XTERM_SCROLLBAR_PX } from '../console.js';
+import { CONSOLE_FONT_PX, CONSOLE_INPUT_CHARS, CONSOLE_KEYS, CONSOLE_MIN_FONT_PX, FLING_DECAY, fittedFont, fittedSize, keptModes, LIGHT_SCHEME, mountConsole, withCtrl, XTERM_SCROLLBAR_PX } from '../console.js';
 import type { ConsoleOptions, ConsoleTerm, MountedConsole, TermOptions } from '../console.js';
 import { startPage } from '../../main.js';
 import { loadConsole } from '../consoleFeature.js';
@@ -56,6 +56,8 @@ class FakeTerm implements ConsoleTerm {
   options: { fontSize?: number; theme?: Record<string, string>; minimumContrastRatio?: number };
   readonly written: string[] = [];
   readonly calls: string[] = [];
+  /** Each `scrollLines` amount, in order. */
+  readonly scrolled: number[] = [];
   selection = '';
   csi: ((params: Array<number | number[]>) => boolean) | null = null;
   keyHandler: ((event: KeyboardEvent) => boolean) | null = null;
@@ -84,6 +86,10 @@ class FakeTerm implements ConsoleTerm {
 
   reset(): void {
     this.calls.push('reset');
+  }
+
+  scrollLines(amount: number): void {
+    this.scrolled.push(amount);
   }
 
   focus(): void {
@@ -684,6 +690,183 @@ function laidOut(box: { width: number; height: number }) {
     spare: () => Math.max(0, cellWidth() - 1 - ((layout().clientWidth - layout().padX - XTERM_SCROLLBAR_PX) % cellWidth())),
   };
 }
+
+describe("the console's touch scrolling", () => {
+  /** Rows the fake screen draws, each this tall. */
+  const ROW_PX = 10;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A console on a screen drawn `ROW_PX` per row, and a finger on it: each call dispatches one touch event and says if it was cancelled. */
+  function touched() {
+    const { host, term, console } = mounted();
+    const screen = host.querySelector<HTMLElement>('.console-screen')!;
+    const drawn = document.createElement('div');
+
+    drawn.className = 'xterm-screen';
+    drawn.getBoundingClientRect = () => ({ width: term.cols * 7, height: term.rows * ROW_PX }) as DOMRect;
+    term.element!.append(drawn);
+
+    const fire = (type: string, fingers: Array<{ x: number; y: number }>, changed = fingers): boolean => {
+      const event = new Event(type, { bubbles: true, cancelable: type !== 'touchcancel' });
+      const list = (points: Array<{ x: number; y: number }>) => points.map((point, index) => ({ identifier: index, clientX: point.x, clientY: point.y }));
+
+      Object.defineProperty(event, 'touches', { value: type === 'touchend' || type === 'touchcancel' ? [] : list(fingers) });
+      Object.defineProperty(event, 'changedTouches', { value: list(changed) });
+      term.element!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    return {
+      term,
+      console,
+      start: (x: number, y: number) => fire('touchstart', [{ x, y }]),
+      move: (x: number, y: number) => fire('touchmove', [{ x, y }]),
+      end: (x: number, y: number) => fire('touchend', [], [{ x, y }]),
+      fire,
+      /** The rows scrolled in all, later rows positive. */
+      total: () => term.scrolled.reduce((sum, lines) => sum + lines, 0),
+    };
+  }
+
+  it('scrolls the scrollback a row for each row the finger drags, later rows as it moves up, and keeps the drag from the browser', () => {
+    const finger = touched();
+
+    finger.start(100, 200);
+    // Within the slop the finger may still be a tap.
+    expect(finger.move(100, 195)).toBe(false);
+    expect(finger.term.scrolled).toEqual([]);
+    expect(finger.move(101, 170)).toBe(true);
+    expect(finger.total()).toBe(3);
+    // Back down by two rows and a half: only whole rows scroll, and the half is kept.
+    expect(finger.move(101, 195)).toBe(true);
+    expect(finger.total()).toBe(1);
+    finger.move(101, 200);
+    expect(finger.total()).toBe(0);
+    vi.advanceTimersByTime(500);
+    finger.end(101, 200);
+    vi.advanceTimersByTime(2000);
+    expect(finger.total()).toBe(0);
+  });
+
+  it('leaves a sideways drag, a tap, a long press and a pinch to the page and xterm.js', () => {
+    const finger = touched();
+
+    finger.start(100, 200);
+    expect(finger.move(130, 205)).toBe(false);
+    expect(finger.move(130, 300)).toBe(false);
+    finger.end(130, 300);
+
+    finger.start(100, 200);
+    finger.end(100, 200);
+
+    finger.start(100, 200);
+    vi.advanceTimersByTime(600);
+    expect(finger.move(100, 150)).toBe(false);
+    finger.end(100, 150);
+
+    finger.fire('touchstart', [{ x: 100, y: 200 }, { x: 150, y: 250 }]);
+    expect(finger.fire('touchmove', [{ x: 100, y: 150 }, { x: 150, y: 300 }])).toBe(false);
+    finger.fire('touchend', [], [{ x: 100, y: 150 }, { x: 150, y: 300 }]);
+
+    vi.advanceTimersByTime(2000);
+    expect(finger.term.scrolled).toEqual([]);
+  });
+
+  it('flings on in the drag\'s direction after a fast release, slowing to a stop, until another touch', () => {
+    const finger = touched();
+
+    finger.start(100, 400);
+
+    for (let y = 380; y >= 300; y -= 20) {
+      vi.advanceTimersByTime(10);
+      finger.move(100, y);
+    }
+
+    finger.end(100, 300);
+    expect(finger.total()).toBe(10);
+    vi.advanceTimersByTime(100);
+    const first = finger.total() - 10;
+
+    vi.advanceTimersByTime(100);
+    const second = finger.total() - 10 - first;
+
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBeGreaterThan(0);
+    expect(second).toBeLessThan(first);
+    vi.advanceTimersByTime(5000);
+    const stopped = finger.total();
+
+    vi.advanceTimersByTime(5000);
+    expect(finger.total()).toBe(stopped);
+
+    // Dragged down and flung, then caught by a new touch.
+    finger.start(100, 100);
+
+    for (let y = 120; y <= 200; y += 20) {
+      vi.advanceTimersByTime(10);
+      finger.move(100, y);
+    }
+
+    finger.end(100, 200);
+    vi.advanceTimersByTime(50);
+    finger.start(100, 200);
+    const caught = finger.total();
+
+    expect(caught).toBeLessThan(stopped - 10);
+    vi.advanceTimersByTime(2000);
+    expect(finger.total()).toBe(caught);
+    finger.end(100, 200);
+  });
+
+  it('never flings further than the fling goes, though a frame comes late, as in a hidden tab', () => {
+    const finger = touched();
+    const frames: FrameRequestCallback[] = [];
+
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    finger.start(100, 400);
+
+    // Released at 2 px/ms.
+    for (let y = 380; y >= 300; y -= 20) {
+      vi.advanceTimersByTime(10);
+      finger.move(100, y);
+    }
+
+    finger.end(100, 300);
+    frames.shift()!(performance.now() + 5000);
+    vi.unstubAllGlobals();
+
+    // A fling at 2 px/ms keeping FLING_DECAY of its speed each millisecond goes 2 / -ln(FLING_DECAY) px in all.
+    expect(finger.total() - 10).toBeGreaterThan(0);
+    expect(finger.total() - 10).toBeLessThanOrEqual(Math.ceil(2 / -Math.log(FLING_DECAY) / ROW_PX));
+  });
+
+  it('stops a fling when the console goes', () => {
+    const finger = touched();
+
+    finger.start(100, 400);
+
+    for (let y = 380; y >= 300; y -= 20) {
+      vi.advanceTimersByTime(10);
+      finger.move(100, y);
+    }
+
+    finger.end(100, 300);
+    finger.console.dispose();
+    vi.advanceTimersByTime(2000);
+    expect(finger.total()).toBe(10);
+  });
+
+  it('keeps the browser from panning the screen, so the drag is the console\'s, while a pinch still zooms', () => {
+    expect(flatten(PAGE_ASSETS['page.css']!.body)).toMatch(/\.console-screen \{[^}]*touch-action: pinch-zoom;/);
+  });
+});
 
 describe("the console's keys bar", () => {
   afterEach(() => {
