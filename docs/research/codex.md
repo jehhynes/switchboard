@@ -81,3 +81,11 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
   - With `windows.sandbox = "unelevated"`, `gh` read the keyring and worked without `GH_TOKEN`, while git and `curl.exe` still failed schannel, and commands through the WindowsApps `pwsh.exe` alias failed to start (`CreateProcessAsUserW failed: 5`); through `cmd.exe` they ran.
 - **Not verified:** a `git push`; PowerShell web calls, .NET and NuGet, which use schannel and are expected to fail the same way; Node's `fetch`; the app-server path Volant Code's sessions use, which runs the same sandbox.
 - **Current use:** PRD R22 and the Settings help for Codex's permission mode: Volant Code passes no credentials, so `gh` and `git` in an `auto` Codex session need the operator's Codex shell environment and git settings above. Supersedes M31's conclusion that such skills run only in `bypassPermissions`.
+
+## M185. The model of a thread resumed without one, 2026-12-10
+
+- **Versions:** Codex CLI 0.174.0, Windows 11 Pro 10.0.26300.
+- **Experiment:** a scratch `CODEX_HOME` whose `config.toml` set `model = "gpt-6.1-sol"`, with a temporary copy of the operator's `auth.json` (removed afterwards), and `codex app-server` over stdio driven by a probe script in the session scratch folder. One process ran `thread/start` with `model: "gpt-5.6-luna"` and a one-word turn, then exited. A new process, so the thread had to load from its rollout, ran `thread/resume` with `cwd`, `approvalPolicy` and `sandbox` but no `model`, and a second turn.
+- **Result:** the resume answered `model: "gpt-5.6-luna"`, and the rollout's `turn_context` for both turns named `gpt-5.6-luna`, not the configured default: a thread loaded from disk keeps the model it last ran with.
+- **Not verified:** a resume through the daemon's control socket; a thread whose model was changed in a terminal with `/model`; Linux.
+- **Current use:** a resumed app-server session passes no model, so it keeps the one it ran with ([appServerRunner.ts](../../packages/codex/src/app-server/appServerRunner.ts)).

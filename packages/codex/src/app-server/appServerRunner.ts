@@ -20,8 +20,8 @@ export interface AppServerRunnerDeps {
   sessions(): Session[];
   sessionByNative?(id: string): Session | null;
   canRevive?(session: Session): boolean;
-  /** The permission mode and model a resumed thread runs with; without them a resume keeps what the daemon loads. */
-  resumeOptions?(session: Session): { permissionMode: string; model: string | null };
+  /** The permission mode a resumed thread runs with; without it a resume keeps what the daemon loads. A resume keeps the thread's model. */
+  resumeOptions?(session: Session): { permissionMode: string };
   currentInstructions?(session: Session): string;
   /** Stores the session's record, as after the developer instructions are delivered to its thread. */
   saveRecord?(sessionId: string, record: ProviderRecord): void;
@@ -273,8 +273,8 @@ export class AppServerRunner implements SessionRunner {
   }
 
   /**
-   * The start's working folder, permissions, artifact folder and model, for a thread the daemon loads again from disk; a loaded thread keeps its
-   * sandbox.
+   * The start's working folder, permissions and artifact folder, for a thread the daemon loads again from disk; a loaded thread keeps its
+   * sandbox. No model, so the thread keeps the one it last ran with, which Codex reads from its rollout when it loads the thread.
    */
   #resumeOptions(session: Session): Json {
     const options = this.deps.resumeOptions?.(session);
@@ -283,7 +283,6 @@ export class AppServerRunner implements SessionRunner {
     return {
       cwd: session.cwd, ...permissions,
       config: { ...object(permissions['config']), 'shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR': artifactsDir(session.cwd, session.workItemId) },
-      ...(options.model === null ? {} : { model: options.model }),
     };
   }
 
@@ -346,13 +345,13 @@ export class AppServerRunner implements SessionRunner {
 
   /**
    * The settings the session's thread ran with when this server first started or joined it, as the daemon answered; else those its options give,
-   * or null with no `resumeOptions`. A settings change found later is measured against them.
+   * with no model, or null with no `resumeOptions`. A settings change found later is measured against them.
    */
   startSettings(session: Session): ThreadSettings | null {
     const answered = session.nativeSessionId === null ? undefined : this.#started.get(session.nativeSessionId);
     if (answered !== undefined) return answered;
     const options = this.deps.resumeOptions?.(session);
-    return options === undefined ? null : startSettings(options.permissionMode, options.model);
+    return options === undefined ? null : startSettings(options.permissionMode, null);
   }
 
   /** Keeps the first settings the daemon answered for a thread; a later answer can already hold a change made outside Volant Code. */

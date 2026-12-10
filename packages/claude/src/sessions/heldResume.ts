@@ -232,11 +232,10 @@ export class HeldResume {
       : await this.ports.runner.resumeHeld(
           held,
           launch.permissionMode,
-          launch.model,
           launch.label,
           launchId,
-          // A session started with no prompt that ended before its first message starts again with its contract.
-          session.promptless === true ? { contract: launch.contract, name: launch.name } : undefined,
+          // A session started with no prompt that ended before its first message starts again with its contract and model.
+          session.promptless === true ? { contract: launch.contract, name: launch.name, model: launch.model } : undefined,
         );
 
     if ('error' in resumed) {

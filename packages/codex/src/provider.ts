@@ -235,7 +235,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
     resumeOptions: (session) => {
       const settings = codexSettings(ports.values());
 
-      return ports.resumeLaunch(session) ?? { permissionMode: settings.permissionMode, model: settings.model || null };
+      return { permissionMode: ports.resumeLaunch(session)?.permissionMode ?? settings.permissionMode };
     },
     saveRecord: (id, providerRecord) => sessions.update(id, { providerRecord }),
     log: ports.log,

@@ -239,8 +239,9 @@ describe('Codex app-server resume', () => {
       return {};
     });
     expect(await Promise.all([resume(h, 's1'), resume(h, 's1')])).toEqual([null, null]);
-    // The thread resumes in its folder with the plan mode's read-only sandbox and the configured model.
-    expect(resumes).toEqual([expect.objectContaining({ threadId: h.started.nativeSessionId, excludeTurns: true, cwd: 'D:/repo', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'read-only', model: 'gpt-test' })]);
+    // The thread resumes in its folder with the plan mode's read-only sandbox, and with no model, so it keeps the one it ran with, not the configured one.
+    expect(resumes).toEqual([expect.objectContaining({ threadId: h.started.nativeSessionId, excludeTurns: true, cwd: 'D:/repo', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'read-only' })]);
+    expect(resumes[0]).not.toHaveProperty('model');
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null });
     expect(h.store.sessions.session('s1')!.launchId).not.toBe(h.started.launchId);
     expect(h.logs).toContain('session s1 resumed in the Codex daemon');

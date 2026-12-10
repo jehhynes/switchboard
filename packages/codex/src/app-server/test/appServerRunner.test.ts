@@ -53,7 +53,7 @@ describe("a thread's start settings", () => {
     const request = vi.fn(async (method: string) => answers[method] ?? {});
     const appServer = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
     const session = { id: 's1', workItemId: 1, cwd: 'D:/repo', nativeSessionId: 'thread-1', state: 'idle' } as never;
-    const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, resumeOptions: () => ({ permissionMode: 'auto', model: null }) });
+    const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, resumeOptions: () => ({ permissionMode: 'auto' }) });
     expect(runner.startSettings({ ...(session as object), nativeSessionId: 'thread-9' } as never)).toEqual({ model: null, effort: null, approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', network: null, mode: 'default' });
     await runner.start({ sessionId: 's1', workItemId: 1, cwd: mkdtempSync(join(tmpdir(), 'vc-start-')), permissionMode: 'bypassPermissions', model: null, prompt: '', name: 'n' } as never);
     await runner.configure(session);

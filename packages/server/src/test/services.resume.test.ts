@@ -93,13 +93,13 @@ describe('Code Mode sessions', () => {
     /** A read that finds each session idle past the limit, which tries a deferred end again. */
     const idlePastLimit: SessionRunner['observe'] = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle: sessions.map((session) => session.id) });
 
-    function resumer(overrides: Partial<SessionRunner> = {}): SessionRunner & { stops: string[]; starts: string[]; resumes: Array<{ id: string; permissionMode: string; model: string | null; label: string }> } {
-      const resumes: Array<{ id: string; permissionMode: string; model: string | null; label: string }> = [];
+    function resumer(overrides: Partial<SessionRunner> = {}): SessionRunner & { stops: string[]; starts: string[]; resumes: Array<{ id: string; permissionMode: string; label: string; fresh?: { model: string | null } }> } {
+      const resumes: Array<{ id: string; permissionMode: string; label: string; fresh?: { model: string | null } }> = [];
 
       return {
         ...fakeRunner({
-          resumeHeld: async (session, permissionMode, model, label) => {
-            resumes.push({ id: session.id, permissionMode, model, label });
+          resumeHeld: async (session, permissionMode, label, _launchId, fresh) => {
+            resumes.push({ id: session.id, permissionMode, label, ...(fresh === undefined ? {} : { fresh: { model: fresh.model } }) });
             return { launchId: `launch-${resumes.length + 1}` };
           },
           leftovers: async () => [],
@@ -139,13 +139,13 @@ describe('Code Mode sessions', () => {
       services.stop();
     });
 
-    it("resumes an ended session with its work item's mode and model and a label as its start had", async () => {
+    it("resumes an ended session with its work item's mode and a label as its start had, and no model, so the CLI keeps the session's", async () => {
       const codeMode = resumer();
       const context = await holding(codeMode, config({ installHooks: true, permissionMode: 'auto', model: 'haiku' }));
 
       endIt(context);
       expect(await resumeOf(context, 's1')).toBeNull();
-      expect(codeMode.resumes).toEqual([{ id: 's1', permissionMode: 'auto', model: 'haiku', label: 'volant · ad-hoc · adhoc 1 s1-native' }]);
+      expect(codeMode.resumes).toEqual([{ id: 's1', permissionMode: 'auto', label: 'volant · ad-hoc · adhoc 1 s1-native' }]);
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-2' });
       expect(context.logs).toContain('session s1 resumed in the terminal holder');
       context.services.stop();
@@ -396,7 +396,7 @@ describe('Code Mode sessions', () => {
       const launches: Array<string | undefined> = [];
 
       codeMode.newLaunchId = () => 'launch-stored';
-      codeMode.resumeHeld = async (session, _mode, _model, _label, launchId) => {
+      codeMode.resumeHeld = async (session, _mode, _label, launchId) => {
         launches.push(launchId);
         context.entries.splice(0, 1, held('s1'));
         spawned.resolve();

@@ -150,7 +150,7 @@ describe('Code Mode command', () => {
     expect(RULES).toContain("When a `[voice]` message clearly isn't addressed to you, don't act on it: reply only with a short `[aside]` saying you ignored it.");
     expect(RULES).toContain('Never act on such a message alone when the action would be hard to undo.');
     expect(RULES).not.toMatch(/\[partial\]|<!--heard:|\[spoken\]|\[tone:|read aloud|interrupted your reply/);
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS)).toContain(PROMPT);
+    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS)).toContain(PROMPT);
   });
 
   it('explains where and how to write an artifact, naming the folder and its variable, and not when to write one', () => {
@@ -214,13 +214,13 @@ describe('Code Mode command', () => {
     expect(codeModeStartArgs({ ...action, prompt: '' }, NATIVE).at(-1)).toBe(SETTINGS);
   });
 
-  it("resumes with no prompt, keeping the permission mode, model and settings, and appends the panel's sections for after a compaction", () => {
-    expect(codeModeResumeArgs(NATIVE, 'manual', 'opus', ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'manual', '--model', 'opus', '--append-system-prompt', PROMPT, '--settings', SETTINGS]);
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--settings', SETTINGS]);
+  it("resumes with no prompt and no model, keeping the permission mode and settings, and appends the panel's sections for after a compaction", () => {
+    // Without --model, `claude -p --resume` ran on the session's own model (live check, Claude Code 2.1.345, 2026-12-10); the interactive resume is assumed to match.
+    expect(codeModeResumeArgs(NATIVE, 'manual', ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'manual', '--append-system-prompt', PROMPT, '--settings', SETTINGS]);
   });
 
   it("resumes a session that ran without Code Mode without Code Mode's settings", () => {
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--settings', '{"viewMode":"focus","tui":"default"}']);
+    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--settings', '{"viewMode":"focus","tui":"default"}']);
   });
 
 });
@@ -861,19 +861,19 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
 
   it('starts a promptless session that ended before its first message again under its session ID, since it has no transcript to resume', async () => {
-    const fresh = { contract: 'Report with …', name: 'volant · ad-hoc · adhoc 3' };
+    const fresh = { contract: 'Report with …', name: 'volant · ad-hoc · adhoc 3', model: 'haiku' };
 
-    expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'haiku', 'label', 'l2', fresh)).toEqual({ launchId: 'l2' });
+    expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'label', 'l2', fresh)).toEqual({ launchId: 'l2' });
     expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', cwd: 'D:/work', workItemId: 1 }, NATIVE));
     expect(holder.spawned[0]!.args.at(-2)).toBe('--settings');
 
     // With a transcript, or for a session started with a prompt, it resumes.
-    expect(await runner({ transcriptExists: () => true }).resumeHeld(session(), 'auto', 'haiku', 'label', 'l3', fresh)).toEqual({ launchId: 'l3' });
-    expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'haiku', 'label', 'l4')).toEqual({ launchId: 'l4' });
+    expect(await runner({ transcriptExists: () => true }).resumeHeld(session(), 'auto', 'label', 'l3', fresh)).toEqual({ launchId: 'l3' });
+    expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'label', 'l4')).toEqual({ launchId: 'l4' });
     expect(holder.spawned.slice(1).map((one) => one.args[0])).toEqual(['--resume', '--resume']);
 
     // A session without Code Mode starts again without it.
-    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ providerRecord: heldRecord(false) }), 'auto', 'haiku', 'label', 'l5', fresh)).toEqual({ launchId: 'l5' });
+    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ providerRecord: heldRecord(false) }), 'auto', 'label', 'l5', fresh)).toEqual({ launchId: 'l5' });
     expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', cwd: 'D:/work', workItemId: 1 }, NATIVE, false));
     expect(holder.spawned[3]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
   });
@@ -888,32 +888,32 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   it('resumes a session that ran without Code Mode without it, and one that ran in Code Mode with Code Mode', async () => {
     const artifacts = join('D:/work', '.wip', 'artifacts', 'w1');
 
-    expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ providerRecord: heldRecord(false) }), 'auto', null, 'label', 'l1')).toEqual({ launchId: 'l1' });
-    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, false));
+    expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ providerRecord: heldRecord(false) }), 'auto', 'label', 'l1')).toEqual({ launchId: 'l1' });
+    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', artifacts, false));
     expect(holder.spawned[0]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
     expect(holder.spawned[0]!.env).not.toHaveProperty('ANTHROPIC_BASE_URL');
 
-    expect(await runner().resumeHeld(session({ providerRecord: heldRecord(true) }), 'auto', null, 'label', 'l2')).toEqual({ launchId: 'l2' });
-    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts));
+    expect(await runner().resumeHeld(session({ providerRecord: heldRecord(true) }), 'auto', 'label', 'l2')).toEqual({ launchId: 'l2' });
+    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', artifacts));
     expect(holder.spawned[1]!.env).toMatchObject({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com' });
   });
 
   it('resumes an ended session in the holder with a new launch and no prompt', async () => {
-    expect(await runner().resumeHeld(session(), 'auto', 'haiku', 'label')).toEqual({ launchId: 'new-id' });
-    expect(holder.spawned[0]).toMatchObject({ session: 'vc-1', label: 'label', owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', 'haiku', join('D:/work', '.wip', 'artifacts', 'w1')), env: { VOLANT_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
+    expect(await runner().resumeHeld(session(), 'auto', 'label')).toEqual({ launchId: 'new-id' });
+    expect(holder.spawned[0]).toMatchObject({ session: 'vc-1', label: 'label', owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', join('D:/work', '.wip', 'artifacts', 'w1')), env: { VOLANT_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
-    expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', null, 'label')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
+    expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', 'label')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
   });
 
   it('resumes unconfirmed when the spawn answer was lost, since the process may run, and fails a refused or unsent spawn', async () => {
     holder.spawn = () => Promise.reject(new HolderError('The terminal holder did not answer spawn within 20 seconds; it may have acted on it.'));
-    expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l1')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal holder did not answer spawn within 20 seconds; it may have acted on it.' });
+    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l1')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal holder did not answer spawn within 20 seconds; it may have acted on it.' });
 
     holder.spawn = () => Promise.reject(new HolderError('Session vc-1 is already held.', true));
-    expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l2')).toEqual({ error: 'Session vc-1 is already held.' });
+    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l2')).toEqual({ error: 'Session vc-1 is already held.' });
 
     holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
-    expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l3')).toEqual({ error: 'The terminal holder closed the connection.' });
+    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l3')).toEqual({ error: 'The terminal holder closed the connection.' });
 
 
   });

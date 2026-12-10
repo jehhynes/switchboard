@@ -353,10 +353,9 @@ export interface SessionRunner {
   resumeHeld?(
     session: Pick<Session, 'id' | 'provider' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'providerRecord'>,
     permissionMode: PermissionMode,
-    model: string | null,
     label: string,
     launchId?: string,
-    fresh?: { contract: string; name: string },
+    fresh?: { contract: string; name: string; model: string | null },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }>;
   /** The Code Mode runner only: a new launch ID for a resume, which the server stores before the spawn. */
   newLaunchId?(): string;
@@ -416,7 +415,7 @@ export interface TitleReader {
 /** What a resume of a session starts with from its work item, as its start had them. */
 export interface ResumeLaunch {
   permissionMode: PermissionMode;
-  /** The work item's model, or the default one. */
+  /** The model a promptless session's fresh start takes: the work item's, or the default one. A resume passes none, so the CLI keeps the session's. */
   model: string | null;
   /** The holder's label for the session. */
   label: string;

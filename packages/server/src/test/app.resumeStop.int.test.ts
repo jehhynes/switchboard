@@ -35,7 +35,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker', 
     const runner: SessionRunner & { stops: string[] } = fakeRunner({
       leftovers: async () => [],
       newLaunchId: () => 'launch-2',
-      resumeHeld: async (_session, _mode, _model, _label, launchId) => {
+      resumeHeld: async (_session, _mode, _label, launchId) => {
         spawning.resolve();
         await spawn.promise;
         return { launchId: launchId! };
@@ -121,7 +121,7 @@ describe('Stop while a resume checks the session before its spawn, through the p
         return left;
       },
       newLaunchId: () => 'launch-2',
-      resumeHeld: vi.fn(async (_session, _mode, _model, _label, launchId) => ({ launchId: launchId! })),
+      resumeHeld: vi.fn(async (_session, _mode, _label, launchId) => ({ launchId: launchId! })),
     });
     const stop = runner.stop;
 

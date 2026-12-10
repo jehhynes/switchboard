@@ -41,7 +41,7 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
     leftovers: vi.fn<NonNullable<SessionRunner['leftovers']>>(async () => []),
     resumeHeld: vi.fn<NonNullable<SessionRunner['resumeHeld']>>(async (...args) => {
       resumes.push(args);
-      return { launchId: args[4] ?? 'launch-x' };
+      return { launchId: args[3] ?? 'launch-x' };
     }),
     newLaunchId: () => 'launch-2',
     stop: vi.fn<SessionRunner['stop']>(async () => null),
@@ -127,23 +127,23 @@ describe('HeldResume resume', () => {
       return resume(...args);
     });
     expect(await Promise.all([held.resume('s1'), held.resume('s1')])).toEqual([null, null]);
-    expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1' }), 'auto', 'haiku', 'Task 1 native-1', 'launch-2', undefined]]);
+    expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1' }), 'auto', 'Task 1 native-1', 'launch-2', undefined]]);
     expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2' }]);
     expect(h.guarded.get('s1')).toBeNull();
     expect(h.resuming.size).toBe(0);
   });
 
-  it('starts a promptless session again with its contract and name', async () => {
+  it('starts a promptless session again with its contract, name and model', async () => {
     const h = ports(session({ promptless: true }));
 
     expect(await new HeldResume(h.ports).resume('s1')).toBeNull();
-    expect(h.resumes[0]![5]).toEqual({ contract: LAUNCH.contract, name: LAUNCH.name });
+    expect(h.resumes[0]![4]).toEqual({ contract: LAUNCH.contract, name: LAUNCH.name, model: LAUNCH.model });
   });
 
   it('refuses a resume whose spawn the holder did not confirm once the holder is gone, and takes it while the holder still answers', async () => {
     const gone = ports(session());
 
-    gone.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _model, _label, launchId) => {
+    gone.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _label, launchId) => {
       gone.holderIs({ error: 'The terminal holder holds its lock but does not answer.' });
       return { launchId: launchId!, unconfirmed: 'The connection closed.' };
     });
@@ -153,7 +153,7 @@ describe('HeldResume resume', () => {
 
     const slow = ports(session());
 
-    slow.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _model, _label, launchId) => ({ launchId: launchId!, unconfirmed: 'No answer within 15 seconds.' }));
+    slow.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _label, launchId) => ({ launchId: launchId!, unconfirmed: 'No answer within 15 seconds.' }));
     expect(await new HeldResume(slow.ports).resume('s1')).toBeNull();
   });
 
@@ -241,7 +241,7 @@ describe('HeldResume resume', () => {
   it('ends the resumed process and refuses the resume when Delete removed the session during the spawn', async () => {
     const h = ports(session());
 
-    h.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _model, _label, launchId) => {
+    h.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _label, launchId) => {
       h.sessions.delete('s1');
       return { launchId: launchId! };
     });
