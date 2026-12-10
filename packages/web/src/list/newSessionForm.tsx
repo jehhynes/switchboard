@@ -6,7 +6,7 @@ import { ProviderMark } from '../shell/providerIcons.js';
 import { FolderBrowser } from './folderBrowser.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import { ModelSelect } from './modelSelect.js';
-import { modelReady, RUN_AS } from './newSession.js';
+import { chosenRepo, modelReady, offeredRepos, OTHER_FOLDER, RUN_AS } from './newSession.js';
 import type { NewSession } from './newSession.js';
 
 /** The folder list's groups, each folder once, filtered by the typed text unless it is a folder of the list. */
@@ -24,12 +24,12 @@ export function folderGroups(places: Readonly<FolderPlaces> | null, typed: strin
   ].filter((group) => group.folders.length > 0);
 }
 
-/** A select's options, the chosen one selected. */
-function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; label: string }>; chosen: string }) {
+/** A select's options, the chosen one selected, each with its tooltip. */
+function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; label: string; title?: string }>; chosen: string }) {
   return (
     <>
       {items.map((item) => (
-        <option value={item.value} selected={item.value === chosen}>
+        <option value={item.value} selected={item.value === chosen} title={item.title}>
           {item.label}
         </option>
       ))}
@@ -38,8 +38,9 @@ function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; labe
 }
 
 /**
- * The form: Folder, Provider (hidden with one installed), Model, an optional First message, Run as once there is one, and More options' Run a
- * schedule now, which hides the other fields; or the folder browser over it. `local`: whether the page is this computer's.
+ * The form: Repository, with the chosen one's folder under it, and its Other folder…'s Folder; Provider (hidden with one installed), Model, an
+ * optional First message, Run as once there is one, and More options' Run a schedule now, which hides the other fields; or the folder browser
+ * over it. With no repository listed, Folder alone shows, saying where to add them. `local`: whether the page is this computer's.
  */
 export function NewSessionForm({ session, header, local }: { session: NewSession; header: PageHeader | null; local: boolean }) {
   const form = session.get();
@@ -59,6 +60,8 @@ export function NewSessionForm({ session, header, local }: { session: NewSession
   const ready = !form.busy && (scheduled || (form.folder.trim() !== '' && form.folderError === null && installed !== null && installed.length > 0 && modelReady(form.model, form.otherModel)));
   const label = scheduled ? 'Run' : message && form.run === 'wait' ? 'Add' : 'Start';
   const groups = folderGroups(form.places, form.folder);
+  const repos = offeredRepos(form, header);
+  const repo = chosenRepo(form, header);
 
   return (
     <Frame
@@ -79,6 +82,17 @@ export function NewSessionForm({ session, header, local }: { session: NewSession
     >
       {scheduled ? null : (
         <>
+          {repos.length === 0 ? null : (
+            <label class="dialog-field">
+              <span class="dialog-label">Repository</span>
+              <select class="dialog-select" data-field="repo" onChange={(event) => session.chooseRepo(event.currentTarget.value)}>
+                <Options items={[...repos.map((one) => ({ value: one.name, label: one.name, title: one.folder })), { value: OTHER_FOLDER, label: 'Other folder…' }]} chosen={repo?.name ?? OTHER_FOLDER} />
+              </select>
+              {repo === null ? null : <span class="dialog-note repo-folder">{repo.folder}</span>}
+              {repo === null || form.folderError === null ? null : <span class="dialog-error">{form.folderError}</span>}
+            </label>
+          )}
+          {repo !== null ? null : (
           <div class="dialog-field folder-field">
             <label class="dialog-label" for="new-session-folder">
               Folder
@@ -126,7 +140,9 @@ export function NewSessionForm({ session, header, local }: { session: NewSession
               </ul>
             ) : null}
             {form.folderError === null ? null : <span class="dialog-error">{form.folderError}</span>}
+            {repos.length === 0 ? <span class="dialog-note">Add repositories in Settings › Repositories.</span> : null}
           </div>
+          )}
           {installed === null ? (
             <p class="dialog-detail">Loading the providers…</p>
           ) : installed.length > 1 ? (

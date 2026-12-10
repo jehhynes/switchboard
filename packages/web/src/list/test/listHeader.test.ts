@@ -3,7 +3,7 @@ import { PAGE_ASSETS } from '@volant/web';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../search.js';
-import { FOLDER_CHECK_MS, OTHER_MODEL, RUN_AS_KEY } from '../newSession.js';
+import { FOLDER_CHECK_MS, OTHER_FOLDER, OTHER_MODEL, RUN_AS_KEY } from '../newSession.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
@@ -870,6 +870,66 @@ describe('the list header', () => {
     page.close();
   });
 
+  it('offers the listed repositories first, on the one used last, with its folder under it, and Other folder… for any other folder', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { page, source } = start();
+
+    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers['/page-folders'] = { status: 200, body: { ...PLACES, recent: ['d:\\git\\support'] } };
+    answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/elsewhere', run: 'now' } };
+    await openForm(source);
+
+    const repo = () => root.querySelector<HTMLSelectElement>('[data-field="repo"]')!;
+
+    // The folder used last is a listed repository's, so the form names it and hides Folder.
+    expect([...repo().options].map((one) => [one.value, one.textContent, one.title])).toEqual([['widgets', 'widgets', 'D:/git/widgets'], ['support', 'support', 'D:/git/support'], [OTHER_FOLDER, 'Other folder…', '']]);
+    expect(repo().value).toBe('support');
+    expect(root.querySelector('.repo-folder')?.textContent).toBe('D:/git/support');
+    expect(root.querySelector('[data-field="folder"]')).toBeNull();
+
+    await change('[data-field="repo"]', 'widgets');
+    expect(root.querySelector('.repo-folder')?.textContent).toBe('D:/git/widgets');
+
+    // A chosen repository's folder the server refuses shows why under the list, and holds Start.
+    answers['/page-folders'] = { status: 400, body: { error: 'D:/git/support is not a folder a session can run in.' } };
+    await change('[data-field="repo"]', 'support');
+    await vi.advanceTimersByTimeAsync(FOLDER_CHECK_MS);
+    await vi.runOnlyPendingTimersAsync();
+    await flush();
+    expect(root.querySelector('[data-field="repo"]')?.parentElement?.querySelector('.dialog-error')?.textContent).toBe('D:/git/support is not a folder a session can run in.');
+    expect(root.querySelector<HTMLButtonElement>('[data-action="list-dialog-go"]')!.disabled).toBe(true);
+    answers['/page-folders'] = { status: 200, body: { ...PLACES, recent: ['d:\\git\\support'] } };
+    await change('[data-field="repo"]', 'widgets');
+    await vi.advanceTimersByTimeAsync(FOLDER_CHECK_MS);
+    await vi.runOnlyPendingTimersAsync();
+    await flush();
+    expect(root.querySelector('#list-dialog .dialog-error')).toBeNull();
+
+    // Other folder… shows Folder, on the repository's folder, and keeps it shown as the folder changes.
+    await change('[data-field="repo"]', OTHER_FOLDER);
+    expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/widgets');
+    expect(root.querySelector('.repo-folder')).toBeNull();
+    await change('[data-field="folder"]', 'D:/elsewhere');
+    await click('[data-action="list-dialog-go"]');
+    await flush();
+    await flush();
+    expect(sent('page-new-session')[0]?.body).toMatchObject({ folder: 'D:/elsewhere' });
+    page.close();
+  });
+
+  it('shows Folder alone with no repository listed, saying where to add them', async () => {
+    const { page, source } = start();
+
+    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers['/page-folders'] = { status: 200, body: { ...PLACES, repos: [] } };
+    await openForm(source, { repos: [] });
+
+    expect(root.querySelector('[data-field="repo"]')).toBeNull();
+    expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/gizmos');
+    expect(root.querySelector('.folder-field .dialog-note')?.textContent).toBe('Add repositories in Settings › Repositories.');
+    page.close();
+  });
+
   it('shows Run as once there is a message, sends a task for either task choice and remembers the choice on this device, keeping a refusal in the form', async () => {
     const { page, source } = start();
 
@@ -1123,7 +1183,7 @@ describe('the list header', () => {
     page.close();
   });
 
-  it("starts the form on the list's repo root as the server answers, not the one the header drew when + was pressed", async () => {
+  it("starts the form on the list's repository as the server answers, not the one the header drew when + was pressed", async () => {
     const { page, source } = start();
     let answer!: () => void;
 
@@ -1131,7 +1191,7 @@ describe('the list header', () => {
     answers['/page-folders'] = { status: 200, body: { recent: [], repos: [], worktrees: [], computer: [] } };
     await hello(source, { header: header({ repos: [{ name: 'before', folder: 'D:/git/before' }] }) });
     await click('[data-action="list-new-session"]');
-    // The list's repo roots change while the server answers.
+    // The list's repositories change while the server answers.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ repos: [{ name: 'after', folder: 'D:/git/after' }] }) });
     answer();
     await flush();
@@ -1217,8 +1277,9 @@ describe('the list header', () => {
 
     expect(root.querySelector('.provider-option')).toBeNull();
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
-    // With no places, the folder is the header's first repo root, not the unread answer's.
-    expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/w1');
+    // With no places, the folder is the header's first repository, not the unread answer's.
+    expect(root.querySelector<HTMLSelectElement>('[data-field="repo"]')!.value).toBe('w1');
+    expect(root.querySelector('.repo-folder')?.textContent).toBe('D:/w1');
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /));
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-folders answered in another form: recent: /));
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

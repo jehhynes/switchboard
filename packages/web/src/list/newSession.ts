@@ -1,5 +1,7 @@
 // The New session form: the `newSession` slice, which holds the form's fields, what the server listed for it and the folder browser over
 // it, and the commands that change and send it. Only this module writes the slice; newSessionForm.tsx draws it.
+import { samePath } from '@volant/domain/git/repo';
+import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { ProviderDescriptor, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import { call } from '../connection/call.js';
@@ -37,6 +39,19 @@ export function chosenModel(model: string, otherModel: string): string | null {
   return model === '' ? null : model === OTHER_MODEL ? otherModel.trim() : model;
 }
 
+/** The Repository list's Other folder…, which shows the Folder field. */
+export const OTHER_FOLDER = ':other';
+
+/** The repositories the form offers: those the server's folders list, else the list header's while they load. */
+export function offeredRepos(form: Pick<NewSessionForm, 'places'>, header: Pick<PageHeader, 'repos'> | null): ReadonlyArray<{ name: string; folder: string }> {
+  return form.places?.repos ?? header?.repos ?? [];
+}
+
+/** The listed repository the form's folder is, or null for Other folder…, as chosen or for a folder no repository has. */
+export function chosenRepo(form: Pick<NewSessionForm, 'places' | 'folder' | 'otherFolder'>, header: Pick<PageHeader, 'repos'> | null): { name: string; folder: string } | null {
+  return form.otherFolder ? null : (offeredRepos(form, header).find((repo) => form.folder !== '' && samePath(repo.folder, form.folder)) ?? null);
+}
+
 /** Whether a Model list can send: any choice but Other… with no name typed. */
 export function modelReady(model: string, otherModel: string): boolean {
   return model !== OTHER_MODEL || otherModel.trim() !== '';
@@ -56,6 +71,8 @@ export interface FolderBrowser {
 export interface NewSessionForm {
   readonly opId: string;
   readonly folder: string;
+  /** Whether Other folder… was chosen in the Repository list, which shows the Folder field even for a listed repository's folder. */
+  readonly otherFolder: boolean;
   /** Why the server refuses the typed folder, or null. */
   readonly folderError: string | null;
   /** Whether the folder list under the field is open. */
@@ -83,7 +100,7 @@ export interface NewSessionForm {
   readonly refusal: string | null;
 }
 
-const BLANK: NewSessionForm = { opId: '', folder: '', folderError: null, folderOpen: false, places: null, browser: null, provider: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, refusal: null };
+const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, provider: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, refusal: null };
 
 /** The Run as this device chose last, Interactive, start now by default. */
 function lastRun(): RunAs {
@@ -175,8 +192,8 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
     get: (): NewSessionForm => slice.get(),
     subscribe: slice.subscribe,
     /**
-     * The + button's form: the folder used last, else the first repository the server's folders list, else the list's first as it answers; the
-     * default provider and Default model; Run as as this device chose last.
+     * The + button's form: the folder used last, else the first repository the server's folders list, else the list's first as it answers,
+     * shown as its repository when it is a listed one; the default provider and Default model; Run as as this device chose last.
      */
     open: async (): Promise<void> => {
       const opId = `header-${now().toString(36)}-${(++ops).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -197,10 +214,15 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
       const installed = offered?.providers ?? [];
       const named = offered?.defaultProvider ?? '';
 
+      const header = list.get().header;
+      // A folder typed while the server answered stays.
+      const folder = form.folder === '' ? (listed?.recent[0] ?? listed?.repos[0]?.folder ?? header?.repos[0]?.folder ?? '') : form.folder;
+
       update({
         places: listed,
-        // A folder typed while the server answered stays.
-        folder: form.folder === '' ? (listed?.recent[0] ?? listed?.repos[0]?.folder ?? list.get().header?.repos[0]?.folder ?? '') : form.folder,
+        folder,
+        // A folder no listed repository has shows as Other folder…, and stays there as it changes.
+        otherFolder: form.otherFolder || (folder !== '' && !offeredRepos({ places: listed }, header).some((repo) => samePath(repo.folder, folder))),
         installed,
         error: installed.length === 0 ? String(offered?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null,
         provider: installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? ''),
@@ -227,6 +249,20 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
       if (slice.get().folder === folder) return;
       update({ folder, folderError: null, folderOpen: listing, refusal: null });
       checkFolder();
+    },
+    /** A repository chosen in the Repository list, whose folder the session runs in, or `OTHER_FOLDER`, which shows the Folder field. */
+    chooseRepo: (name: string): void => {
+      if (name === OTHER_FOLDER) {
+        update({ otherFolder: true });
+        return;
+      }
+
+      const repo = offeredRepos(slice.get(), list.get().header).find((one) => one.name === name);
+
+      if (repo !== undefined) {
+        update({ folder: repo.folder, otherFolder: false, folderOpen: false, folderError: null, refusal: null });
+        checkFolder();
+      }
     },
     /** The model chosen: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
     setModel: (model: string): void => update({ model }),
