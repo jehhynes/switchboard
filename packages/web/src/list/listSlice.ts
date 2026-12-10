@@ -51,12 +51,8 @@ export function listSlice(store: Store, connection: { local(): boolean }, sessio
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
     /** The registered providers, whose marks the rows draw, from the list's header. */
     providers: (): readonly ProviderDescriptor[] => slice.get().header?.providers ?? NO_PROVIDERS,
-    /** The page's title: "(2) Volant Code" while the Blocked on you group holds two work items, else "Volant Code". */
-    title: (): string => {
-      const needs = slice.get().groups.find((group) => group.key === 'blocked')?.rows.length ?? 0;
-
-      return needs === 0 ? 'Volant Code' : `(${needs}) Volant Code`;
-    },
+    /** The page's title. */
+    title: (): string => 'Volant Code',
     /** The first row waiting on you in Blocked on you, which the empty conversation pane offers. */
     firstBlocked: (): { workItemId: number; title: string } | null => {
       const blocked = slice.get().groups.find((group) => group.key === 'blocked')?.rows.find((one) => one.workItemId !== null && one.stripe !== null);

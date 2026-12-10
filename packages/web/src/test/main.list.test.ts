@@ -57,13 +57,10 @@ describe('the page in use', () => {
   await rendered();
 };
 
-  it('counts the Blocked on you rows in the page title, and drops the count when none is left', async () => {
+  it('titles the page Volant Code without a count of the Blocked on you rows', async () => {
     const { page, source } = start();
 
     await hello(source, { groups: [listGroup('blocked', [listRow(1), listRow(4)]), listGroup('review', [listRow(5)])] });
-    expect(document.title).toBe('(2) Volant Code');
-    source.emit('list', { groups: [listGroup('blocked', []), listGroup('review', [listRow(5)])] });
-    await rendered();
     expect(document.title).toBe('Volant Code');
     page.close();
   });
