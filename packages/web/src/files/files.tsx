@@ -4,7 +4,7 @@
 import type { VNode } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { RepositoryTree, ExplorerHandlersContext } from './repositoryTree.js';
-import { DiffButton, RepositoryFileHead } from './repositoryFileView.js';
+import { DiffButton, OpenTabButton, RepositoryFileHead } from './repositoryFileView.js';
 import { RepositoryPane } from './repositoryPane.js';
 import type { PanePorts } from './repositoryPane.js';
 import { newTabView, tabCommands } from './repositoryTab.js';
@@ -12,6 +12,7 @@ import type { TabDeps, TabView } from './repositoryTab.js';
 import { diskDiff } from './repository.js';
 import { ignoredSet, isIgnored, onDisk, openOf, UNCOMMITTED } from './repositoryModel.js';
 import type { ChangeRange } from './repositoryModel.js';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { usePanePlace } from '../shell/panes.js';
 import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
@@ -32,8 +33,26 @@ export interface FilesDeps extends TabDeps {
   inView(): boolean;
   /** Shows a file's diff in the Changes tab, in a range. */
   openDiff(path: string, range: ChangeRange): void;
+  /** Opens a worktree file in its own file tab, at its line. */
+  openTab(path: string, line: number | null): void;
+  /** The shown work item's current scope, for resolving the worktree root when the stack read is stale. */
+  scope(): Pick<ScopeView, 'scopeGen' | 'cwd' | 'folder'> | null;
   /** Reads the list and the trees again, past the stack's caches, as Refresh does. */
   refresh(): void;
+}
+
+const trimSlash = (path: string): string => path.replaceAll('\\', '/').replace(/\/$/, '');
+
+/** The worktree root for the current scope: the stack's root while it matches the scope, else the scope's working folder. */
+function currentRoot(stack: { readonly scopeGen: number; readonly root: string } | null, scope: Pick<ScopeView, 'scopeGen' | 'cwd' | 'folder'> | null): string {
+  const cwd = trimSlash(scope?.cwd ?? scope?.folder ?? '');
+  const root = trimSlash(stack?.root ?? '');
+
+  if (root !== '' && (scope === null || (stack!.scopeGen === scope.scopeGen && (cwd === '' || cwd.toLowerCase() === root.toLowerCase() || cwd.toLowerCase().startsWith(`${root.toLowerCase()}/`))))) {
+    return root;
+  }
+
+  return cwd;
 }
 
 /** Adds the Files tab's slice to the store and gives its selectors and commands. */
@@ -171,6 +190,19 @@ export function filesSlice(store: Store, deps: FilesDeps) {
       }
     },
 
+    /** Opens the file shown in its own file tab, at its line, and switches to it. */
+    openInTab(): void {
+      const file = slice.get().file;
+
+      if (file === null) {
+        return;
+      }
+
+      const root = currentRoot(deps.repository.get().reads.stack, deps.scope());
+
+      deps.openTab(root === '' ? file.path : `${root}/${file.path}`, file.line);
+    },
+
     refresh: deps.refresh,
   };
 }
@@ -223,7 +255,12 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
             list={repository.list}
             rootPath={repository.reads.stack?.root ?? ''}
             quoteSelected={view.selection?.in === 'file'}
-            extra={diskDiff(repository, view.file.path) === null ? null : <DiffButton onDiff={files.openDiff} />}
+            extra={
+              <>
+                {diskDiff(repository, view.file.path) === null ? null : <DiffButton onDiff={files.openDiff} />}
+                <OpenTabButton onOpen={files.openInTab} />
+              </>
+            }
             wrapped={shown.wrap}
             pageKey={ports.key() ?? ''}
             handlers={{ quote: files.quoteFile, source: files.toggleSource, wrap: () => {

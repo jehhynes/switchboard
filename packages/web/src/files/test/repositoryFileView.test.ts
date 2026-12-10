@@ -78,6 +78,7 @@ describe('the Changes file view', () => {
   let validators: Array<string | null>;
   let fileAnswers: Record<string, { status: number; body: unknown; etag?: string }>;
   let held: { path: string; release: () => void } | null;
+  let heldStack: { release: () => void } | null;
   let pages: Array<{ close(): void }>;
   const codes: Array<{ path: string; side: string; line: number | null }> = [];
   const updates: string[] = [];
@@ -115,6 +116,7 @@ describe('the Changes file view', () => {
     gets = [];
     validators = [];
     held = null;
+    heldStack = null;
     pages = [];
     codes.length = 0;
     updates.length = 0;
@@ -131,6 +133,7 @@ describe('the Changes file view', () => {
   });
 
   afterEach(() => {
+    heldStack?.release();
     pages.forEach((page) => page.close());
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -158,6 +161,19 @@ describe('the Changes file view', () => {
         const status = sent !== null && sent === answer.etag ? 304 : answer.status;
 
         return { status, ok: status === 200, headers: new Headers(answer.etag === undefined ? {} : { ETag: answer.etag }), json: async () => answer.body } as unknown as Response;
+      }
+
+      if (url.startsWith('/v1/conversation/stack?')) {
+        if (heldStack !== null) {
+          await new Promise<void>((resolve) => (heldStack!.release = resolve));
+        }
+      }
+
+      if (url.startsWith('/v1/conversation/local-file?')) {
+        const path = new URLSearchParams(url.slice(url.indexOf('?'))).get('path') ?? '';
+        const name = path.split('/').at(-1) ?? path;
+
+        return { status: 200, ok: true, headers: new Headers({ ETag: 'lf1' }), json: async () => ({ path, name, kind: 'text', contents: 'const a = 1;', tooLarge: false, size: 12, entries: null, more: false, modified: 1_000 }) } as unknown as Response;
       }
 
       return { status: 200, ok: true, headers: new Headers(), json: async () => serverAnswer(url, init) } as unknown as Response;
@@ -275,6 +291,74 @@ describe('the Changes file view', () => {
     await rendered();
     await flush();
     expect(overlay()).toBeNull();
+  });
+
+  it('offers Open in tab in the Files tab, switches to the file tab immediately, and reuses an existing tab', async () => {
+    await start();
+    await openTab();
+    await openLine('src/new.ts', 'new', 7);
+
+    const openTabButton = bar()!.querySelector<HTMLElement>('[data-action="file-open-tab"]');
+
+    expect(openTabButton).not.toBeNull();
+    expect(openTabButton!.getAttribute('title')).toBe('Open in tab');
+    expect(openTabButton!.getAttribute('aria-label')).toBe('Open in tab');
+
+    openTabButton!.click();
+    await rendered();
+    await flush();
+    await flush();
+
+    const localGets = gets.filter((url) => url.startsWith('/v1/conversation/local-file?'));
+
+    expect(localGets).toEqual(['/v1/conversation/local-file?pageKey=pk&path=D%3A%2Fw%2Fsrc%2Fnew.ts']);
+    expect(root.querySelectorAll('.local-tab')).toHaveLength(1);
+    expect(root.querySelector('.local-tab.selected')).not.toBeNull();
+    expect(root.querySelector('.file-viewer')).not.toBeNull();
+    expect(codes.at(-1)).toEqual({ path: 'D:/w/src/new.ts', side: 'disk', line: 7 });
+
+    // Going back to Files and clicking Open in tab again reuses and focuses the existing tab.
+    root.querySelector<HTMLElement>('.tab[data-side="files"]')!.click();
+    await rendered();
+    expect(root.querySelector('.local-tab.selected')).toBeNull();
+
+    bar()!.querySelector<HTMLElement>('[data-action="file-open-tab"]')!.click();
+    await rendered();
+    await flush();
+    expect(root.querySelectorAll('.local-tab')).toHaveLength(1);
+    expect(root.querySelector('.local-tab.selected')).not.toBeNull();
+  });
+
+  it('does not offer Open in tab in the Changes tab for historical revisions', async () => {
+    await start();
+    await openTab();
+    await openLine('src/new.ts', 'old', 3);
+
+    expect(bar()!.querySelector('[data-action="file-open-tab"]')).toBeNull();
+  });
+
+  it('uses the current scope folder for Open in tab when the stack refresh is still pending after a working-folder change', async () => {
+    const { source } = await start();
+
+    await openTab();
+    await openLine('src/new.ts', 'new', 7);
+
+    // Move the same work item to a new checkout while holding the stack refresh, so reads.stack.root is still the old checkout.
+    heldStack = { release: () => {} };
+    source.emit('scope', { scope: { ...scope(4), cwd: 'D:/wt-2', folder: 'D:/wt-2', sessionId: 's2', workItem: { ...scope().workItem!, sessionId: 's2' } } });
+    await rendered();
+    await flush();
+    await flush();
+
+    bar()!.querySelector<HTMLElement>('[data-action="file-open-tab"]')!.click();
+    await rendered();
+    await flush();
+    await flush();
+
+    const localGets = gets.filter((url) => url.startsWith('/v1/conversation/local-file?'));
+
+    expect(localGets).toEqual(['/v1/conversation/local-file?pageKey=pk&path=D%3A%2Fwt-2%2Fsrc%2Fnew.ts']);
+    expect(codes.at(-1)).toEqual({ path: 'D:/wt-2/src/new.ts', side: 'disk', line: 7 });
   });
 
   it("copies the full path of the file the Changes tab shows by Copy path", async () => {

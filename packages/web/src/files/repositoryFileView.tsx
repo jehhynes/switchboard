@@ -36,6 +36,15 @@ export function DiffButton({ onDiff }: { onDiff: () => void }): VNode {
   );
 }
 
+/** Open in tab, in the Files tab's view of a file: opens the file in its own file tab and switches to it. */
+export function OpenTabButton({ onOpen }: { onOpen: () => void }): VNode {
+  return (
+    <button class="icon" type="button" data-action="file-open-tab" title="Open in tab" aria-label="Open in tab" onClick={onOpen}>
+      <span class="codicon codicon-go-to-file" aria-hidden="true"></span>
+    </button>
+  );
+}
+
 /** Lines selected in a tab's file view or in one file's diff, which Quote puts in the message. */
 export type FileSelection = { readonly path: string; readonly range: LineRange; readonly in: 'file' | 'diff' } | null;
 

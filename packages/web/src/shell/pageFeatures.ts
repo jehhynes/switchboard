@@ -251,7 +251,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
     { store, moments, requests: timers, post, newOp, loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs },
-    { connection: link, session, tabs, composer },
+    { connection: link, session, tabs, composer, parts: () => ({ documents }) },
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.

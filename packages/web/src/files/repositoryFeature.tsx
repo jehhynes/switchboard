@@ -11,6 +11,7 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
+import type { Documents } from '../documents/documents.js';
 import { filesKind, filesSlice } from './files.js';
 import { shownPath } from './localLinks.js';
 import { repository } from './repository.js';
@@ -52,6 +53,8 @@ export interface RepositoryOwners {
   tabs: Pick<TabCommands, 'show' | 'showing' | 'asFallback'>;
   /** Quote puts lines at the end of the message being written. */
   composer: Pick<ComposerFeature, 'quote'>;
+  /** Parts built after the repository tabs: opening a file in its own file tab. */
+  parts(): { documents: Pick<Documents, 'openFile'> };
 }
 
 const textOrNull = (value: unknown): boolean => value === null || typeof value === 'string';
@@ -115,6 +118,8 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       changes.setRange(range);
       changes.openChanges(path);
     },
+    openTab: (path, line) => owners.parts().documents.openFile(path, line),
+    scope: session.scope,
     refresh: () => void changes.refresh(true),
   });
   /**
