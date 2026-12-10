@@ -14,7 +14,7 @@
 /* A checkbox or a switch in its label (settings.tsx), the label as wide and tall as the mark on a desktop and a 44 px target on a touch screen. */
 .settings-box { display: inline-flex; align-items: center; justify-content: center; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .settings-backdrop { position: fixed; inset: 0; z-index: var(--vc-z-settings); display: flex; align-items: center; justify-content: center; padding: max(calc(var(--vc-space) * 6), var(--vc-top)) max(calc(var(--vc-space) * 6), env(safe-area-inset-right)) max(calc(var(--vc-space) * 6), env(safe-area-inset-bottom)) max(calc(var(--vc-space) * 6), env(safe-area-inset-left)); background: var(--vc-backdrop); }
-.settings { box-sizing: border-box; display: flex; flex-direction: column; width: min(var(--vc-dialog-wide), 100%); height: min(80vh, 100%); overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); box-shadow: 0 8px 32px var(--vc-shadow); background: var(--vc-content); color: var(--vc-foreground);
+.settings { box-sizing: border-box; display: flex; flex-direction: column; width: min(var(--vc-dialog-wide), 100%); height: min(80vh, 100%); overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); box-shadow: var(--vc-shadow-dialog); background: var(--vc-content); color: var(--vc-foreground);
   & .dialog-backdrop { z-index: var(--vc-z-settings-dialog); }
 }
 /* Settings in the app's panes: nav in .side (#list), active page and Save/Discard bar in .main (#panel), confirmation modals in #settings. */
@@ -75,7 +75,7 @@
 /* A page's removal: one verb, Remove, in the error colour, after the settings it removes. */
 .settings-page-end { display: flex; gap: calc(var(--vc-space) * 1.5); margin-top: calc(var(--vc-space) * 6); }
 .dialog-button.secondary.danger { border-color: currentColor; background: transparent; color: var(--vc-error);
-  &:hover { background: color-mix(in srgb, var(--vc-error) 12%, transparent); }
+  &:hover { background: var(--vc-error-background); }
 }
 .settings-note { margin: var(--vc-space) 0; color: var(--vc-warning); }
 .settings-error, .settings-field-error { margin: var(--vc-space) 0; color: var(--vc-error); }
@@ -130,7 +130,7 @@
   }
 }
 /* Off, the track's edge is 60% of the text colour, 3:1 or more on the row in both themes, so an off switch reads as one. */
-.settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--vc-foreground) 60%, transparent); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) 10%, transparent); pointer-events: none; transition: background-color 0.12s;
+.settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--vc-foreground) 60%, transparent); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); pointer-events: none; transition: background-color 0.12s;
   &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--vc-muted); transition: transform 0.12s; }
 }
 .settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-small);

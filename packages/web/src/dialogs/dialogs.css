@@ -15,7 +15,7 @@
 .dialog-backdrop { position: fixed; inset: 0; z-index: var(--vc-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(calc(var(--vc-space) * 4), var(--vc-top)) max(calc(var(--vc-space) * 4), env(safe-area-inset-right)) max(calc(var(--vc-space) * 4), env(safe-area-inset-bottom)) max(calc(var(--vc-space) * 4), env(safe-area-inset-left)); background: var(--vc-backdrop); }
 /* Two dialog widths: 480 px for a question or a form, and --vc-dialog-wide for a list, a log or Settings. */
 :root { --vc-dialog-wide: 960px; }
-.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); box-shadow: 0 8px 32px var(--vc-shadow); background: var(--vc-content); color: var(--vc-foreground);
+.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); box-shadow: var(--vc-shadow-dialog); background: var(--vc-content); color: var(--vc-foreground);
   & textarea, & input[type="date"] { box-sizing: border-box; min-height: var(--vc-control-height-large); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); }
   & :is(textarea, input, select):focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
   /* A dialog's text boxes grow with their text (grow.tsx) up to their max-height, then scroll. */

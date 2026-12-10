@@ -4,6 +4,9 @@ import { join } from 'node:path';
 /** The size variables tokens.css declares (bases, roles, and the touch sizes from its touch block), with their values as written. */
 const SIZES = new Map([...readFileSync(join(__dirname, '../tokens.css'), 'utf8').matchAll(/(--vc-[\w-]+): ([^;]+);/g)].map((match) => [match[1]!, match[2]!.trim()]));
 
+/** theme.css's tint strength (--vc-tint), as a percentage. */
+const TINT = Number(/--vc-tint: ([\d.]+)%;/.exec(readFileSync(join(__dirname, '../theme.css'), 'utf8'))![1]);
+
 /** A px length's text, as a browser writes it. */
 const px = (value: number): string => `${Math.round(value * 1000) / 1000}px`;
 
@@ -17,6 +20,9 @@ export function resolveSizes(text: string): string {
   for (let pass = 0; pass < 20; pass++) {
     const next = out
       .replace(/var\((--vc-[\w-]+)\)/g, (call, name: string) => SIZES.get(name) ?? call)
+      // A tint, a ratio of --vc-tint, as the percentage it computes to.
+      .replace(/calc\(var\(--vc-tint\) \* ([\d.]+) \/ ([\d.]+)\)/g, (_call, over: string, under: string) => `${Math.round(((TINT * Number(over)) / Number(under)) * 1000) / 1000}%`)
+      .replace(/var\(--vc-tint\)/g, `${TINT}%`)
       // A product of a px length inside a longer calc(), such as calc(4px * 3 + var(--vc-end)).
       .replace(/(?<![\w.-])(-?[\d.]+)px \* (-?[\d.]+)(?: \/ ([\d.]+))?(?![\d.]| \*)/g, (_product, length: string, factor: string, divisor?: string) => px((Number(length) * Number(factor)) / Number(divisor ?? 1)))
       .replace(/calc\(([^()]*)\)/g, (call, body: string) => {
@@ -149,7 +155,7 @@ export function flatten(css: string): string {
   }
 }
 
-/** A stylesheet's text flattened, with its size variables written as their values and their arithmetic computed (resolveSizes), as the tests that read rules read it. */
+/** A stylesheet's text flattened, with its size variables and tints written as their values and their arithmetic computed (resolveSizes), as the tests that read rules read it. */
 export function stylesheet(css: string): string {
   return resolveSizes(flatten(css));
 }

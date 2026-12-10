@@ -97,15 +97,15 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* A group's header is a light tint of the focus blue: chevron, the group's codicon, its title and its count. It stays pinned at the
    top of the list while the group's rows scroll under it, until the next group's header pushes it up; mixed with the list's background, so the
    bar is opaque and rows do not show through it. Rows and their menus scroll to below it. */
-.group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--group-head-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x) var(--vc-row-padding-y) calc(var(--vc-space) * 1.5); border: none; background: color-mix(in srgb, var(--vc-focus) 10%, var(--vc-content)); color: var(--vc-foreground); text-align: left; cursor: pointer;
-  &:hover { background: color-mix(in srgb, var(--vc-focus) 16%, var(--vc-content)); }
+.group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--group-head-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x) var(--vc-row-padding-y) calc(var(--vc-space) * 1.5); border: none; background: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 10 / 14), var(--vc-content)); color: var(--vc-foreground); text-align: left; cursor: pointer;
+  &:hover { background: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 16 / 14), var(--vc-content)); }
   & .group-icon { font-size: var(--vc-icon-large); }
 }
 .group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
 /* A group's count: a neutral grey chip, muted at zero; Blocked on you's stands out in the warning text colour, whose 4.5:1 against the
    editor background holds both ways, and Ready for review's, when not zero, in the accent badge. */
-.group-count { flex: none; min-width: calc(var(--vc-font-size) * 18 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); text-align: center; font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 18 / 13); background: color-mix(in srgb, var(--vc-foreground) 20%, transparent); color: var(--vc-foreground);
-  &.zero { background: color-mix(in srgb, var(--vc-muted) 18%, transparent); color: var(--vc-muted); }
+.group-count { flex: none; min-width: calc(var(--vc-font-size) * 18 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); text-align: center; font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 18 / 13); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), transparent); color: var(--vc-foreground);
+  &.zero { background: color-mix(in srgb, var(--vc-muted) calc(var(--vc-tint) * 18 / 14), transparent); color: var(--vc-muted); }
 }
 .group[data-group="blocked"] .group-count { background: var(--vc-warning); color: var(--vc-content); }
 .group[data-group="review"] .group-count:not(.zero) { background: var(--vc-badge); color: var(--vc-badge-foreground); }
@@ -246,16 +246,16 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &.empty { opacity: 0.45;
     &:hover { opacity: 0.85; }
   }
-  &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) 14%, var(--vc-bar-background)); }
+  &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) var(--vc-tint), var(--vc-bar-background)); }
 }
-.icon-strip-badge { position: absolute; right: 3px; bottom: 3px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; pointer-events: none; background: color-mix(in srgb, var(--vc-foreground) 20%, var(--vc-bar-background)); color: var(--vc-foreground);
+.icon-strip-badge { position: absolute; right: 3px; bottom: 3px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; pointer-events: none; background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), var(--vc-bar-background)); color: var(--vc-foreground);
   &.attention { background: var(--vc-notice-count); color: var(--vc-notice-count-foreground); }
   &.error { background: var(--vc-danger); color: var(--vc-danger-foreground); }
   &.review { background: var(--vc-status-turn); color: var(--vc-review-count-foreground); }
 }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer); padding-top: var(--vc-top); visibility: hidden; transform: translateX(-100%); }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side-sash { display: none; }
-:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side { visibility: visible; transform: none; transition: transform 0.15s ease-out; box-shadow: 0 0 8px var(--vc-shadow);
+:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side { visibility: visible; transform: none; transition: transform 0.15s ease-out; box-shadow: var(--vc-shadow-drawer);
   /* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
   & > .drawer-sash { display: block; }
 }
@@ -266,7 +266,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .bottom-bar-button { position: relative; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--vc-space) * 0.5); min-width: var(--vc-target, 44px); min-height: var(--vc-target, 44px); padding: var(--vc-space) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
   & > .codicon { font-size: calc(var(--vc-font-size) * 20 / 13); line-height: 1; }
   &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
-  &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) 14%, var(--vc-bar-background)); font-weight: var(--vc-weight-strong); }
+  &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) var(--vc-tint), var(--vc-bar-background)); font-weight: var(--vc-weight-strong); }
 }
 .bottom-bar-label { font-size: var(--vc-text-caption); line-height: 1.2; white-space: nowrap; }
 .drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer-backdrop); background: var(--vc-drawer-backdrop); }

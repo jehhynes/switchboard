@@ -9,11 +9,11 @@
     top: calc(var(--vc-top) + 96px);
   }
 }
-.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); min-width: min(300px, calc(100vw - 24px)); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-focus); border-left-width: 4px; border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-notice); line-height: 1.45; box-shadow: 0 6px 20px var(--vc-shadow); animation: vc-toast-in 0.15s ease-out;
-  &.warning { border-color: var(--vc-warning); background: color-mix(in srgb, var(--vc-warning) 14%, var(--vc-raised));
+.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); min-width: min(300px, calc(100vw - 24px)); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-notify); border-left-width: 4px; border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-notice); line-height: 1.45; box-shadow: var(--vc-shadow-notice); animation: vc-toast-in 0.15s ease-out;
+  &.warning { border-color: var(--vc-warning); background: color-mix(in srgb, var(--vc-warning) var(--vc-tint), var(--vc-raised));
     & .codicon.toast-icon { color: var(--vc-warning); }
   }
-  & .codicon.toast-icon { flex: none; align-self: center; font-size: var(--vc-icon-bar); color: var(--vc-focus); }
+  & .codicon.toast-icon { flex: none; align-self: center; font-size: var(--vc-icon-bar); color: var(--vc-notify); }
   /* Width and height, not their least values, so the least values, --vc-target's 44 px, win on a touch screen. */
   & .dismiss { flex: none; align-self: center; justify-content: center; width: var(--vc-control-height-large); height: var(--vc-control-height-large); color: inherit; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
   @media (prefers-reduced-motion: reduce) { animation: none; }

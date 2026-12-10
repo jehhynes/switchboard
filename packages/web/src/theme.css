@@ -13,6 +13,9 @@
  * The accent family, the focus ring, the active tab line, buttons, badges, links, the progress bar and the menu's and terminal's selection, takes
  * Volant Code's cobalt in place of 2026's teal-blue (operator decision 2026-12-09): buttons and badges the icon gradient's deep end, #2F5EEA,
  * which keeps white text at 5.4:1, and in dark links, the focus ring and the tab line the lighter #7AA2FF, which keeps 7:1 on the side bar.
+ * Every colour of the family derives from --vc-accent, so a theme sets that one colour: the lighter and darker steps (#7AA2FF, #96B6FF,
+ * #3B6CF6, #2A56DB, #3566F0) as fixed OKLCH offsets from it, which reproduce those colours from #2F5EEA, and the translucent ones as its
+ * channels at their alpha. The terminal's selection keeps its literal colours: consoleColors.ts reads only a literal light-dark() pair.
  *
  * --vc-status-* are the page's own colours for the marks that tell a row's status apart: a row's stripe, a warning
  * (a block or a question) amber, an error red and the operator's turn blue. Each is 3:1 or more on the side bar, a hovered row and the selected
@@ -20,36 +23,63 @@
  * colour keeps --vc-warning and --vc-failed, which are chosen for a text's 4.5:1.
  */
 :root {
+  --vc-accent: #2F5EEA;
+  --vc-on-accent: #FFFFFF;
+  --vc-accent-bright-dark: oklch(from var(--vc-accent) calc(l + 0.1843) calc(c * 0.6568) calc(h + 0.089));
+  --vc-accent-message-dark: oklch(from var(--vc-accent) calc(l + 0.0404) calc(c * 0.9817) calc(h + 0.024));
+  --vc-accent-line: light-dark(var(--vc-accent), rgb(from var(--vc-accent-bright-dark) r g b / calc(179 / 255)));
+}
+/*
+ * The accent's roles besides the focus ring, each 2026's focusBorder colour (--vc-accent-line) by default, so a theme can change one without
+ * the focus ring or the others.
+ * - selected: a chosen chip, toggle, option or checkbox, its border and its tint.
+ * - highlight: what is current or was jumped to: History's now card and dots, the list's group heads, a linked message.
+ * - notify: a toast's and Update ready's border and icon.
+ * - active: a control at work: a sash while hovered or dragged, the mic while listening, a drop target.
+ * tint: the strength of a colour's fill over a surface (a status's background, a selected chip's); every tint is a ratio of it.
+ */
+:root {
+  --vc-selected: var(--vc-accent-line);
+  --vc-highlight: var(--vc-accent-line);
+  --vc-notify: var(--vc-accent-line);
+  --vc-active: var(--vc-accent-line);
+  --vc-tint: 14%;
+  --vc-selected-background: color-mix(in srgb, var(--vc-selected) calc(var(--vc-tint) * 18 / 14), transparent);
+  --vc-success-background: color-mix(in srgb, var(--vc-success) var(--vc-tint), transparent);
+  --vc-warning-background: color-mix(in srgb, var(--vc-warning) var(--vc-tint), transparent);
+  --vc-error-background: color-mix(in srgb, var(--vc-error) calc(var(--vc-tint) * 12 / 14), transparent);
+}
+:root {
   --vc-foreground: light-dark(#202020, #BFBFBF); /* foreground, panelTitle.activeForeground, input.foreground, menu.foreground, menu.selectionForeground, inputOption.activeForeground */
   --vc-muted: light-dark(#606060, #8C8C8C); /* descriptionForeground, panelTitle.inactiveForeground, icon.foreground, checkbox.foreground */
   --vc-error: light-dark(#AD0707, #F48771); /* errorForeground */
-  --vc-focus: light-dark(#2F5EEA, #7AA2FFB3); /* focusBorder */
+  --vc-focus: var(--vc-accent-line); /* focusBorder */
   --vc-raised-border: light-dark(#E2E2E5, #2A2B2C); /* widget.border */
   --vc-content: light-dark(#FFFFFF, #121314); /* editor.background */
   --vc-code-foreground: light-dark(#202020, #BBBEBF); /* editor.foreground */
   --vc-raised: light-dark(#FAFAFD, #202122); /* editorWidget.background, menu.background */
   --vc-chrome: light-dark(#FAFAFD, #191A1B); /* sideBar.background, panel.background */
   --vc-border: light-dark(#F0F1F2, #2A2B2C); /* sideBar.border, panel.border, inputOption.activeBorder, textBlockQuote.border */
-  --vc-tab-accent: light-dark(#000000, #7AA2FF); /* panelTitle.activeBorder */
+  --vc-tab-accent: light-dark(#000000, var(--vc-accent-bright-dark)); /* panelTitle.activeBorder */
   --vc-input: light-dark(#FFFFFF, #191A1B); /* input.background, dropdown.background */
   --vc-input-border: light-dark(#D8D8D866, #333536); /* input.border */
   --vc-placeholder: light-dark(#767676, #8C8C8C); /* input.placeholderForeground */
-  --vc-button: #2F5EEA; /* button.background */
-  --vc-button-border: #2F5EEA; /* button.border */
-  --vc-button-foreground: #FFFFFF; /* button.foreground */
-  --vc-button-hover: light-dark(#2A56DB, #3566F0); /* button.hoverBackground */
+  --vc-button: var(--vc-accent); /* button.background */
+  --vc-button-border: var(--vc-accent); /* button.border */
+  --vc-button-foreground: var(--vc-on-accent); /* button.foreground */
+  --vc-button-hover: light-dark(oklch(from var(--vc-accent) calc(l - 0.0294) calc(c * 0.9606) calc(h + 0.02)), oklch(from var(--vc-accent) calc(l + 0.022) calc(c * 0.9857) calc(h - 0.163))); /* button.hoverBackground */
   --vc-button-secondary: light-dark(#EAEAEA, #00000000); /* button.secondaryBackground */
   --vc-button-secondary-foreground: light-dark(#202020, #CCCCCC); /* button.secondaryForeground */
   --vc-button-secondary-hover: light-dark(#F2F3F4, #FFFFFF10); /* button.secondaryHoverBackground */
-  --vc-badge: #2F5EEA; /* badge.background, activityBarBadge.background */
-  --vc-badge-foreground: #FFFFFF; /* badge.foreground, activityBarBadge.foreground */
-  --vc-link: light-dark(#2F5EEA, #7AA2FF); /* textLink.foreground */
+  --vc-badge: var(--vc-accent); /* badge.background, activityBarBadge.background */
+  --vc-badge-foreground: var(--vc-on-accent); /* badge.foreground, activityBarBadge.foreground */
+  --vc-link: light-dark(var(--vc-accent), var(--vc-accent-bright-dark)); /* textLink.foreground */
   --vc-code-block: light-dark(#ECECEC, #242526); /* textCodeBlock.background */
   --vc-inline-code: light-dark(#3B3B3B, #8C8C8C); /* textPreformat.foreground */
   --vc-inline-code-background: light-dark(#0000001F, #262626); /* textPreformat.background */
   --vc-quote: light-dark(#EAEAEA, #242526); /* textBlockQuote.background */
-  --vc-progress: light-dark(#2F5EEA, #878889); /* progressBar.background */
-  --vc-menu-selection: light-dark(#2F5EEA1A, #3B6CF626); /* menu.selectionBackground */
+  --vc-progress: light-dark(var(--vc-accent), #878889); /* progressBar.background */
+  --vc-menu-selection: light-dark(rgb(from var(--vc-accent) r g b / calc(26 / 255)), rgb(from var(--vc-accent-message-dark) r g b / calc(38 / 255))); /* menu.selectionBackground */
   --vc-menu-separator: light-dark(#EEEEF1, #2A2B2C); /* menu.separatorBackground */
   --vc-menu-border: light-dark(#E4E5E6, #2A2B2C); /* menu.border */
   --vc-dropdown-border: light-dark(#D8D8D8, #333536); /* dropdown.border */
@@ -62,7 +92,7 @@
   --vc-success: light-dark(#007100, #73C991); /* testing.iconPassed */
   --vc-failed: light-dark(#B01011, #F88070); /* testing.iconFailed */
   --vc-selection-inactive: light-dark(#DADADA99, #2C2D2E); /* list.inactiveSelectionBackground */
-  --vc-link-hover: light-dark(#2F5EEA, #96B6FF); /* textLink.activeForeground */
+  --vc-link-hover: light-dark(var(--vc-accent), oklch(from var(--vc-accent) calc(l + 0.2418) calc(c * 0.5085) calc(h + 0.46))); /* textLink.activeForeground */
   --vc-toolbar-active: light-dark(#D6D6D8, #FFFFFF33); /* toolbar.activeBackground */
   --vc-toggle-active: light-dark(#D6D6D6, #313233); /* inputOption.activeBackground */
   --vc-checkbox: light-dark(#EAEAEA, #242526); /* checkbox.background */
@@ -125,10 +155,24 @@
   --vc-swipe-shadow: rgba(0, 0, 0, 0.35);
   --vc-artifact-background: #fff;
   --vc-dot-foreground: #fff;
-  --vc-message-blue: light-dark(#2F5EEA, #3B6CF6);
+  --vc-message-blue: light-dark(var(--vc-accent), var(--vc-accent-message-dark));
   --vc-notice-count: light-dark(#8a5a00, var(--vc-status-warning));
   --vc-notice-count-foreground: light-dark(#fff, #1f1f1f);
   --vc-review-count-foreground: light-dark(#fff, #1f1f1f);
+}
+/*
+ * Shadows, whole box-shadow values in the widget shadow's colour: a popover's (menus, the @ and / lists), a dropdown's (the folder list), a
+ * notice's (a toast, Update ready, the ended console's card), a dialog's and Settings', the drawer's, Changes' tree flyout's and the page
+ * swiped back's.
+ */
+:root {
+  --vc-shadow-popover: 0 2px 8px var(--vc-shadow);
+  --vc-shadow-dropdown: 0 4px 12px var(--vc-shadow);
+  --vc-shadow-notice: 0 6px 20px var(--vc-shadow);
+  --vc-shadow-dialog: 0 8px 32px var(--vc-shadow);
+  --vc-shadow-drawer: 0 0 8px var(--vc-shadow);
+  --vc-shadow-flyout: 0 4px 16px var(--vc-flyout-shadow);
+  --vc-shadow-swipe: 0 0 12px var(--vc-swipe-shadow);
 }
 
 /* Changes' status letters and counts: 2026 Dark's and 2026 Light's git decoration colours; renamed, which they leave unset, takes untracked's. A

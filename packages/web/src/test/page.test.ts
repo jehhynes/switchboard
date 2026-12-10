@@ -991,7 +991,7 @@ describe("the list's CSS", () => {
     expect(head).toContain('min-height: var(--vc-target, var(--group-head-height))');
     // Mixed with the list's background, never with transparent, so rows do not show through.
     for (const rule of [head, declarationsOf((selector) => selector === '.group-head:hover').join(' ')]) {
-      expect(rule).toMatch(/background: color-mix\(in srgb, var\(--vc-focus\) \d+%, var\(--vc-content\)\)/);
+      expect(rule).toMatch(/background: color-mix\(in srgb, var\(--vc-highlight\) \d+%, var\(--vc-content\)\)/);
     }
     // A margin outside the section would unpin the header 8 px before the next one arrives.
     expect(declarationsOf((selector) => selector === '.group')).toEqual([]);

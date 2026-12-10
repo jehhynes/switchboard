@@ -124,7 +124,7 @@
   &.viewed .change-name, &.viewed .change-dir { opacity: 0.6; }
 }
 .change-viewed { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, calc(var(--vc-space) * 7)); cursor: pointer; height: var(--vc-target, auto); }
-.change-viewed input, .diff-viewed input { margin: 0; accent-color: var(--vc-focus); cursor: pointer; }
+.change-viewed input, .diff-viewed input { margin: 0; accent-color: var(--vc-selected); cursor: pointer; }
 /* Pierre stops pointer events on its headers while the view scrolls; the tick takes them still, so a tap just after a fling lands. */
 .diff-viewed { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); cursor: pointer; pointer-events: auto; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 /* In a pane under 600 px, as on a phone or in the side column, a file's Viewed tick is its box alone, so its name keeps the header's room. */
@@ -143,13 +143,13 @@
 .diff-view.tree-pinned { display: grid; grid-template-columns: var(--tree-width, 300px) 4px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   & > .changes-tree { display: flex; grid-column: 1; grid-row: 1 / 3; border-right: 1px solid var(--vc-border); }
   & > .tree-splitter { display: block; grid-column: 2; grid-row: 1 / 3; cursor: col-resize; touch-action: none;
-    &:hover { background: var(--vc-focus); }
+    &:hover { background: var(--vc-active); }
   }
   & > .changes-bar { grid-column: 3; grid-row: 1; }
   & > .diff-host { grid-column: 3; grid-row: 2; }
   & > .file-overlay { left: calc(var(--tree-width, 300px) + 4px); }
 }
-.diff-view.tree-open > .changes-tree { display: flex; position: absolute; z-index: var(--vc-z-changes-tree); top: 33px; left: 0; bottom: 0; width: min(330px, 92%); border-right: 1px solid var(--vc-border); box-shadow: 0 4px 16px var(--vc-flyout-shadow);
+.diff-view.tree-open > .changes-tree { display: flex; position: absolute; z-index: var(--vc-z-changes-tree); top: 33px; left: 0; bottom: 0; width: min(330px, 92%); border-right: 1px solid var(--vc-border); box-shadow: var(--vc-shadow-flyout);
   @media (hover: none), (pointer: coarse) { width: min(360px, 100%); }
 }
 .changes-tree-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
@@ -251,7 +251,7 @@
 .tree-toggle button, .file-toggle button { border: none; padding: calc(var(--vc-space) * 0.25) calc(var(--vc-space) * 2); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .tree-toggle button[aria-pressed="true"], .file-toggle button[aria-pressed="true"] { background: var(--vc-button); color: var(--vc-button-foreground); }
 .tree-viewed { flex: none; display: inline-flex; align-items: center; cursor: pointer;
-  & input { margin: 0; accent-color: var(--vc-focus); cursor: pointer;
+  & input { margin: 0; accent-color: var(--vc-selected); cursor: pointer;
     @media (hover: none), (pointer: coarse) { width: 20px; height: 20px; }
   }
 }

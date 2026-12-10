@@ -3,11 +3,11 @@
    halfway between the side bar and the input colour of Dark Modern and level with neither, and takes the input colour in light ones, white on the
    conversation's grey, as 2026 Light's chat input is. */
 :root {
-  --vc-composer-background: light-dark(var(--vc-input), color-mix(in srgb, var(--vc-foreground) 7%, var(--vc-chrome)));
+  --vc-composer-background: light-dark(var(--vc-input), color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 7 / 14), var(--vc-chrome)));
   --vc-composer-border: var(--vc-input-border);
 }
 .composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--vc-composer-border); border-radius: var(--vc-radius-popover); background: var(--vc-composer-background); color: var(--vc-foreground); box-shadow: 0 1px 2px var(--vc-composer-shadow);
-  &:focus-within { border-color: var(--vc-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-focus) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--vc-focus), transparent 80%); }
+  &:focus-within { border-color: var(--vc-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-focus) calc(var(--vc-tint) * 12 / 14), transparent), 0 1px 2px color-mix(in srgb, var(--vc-focus), transparent 80%); }
   & textarea { padding: var(--vc-card-padding-y) var(--vc-card-padding-x); }
   & .send { color: var(--vc-button-foreground); background: var(--vc-button);
     &:hover:not(:disabled) { background: var(--vc-button-hover); }
@@ -93,7 +93,7 @@
 }
 #composer { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-composer-pad) calc(var(--vc-space) * 4);
   &[hidden] { display: none; }
-  &.drop-target .composer { outline: 2px dashed var(--vc-focus); outline-offset: 2px; }
+  &.drop-target .composer { outline: 2px dashed var(--vc-active); outline-offset: 2px; }
   @media (max-width: 600px) {
     & .composer { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
     & .composer-footer { padding-left: max(var(--vc-space), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(var(--vc-space), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(var(--vc-space), min(calc(var(--vc-space) * 3.5), env(safe-area-inset-bottom))); }
@@ -168,7 +168,7 @@
   &.off { color: var(--vc-muted);
     &:hover { color: var(--vc-foreground); }
   }
-  &.listening, &.starting { color: var(--vc-focus); }
+  &.listening, &.starting { color: var(--vc-active); }
   &.starting .codicon-mic-filled { opacity: 0.6; }
   &.listening .codicon-mic-filled { animation: mic-pulse 2s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { & .codicon { animation: none; } }

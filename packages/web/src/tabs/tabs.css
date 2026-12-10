@@ -43,13 +43,16 @@
 }
 .main { --vc-tab-surface: var(--vc-chat-background); }
 .detail { --vc-tab-surface: var(--vc-content); }
-.main, .detail { --vc-tab-strip: light-dark(color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) 3.5%), color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) 25%)); }
+/* How far the strip is shaded towards --vc-shade from the surface under it, in light and in dark: inputs on :root, since the strip's colour is
+   derived on each surface. */
+:root { --vc-tab-strip-shade-light: 3.5%; --vc-tab-strip-shade-dark: 25%; }
+.main, .detail { --vc-tab-strip: light-dark(color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) var(--vc-tab-strip-shade-light)), color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) var(--vc-tab-strip-shade-dark))); }
 .tab-open { display: flex; flex: 1 1 auto; align-items: center; gap: var(--vc-gap-inline); min-width: 0; height: 100%; margin-left: calc(-1 * var(--vc-tab-pad)); padding: 0 0 0 var(--vc-tab-pad); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
   & .tab-label { flex: 1 1 auto; }
 }
 .tab .codicon { flex: none; font-size: var(--vc-icon); }
 .tab-close { display: flex; flex: none; align-items: center; margin-right: calc(var(--vc-gap-inline) - var(--vc-tab-pad)); justify-content: center; width: var(--vc-target, calc(var(--vc-space) * 5)); height: var(--vc-target, calc(var(--vc-space) * 5)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; cursor: pointer;
-  &:hover { background: color-mix(in srgb, var(--vc-foreground) 15%, transparent); }
+  &:hover { background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 15 / 14), transparent); }
   @media (hover: none), (pointer: coarse) { margin-right: calc(-1 * var(--vc-tab-pad)); border-radius: 0; }
 }
 /* More, its icon alone, at the strip's end after its tabs, while some tabs do not fit or some artifacts are closed, opening a menu of them. It and

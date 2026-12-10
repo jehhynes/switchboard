@@ -108,7 +108,7 @@
 .prompt-options { display: flex; flex-direction: column; gap: var(--vc-space); }
 .prompt-option { display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-button-padding-y) var(--vc-button-padding-x-compact); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); text-align: left; cursor: pointer;
   &:hover { background: var(--vc-hover); }
-  &.current { border-color: var(--vc-focus); }
+  &.current { border-color: var(--vc-selected); }
   &.secondary { display: inline-flex; background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); }
   &:disabled { opacity: 0.5; cursor: default; }
 }

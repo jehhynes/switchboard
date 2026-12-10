@@ -5,7 +5,7 @@ button.picker.opening-title { background: transparent; cursor: default; font-wei
 .opening-lines { display: flex; flex-direction: column; }
 .opening-line { --vc-bar: 0.8em; display: block; max-width: 100%; height: var(--vc-bar); margin-block: calc((1lh - var(--vc-bar)) / 2); border-radius: var(--vc-roundness); }
 .message .box.opening-box { box-sizing: content-box; max-width: calc(100% - 24px); height: 1lh; }
-:is(.opening-line, .message .box.opening-box, .opening-skeleton) { background: color-mix(in srgb, var(--vc-foreground) 8%, transparent); }
+:is(.opening-line, .message .box.opening-box, .opening-skeleton) { background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 8 / 14), transparent); }
 /* The column right of the conversation: a loading note and two blocks. */
 .opening-side { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2.5); padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 4); }
 .opening-skeleton { height: 46px; width: 85%; border-radius: calc(var(--vc-roundness) * 2);
@@ -14,7 +14,7 @@ button.picker.opening-title { background: transparent; cursor: default; font-wei
 .opening-failed { margin: auto; max-width: 28rem; padding: calc(var(--vc-space) * 8) calc(var(--vc-space) * 5); text-align: center;
   & h3 { margin: 0 0 calc(var(--vc-space) * 2); font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); }
 }
-.opening-why { margin: 0 0 calc(var(--vc-space) * 3.5); padding: calc(var(--vc-space) * 2); border-radius: var(--vc-roundness); color: var(--vc-error); background: color-mix(in srgb, var(--vc-error) 12%, transparent); }
+.opening-why { margin: 0 0 calc(var(--vc-space) * 3.5); padding: calc(var(--vc-space) * 2); border-radius: var(--vc-roundness); color: var(--vc-error); background: var(--vc-error-background); }
 .opening-actions { display: flex; justify-content: center; gap: var(--vc-gap-stack); }
 .opening-back { font: inherit; border: 0; padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); background: transparent; color: var(--vc-link); cursor: pointer; }
 /* Its tabs, dimmed and inert, and the composer and the note above it kept in their places but hidden, so nothing moves when the work item comes. */

@@ -80,6 +80,35 @@ describe('the theme copy', () => {
     expect(PAGE_ASSETS['theme.css']!.body).toContain('--vc-chrome: light-dark(#FAFAFD, #191A1B);');
   });
 
+  it('derives the accent family from --vc-accent, at the cobalt colours it had as literals', () => {
+    const { dark, light } = blocks();
+    const family = ['--vc-button', '--vc-button-border', '--vc-badge', '--vc-button-hover', '--vc-link', '--vc-link-hover', '--vc-focus', '--vc-tab-accent', '--vc-progress', '--vc-menu-selection', '--vc-message-blue', '--vc-selected', '--vc-highlight', '--vc-notify', '--vc-active'];
+
+    expect(Object.fromEntries(family.map((name) => [name, [light.get(name), dark.get(name)]]))).toEqual({
+      '--vc-button': ['#2F5EEA', '#2F5EEA'],
+      '--vc-button-border': ['#2F5EEA', '#2F5EEA'],
+      '--vc-badge': ['#2F5EEA', '#2F5EEA'],
+      '--vc-button-hover': ['#2A56DB', '#3566F0'],
+      '--vc-link': ['#2F5EEA', '#7AA2FF'],
+      '--vc-link-hover': ['#2F5EEA', '#96B6FF'],
+      '--vc-focus': ['#2F5EEA', '#7AA2FFB3'],
+      '--vc-tab-accent': ['#000000', '#7AA2FF'],
+      '--vc-progress': ['#2F5EEA', '#878889'],
+      '--vc-menu-selection': ['#2F5EEA1A', '#3B6CF626'],
+      '--vc-message-blue': ['#2F5EEA', '#3B6CF6'],
+      '--vc-selected': ['#2F5EEA', '#7AA2FFB3'],
+      '--vc-highlight': ['#2F5EEA', '#7AA2FFB3'],
+      '--vc-notify': ['#2F5EEA', '#7AA2FFB3'],
+      '--vc-active': ['#2F5EEA', '#7AA2FFB3'],
+    });
+    // One colour changes the family: a green accent leaves no cobalt.
+    const green = schemeColours(PAGE_ASSETS['theme.css']!.body + ':root { --vc-accent: #1A7F37; }');
+
+    for (const scheme of [green.light, green.dark]) {
+      expect(family.filter((name) => /^#(2F5EEA|7AA2FF|96B6FF|3B6CF6|2A56DB|3566F0)/.test(scheme.get(name)!))).toEqual([]);
+    }
+  });
+
   it('switches with the operating system by color-scheme, with no media query of its own in any stylesheet', () => {
     const css = PAGE_ASSETS['theme.css']!.body;
 
@@ -208,7 +237,8 @@ describe('the theme copy', () => {
     expect(css).toMatch(/\.header \{[^}]*background: var\(--vc-bar-background\)/);
     // The tab strip is a shade of the surface under it, in both schemes, and the chosen tab is that surface.
     expect(css).toMatch(/\.tabs \{[^}]*background: var\(--vc-tab-strip\)/);
-    expect([dark.get('--vc-tab-strip'), light.get('--vc-tab-strip')]).toEqual(['color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) 25%)', 'color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) 3.5%)']);
+    expect([dark.get('--vc-tab-strip'), light.get('--vc-tab-strip')]).toEqual(['color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) var(--vc-tab-strip-shade-dark))', 'color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) var(--vc-tab-strip-shade-light))']);
+    expect([dark.get('--vc-tab-strip-shade-dark'), light.get('--vc-tab-strip-shade-light')]).toEqual(['25%', '3.5%']);
     expect(dark.get('--vc-shade')).toBe('#000');
     expect(css).toMatch(/\.tab\.selected \{[^}]*background: var\(--vc-tab-surface\)/);
     // The line between tabs has its own colour in light, where the panel border is lost on the strip.
@@ -241,7 +271,7 @@ describe('the theme copy', () => {
 
     // light-dark() follows theme.css's color-scheme, which follows the operating system's setting.
     expect(css).toContain('--vc-message-bubble: color-mix(in srgb, var(--vc-message-blue) 15%, transparent);');
-    expect(PAGE_ASSETS['theme.css']!.body).toContain('--vc-message-blue: light-dark(#2F5EEA, #3B6CF6);');
+    expect([light.get('--vc-message-blue'), dark.get('--vc-message-blue')]).toEqual(['#2F5EEA', '#3B6CF6']);
     expect(PAGE_ASSETS['theme.css']!.body).toMatch(/:root \{[^}]*color-scheme: light dark;/);
     // 15% of the blue over the conversation's side bar colour, under the foreground.
     expect(contrast(dark.get('--vc-foreground')!, '#3b6cf626', dark.get('--vc-chrome')!)).toBeGreaterThanOrEqual(4.5);

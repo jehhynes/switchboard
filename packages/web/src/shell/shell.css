@@ -119,7 +119,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outl
   /* Swipe right to go back (swipeBack.ts): while the conversation is dragged right, the list shows under it across the screen, shaded and moved
      left until the conversation leaves, as iOS's navigation shows the view below. swipeBack.ts sets the transforms and the shade's opacity. */
   &:not(.listing) > .side { box-sizing: border-box; display: flex; position: fixed; inset: 0; z-index: 1; padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); will-change: transform; }
-  & > .main { position: relative; z-index: 3; will-change: transform; box-shadow: 0 0 12px var(--vc-swipe-shadow); }
+  & > .main { position: relative; z-index: 3; will-change: transform; box-shadow: var(--vc-shadow-swipe); }
 }
 .swipe-shade { position: fixed; inset: 0; z-index: 2; background: var(--vc-shade); opacity: 0; pointer-events: none; }
 /* A sash resizes the pane before it (resizer in sashes.ts, which keeps the width in --side-width or --chat-width), drawn as VS Code's:
@@ -127,7 +127,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outl
    whole height and over the top bars. The work items' sash shows where the list is a column, the conversation's only beside the History and
    Artifacts column. */
 .sash { --vc-sash: 4px; display: none; flex: none; position: relative; z-index: var(--vc-z-sash); width: var(--vc-sash); margin: 0 calc(var(--vc-sash) / -2); cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s;
-  &:hover, &.dragging, &:focus-visible { background: var(--vc-focus); outline: none; }
+  &:hover, &.dragging, &:focus-visible { background: var(--vc-active); outline: none; }
   &.dragging { transition: none; }
 }
 #root.resizing { cursor: col-resize; user-select: none;
@@ -140,7 +140,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 /* Floating layers that overlap content (menus, the @ and / lists, the New messages pill) share one glass, as VS Code's own context menu: the
    menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
 /* The questions-waiting chip shares the glass without its class, since an open .glass layer hides embedded website frames. */
-.glass, .question-waiting { --glass-fill: var(--vc-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--vc-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--vc-menu-border); box-shadow: 0 2px 8px var(--vc-shadow); }
+.glass, .question-waiting { --glass-fill: var(--vc-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--vc-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--vc-menu-border); box-shadow: var(--vc-shadow-popover); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting { background: var(--glass-fill); } }
 /* --vc-update-space: room for the Update ready card (connectionDraw.ts), so it covers nothing at a pane's end. */
 /* --vc-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */

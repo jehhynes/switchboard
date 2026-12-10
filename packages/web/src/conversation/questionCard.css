@@ -1,11 +1,11 @@
 /* The question card (questionCard.ts). The card never scrolls or takes touch gestures of its own, so a
    vertical pan over it scrolls the conversation. */
-.question-card.qc { position: relative; --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-focus); display: flex; flex-direction: column; gap: var(--vc-gap-stack); box-sizing: border-box; max-width: 760px; margin: calc(var(--vc-space) * 2) 0 var(--vc-space); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--qc-border); border-radius: calc(var(--vc-roundness) * 2.5); background: color-mix(in srgb, var(--vc-raised) 85%, var(--vc-foreground) 4%); color: var(--vc-foreground); overflow: visible; touch-action: auto;
+.question-card.qc { position: relative; --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-selected); display: flex; flex-direction: column; gap: var(--vc-gap-stack); box-sizing: border-box; max-width: 760px; margin: calc(var(--vc-space) * 2) 0 var(--vc-space); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--qc-border); border-radius: calc(var(--vc-roundness) * 2.5); background: color-mix(in srgb, var(--vc-raised) 85%, var(--vc-foreground) 4%); color: var(--vc-foreground); overflow: visible; touch-action: auto;
   &.qc-collapsed { gap: 0; }
   &:focus { outline: none; }
   @media (prefers-reduced-motion: reduce) {
     /* A card the Questions link went to is focused as well as highlighted; under reduced motion its still outline (bubbles.css) outranks the rule above. */
-    &.linked:focus { outline: 2px solid var(--vc-focus); }
+    &.linked:focus { outline: 2px solid var(--vc-highlight); }
   }
   &:focus-visible, &:focus-within { border-color: color-mix(in srgb, var(--qc-accent) 55%, var(--qc-border)); }
 }
@@ -16,7 +16,7 @@
 .qc-dots { display: inline-flex; gap: var(--vc-space); }
 /* A step dot is a 22 by 4 px bar centred in its button, which is 24 px tall so a pointer can hit it (and 44 px square on a touch screen, below). */
 .qc-dot { position: relative; flex: none; width: var(--vc-target, calc(var(--vc-space) * 5.5)); height: var(--vc-target, calc(var(--vc-space) * 6)); padding: 0; border: none; background: transparent; cursor: pointer;
-  &::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: var(--vc-radius-small); transform: translate(-50%, -50%); background: color-mix(in srgb, var(--vc-foreground) 25%, transparent); }
+  &::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: var(--vc-radius-small); transform: translate(-50%, -50%); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 25 / 14), transparent); }
   &.qc-filled::before { background: color-mix(in srgb, var(--qc-accent) 55%, transparent); }
   &.qc-current::before { background: var(--qc-accent); }
   &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: -1px; }
@@ -24,7 +24,7 @@
 .qc-menu-anchor { position: relative; flex: none; margin-left: auto; }
 .qc-menu-button { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto); }
 .qc-menu-button:hover, .qc-menu-button:focus-visible { outline: none; background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
-.qc-menu { position: absolute; z-index: 3; top: 100%; right: 0; margin-top: var(--vc-space); padding: var(--vc-popover-padding); border: 1px solid var(--vc-menu-border, var(--qc-border)); border-radius: var(--vc-radius-container); background: var(--vc-raised); box-shadow: 0 2px 8px var(--vc-shadow); white-space: nowrap;
+.qc-menu { position: absolute; z-index: 3; top: 100%; right: 0; margin-top: var(--vc-space); padding: var(--vc-popover-padding); border: 1px solid var(--vc-menu-border, var(--qc-border)); border-radius: var(--vc-radius-container); background: var(--vc-raised); box-shadow: var(--vc-shadow-popover); white-space: nowrap;
   /* Above its button where the conversation's room below is short (main.ts, placeCardMenus). */
   &.flip-y { top: auto; bottom: 100%; margin: 0 0 var(--vc-space); }
   & button { display: block; width: 100%; padding: var(--vc-row-padding-y) calc(var(--vc-space) * 2.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
@@ -49,7 +49,7 @@
   &:hover:not(:disabled) { border-color: color-mix(in srgb, var(--qc-accent) 50%, var(--qc-border)); }
   &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
   /* The chosen option's border is a pixel thicker, and its padding a pixel less, so its content stays where it was. */
-  &.qc-selected { border: 2px solid var(--qc-accent); padding: calc(var(--vc-space) * 2.5 - var(--vc-hairline)) calc(var(--vc-space) * 3 - var(--vc-hairline)); background: color-mix(in srgb, var(--qc-accent) 14%, transparent); }
+  &.qc-selected { border: 2px solid var(--qc-accent); padding: calc(var(--vc-space) * 2.5 - var(--vc-hairline)) calc(var(--vc-space) * 3 - var(--vc-hairline)); background: color-mix(in srgb, var(--qc-accent) var(--vc-tint), transparent); }
   &:disabled { cursor: default; opacity: 0.75; }
 }
 /* An option's mark in place of a letter: a circle for one choice, a square for several, filled with the accent once picked. */
@@ -66,7 +66,7 @@
 .qc-label { font-weight: var(--vc-weight-strong); overflow-wrap: anywhere;
   & p { margin: 0; display: inline; }
 }
-.qc-recommended { padding: 0 calc(var(--vc-space) * 1.5); border-radius: calc(var(--vc-roundness) * 2); background: color-mix(in srgb, var(--vc-success) 22%, transparent); color: color-mix(in srgb, var(--vc-success) 70%, var(--vc-foreground)); font-size: 0.78em; font-weight: var(--vc-weight-medium); }
+.qc-recommended { padding: 0 calc(var(--vc-space) * 1.5); border-radius: calc(var(--vc-roundness) * 2); background: color-mix(in srgb, var(--vc-success) calc(var(--vc-tint) * 22 / 14), transparent); color: color-mix(in srgb, var(--vc-success) 70%, var(--vc-foreground)); font-size: 0.78em; font-weight: var(--vc-weight-medium); }
 .qc-desc { flex-basis: 100%; color: var(--vc-muted); font-size: var(--vc-em-secondary); line-height: 1.45; overflow-wrap: anywhere; }
 .qc-comment-box { display: flex; flex-direction: column; gap: var(--vc-space); }
 .qc-comment-label { color: var(--qc-muted); font-size: var(--vc-em-meta); }

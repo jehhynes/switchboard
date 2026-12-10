@@ -2,9 +2,9 @@
    with no border, holding the state icon, the title, the provider's mark and the chevron; hover lifts it a little more. In its menu a hovered
    row is grey and the selected conversation blue, the focus colour as a selected work item's row is in the page's list, in every theme. */
 :root {
-  --vc-picker-background: color-mix(in srgb, var(--vc-foreground) 6%, transparent);
-  --vc-picker-hover: color-mix(in srgb, var(--vc-foreground) 11%, transparent);
-  --vc-picker-selected: color-mix(in srgb, var(--vc-focus) 32%, transparent);
+  --vc-picker-background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 6 / 14), transparent);
+  --vc-picker-hover: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 11 / 14), transparent);
+  --vc-picker-selected: color-mix(in srgb, var(--vc-selected) calc(var(--vc-tint) * 32 / 14), transparent);
 }
 /* A whole number of pixels tall, which its label's text-box alone does not make it, so the dropdown under it and each of its rows start on a whole
    pixel and Chrome does not snap their icons half a pixel off their centre. */

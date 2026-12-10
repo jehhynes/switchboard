@@ -47,7 +47,7 @@
 .tm-item-link { display: inline; max-width: 100%; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
   &:hover { color: var(--vc-link-hover); text-decoration: underline; }
 }
-.tm-state { display: inline-block; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); background: color-mix(in srgb, var(--vc-foreground) 10%, transparent); font-size: var(--vc-text-secondary); line-height: 1.2;
+.tm-state { display: inline-block; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); font-size: var(--vc-text-secondary); line-height: 1.2;
   &.exited { color: var(--vc-muted); }
 }
 .tm-path { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }

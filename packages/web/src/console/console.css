@@ -15,7 +15,7 @@
   }
   /* Ended, why and Reconnect are a card centred on the screen, which stays dimmed behind it with what the console drew. */
   &.ended > .console-screen { opacity: 0.4; }
-  &.ended > .console-foot { position: absolute; top: 50%; left: 50%; z-index: var(--vc-z-terminal-card); transform: translate(-50%, -50%); box-sizing: border-box; flex-direction: column; gap: calc(var(--vc-space) * 3); width: max-content; max-width: min(360px, calc(100% - 32px)); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); box-shadow: 0 6px 20px var(--vc-shadow); font-size: var(--vc-text-body); text-align: center; }
+  &.ended > .console-foot { position: absolute; top: 50%; left: 50%; z-index: var(--vc-z-terminal-card); transform: translate(-50%, -50%); box-sizing: border-box; flex-direction: column; gap: calc(var(--vc-space) * 3); width: max-content; max-width: min(360px, calc(100% - 32px)); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); box-shadow: var(--vc-shadow-notice); font-size: var(--vc-text-body); text-align: center; }
   &.ended .console-note { flex: none; }
   &.ended .console-reconnect { min-height: var(--vc-target, calc(var(--vc-space) * 8)); padding: var(--vc-button-padding-y) calc(var(--vc-space) * 4); border-radius: var(--vc-radius-control); color: var(--vc-button-foreground); background: var(--vc-button); }
   @media (pointer: coarse) {
