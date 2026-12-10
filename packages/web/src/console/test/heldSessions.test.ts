@@ -59,6 +59,8 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.querySelector('.task-manager-header .list-toggle')).toBeNull();
     expect(root.querySelector('.task-manager-header .codicon-pulse')).toBeNull();
     expect(root.querySelector('.task-manager-header .codicon-close')).toBeNull();
+    expect(root.querySelector('.task-manager-header [data-action="list-held-refresh"]')).toBeNull();
+    expect(root.querySelector('#tm-panel-sessions .task-manager-toolbar [data-action="list-held-refresh"]')).not.toBeNull();
     expect(root.querySelector('.task-manager')?.textContent).toContain('Loading…');
     list();
     await flush();

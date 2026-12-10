@@ -258,20 +258,13 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string;
 ];
 
 /** The Task Manager header bar in the main column. */
-export function renderTaskManagerHeader(held: HeldSessions, onClose: () => void): VNode {
-  const state = held.get();
-
+export function renderTaskManagerHeader(onClose: () => void): VNode {
   return (
     <div class="header task-manager-header">
       <button type="button" class="icon task-manager-back" data-action="task-manager-back" title="Back" aria-label="Back" onClick={onClose}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       <h2 class="task-manager-title">Task Manager</h2>
-      {state.tab === 'sessions' ? (
-        <button type="button" class="dialog-button secondary task-manager-refresh" data-action="list-held-refresh" disabled={state.busy} onClick={() => held.refresh()}>
-          Refresh
-        </button>
-      ) : null}
     </div>
   );
 }
@@ -280,8 +273,15 @@ export function renderTaskManagerHeader(held: HeldSessions, onClose: () => void)
 export function TaskManagerPane({ held, fetch: read, onOpenWorkItem }: { held: HeldSessions; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void }): VNode {
   const state = held.get();
   const stopping = state.stopping;
+  const refresh = useRef<HTMLButtonElement>(null);
+  const logTab = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null);
+
+  // Task Manager takes focus as it opens: Refresh on Sessions, or the Server log tab when opened directly there.
+  useLayoutEffect(() => {
+    (refresh.current ?? logTab.current)?.focus();
+  }, []);
 
   // The Stop confirmation takes focus as it shows.
   useLayoutEffect(() => {
@@ -318,6 +318,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem }: { held: H
           Sessions
         </button>
         <button
+          ref={logTab}
           type="button"
           class={`task-manager-tab${state.tab === 'log' ? ' active' : ''}`}
           role="tab"
@@ -337,7 +338,12 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem }: { held: H
         </div>
       ) : (
         <div id="tm-panel-sessions" class="task-manager-panel" role="tabpanel" aria-labelledby="tm-tab-sessions">
-          <p class="task-manager-subtitle">Sessions Volant Code keeps running in the background, with or without a work item. Stop ends a session's process.</p>
+          <div class="task-manager-toolbar">
+            <p class="task-manager-subtitle">Sessions Volant Code keeps running in the background, with or without a work item. Stop ends a session's process.</p>
+            <button ref={refresh} type="button" class="dialog-button secondary task-manager-refresh" data-action="list-held-refresh" disabled={state.busy} onClick={() => held.refresh()}>
+              Refresh
+            </button>
+          </div>
           {state.error === null ? null : (
             <p class="dialog-error" role="alert">
               {state.error}

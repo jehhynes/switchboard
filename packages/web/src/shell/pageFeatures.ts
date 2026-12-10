@@ -337,7 +337,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const held = heldSessions(store, post, signal, {
     onOpen: () => {
       listView.drawer.close();
-      focus.after(() => head.querySelector<HTMLElement>('[data-action="list-held-refresh"]') ?? panel.querySelector<HTMLElement>('.task-manager-tab[aria-selected="true"]'));
+      focus.after(() => panel.querySelector<HTMLElement>('[data-action="list-held-refresh"]') ?? panel.querySelector<HTMLElement>('.task-manager-tab[aria-selected="true"]'));
     },
     onClose: (restoreFocus) => {
       if (!restoreFocus) return;

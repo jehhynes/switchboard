@@ -29,7 +29,7 @@
 /* Outside a phone, opening Settings shows .side as a column even while the work-item list is unpinned; leaving Settings restores the drawer. */
 :where(html:not(.phone)) #root.drawers.settings-open > .side { position: relative; top: auto; bottom: auto; left: auto; z-index: auto; padding-top: 0; visibility: visible; transform: none; box-shadow: none; }
 :where(html:not(.phone)) #root.drawers.settings-open > .side-sash { display: block; }
-.settings-head { flex: none; display: flex; align-items: center; gap: var(--vc-space); min-height: 35px; padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-border); background: var(--vc-chrome);
+.settings-head { flex: none; display: flex; align-items: center; gap: var(--vc-space); min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-border); background: var(--vc-chrome);
   &.settings-main-head { padding-left: calc(var(--vc-space) * 1.5); }
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen every icon button in Settings' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
@@ -62,8 +62,10 @@
 .settings-nav-note { color: var(--vc-muted); }
 .settings-dirty { color: var(--vc-foreground); }
 .settings-errors { color: var(--vc-error); }
-.settings-page { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 6) calc(var(--vc-space) * 8); }
-.settings-page-inner { max-width: 820px; margin: 0 auto; }
+.settings-page { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 6) calc(var(--vc-space) * 8);
+  &:has(> .settings-page-inner > .settings-bar) { padding-bottom: 0; scroll-padding-bottom: var(--settings-bar-height, 68px); }
+}
+.settings-page-inner { max-width: 820px; margin: 0; }
 .settings-page-head { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2); margin-bottom: var(--vc-space); }
 .settings-page-title { flex: 1; min-width: 0;
   & h2 { margin: 0; font-size: var(--vc-text-page-title); font-weight: var(--vc-weight-strong); overflow-wrap: anywhere;
@@ -182,6 +184,8 @@ textarea.settings-text { resize: vertical;
 .settings-shortcut-fields { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2); width: 100%; max-width: 400px; }
 .settings-browser-actions { display: flex; gap: calc(var(--vc-space) * 2); align-items: center; }
 .settings-bar { flex: none; display: flex; align-items: center; gap: calc(var(--vc-space) * 3); min-height: 52px; box-sizing: border-box; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); border-top: 1px solid var(--vc-border); background: var(--vc-chrome); }
+/* In the page column, the Save/Discard bar sits right under short forms and sticks flush to the scroll viewport's bottom on tall ones. */
+.settings-page-inner > .settings-bar { position: sticky; bottom: 0; z-index: 1; margin-top: calc(var(--vc-space) * 6); padding: calc(var(--vc-space) * 3) 0 calc(var(--vc-space) * 4); background: var(--vc-content); }
 .settings-bar-text { flex: 1; min-width: 0; max-height: 25vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--vc-space); }
 .settings-status { color: var(--vc-muted); }
 .settings-warning { color: var(--vc-warning); }

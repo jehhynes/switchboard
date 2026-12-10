@@ -1,4 +1,5 @@
 import type { VNode } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { FieldRow, NameFields } from './fieldRows.js';
 import { type Field, type SectionView } from './fields.js';
@@ -59,14 +60,53 @@ export interface Handlers {
 
 const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, providers: [], providerLabels: {}, providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
 
-function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers }): VNode | null {
-  if (state === null) return null;
-  const shown = bar(state);
+function syncSettingsBarHeight(barElement: HTMLElement | null): void {
+  const page = barElement?.closest<HTMLElement>('.settings-page') ?? null;
 
-  if (!shown.shown) return null;
+  if (barElement === null || page === null) return;
+
+  const height = barElement.offsetHeight;
+
+  if (height > 0) {
+    page.style.setProperty('--settings-bar-height', `${height}px`);
+  } else {
+    page.style.removeProperty('--settings-bar-height');
+  }
+}
+
+function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers }): VNode | null {
+  const shown = state === null ? null : bar(state);
+  const visible = shown?.shown === true;
+  const barRef = useRef<HTMLDivElement>(null);
+
+  // Sync the scroll container's scroll-padding-bottom with the sticky bar's rendered height so Tab-focused fields never hide behind it.
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    const page = el?.closest<HTMLElement>('.settings-page') ?? null;
+
+    if (el === null || page === null) return;
+
+    const sync = (): void => syncSettingsBarHeight(el);
+
+    sync();
+
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null;
+
+    observer?.observe(el);
+    return () => {
+      observer?.disconnect();
+      page.style.removeProperty('--settings-bar-height');
+    };
+  }, [visible]);
+
+  useLayoutEffect(() => {
+    if (visible) syncSettingsBarHeight(barRef.current);
+  });
+
+  if (!visible || shown === null) return null;
 
   return (
-    <div class="settings-bar">
+    <div ref={barRef} class="settings-bar">
       <div class="settings-bar-text">
         <span class="settings-status">{shown.status}</span>
         {shown.warning === null ? null : <span class="settings-warning">{shown.warning}</span>}
@@ -149,9 +189,9 @@ export function renderSettingsMainBody(state: EditorState | null, view: View, on
       <div class="settings-page">
         <div class="settings-page-inner">
           {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
+          {showBar ? <SettingsBar state={state} on={on} /> : null}
         </div>
       </div>
-      {showBar ? <SettingsBar state={state} on={on} /> : null}
     </div>
   );
 }

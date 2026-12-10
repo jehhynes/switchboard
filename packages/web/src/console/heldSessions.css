@@ -1,11 +1,12 @@
 /* Task Manager pane and sortable table (heldSessions.tsx). */
-.task-manager-header { min-height: var(--vc-target, var(--vc-bar-height)); gap: calc(var(--vc-space) * 2); padding-left: calc(var(--vc-space) * 1.5); }
+.task-manager-header { min-height: var(--vc-target, var(--vc-bar-height)); gap: var(--vc-space); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 1.5); background: var(--vc-chrome); }
 .task-manager-back { flex: none; justify-content: center; }
-.task-manager-title { flex: 1; min-width: 0; margin: 0; font-size: calc(var(--vc-font-size) * 14 / 13); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-manager-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-body); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-manager-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 3); }
 .task-manager-refresh { flex: none; }
 
 #panel.task-manager-pane { display: flex; flex-direction: column; background: var(--vc-content); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5) calc(calc(var(--vc-space) * 4) + var(--vc-end) + var(--vc-update-space, 0px)); }
-.task-manager { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); width: 100%; max-width: 1120px; margin: 0 auto; min-width: 0;
+.task-manager { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); width: 100%; max-width: 1320px; margin: 0; min-width: 0;
   &.log-active { flex: 1; min-height: 0; }
 }
 .task-manager-tabs { flex: none; display: flex; gap: var(--vc-space); border-bottom: 1px solid var(--vc-border); }
@@ -15,7 +16,7 @@
 }
 .task-manager-panel { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); min-width: 0; }
 .task-manager-log-panel { flex: 1; min-height: 0; }
-.task-manager-subtitle { margin: 0; color: var(--vc-muted); }
+.task-manager-subtitle { flex: 1 1 240px; min-width: 0; margin: 0; color: var(--vc-muted); }
 .task-manager-result { margin: 0; color: var(--vc-foreground); }
 .task-manager-empty { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
 
@@ -27,8 +28,8 @@
 .tm-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-container); background: var(--vc-content); }
 .tm-table { width: 100%; border-collapse: collapse; font-size: var(--vc-text-body); text-align: left; }
 .tm-table thead th { position: sticky; top: 0; z-index: 1; padding: 0; border-bottom: 1px solid var(--vc-border); background: var(--vc-bar-background); color: var(--vc-muted); font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); white-space: nowrap; }
-.tm-table thead th.tm-col-action { padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); text-align: right; }
-.tm-sort { display: inline-flex; align-items: center; gap: var(--vc-space); width: 100%; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); border: none; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer;
+.tm-table thead th.tm-col-action { padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); text-align: right; }
+.tm-sort { display: inline-flex; align-items: center; gap: var(--vc-space); width: 100%; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); border: none; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer;
   &:hover { color: var(--vc-foreground); background: var(--vc-hover); }
 }
 .tm-num .tm-sort { justify-content: flex-end; }
@@ -38,19 +39,19 @@
   &:first-child { border-top: none; }
   &:hover { background: var(--vc-hover); }
 }
-.tm-table tbody td { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); vertical-align: middle; white-space: nowrap; user-select: text; }
+.tm-table tbody td { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2); vertical-align: middle; white-space: nowrap; user-select: text; }
 .tm-num { text-align: right; font-variant-numeric: tabular-nums; }
 .tm-mono { font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); }
 .tm-muted { color: var(--vc-muted); }
 
-.tm-item { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.tm-item { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .tm-item-link { display: inline; max-width: 100%; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
   &:hover { color: var(--vc-link-hover); text-decoration: underline; }
 }
 .tm-state { display: inline-block; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); font-size: var(--vc-text-secondary); line-height: 1.2;
   &.exited { color: var(--vc-muted); }
 }
-.tm-path { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }
-.tm-id { max-width: 160px; overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }
+.tm-path { max-width: 240px; overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }
+.tm-id { max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }
 .tm-col-action { text-align: right; width: 1%; }
 .tm-stop { padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); }
