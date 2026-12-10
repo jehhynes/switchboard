@@ -68,7 +68,7 @@ describe('the page in use', () => {
   await rendered();
 };
 
-  it("draws a Markdown artifact's links as claude-collab does, redraws a new version in place, and opens it as drawn in a new window", async () => {
+  it("draws a Markdown artifact's links, redraws a new version in place, and opens it as drawn in a new window", async () => {
     const { page, source } = start();
 
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan\n\n[page](p.html) [notes](plan/notes.txt) [up](../x.md) [web](https://example.com/a) [uri](file:///D:/w/src/a.ts#L3)\n\n| a | b |\n|---|---|\n| 1 | 2 |' };

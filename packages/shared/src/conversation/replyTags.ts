@@ -1,5 +1,5 @@
 /**
- * The tags a reply can carry, from claude-collab's `screen-reader.js`, `rewrite.js`, `status.js` and `tts.js`. The screen
+ * The tags a reply can carry. The screen
  * draws inline code without its backticks, so the screen reader puts them back (`lineText`), and a quoted tag such as "the `[rewrite]` rule"
  * is never the tag.
  */
@@ -60,7 +60,7 @@ export function stateParts(text: string): ReplyState | null {
 }
 
 /**
- * Splits a reply's text at its first `[state]` or `[status]` line outside fenced code, from claude-collab's `status.js`: the text before it is
+ * Splits a reply's text at its first `[state]` or `[status]` line outside fenced code: the text before it is
  * the reply, the text after it, to the end, the state, or null when it is empty. A tag quoted inline or in a code block is text.
  */
 export function splitState(text: string): { reply: string; state: ReplyState | null } {
@@ -96,7 +96,7 @@ const DETAILS_LINE = /^ {0,3}\[details\][ \t]*$/i;
 export const isDetailsLine = (line: string): boolean => DETAILS_LINE.test(line);
 
 /**
- * A reply's primary response, from claude-collab's `[details]` line: the text before its first `[details]`
+ * A reply's primary response: the text before its first `[details]`
  * line outside fenced code, with the rest its details. Only that line splits a reply: with none, the whole reply is primary. Null when nothing
  * comes before it. `text` is the reply without the `[details]` line.
  */

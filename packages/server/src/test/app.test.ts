@@ -60,9 +60,9 @@ describe('parseReport and reportBody', () => {
   it('restores a slash command that Git Bash rewrote under its root, and leaves other prompts alone', () => {
     const root = 'C:/Program Files/Git';
 
-    expect(reportBody(['approval', 's1', '--prompt', 'C:/Program Files/Git/sb-ship 16416'], root)).toMatchObject({ prompt: '/sb-ship 16416' });
+    expect(reportBody(['approval', 's1', '--prompt', 'C:/Program Files/Git/ship-change 16416'], root)).toMatchObject({ prompt: '/ship-change 16416' });
     expect(reportBody(['approval', 's1', '--prompt=c:/program files/git/publish'], root)).toMatchObject({ prompt: '/publish' });
-    expect(reportBody(['approval', 's1', '--prompt', 'C:/Program Files/Git/sb-ship 16416'])).toMatchObject({ prompt: 'C:/Program Files/Git/sb-ship 16416' });
+    expect(reportBody(['approval', 's1', '--prompt', 'C:/Program Files/Git/ship-change 16416'])).toMatchObject({ prompt: 'C:/Program Files/Git/ship-change 16416' });
     expect(reportBody(['approval', 's1', '--prompt', 'C:/Program Files/Gitlab/run'], root)).toMatchObject({ prompt: 'C:/Program Files/Gitlab/run' });
     expect(reportBody(['approval', 's1', '--prompt', 'Post the reply in C:/Program Files/Git/x'], root)).toMatchObject({ prompt: 'Post the reply in C:/Program Files/Git/x' });
   });

@@ -43,7 +43,7 @@ describe("New session in this work item… in a work item", () => {
 
     expect(start).toMatchObject({ workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets-wt/15619', name: 'volant · dev:develop · github 15619', providerRecord: heldRecord(false) });
     expect(start.prompt).toContain('Why did the build fail?');
-    expect(start.prompt).not.toContain('/sb-plan');
+    expect(start.prompt).not.toContain('/plan-feature');
     expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual([setup, task, start.sessionId]);
     expect(before.status).toBe('blocked');
     expect(h.item(1)).toMatchObject({ status: 'running', playbook: 'dev:develop', taskPrompt: before.taskPrompt, error: null });

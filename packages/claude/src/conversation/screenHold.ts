@@ -3,7 +3,7 @@ import type { Via } from '@volant/domain/contract/conversation';
 /**
  * The transcript's copy of a reply is the one to publish: it has the raw Markdown and is never a screen caught mid-redraw. The screen shows a reply
  * first, so a reply read off it is held for up to `TRANSCRIPT_WAIT_MS` for its transcript copy, which is then published alone. One that does not
- * come in time has its screen copy published, and the transcript copy replaces it later. From claude-collab's `screen-hold.js`: on 691 replies,
+ * come in time has its screen copy published, and the transcript copy replaces it later. On 691 replies,
  * the transcript copy came a median 0.16 s after the screen's, 90% within 0.61 s and 5% over 9 s.
  */
 export const TRANSCRIPT_WAIT_MS = 300;

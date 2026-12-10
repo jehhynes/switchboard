@@ -76,8 +76,8 @@ describe('SessionCommands', () => {
     expect(await commands.list(fileOf(path))).toEqual([...BUILT_IN_COMMANDS, { name: 'hello7', description: 'Say hello, seven' }, { name: 'init', description: 'Initialize a new CLAUDE.md file' }, { name: 'demo-video', description: 'Record a video' }]);
 
     // A new whole listing replaces the skills, and a built-in named as a skill is listed once.
-    appendFileSync(path, `\n${listing(true, [['compact', 'Skill named as a built-in'], ['sb-plan', 'Plan']])}\n`);
-    expect((await commands.list(fileOf(path))).map((command) => command.name)).toEqual(['clear', 'compact', 'sb-plan']);
+    appendFileSync(path, `\n${listing(true, [['compact', 'Skill named as a built-in'], ['plan-feature', 'Plan']])}\n`);
+    expect((await commands.list(fileOf(path))).map((command) => command.name)).toEqual(['clear', 'compact', 'plan-feature']);
   });
 
   it('starts over for another transcript file, as after /clear, and lists only the built-ins without one', async () => {

@@ -86,7 +86,7 @@ describe('local file link targets', () => {
   });
 
   it('reads a file: URI as the path it names, with its line or range, a drive, a rooted path, localhost or a UNC share', () => {
-    expect(linkTarget('file:///D:/git/switchboard/packages/server/src/changes.ts#L280')).toEqual({ path: 'D:/git/switchboard/packages/server/src/changes.ts', line: 280 });
+    expect(linkTarget('file:///D:/git/widgets-app/packages/server/src/changes.ts#L280')).toEqual({ path: 'D:/git/widgets-app/packages/server/src/changes.ts', line: 280 });
     expect(linkTarget('file:///D:/git/a.ts#L10-L20')).toEqual({ path: 'D:/git/a.ts', line: 10 });
     expect(linkTarget('FILE:///d%3A/My%20Docs/%E2%9C%93.md')).toEqual({ path: 'd:/My Docs/✓.md', line: null });
     expect(linkTarget('file:/D:/a.ts')).toEqual({ path: 'D:/a.ts', line: null });
@@ -101,10 +101,10 @@ describe('local file link targets', () => {
   it('makes a file: URI in a reply a local file link, as markdown-it would otherwise drop it to text', () => {
     const host = document.createElement('div');
 
-    host.innerHTML = Markup.html(renderMarkdown('[changes.ts:280](file:///D:/git/switchboard/packages/server/src/changes.ts#L280) and [notes](file:///D:/My%20Docs/n.md)'));
+    host.innerHTML = Markup.html(renderMarkdown('[changes.ts:280](file:///D:/git/widgets-app/packages/server/src/changes.ts#L280) and [notes](file:///D:/My%20Docs/n.md)'));
 
     expect([...host.querySelectorAll<HTMLElement>('a.path-link')].map((one) => [one.textContent, one.dataset['action'], one.dataset['target']])).toEqual([
-      ['changes.ts:280', 'local-file', 'file:///D:/git/switchboard/packages/server/src/changes.ts#L280'],
+      ['changes.ts:280', 'local-file', 'file:///D:/git/widgets-app/packages/server/src/changes.ts#L280'],
       ['notes', 'local-file', 'file:///D:/My%20Docs/n.md'],
     ]);
     expect(host.querySelector('a[href]')).toBeNull();

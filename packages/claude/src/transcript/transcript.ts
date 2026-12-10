@@ -5,7 +5,7 @@ import type { TranscriptLine } from './file.js';
 /**
  * One transcript entry the conversation shows: a reply Claude wrote, a message Claude received, or a message the operator sent while Claude was
  * busy, which Claude Code records twice: a `queue-operation` `enqueue` line when it is sent, and a `queued_command` attachment line where Claude
- * received it, which is where the conversation places it (claude-collab findings 2026-11-19).
+ * received it, which is where the conversation places it.
  */
 export type TranscriptEntry =
   | { kind: 'reply'; uuid: string | null; at: number; text: string; /** The API message's ID: Claude Code writes one line per content block. */ messageId: string | null }
@@ -110,8 +110,8 @@ export function typedText(text: string): string {
 
 /**
  * A transcript line as an entry, or null for one the conversation does not show: a tool call or result, a subagent's or a meta entry, an API
- * error, a compaction summary. A reply saved only as a thinking block (its terminal copy shows "· summary") is still the reply (claude-collab
- * findings 2026-11-17). `assistantAt` is set for every assistant line, which a screen copy's withdrawal needs. `received` is the text of any
+ * error, a compaction summary. A reply saved only as a thinking block (its terminal copy shows "· summary") is still the reply.
+ * `assistantAt` is set for every assistant line, which a screen copy's withdrawal needs. `received` is the text of any
  * user line or queued command, shown or not, so a sent message Claude received as something else is withdrawn.
  */
 export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null; assistantAt: number | null; uuid: string | null; parent: string | null; at: number | null; received: string | null } {
@@ -130,7 +130,7 @@ export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null
   const side = raw['isSidechain'] === true || raw['isMeta'] === true || raw['isCompactSummary'] === true || raw['isApiErrorMessage'] === true;
 
   if (raw['type'] === 'assistant') {
-    // A line Claude Code made up, such as an added Poll call or "No response requested.", was never the model's (claude-collab findings 2026-11-19).
+    // A line Claude Code made up, such as an added Poll call or "No response requested.", was never the model's.
     const madeUp = raw['isVirtual'] === true || raw['madeBy'] === 'other' || message?.['model'] === '<synthetic>';
     const assistantAt = side || madeUp ? null : at;
 

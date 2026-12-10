@@ -786,7 +786,7 @@ describe('the list header', () => {
     page.close();
   });
 
-  const PLACES = { recent: ['D:/git/switchboard'], repoRoots: ['D:/git/widgets', 'D:/git/support'], worktrees: ['D:/git/widgets.worktrees/i19139'], computer: ['C:/Users/me', 'C:/', 'D:/'] };
+  const PLACES = { recent: ['D:/git/gizmos'], repoRoots: ['D:/git/widgets', 'D:/git/support'], worktrees: ['D:/git/widgets.worktrees/i19139'], computer: ['C:/Users/me', 'C:/', 'D:/'] };
   const PROVIDERS_ANSWER = {
     defaultProvider: 'claude',
     providers: PROVIDERS,
@@ -834,11 +834,11 @@ describe('the list header', () => {
 
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
-    answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/switchboard', run: 'now' } };
+    answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/gizmos', run: 'now' } };
     await openForm(source);
 
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
-    expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/switchboard');
+    expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/gizmos');
     expect([...root.querySelectorAll('.provider-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
     // Each provider's mark, as the conversation dropdown draws it.
     expect([...root.querySelectorAll('.provider-option .provider-option-mark svg path')]).toHaveLength(2);
@@ -861,7 +861,7 @@ describe('the list header', () => {
     await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(sent('page-new-session')[0]?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/switchboard', provider: 'claude', model: 'claude-opus-4-1', run: 'now' });
+    expect(sent('page-new-session')[0]?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/gizmos', provider: 'claude', model: 'claude-opus-4-1', run: 'now' });
     expect(sent('select').at(-1)?.body['workItemId']).toBe(11);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     // More Actions no longer makes work.
@@ -893,7 +893,7 @@ describe('the list header', () => {
     expect(localStorage.getItem(RUN_AS_KEY)).toBeNull();
 
     // A retry is the same request, so the server creates once; the task's row opens too.
-    answers['/page-new-session'] = { status: 200, body: { workItemId: 12, folder: 'D:/git/switchboard', run: 'wait' } };
+    answers['/page-new-session'] = { status: 200, body: { workItemId: 12, folder: 'D:/git/gizmos', run: 'wait' } };
     await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
@@ -941,7 +941,7 @@ describe('the list header', () => {
 
     await refuse();
     // Typing opens the folder list, which offers Browse… below.
-    await change('[data-field="folder"]', 'D:/git/switchboard');
+    await change('[data-field="folder"]', 'D:/git/gizmos');
     expect(refusal()).toBeNull();
 
     await refuse();
@@ -1001,7 +1001,7 @@ describe('the list header', () => {
 
     await click('[data-action="list-folder-toggle"]');
     const rows = () => [...root.querySelectorAll('.folder-menu > li')].map((li) => li.textContent);
-    expect(rows()).toEqual(['Recent', 'D:/git/switchboard', 'Repo roots', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139', 'Browse…']);
+    expect(rows()).toEqual(['Recent', 'D:/git/gizmos', 'Repo roots', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139', 'Browse…']);
     await change('[data-field="folder"]', 'widgets');
     expect(rows()).toEqual(['Repo roots', 'D:/git/widgets', 'Worktrees', 'D:/git/widgets.worktrees/i19139', 'Browse…']);
     await click('[data-action="list-folder-pick"][data-path="D:/git/widgets"]');
@@ -1082,7 +1082,7 @@ describe('the list header', () => {
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Choose a folder');
     // Browse… goes with the form it was on, so Back takes the focus.
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-browse-back"]'));
-    expect([...root.querySelectorAll('.folder-browser > li')].map((li) => li.textContent)).toEqual(['Recent', 'D:/git/switchboard', 'Repo roots', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139']);
+    expect([...root.querySelectorAll('.folder-browser > li')].map((li) => li.textContent)).toEqual(['Recent', 'D:/git/gizmos', 'Repo roots', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139']);
     expect(root.querySelector('#list-dialog')?.textContent).toContain('On a paired device only recent folders, repo roots and worktrees are listed.');
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-browse-use"]')!.disabled).toBe(true);
 
@@ -1212,7 +1212,7 @@ describe('the list header', () => {
     const { page, source } = start();
 
     answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, providers: [{ id: 'claude', label: 'Claude' }] } };
-    answers['/page-folders'] = { status: 200, body: { ...PLACES, recent: 'D:/git/switchboard' } };
+    answers['/page-folders'] = { status: 200, body: { ...PLACES, recent: 'D:/git/gizmos' } };
     await openForm(source);
 
     expect(root.querySelector('.provider-option')).toBeNull();
@@ -1227,7 +1227,7 @@ describe('the list header', () => {
     // A made work item the page cannot read keeps the form open with the failure and opens nothing.
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
-    answers['/page-new-session'] = { status: 200, body: { workItemId: 'eleven', folder: 'D:/git/switchboard', run: 'now' } };
+    answers['/page-new-session'] = { status: 200, body: { workItemId: 'eleven', folder: 'D:/git/gizmos', run: 'now' } };
     await openForm(source);
     await click('[data-action="list-dialog-go"]');
     await flush();

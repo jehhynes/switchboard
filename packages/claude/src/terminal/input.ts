@@ -3,7 +3,7 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { Reservation } from '@volant/domain/contract/conversation';
 import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/providers/sessionWrites';
 /**
- * Typing a message into a held session, from claude-collab's `session.js`: one input transaction per
+ * Typing a message into a held session: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds
  * no draft and no key was typed in a terminal for `TYPING_PAUSE_MS`; takes the server's input reservation; pastes the text as a bracketed paste,
  * waits `PASTE_SETTLE_MS`, and presses Enter as a separate write, retrying Enter alone while the paste sits unsent; and counts the message sent
@@ -21,7 +21,7 @@ export const PASTE_SETTLE_MS = 60;
 export const GUARD_POLL_MS = 200;
 /** How often the transcript is read for a typed message between screen checks: it is a local file, so a sent message shows as sent at once. */
 export const SENT_POLL_MS = 50;
-/** How often the screen is read while a paste has not shown in the input box yet (claude-collab `pasteAndSubmit`). */
+/** How often the screen is read while a paste has not shown in the input box yet. */
 export const ECHO_POLL_MS = 20;
 /** How long after its last Enter a message waits for the transcript before the screen settles it. */
 export const CONFIRM_SENT_MS = 10_000;
@@ -74,7 +74,7 @@ export function menuCursor(lines: readonly string[]): boolean {
   return lines.some((line, index) => /^\s*❯\s*\d+\.\s/.test(line) || (/^\s*>\s*\d+\.\s/.test(line) && [...lines.slice(Math.max(0, index - 11), index), ...lines.slice(index + 1, index + 12)].some((other) => /^\s+\d+\.\s/.test(other))));
 }
 
-/** What the visible screen says about typing, from Claude Code's classic renderer (claude-collab `session.js` `screenState`). */
+/** What the visible screen says about typing, from Claude Code's classic renderer. */
 export const screenState = {
   /**
    * A numbered choice or confirmation is open; typed text would answer it. Claude Code's wait for a usage limit's reset says "Esc to cancel" but
@@ -254,7 +254,7 @@ export class TranscriptWatch {
   }
 }
 
-/** The visible screen as typing sees it (claude-collab `session.js` `state`). */
+/** The visible screen as typing sees it. */
 export interface InputScreen {
   /** A numbered choice or confirmation is open. */
   menu: boolean;
@@ -340,7 +340,7 @@ export interface SubmitOptions {
 }
 
 /**
- * Pastes the text and presses Enter, retrying Enter while the text still waits in the box (claude-collab `pasteAndSubmit`). The transcript
+ * Pastes the text and presses Enter, retrying Enter while the text still waits in the box. The transcript
  * (`sent`) settles it first. The screen answers for an Enter only once Claude has visibly reacted to it: a revision after the Enter and a changed
  * input box, because Claude can stall for seconds between taking a message and drawing it, and a retry on a stale screen would send a blind
  * Enter that a menu opened meanwhile would take. A paste that shows only after the Enter is its echo, not a reaction.

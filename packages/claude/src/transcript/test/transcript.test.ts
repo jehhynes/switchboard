@@ -23,7 +23,7 @@ describe('parseLine', () => {
     const at = '2026-11-19T12:00:00.000Z';
 
     expect(parseLine(JSON.stringify({ type: 'assistant', timestamp: at, message: { model: '<synthetic>', content: [{ type: 'text', text: 'x' }] } }))).toMatchObject({ entry: null, assistantAt: null });
-    // An added Poll call or "No response requested.": no requestRef, madeBy other (claude-collab findings 2026-11-19).
+    // An added Poll call or "No response requested.": no requestRef, madeBy other.
     expect(parseLine(JSON.stringify({ type: 'assistant', timestamp: at, isVirtual: true, madeBy: 'other', message: { model: 'claude', content: [{ type: 'text', text: 'No response requested.' }] } }))).toMatchObject({ entry: null, assistantAt: null });
     expect(parseLine(JSON.stringify({ type: 'assistant', uuid: 'a', parentUuid: 'p', timestamp: at, madeBy: 'model', requestRef: 'r', message: { model: 'claude', content: [{ type: 'text', text: 'x' }] } }))).toMatchObject({ entry: { kind: 'reply' }, uuid: 'a', parent: 'p', assistantAt: Date.parse(at) });
     expect(parseLine(JSON.stringify({ type: 'assistant', timestamp: at, isSidechain: true, message: { content: [{ type: 'text', text: 'x' }] } }))).toMatchObject({ entry: null, assistantAt: null });

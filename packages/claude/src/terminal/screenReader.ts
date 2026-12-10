@@ -1,5 +1,5 @@
 /**
- * Replies read off the terminal, from claude-collab's `screen-reader.js`: the transcript gets a reply only once
+ * Replies read off the terminal: the transcript gets a reply only once
  * the whole model message is saved, while the screen shows it as soon as the text block is drawn. Claude Code's classic renderer draws a reply as
  * "● text" with two-space continuation lines; a block counts as finished once something is drawn after it.
  */

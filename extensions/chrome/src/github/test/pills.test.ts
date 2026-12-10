@@ -260,7 +260,7 @@ describe('applyPills', () => {
     applyPills(document, boardTicketsByIssue([
       { ...needs, mark: 'question' },
       { ...working, group: 'unstarted', mark: 'queued' },
-      { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:sb-plan', group: 'blocked', mark: 'blocked', snoozed: true, stripe: null, links: [], workItemId: null },
+      { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:plan-feature', group: 'blocked', mark: 'blocked', snoozed: true, stripe: null, links: [], workItemId: null },
     ]));
 
     const marks = [...document.querySelectorAll('.volant-pill')].map((pill) => {
@@ -272,7 +272,7 @@ describe('applyPills', () => {
     expect(marks).toEqual([
       ['SPAN', 'volant-mark', 'question', 'true', '\u{eb32}dev:review-pr', 'Volant Code: Blocked on you · Answer a question. Click to open in Volant Code.'],
       ['SPAN', 'volant-mark', 'queued', 'true', '\u{ea82}dev:new-dev', 'Volant Code: Unstarted · Queued. Click to open in Volant Code.'],
-      ['SPAN', 'volant-mark', 'blocked', 'true', '\u{ead1}dev:sb-plan', 'Volant Code: Snoozed · Blocked. Click to open in Volant Code.'],
+      ['SPAN', 'volant-mark', 'blocked', 'true', '\u{ead1}dev:plan-feature', 'Volant Code: Snoozed · Blocked. Click to open in Volant Code.'],
     ]);
   });
 

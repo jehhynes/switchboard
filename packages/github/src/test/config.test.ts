@@ -61,7 +61,7 @@ describe('parseGithubConfig', () => {
   });
 
   it('keeps a roles file that is absolute or starts with ~', () => {
-    expect(parseGithubConfig({ ...VALID, rolesFile: ' ~/.claude/skills/sb-handoff/roster.json ' })).toMatchObject({ value: { rolesFile: '~/.claude/skills/sb-handoff/roster.json' } });
+    expect(parseGithubConfig({ ...VALID, rolesFile: ' ~/.claude/skills/handoff/roster.json ' })).toMatchObject({ value: { rolesFile: '~/.claude/skills/handoff/roster.json' } });
     expect(parseGithubConfig({ ...VALID, rolesFile: resolve('/roles.json') })).toMatchObject({ value: { rolesFile: resolve('/roles.json') } });
     expect(parseGithubConfig({ ...VALID, rolesFile: '' })).toMatchObject({ value: { rolesFile: null } });
   });

@@ -680,7 +680,7 @@ describe('sessions', () => {
     const [release, task] = h.act({ type: 'state-observed', sessionId: again, state: 'idle', detail: null }) as [FlowAction, Extract<FlowAction, { type: 'start-session' }>];
     expect(release).toMatchObject({ type: 'stop-session', sessionId: again });
     expect(task).toMatchObject({ type: 'start-session', kind: 'task' });
-    expect(task.prompt).toContain('/sb-plan 1');
+    expect(task.prompt).toContain('/plan-feature 1');
     expect(task.prompt).not.toContain('/publish');
   });
 

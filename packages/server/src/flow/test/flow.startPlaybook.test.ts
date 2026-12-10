@@ -4,7 +4,7 @@ import { MESSAGES } from '../flow.js';
 import { playbookChoices } from '../../../../domain/src/settings/playbook.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 
-const OTHER = { 'dev:other': { description: 'Work out what the ticket needs', reports: ['playbook'], template: '/sb-route {{ticket.sourceKey}}' } };
+const OTHER = { 'dev:other': { description: 'Work out what the ticket needs', reports: ['playbook'], template: '/route-ticket {{ticket.sourceKey}}' } };
 
 function triage(action: FlowAction | undefined): Extract<FlowAction, { type: 'triage' }> {
   if (action?.type !== 'triage') {

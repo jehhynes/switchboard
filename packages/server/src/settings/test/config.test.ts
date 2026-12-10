@@ -43,7 +43,7 @@ const FORUM_PLUGINS = pluginSet([['D:/plugins/forum.js', { plugin: FORUM }]], BU
 
 const GITHUB = { repo: 'o/r', logins: ['me'], project: { owner: 'o', number: 3 }, assignedStatuses: ['Dev'] };
 
-const TASK = { description: 'Develop it', requiresWorktree: true, template: '/sb-plan {{ticket.sourceKey}}' };
+const TASK = { description: 'Develop it', requiresWorktree: true, template: '/plan-feature {{ticket.sourceKey}}' };
 
 describe('checkSettings', () => {
   it('passes valid settings, and a disabled source whose own keys are incomplete', () => {
@@ -254,7 +254,7 @@ describe('loadConfig', () => {
     const config = loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
 
     expect([...config.playbooks.keys()]).toEqual(['dev:develop']);
-    expect(config.playbooks.get('dev:develop')).toMatchObject({ requiresWorktree: true, template: '/sb-plan {{ticket.sourceKey}}' });
+    expect(config.playbooks.get('dev:develop')).toMatchObject({ requiresWorktree: true, template: '/plan-feature {{ticket.sourceKey}}' });
     expect(config.playbookErrors).toEqual([{ name: 'dev:bad', error: 'The prompt template is empty.' }]);
     expect(config.settingsError).toBeNull();
   });

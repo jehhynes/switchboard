@@ -142,8 +142,8 @@ A minimal setup for one GitHub project:
 You need Windows or Linux, Node.js 26 or newer, Git (Git Bash on Windows), and the CLI of each agent you use (`claude` or `codex`), signed in. The GitHub source also needs `gh`, signed in. See [docs/install-windows.md](docs/install-windows.md) or [docs/install-linux.md](docs/install-linux.md) for platform setup.
 
 ```bash
-git clone https://github.com/jehhynes/switchboard.git
-cd switchboard
+git clone https://github.com/jehhynes/volant-code.git
+cd volant-code
 npm ci
 npm run install-local                       # builds and installs into ~/.volant
 mkdir ~/volant-config                       # your settings.json goes here
@@ -155,27 +155,6 @@ node ~/.volant/server.js web              # prints a sign-in link to the web pag
 To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. `node ~/.volant/server.js autostart on` starts the server at login and restarts it after a crash.
 
 To install the browser extension on another computer, see [docs/install-browser-extension.md](docs/install-browser-extension.md).
-
-### Moving from Switchboard
-
-Volant Code was called Switchboard and kept its state in `~/.switchboard`. To move an existing install, with no session running:
-
-```bash
-node ~/.switchboard/server.js autostart off      # removes the login start, the supervisor task and the switchboard: link handler
-node ~/.switchboard/server.js holder stop --all --yes
-node ~/.switchboard/server.js --stop
-mv ~/.switchboard ~/.volant
-mv ~/.volant/switchboard.db ~/.volant/volant.db  # with switchboard.db-wal and -shm, if they exist
-npm run install-local                            # from this repository
-node ~/.volant/server.js config set configDir ~/.volant   # only if config.json names a folder in ~/.switchboard
-node ~/.volant/server.js autostart on            # if it was on
-```
-
-Then finish by hand, since Volant Code reads nothing of Switchboard's:
-
-- Delete the hook entries that run `~/.switchboard/hook.mjs` or `~/.switchboard/contract.mjs` from `~/.claude/settings.json` and `~/.codex/hooks.json`; Volant Code adds its own when it starts.
-- Sign in each browser again with `node ~/.volant/server.js web`, and pair each other device again.
-- Remove the Switchboard browser extension and install Volant Code's ([docs/install-browser-extension.md](docs/install-browser-extension.md)).
 
 ## Learn more
 

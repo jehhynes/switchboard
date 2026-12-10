@@ -41,7 +41,7 @@ const MIME: Record<string, string> = {
 
 /**
  * The CSP an HTML or SVG artifact is served with: scripts and styles inline, its own folder's files, no network,
- * no forms, and a sandbox with an opaque origin, so it reaches neither the page's cookie nor the conversation, as claude-collab's artifacts did.
+ * no forms, and a sandbox with an opaque origin, so it reaches neither the page's cookie nor the conversation.
  */
 export const ARTIFACT_CSP = "sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; form-action 'none'; base-uri 'none'";
 

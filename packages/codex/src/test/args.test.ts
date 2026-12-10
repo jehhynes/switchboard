@@ -26,14 +26,14 @@ describe('tomlString', () => {
 
 describe('codexPrompt', () => {
   it('turns a leading slash skill into a dollar skill and keeps its arguments', () => {
-    expect(codexPrompt('/sb-plan 15619')).toBe('$sb-plan 15619');
+    expect(codexPrompt('/plan-feature 15619')).toBe('$plan-feature 15619');
     expect(codexPrompt('/review-pr pr:123 publish')).toBe('$review-pr pr:123 publish');
     expect(codexPrompt('/support:process')).toBe('$support:process');
   });
 
   it('leaves a path, a slash later in the prompt and a plain prompt alone', () => {
     expect(codexPrompt('/d/git/widgets is the repo')).toBe('/d/git/widgets is the repo');
-    expect(codexPrompt('Run /sb-plan 1')).toBe('Run /sb-plan 1');
+    expect(codexPrompt('Run /plan-feature 1')).toBe('Run /plan-feature 1');
     expect(codexPrompt('Fix the bug')).toBe('Fix the bug');
   });
 });

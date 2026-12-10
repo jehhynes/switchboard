@@ -33,7 +33,7 @@ import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 describe('ad hoc key', () => {
   it('shows the folder name before the stored sequence', () => {
-    expect(shownKey({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/switchboard/' }, { labels: BUILT_IN_KEY_LABELS })).toBe('switchboard 12');
+    expect(shownKey({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/widgets-app/' }, { labels: BUILT_IN_KEY_LABELS })).toBe('widgets-app 12');
     expect(shownKey({ source: 'adhoc', sourceKey: '13', repoRoot: 'D:\\git\\support' }, { labels: BUILT_IN_KEY_LABELS })).toBe('support 13');
   });
 });
@@ -48,7 +48,7 @@ describe('shownNumber', () => {
     expect(shownNumber({ source: 'wiki', sourceKey: '311' }, undefined)).toBe('311');
     expect(shownNumber({ source: 'github', sourceKey: 'acme/dash#63' }, keys)).toBeNull();
     expect(shownNumber({ source: 'github', sourceKey: 'acme/other#63' }, keys)).toBeNull();
-    expect(shownNumber({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/switchboard/' }, undefined)).toBeNull();
+    expect(shownNumber({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/widgets-app/' }, undefined)).toBeNull();
     // Another repository whose prefix is the source's label keeps its key whole.
     const clash = { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: { 'acme/x': 'gh' } };
 

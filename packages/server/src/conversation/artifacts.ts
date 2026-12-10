@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 export type ArtifactType = 'markdown' | 'html' | 'image' | 'audio' | 'video' | 'file';
 
 /**
- * An artifact of a work item: a file one level down in its artifact folder, `<owner>/<file>`, from claude-collab's `artifacts.js`. `path` is that
+ * An artifact of a work item: a file one level down in its artifact folder, `<owner>/<file>`. `path` is that
  * relative name with forward slashes; `updatedAt` is when it or a file it uses last changed, epoch milliseconds.
  */
 export interface Artifact {

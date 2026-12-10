@@ -74,7 +74,7 @@ describe('Start with guidance', () => {
   });
 
   it('holds the guidance through a setup session and gives it to the task session only', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/sb-plan {{ticket.sourceKey}}' } }) });
+    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
     h.triaged(h.poll(issue('1'))[0], 'dev:build');
 
     const setup = only(h.act({ type: 'start', workItemId: 1, guidance: 'Skip the UI.' }), 'start-session');
@@ -86,13 +86,13 @@ describe('Start with guidance', () => {
     h.report(session, { kind: 'worktree', path: 'D:/wt/1', branch: '1-x' });
     const task = only(h.act({ type: 'roster', sessions: [] }), 'start-session');
 
-    expect(task).toMatchObject({ kind: 'task', prompt: '/sb-plan 1\n\nSkip the UI.' });
+    expect(task).toMatchObject({ kind: 'task', prompt: '/plan-feature 1\n\nSkip the UI.' });
     h.started(task);
     expect(h.item(1).guidance).toBeNull();
   });
 
   it('keeps guidance a failed setup never used for the task session that Retry starts', () => {
-    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/sb-plan {{ticket.sourceKey}}' } }) });
+    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:build': { description: 'Build', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' } }) });
     h.triaged(h.poll(issue('1'))[0], 'dev:build');
     h.started(only(h.act({ type: 'start', workItemId: 1, guidance: 'Skip the UI.' }), 'start-session'));
     h.act({ type: 'roster', sessions: [] });
@@ -100,7 +100,7 @@ describe('Start with guidance', () => {
 
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '1', path: 'D:/wt/1', branch: '1-x' });
     const task = only(h.act({ type: 'retry', workItemId: 1 }), 'start-session');
-    expect(task).toMatchObject({ kind: 'task', prompt: '/sb-plan 1\n\nSkip the UI.' });
+    expect(task).toMatchObject({ kind: 'task', prompt: '/plan-feature 1\n\nSkip the UI.' });
     h.started(task);
     expect(h.item(1).guidance).toBeNull();
   });

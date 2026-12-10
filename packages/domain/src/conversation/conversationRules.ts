@@ -5,8 +5,8 @@ export const ARTIFACTS_ENV = 'CLAUDE_ARTIFACTS_DIR';
 
 /**
  * The conversation rules of a Code Mode session's prompt: the tags and the question shape
- * the web page's conversation reads, from claude-collab's `instructions/live-collaboration.md`, and the provider's lines on its view and how to ask. They never change how a session writes, its length,
- * format or verbosity (voice-design decision 21), except how it asks the operator a question, the one place the card's usefulness depends on the content, when it writes its state, which the list and History show, and that a `[details]` line comes before the part of a reply the operator can skip, as claude-collab's replies did, so the view can show the rest first. Each slice of the view adds the rules for what it shows, so a session is never told to write
+ * the web page's conversation reads, and the provider's lines on its view and how to ask. They never change how a session writes, its length,
+ * format or verbosity (voice-design decision 21), except how it asks the operator a question, the one place the card's usefulness depends on the content, when it writes its state, which the list and History show, and that a `[details]` line comes before the part of a reply the operator can skip, so the view can show the rest first. Each slice of the view adds the rules for what it shows, so a session is never told to write
  * what nothing reads; the contract hook gives a resumed or compacted session the current rules. `lines` are the provider's own, left out for a provider not registered. `artifactsDir` is the session's artifact folder, which its environment
  * also names; the artifact rules say only where and how to write an artifact, not when or how much. The dictation section tells it how to read a message the page dictated.
  */
@@ -47,7 +47,7 @@ ${artifactRules(artifactsDir)}`;
 }
 
 /**
- * How to read a dictated message, from claude-collab's `instructions/live-collaboration.md`: what `[voice]` means,
+ * How to read a dictated message: what `[voice]` means,
  * never how to write the reply.
  */
 export const DICTATION_RULES = `## Dictated messages
@@ -57,12 +57,12 @@ A message from the operator that starts with \`[voice]\` was dictated: its words
 - The microphone can pick up speech not meant for you, such as the operator talking to someone else in the room, or background audio. When a \`[voice]\` message clearly isn't addressed to you, don't act on it: reply only with a short \`[aside]\` saying you ignored it. Never act on such a message alone when the action would be hard to undo.
 - \`[voice]\` is Volant Code's tag, not the operator's words.`;
 
-/** Where and how to write an artifact, from claude-collab's `instructions/artifacts.md`, without its rules on when to write one or how to reply. */
+/** Where and how to write an artifact, with no rules on when to write one or how to reply. */
 function artifactRules(dir: string): string {
   return `## Artifacts
 An artifact is a document the operator opens from the conversation view on Volant Code's web page: a plan, a report, a comparison, research notes, a diagram, and also a page, a picture, a recording or a video. The view lists every file in this session's artifact folder, \`${dir}\` (also in the \`${ARTIFACTS_ENV}\` environment variable), as soon as it is written, and opens it in a tab beside the conversation. These rules only explain where and how to write one; they do not say when to write one.
 
-- Write an artifact to \`<owner>/<word>.md\` in that folder, or \`<owner>/<word>-<slug>.md\` when the owner keeps more than one with that word. \`<owner>\` is the skill that asked for it, such as \`sb-plan\`, or \`chat\` when the operator asked; \`<word>\` says what it is, such as \`plan\`, \`implementation\`, \`review\`, \`research\`, \`comparison\` or \`report\`; \`<slug>\` is a few lowercase words joined by hyphens, as in \`chat/comparison-speech-engines.md\`. A skill that names its artifact's file uses that name. Never write into another owner's folder.
+- Write an artifact to \`<owner>/<word>.md\` in that folder, or \`<owner>/<word>-<slug>.md\` when the owner keeps more than one with that word. \`<owner>\` is the skill that asked for it, such as \`plan-feature\`, or \`chat\` when the operator asked; \`<word>\` says what it is, such as \`plan\`, \`implementation\`, \`review\`, \`research\`, \`comparison\` or \`report\`; \`<slug>\` is a few lowercase words joined by hyphens, as in \`chat/comparison-speech-engines.md\`. A skill that names its artifact's file uses that name. Never write into another owner's folder.
 - The view picks how it shows it: \`.md\` or \`.markdown\` drawn as Markdown; \`.html\`, \`.htm\` or \`.svg\` as a self-contained page in a sandboxed frame, which runs its scripts but has no network, so inline its scripts and styles; \`.png\`, \`.jpg\`, \`.jpeg\`, \`.gif\` or \`.webp\` as a picture; \`.mp3\`, \`.wav\`, \`.ogg\`, \`.m4a\` or \`.flac\` as audio; \`.mp4\`, \`.webm\` or \`.mov\` as video; \`.pdf\` in the browser's PDF viewer; plain text, data and code as text; anything else as a download. Put files an artifact uses, such as a page's pictures or a report's screenshots, in a folder beside it named after it (\`chat/comparison-voices.html\` uses \`chat/comparison-voices/a.wav\`), and refer to them by that relative path, with no spaces in their names. Show a picture in a Markdown artifact as \`![what it shows](comparison-voices/a.png)\`, not as a link, so it appears in the document. A page in its sandboxed frame reaches only that folder, or, for a file named in an artifact tag below, the folder that file is in; a Markdown artifact's picture elsewhere shows only from where a file link in a reply opens, and otherwise as a note naming it.
 - A Markdown artifact starts with front matter naming its title, which the view shows; an HTML page's title is its \`<title>\`:
 

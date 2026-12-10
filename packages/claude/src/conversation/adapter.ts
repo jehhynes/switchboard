@@ -492,7 +492,7 @@ async function eachAtMost<T>(items: readonly T[], limit: number, run: (item: T) 
   if (failures.length > 0) throw failures[0];
 }
 
-/** Whether Claude Code draws in one of its ANSI themes, from the global config the session reads (claude-collab `session.js`). */
+/** Whether Claude Code draws in one of its ANSI themes, from the global config the session reads. */
 export function ansiTheme(claudeConfig: string): boolean {
   try {
     return /ansi/i.test(String((JSON.parse(readFileSync(claudeConfig, 'utf8')) as { theme?: unknown }).theme ?? ''));

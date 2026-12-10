@@ -92,10 +92,10 @@ describe('reply matching', () => {
   });
 
   it("keys a transcript copy by its links' text and also with their targets, so the screen copy drawn either way matches", () => {
-    const raw = 'The code is at [changes.ts:280](file:///D:/git/switchboard/packages/server/src/changes.ts#L280), in `main`.';
+    const raw = 'The code is at [changes.ts:280](file:///D:/git/widgets-app/packages/server/src/changes.ts#L280), in `main`.';
 
     expect(keyOf(raw)).toBe(keyOf('The code is at changes.ts:280, in main.'));
-    expect(drawnKeysOf(raw)).toEqual([keyOf('The code is at changes.ts:280 (file:///D:/git/switchboard/packages/server/src/changes.ts#L280), in main.')]);
+    expect(drawnKeysOf(raw)).toEqual([keyOf('The code is at changes.ts:280 (file:///D:/git/widgets-app/packages/server/src/changes.ts#L280), in main.')]);
     expect(drawnKeysOf('No links, **bold** and `code`.')).toEqual([]);
     // The screen draws a bare www. link with the scheme of its target.
     expect(keyOf('- http://www.i21692: 200')).toBe(keyOf('- www.i21692: 200'));

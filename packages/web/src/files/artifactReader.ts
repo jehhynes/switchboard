@@ -80,7 +80,7 @@ export function artifactReader(
     docs.set(new Map([...current().filter(([key]) => key !== kept), [kept, entry] as [string, Doc]].slice(-ARTIFACT_DOCS_KEPT)));
   };
   /**
-   * Reads an open artifact's text and draws a Markdown one as claude-collab's viewer does: its text fetched by the page key, without its front
+   * Reads an open artifact's text and draws a Markdown one: its text fetched by the page key, without its front
    * matter, whose kind and title the head shows; its pictures from its folder, or from elsewhere through the local file route (`artifactTarget`);
    * a relative link to another artifact opening that one in place, to another file in the folder in a new tab, and to a file elsewhere in a file
    * tab; Mermaid included. Only an artifact's latest version is kept; an answer for a version replaced since is dropped.

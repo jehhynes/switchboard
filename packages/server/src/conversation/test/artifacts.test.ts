@@ -48,7 +48,7 @@ function put(name: string, text: string, mtime?: number): void {
 
 describe('artifact files', () => {
   it('reads kind and title from front matter, else the first heading, an HTML title or the file name', () => {
-    expect(parseArtifact('---\nkind: plan\ntitle: "How artifacts reach the view"\n---\n# Other', 'sb-plan/plan.md')).toEqual({ owner: 'sb-plan', kind: 'plan', title: 'How artifacts reach the view' });
+    expect(parseArtifact('---\nkind: plan\ntitle: "How artifacts reach the view"\n---\n# Other', 'plan-feature/plan.md')).toEqual({ owner: 'plan-feature', kind: 'plan', title: 'How artifacts reach the view' });
     expect(parseArtifact('Intro\n# Speech engines\n', 'chat/comparison-speech.md')).toEqual({ owner: 'chat', kind: 'comparison', title: 'Speech engines' });
     expect(parseArtifact('<html><head><title>Voices</title></head></html>', 'chat/report-voices.html')).toEqual({ owner: 'chat', kind: 'report', title: 'Voices' });
     expect(parseArtifact('', 'chat/2026-shot.png')).toEqual({ owner: 'chat', kind: 'note', title: '2026-shot' });
@@ -62,7 +62,7 @@ describe('artifact files', () => {
 describe('ArtifactFolder', () => {
   it('lists the artifacts one level down, newest first, without dotfiles, files deeper down or links that leave the folder', () => {
     put('chat/comparison-a.md', '---\nkind: comparison\ntitle: A vs B\n---\n', 2_000_000);
-    put('sb-plan/plan.md', '# The plan', 3_000_000);
+    put('plan-feature/plan.md', '# The plan', 3_000_000);
     put('chat/comparison-a/chart.png', 'png');
     put('.gitignore', '*');
     put('chat/.draft.md', 'x');
@@ -73,7 +73,7 @@ describe('ArtifactFolder', () => {
     const { folder, changes } = watchFolder();
 
     expect(folder.list()).toEqual([
-      { path: 'sb-plan/plan.md', owner: 'sb-plan', kind: 'plan', title: 'The plan', ext: 'md', type: 'markdown', updatedAt: 3_000_000 },
+      { path: 'plan-feature/plan.md', owner: 'plan-feature', kind: 'plan', title: 'The plan', ext: 'md', type: 'markdown', updatedAt: 3_000_000 },
       { path: 'chat/comparison-a.md', owner: 'chat', kind: 'comparison', title: 'A vs B', ext: 'md', type: 'markdown', updatedAt: 2_000_000 },
     ]);
     // The first read is the list; nothing is published for it.

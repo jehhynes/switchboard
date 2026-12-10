@@ -6,7 +6,7 @@ import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question, Questio
 const QUESTION = /^\s{0,3}(?:[-*+]\s+)?(?:\*\*|__)?(\d{1,2})[.)](?:\*\*|__)?\s+(.*\S)\s*$/;
 /**
  * A lettered option on a line of its own, as "- A) 8765", "(b) Later" or "C. Skip", optionally bold. Only A to H, and "X." only in capitals, so
- * initials such as "J. Smith" are not read as options (claude-collab's rule).
+ * initials such as "J. Smith" are not read as options.
  */
 const OPTION = /^\s*(?:[-*+]\s+)?(?:\*\*|__)?(?:\(([A-Ha-h])\)|([A-Ha-h])\)|([A-H])[.:])(?:\*\*|__)?\s+(.*\S)\s*$/;
 /** A numbered question's marker and the space after it, up to its text. */

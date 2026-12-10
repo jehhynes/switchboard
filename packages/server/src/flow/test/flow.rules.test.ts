@@ -518,13 +518,13 @@ describe('in-queue times', () => {
 
 describe('agents', () => {
   it("runs a Codex playbook's sessions in Codex, with Codex's defaults and contract, and its stops name Codex", () => {
-    const h = new Harness({ settings: settings({ sessions: { codex: { permissionMode: 'dontAsk', model: 'gpt-6' } } }), playbooks: playbooks(['triage:github'], { 'dev:codex': { description: 'Build it in Codex', provider: 'codex', template: '/sb-plan {{ticket.sourceKey}}' } }) });
+    const h = new Harness({ settings: settings({ sessions: { codex: { permissionMode: 'dontAsk', model: 'gpt-6' } } }), playbooks: playbooks(['triage:github'], { 'dev:codex': { description: 'Build it in Codex', provider: 'codex', template: '/plan-feature {{ticket.sourceKey}}' } }) });
     const [triage] = h.poll(issue('1'));
 
     h.triaged(triage, 'dev:codex');
     const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
 
-    expect(start).toMatchObject({ provider: 'codex', permissionMode: 'dontAsk', model: 'gpt-6', prompt: '/sb-plan 1' });
+    expect(start).toMatchObject({ provider: 'codex', permissionMode: 'dontAsk', model: 'gpt-6', prompt: '/plan-feature 1' });
     expect(start.contract).toContain('report question s1 --text <question>');
     expect(start.contract).not.toContain('AskUserQuestion');
     expect(h.store.sessions.session('s1')).toMatchObject({ provider: 'codex' });

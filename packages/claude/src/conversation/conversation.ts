@@ -25,7 +25,7 @@ export interface SessionConversationDeps {
   hold?: HoldOptions;
 }
 
-/** After a resize, the screen is read again only after this long, and then whatever it shows counts as read (claude-collab findings). */
+/** After a resize, the screen is read again only after this long, and then whatever it shows counts as read. */
 export const RESIZE_SETTLE_MS = 1_000;
 /** A typed message's transcript entry may carry a time a little before the server's record of its paste. */
 const TYPED_SLACK_MS = 2_000;
@@ -221,7 +221,7 @@ export class SessionConversation {
     const checkpoint = this.#checkpoint!;
     let { lastUuid, lastAt } = checkpoint;
 
-    // Line order is the conversation's order; the lines' timestamps are not in order (claude-collab findings 2026-11-19).
+    // Line order is the conversation's order; the lines' timestamps are not in order.
     for (const line of lines) {
       const parsed = parseLine(line);
       const { entry, assistantAt, uuid, parent, at, received } = parsed;
@@ -423,7 +423,7 @@ export class SessionConversation {
 
   /**
    * The message a reply answers: the first operator's message line on the reply's `parentUuid` chain, which matched the API requests for every
-   * reply checked (claude-collab findings 2026-11-19); null when the chain leaves the lines this server has read, such as after a restart.
+   * reply checked; null when the chain leaves the lines this server has read, such as after a restart.
    */
   #answered(parent: string | null): string | null {
     const walked: string[] = [];

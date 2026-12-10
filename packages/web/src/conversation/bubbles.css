@@ -22,7 +22,7 @@
 .reply-details { font-size: calc(var(--vc-details-scale) / var(--vc-reply-scale) * 1em); }
 
 /* A reply's primary response and its details are set apart by their sizes alone, with the paragraph spacing between them that the rest of the
-   reply has, as claude-collab showed what came after `[details]`; only the reply's own first and last lines lose their margin. */
+   reply has; only the reply's own first and last lines lose their margin. */
 .reply .body > :first-child > :first-child { margin-top: 0; }
 .reply .body > :last-child > :last-child { margin-bottom: 0; }
 

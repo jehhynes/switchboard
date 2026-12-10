@@ -401,7 +401,7 @@ describe('setup', () => {
 
     expect(release).toMatchObject({ type: 'stop-session', sessionId: setup, reason: 'release' });
 
-    expect(task).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/15619', prompt: '/sb-plan 15619', contract: CONTRACT(task.sessionId, FINISHING_REPORTS), name: 'volant · dev:develop · github 15619' });
+    expect(task).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/15619', prompt: '/plan-feature 15619', contract: CONTRACT(task.sessionId, FINISHING_REPORTS), name: 'volant · dev:develop · github 15619' });
     expect(h.status(1)).toBe('running');
   });
 
@@ -450,7 +450,7 @@ describe('setup', () => {
 
     // The release asked at the first turn end is still pending.
     const task = only(tab('idle'), 'start-session');
-    expect(task).toMatchObject({ kind: 'task', cwd: 'D:/wt/1', prompt: '/sb-plan 15619' });
+    expect(task).toMatchObject({ kind: 'task', cwd: 'D:/wt/1', prompt: '/plan-feature 15619' });
     expect(h.store.sessions.session(setup)).toMatchObject({ state: 'idle', outcome: 'done' });
 
     expect(h.act({ type: 'roster', sessions: [] })).toEqual([]);
