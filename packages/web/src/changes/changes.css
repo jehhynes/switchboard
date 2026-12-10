@@ -2,7 +2,7 @@
    wide as a path needs up to the pane's width. Status letters and counts take the git colours (theme.css). */
 /* The bar above the diffs, on the pane's surface: Files, the note, then the toggles. */
 /* A size container, for its Files label; a stacking context too, raised so its menu lies over the diffs. */
-.changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; min-height: calc(var(--vc-space) * 8); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-body);
+.changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; min-height: var(--vc-bar-height); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-body);
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen every icon button in Changes' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
     & :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
@@ -29,7 +29,7 @@
     & > button[data-action="changes-hide-viewed"], & > button[data-action="changes-collapse-all"], & > button[data-action="changes-expand-all"], & > button[data-action="changes-wrap"], & > button[data-action="changes-refresh"] { display: none; }
   }
 }
-.changes-goto { flex: none; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 calc(var(--vc-space) * 1.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; cursor: pointer;
+.changes-goto { flex: none; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 var(--vc-button-padding-x-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; cursor: pointer;
   &:hover, &.open { background: var(--vc-toolbar-hover); }
   & .codicon { font-size: var(--vc-icon); }
   & .codicon-chevron-down { font-size: var(--vc-icon-small); }
@@ -47,7 +47,7 @@
   & .codicon { flex: none; font-size: var(--vc-icon); }
 }
 .changes-range-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-option { flex: none; display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, calc(var(--vc-space) * 6.5)); padding: calc(var(--vc-space) * 0.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5) var(--vc-space); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
+.menu-option { flex: none; display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
   &:hover, &:focus-visible { background: var(--vc-hover); outline: none; }
   & .codicon { flex: none; font-size: var(--vc-icon); }
 }
@@ -82,7 +82,6 @@
 .changes-empty { margin: 0; padding: calc(var(--vc-space) * 2); color: var(--vc-muted); white-space: normal;
   &.error { color: var(--vc-error); }
 }
-@media (hover: none), (pointer: coarse) { .changes-goto { padding: 0 var(--vc-button-padding-x-compact); } }
 
 /* A file tab, drawn as an artifact's tab: its icon, its name and a close mark. */
 .tab.diff-tab { box-sizing: border-box;
@@ -164,10 +163,10 @@
 .tree-repo, .tree-worktree { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 2); min-width: 0; white-space: nowrap; overflow: hidden; }
 .tree-repo-name { font-weight: var(--vc-weight-bold); }
 .tree-worktree { margin-bottom: var(--vc-space); }
-.tree-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: calc(var(--vc-space) * 6.5); height: calc(var(--vc-space) * 6.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+.tree-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &[aria-pressed="true"] { background: var(--vc-selection); color: var(--vc-selection-foreground); }
 }
-.tree-search { display: flex; align-items: center; gap: var(--vc-gap-icon); margin: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 0.5) var(--vc-space) calc(var(--vc-space) * 0.5) var(--vc-field-padding-x-compact); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input);
+.tree-search { display: flex; align-items: center; gap: var(--vc-gap-icon); margin: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5); padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input);
   &:focus-within { border-color: var(--vc-focus); }
   & input { flex: 1; min-width: 0; height: var(--vc-target, var(--vc-row-height)); border: none; outline: none; background: transparent; color: var(--vc-foreground); font: inherit; }
 }
@@ -177,11 +176,11 @@
 .tree-options { flex: none;
   & > .menu { left: auto; right: 0; min-width: 0; }
 }
-.tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-row-height); padding: 0; border: 1px solid transparent; border-radius: calc(var(--vc-roundness) * 0.75); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+.tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-row-height); padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &:hover, &[aria-expanded="true"] { background: var(--vc-toolbar-hover); }
   &.active { border-color: var(--vc-border); background: var(--vc-toggle-active, transparent); color: var(--vc-foreground); }
 }
-.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: calc(var(--vc-roundness) * 2); font-size: var(--vc-text-badge); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
+.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
 .tree-item { position: relative; display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-row-height); padding: 0 var(--vc-row-padding-x) 0 calc(var(--vc-row-padding-x) + var(--depth, 0) * var(--vc-space) * 3.5);
   &:hover { background: var(--vc-hover); }
   /* No focus outline: a row reached by the keyboard shows as hovered instead. */
@@ -241,8 +240,8 @@
   }
 }
 .tree-more { position: relative; flex: none; display: inline-flex; align-items: center; }
-.tree-menu { position: absolute; z-index: var(--vc-z-changes-menu); right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: var(--vc-popover-padding); border-radius: var(--vc-radius-container);
-  & button { min-height: var(--vc-target, calc(var(--vc-space) * 6.5)); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
+.tree-menu { position: absolute; z-index: var(--vc-z-changes-menu); right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover);
+  & button { min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
     &:hover, &:focus-visible { background: var(--vc-hover); outline: none; }
     &:disabled { opacity: 0.5; cursor: default; }
   }
@@ -260,7 +259,7 @@
 }
 .compare-menu { gap: var(--vc-space); }
 .compare-head { flex: none; padding: var(--vc-row-padding-y) var(--vc-row-padding-x) 0; color: var(--vc-foreground); }
-.compare-filter { flex: none; box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height)); padding: calc(var(--vc-space) * 0.5) var(--vc-field-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); font: inherit;
+.compare-filter { flex: none; box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); font: inherit;
   &:focus { outline: none; }
 }
 .compare-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;

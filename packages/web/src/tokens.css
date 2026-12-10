@@ -154,8 +154,9 @@
  * - radius-small: a focus outline's or a thin bar's corner.
  * - radius-mark: a checkbox, inline code, a small badge.
  * - radius-control: a button, a field, a row, a code block.
- * - radius-container: a card, an option, a small menu.
+ * - radius-container: a framed group of rows (a Settings or dialog card, held sessions), an option.
  * - radius-popover: a menu, a dialog, a toast, the composer.
+ * - radius-card: a card in a conversation or History: a question card, a request, the now card.
  * - radius-pill: a pill, a count.
  * - radius-capsule: a chip whose ends are half circles at any height.
  * - radius-bubble: a message bubble's, and a phone's dialog sheet's, round corners.
@@ -166,6 +167,7 @@
   --vc-radius-control: var(--vc-roundness);
   --vc-radius-container: calc(var(--vc-roundness) * 1.5);
   --vc-radius-popover: calc(var(--vc-roundness) * 2);
+  --vc-radius-card: calc(var(--vc-roundness) * 2);
   --vc-radius-pill: calc(var(--vc-roundness) * 2.5);
   --vc-radius-capsule: calc(var(--vc-roundness) * 250);
   --vc-radius-bubble: calc(var(--vc-roundness) * 3);

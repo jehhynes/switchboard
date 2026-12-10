@@ -7,7 +7,7 @@
   /* Every icon button in the header, inside a menu's anchor or not, is 26 px square, as Actions is. */
   & button.icon { justify-content: center; min-width: var(--vc-control-height); height: var(--vc-control-height); }
   /* The selected work item's row actions: the row's main control as a small button and the rest under an ellipsis. */
-  & > button.row-main { flex: none; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height); padding: 0 calc(var(--vc-space) * 2); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+  & > button.row-main { flex: none; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
     &:hover { background: var(--vc-button-hover); }
     &:disabled { opacity: 0.5; cursor: default; }
   }

@@ -85,12 +85,12 @@
 }
 .working-detail { color: var(--vc-muted); font-size: var(--vc-em-detail); }
 /* A session's pending question or approval. */
-.request { margin: var(--vc-gap-stack) auto; max-width: calc(var(--chat-width, 940px) - 40px); padding: calc(var(--vc-space) * 2); border: 1px solid var(--vc-input-border); border-radius: calc(var(--vc-roundness) * 2); background: var(--vc-input); }
+.request { margin: var(--vc-gap-stack) auto; max-width: calc(var(--chat-width, 940px) - 40px); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-card); background: var(--vc-input); }
 .request-title { display: flex; align-items: center; gap: var(--vc-gap-inline); font-weight: var(--vc-weight-medium); margin-bottom: var(--vc-gap-stack);
   & .codicon { color: var(--vc-warning); }
 }
 .request-actions { display: flex; gap: var(--vc-gap-stack); flex-wrap: wrap; }
-.request-button { padding: var(--vc-button-padding-y) calc(var(--vc-space) * 3); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
+.request-button { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
   &:hover { background: var(--vc-button-secondary-hover); }
 }
 /* A conversation under 600 px wide, on a phone or in a narrow column, gives its text the width: 8 px at its sides, a 20 px gutter for the

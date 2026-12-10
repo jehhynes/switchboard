@@ -71,9 +71,9 @@
   }
 }
 .settings-lede { margin: var(--vc-space) 0 0; color: var(--vc-muted); }
-.settings-buttons { flex: none; display: flex; gap: calc(var(--vc-space) * 1.5); }
+.settings-buttons { flex: none; display: flex; gap: var(--vc-gap-stack); }
 /* A page's removal: one verb, Remove, in the error colour, after the settings it removes. */
-.settings-page-end { display: flex; gap: calc(var(--vc-space) * 1.5); margin-top: calc(var(--vc-space) * 6); }
+.settings-page-end { display: flex; gap: var(--vc-gap-stack); margin-top: calc(var(--vc-space) * 6); }
 .dialog-button.secondary.danger { border-color: currentColor; background: transparent; color: var(--vc-error);
   &:hover { background: var(--vc-error-background); }
 }
@@ -133,7 +133,7 @@
 .settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--vc-foreground) 60%, transparent); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); pointer-events: none; transition: background-color 0.12s;
   &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--vc-muted); transition: transform 0.12s; }
 }
-.settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-small);
+.settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control);
   /* A number field fits "Default: " and its value; its unit follows it. */
   &.numeric { width: calc(13ch + 14px); }
 }
@@ -185,7 +185,7 @@ textarea.settings-text { resize: vertical;
 .settings-bar-text { flex: 1; min-width: 0; max-height: 25vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--vc-space); }
 .settings-status { color: var(--vc-muted); }
 .settings-warning { color: var(--vc-warning); }
-.settings-bar-buttons { flex: none; display: flex; gap: calc(var(--vc-space) * 1.5); }
+.settings-bar-buttons { flex: none; display: flex; gap: var(--vc-gap-stack); }
 /* On a phone the navigation and the page are each the whole screen: the list first, a page after a tap, and Back to the list. */
 /* Full screen, it keeps out of the top and side safe areas, which take the side bar's colour as the page's bars do; the bar runs to the
    bottom edge with the home indicator's inset inside it, as a native toolbar does. */
@@ -208,7 +208,7 @@ textarea.settings-text { resize: vertical;
 :where(html.phone) .settings-nav { padding: calc(var(--vc-space) * 3); }
 :where(html.phone) .settings-nav-heading { margin: 0 0 calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2); }
 :where(html.phone) .settings-nav-category + .settings-nav-category { margin-top: calc(var(--vc-space) * 5); }
-:where(html.phone) .settings-nav-list { overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: calc(var(--vc-roundness) * 2); background: var(--vc-raised, transparent);
+:where(html.phone) .settings-nav-list { overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-raised, transparent);
   & > .settings-nav-entry { padding: 0 calc(var(--vc-space) * 3.5); border-radius: 0; font-size: calc(var(--vc-font-size) * 16 / 13);
     & + .settings-nav-entry { border-top: 1px solid var(--vc-border); }
   }

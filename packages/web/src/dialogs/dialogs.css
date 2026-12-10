@@ -1,5 +1,5 @@
 /* The dialogs over the page (modalFrame.tsx, dialog.tsx) and the controls they share. */
-.dialog-select { box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: calc(var(--vc-space) * 0.5) var(--vc-field-padding-x-compact); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); border-radius: var(--vc-radius-control); }
+.dialog-select { box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); border-radius: var(--vc-radius-control); }
 .dialog-error { margin: 0 0 var(--vc-gap-section); color: var(--vc-error); }
 .dialog-field .dialog-error { margin: 0; }
 .dialog-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); }

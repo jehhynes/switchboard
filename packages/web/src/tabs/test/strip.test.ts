@@ -173,7 +173,7 @@ describe("an artifact view's head", () => {
   const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
   it('is one bar for every type: the tab surface, a fixed height, and Open in new window as a 14 px icon, a link drawn as the button is', () => {
-    expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-bottom: 1px solid var(--vc-border); background: var(--vc-tab-surface, transparent); }');
+    expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 35px; padding: 4px 12px; border-bottom: 1px solid var(--vc-border); background: var(--vc-tab-surface, transparent); }');
     expect(css).toContain('.artifact-head .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--vc-target, 22px); height: var(--vc-target, 22px); padding: 0; text-decoration: none; }');
     expect(css).toContain('.artifact-head .icon > .codicon { font-size: 14px; line-height: 1; }');
     expect(css).toContain('@media (hover: none), (pointer: coarse) { .artifact-head { min-height: 52px; } }');

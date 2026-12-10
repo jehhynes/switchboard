@@ -30,7 +30,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .header-separator { flex: none; width: 1px; height: 16px; margin: 0 var(--vc-space); background: var(--vc-border); }
 /* The search box and its range under the title row while the search is open. */
 .search-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); }
-.search-field { display: flex; align-items: center; box-sizing: border-box; width: 100%; border: 1px solid var(--vc-input-border, transparent); border-radius: calc(var(--vc-roundness) * 0.5); background: var(--vc-input);
+.search-field { display: flex; align-items: center; box-sizing: border-box; width: 100%; border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input);
   &:focus-within { border-color: var(--vc-focus); }
 }
 .search-box { flex: 1; min-width: 0; box-sizing: border-box; height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-field-padding-x-compact); border: none; outline: none; background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body);
@@ -58,10 +58,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* On a phone it hangs from the header, not the bell, so it takes the screen's width, up to 480 px, clear of the notch. */
 :where(html.phone) .notice-anchor { position: static; }
 :where(html.phone) .menu.notice-panel { left: max(8px, env(safe-area-inset-left)); width: min(480px, calc(100vw - 16px)); max-width: min(480px, calc(100vw - 16px)); }
-.notice-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-menu-separator); }
+.notice-head { display: flex; align-items: center; gap: var(--vc-gap-inline); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-menu-separator); }
 .notice-title { flex: 1; margin: 0; font-size: var(--vc-text-body); font-weight: var(--vc-weight-strong); }
 .notice-list { margin: 0; padding: 0; list-style: none; }
-.notice { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3);
+.notice { display: flex; align-items: flex-start; gap: var(--vc-gap-inline); padding: calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3);
   & + .notice { border-top: 1px solid var(--vc-menu-separator); }
   &.action .notice-icon { color: var(--vc-warning); }
   &.transient .notice-icon { color: var(--vc-muted); }

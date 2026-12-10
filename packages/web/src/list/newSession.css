@@ -1,13 +1,13 @@
 /* The New session form: the folder combo box and its list, the provider switch, Run as and More options, and the folder browser. */
 .folder-field { position: relative; }
 .folder-combo { display: flex; align-items: stretch;
-  & .folder-input { flex: 1; min-width: 0; padding: calc(var(--vc-space) * 0.5) var(--vc-field-padding-x-compact); border-top-right-radius: 0; border-bottom-right-radius: 0; }
-  & .folder-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: var(--vc-target, var(--vc-control-height)); border: 1px solid var(--vc-dropdown-border, transparent); border-left: none; border-radius: 0 calc(var(--vc-roundness) * 0.5) calc(var(--vc-roundness) * 0.5) 0; background: var(--vc-input); color: var(--vc-foreground); min-height: var(--vc-target, auto); }
+  & .folder-input { flex: 1; min-width: 0; padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  & .folder-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: var(--vc-target, var(--vc-control-height)); border: 1px solid var(--vc-dropdown-border, transparent); border-left: none; border-radius: 0 var(--vc-radius-control) var(--vc-radius-control) 0; background: var(--vc-input); color: var(--vc-foreground); min-height: var(--vc-target, auto); }
 }
 .folder-menu { position: absolute; z-index: 1; background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); box-shadow: var(--vc-shadow-dropdown); top: 100%; left: 0; right: 0; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; margin: calc(var(--vc-space) * 0.5) 0 0; padding: var(--vc-popover-padding) 0; list-style: none; border-radius: var(--vc-radius-container); }
 .folder-menu, .folder-browser { list-style: none; }
-.folder-group { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 0.5); font-size: var(--vc-text-caption); color: var(--vc-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.folder-row { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+.folder-group { padding: calc(var(--vc-space) * 1.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); font-size: var(--vc-text-caption); color: var(--vc-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.folder-row { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   &:hover, &:focus-visible { background: var(--vc-hover); }
   &[aria-selected="true"] { background: var(--vc-selection); color: var(--vc-selection-foreground); }
   &.browse { border-top: 1px solid var(--vc-raised-border, transparent); color: var(--vc-link); }

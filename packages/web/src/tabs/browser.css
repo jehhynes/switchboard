@@ -6,9 +6,9 @@
 .scroll:has(> .pane-box > .iframe-browser.hosted) { padding: 0; overflow: hidden; }
 .iframe-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); padding: calc(var(--vc-space) * 1.5);
   & select { flex: 1; min-width: 100px; max-width: 100%; }
-  & button { min-height: calc(var(--vc-space) * 7.5); }
+  & button { min-height: var(--vc-control-height-large); }
 }
 .iframe-warning { flex-basis: 100%; margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 .iframe-actions { display: flex; flex-wrap: wrap; gap: var(--vc-gap-inline);
-  & button { min-height: calc(var(--vc-space) * 7.5); }
+  & button { min-height: var(--vc-control-height-large); }
 }
