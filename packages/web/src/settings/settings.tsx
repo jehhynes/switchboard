@@ -1,9 +1,11 @@
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
 import { clone, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import type { VNode } from 'preact';
 import { call, type Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
 import type { Layers } from '../shell/layers.js';
 import { isPhone } from '../shell/layout.js';
+import type { Store } from '../shell/store.js';
 import { type Field, getAt, readField, setAt } from './fields.js';
 import { copyAddress, NO_REMOTE } from './pages/devices.js';
 import { applyPlaybookField, setPlaybook, withPlaybook } from './pages/playbooks.js';
@@ -11,15 +13,28 @@ import { SESSIONS_PAGE } from './pages/sessions.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, nav, typeNewName } from './settingsModel.js';
 import { type NamePart, navEntry, navPathTo, type PageButton, pageSections } from './settingsPage.js';
-import { type Handlers, navOpen, renderSettings, type View } from './settingsView.js';
+import { type Handlers, navOpen, renderSettings, renderSettingsAsk, renderSettingsMainBody, renderSettingsMainHead, renderSettingsSideHead, renderSettingsSideNav, type View } from './settingsView.js';
 
 export type Answer = { status: number; body: Record<string, unknown> };
+
+export interface SettingsSliceState {
+  readonly open: boolean;
+  readonly drill: 'nav' | 'page';
+  readonly depth: number;
+  readonly rev: number;
+}
 
 export interface SettingsDeps {
   /** Posts a page command with the page key, as the page's other commands do, giving up after `timeout` when given. */
   post(name: string, body: Record<string, unknown>, options?: { timeout: number }): Promise<Answer>;
-  /** Called once Settings closes, so the page can take the focus back. */
+  /** Called once Settings opens, so the page can close the drawer or Task Manager. */
+  opened?(): void;
+  /** Called once Settings closes without a pending navigation, so the page can take the focus back. */
   closed?(): void;
+  /** Focuses the element `find` gives once the page has drawn a change (pane mode). */
+  focusAfterDraw?(find: () => HTMLElement | null): void;
+  /** Root element for Settings DOM queries and keyboard shortcuts in pane mode; defaults to `host`. */
+  root?: HTMLElement;
   /** Ends the window listeners with the page. */
   signal: AbortSignal;
 }
@@ -30,18 +45,44 @@ export const CHECK_DELAY_MS = 250;
 export interface Settings {
   /** Opens Settings and reads settings.json, showing `page` once read when given. */
   open(page?: string): void;
-  /** Closes Settings, asking first over unsaved changes. */
-  requestClose(): void;
+  /** Closes Settings, asking first over unsaved changes; runs `afterClose` once closed when given. True if closed immediately. */
+  requestClose(afterClose?: () => void): boolean;
   isOpen(): boolean;
+  /** Whether Settings has unsaved changes or a save in flight. */
+  dirty(): boolean;
+  /** On a phone, whether Settings shows the navigation list or a drilled-in page. */
+  drill(): 'nav' | 'page';
+  /** Whether phone Back can drill up inside Settings before closing it. */
+  canBack(): boolean;
+  /** Drills up one level inside Settings on a phone. */
+  back(): void;
+  /** Subscribes to Settings open/drill/revision changes (pane mode). */
+  subscribe(listener: (next: SettingsSliceState, before: SettingsSliceState) => void): () => void;
   /** The editor's state, for tests; null before the first read answers. */
   state(): EditorState | null;
   /** Reads settings.json again, as when the page comes back into view. */
   reload(): Promise<void>;
+  /** Sidebar header for pane mode. */
+  SideHead(): VNode;
+  /** Sidebar navigation for pane mode. */
+  SideNav(): VNode;
+  /** Main pane header for pane mode. */
+  MainHead(): VNode;
+  /** Main pane content and Save/Discard bar for pane mode. */
+  MainBody(): VNode;
 }
 
-/** Settings drawn into `host`: the navigation, the page and the bar, and a phone's list that drills into each page. */
-/** Draws Settings into `host`; `layers` takes in Settings and its question once each is drawn or removed, so what lies under the top dialog is inert. */
-export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<Layers, 'sync'>): Settings {
+const CLOSED_SLICE: SettingsSliceState = { open: false, drill: 'nav', depth: 0, rev: 0 };
+
+/**
+ * Settings drawn into `host` (standalone) or into the page's panes (when `store` is given, with confirmation modals in `host`).
+ * `layers` syncs inert state when a modal dialog opens or closes.
+ */
+export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<Layers, 'sync'>, store?: Store): Settings {
+  const paneMode = store !== undefined;
+  const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
+  const queryRoot = deps.root ?? host;
+  let rev = 0;
   const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE() };
   let state: EditorState | null = null;
   let loads = 0;
@@ -57,6 +98,17 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   let remoteSeq = 0;
   // The page Settings shows once its first read answers, as Pair a device… in More actions asks for Devices.
   let startPage: string | null = null;
+  // Navigation to run once Settings closes (after clean close, Discard, or Save from the unsaved-changes dialog).
+  let pendingAfterClose: (() => void) | null = null;
+
+  /** Moves focus to the element `find` returns: after the next page draw in pane mode, or synchronously in standalone mode. */
+  const focusLater = (find: () => HTMLElement | null): void => {
+    if (paneMode && deps.focusAfterDraw !== undefined) {
+      deps.focusAfterDraw(find);
+    } else {
+      find()?.focus();
+    }
+  };
 
   /**
    * Devices' paired devices: lists them, with `pair` a new pairing link first, or with `revoke` after
@@ -108,6 +160,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const draw = (): void => {
     if (!view.open) {
       mount(host, null);
+      slice?.set({ open: false, drill: view.drill, depth: view.navPath.length, rev: ++rev });
       layers?.sync();
       return;
     }
@@ -118,11 +171,16 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       void devices();
     }
 
-    mount(host, renderSettings(state, view, handlers));
+    if (paneMode) {
+      mount(host, renderSettingsAsk(view, handlers));
+      slice?.set({ open: true, drill: view.drill, depth: view.navPath.length, rev: ++rev });
+    } else {
+      mount(host, renderSettings(state, view, handlers));
 
-    // While a question is open, the editor behind it takes no focus or clicks.
-    for (const part of host.querySelectorAll('.settings > .settings-head, .settings > .settings-body, .settings > .settings-bar')) {
-      part.toggleAttribute('inert', view.ask !== null);
+      // While a question is open, the editor behind it takes no focus or clicks.
+      for (const part of host.querySelectorAll('.settings > .settings-head, .settings > .settings-body, .settings > .settings-bar')) {
+        part.toggleAttribute('inert', view.ask !== null);
+      }
     }
 
     layers?.sync();
@@ -328,7 +386,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     // On a phone the navigation, such as New <kind> source that made the change, is hidden now, so the page's title takes the focus.
     if (isPhone()) {
-      host.querySelector<HTMLElement>('.settings-page-title h2')?.focus();
+      focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-page-title h2'));
     }
   };
 
@@ -518,6 +576,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   };
 
   const closeNow = (): void => {
+    const after = pendingAfterClose;
+
+    pendingAfterClose = null;
     cancelCheck();
     view.open = false;
     view.ask = null;
@@ -528,23 +589,38 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     view.remote = NO_REMOTE();
     loads++;
     draw();
-    deps.closed?.();
+
+    if (after !== null) {
+      after();
+    } else {
+      deps.closed?.();
+    }
   };
 
   // The control that had the focus when the close question opened, which Keep editing gives it back.
   let askedFrom: HTMLElement | null = null;
 
-  const requestClose = (): void => {
+  const isDirty = (): boolean => state?.dirty === true || saving !== null;
+
+  const requestClose = (afterClose?: () => void): boolean => {
+    if (!view.open) {
+      afterClose?.();
+      return true;
+    }
+
     // A save in flight can write an edit the draft no longer holds, such as a field changed back meanwhile.
-    if (state?.dirty === true || saving !== null) {
-      askedFrom = document.activeElement instanceof HTMLElement && host.contains(document.activeElement) ? document.activeElement : host.querySelector<HTMLElement>('.settings-close');
+    if (isDirty()) {
+      pendingAfterClose = afterClose ?? null;
+      askedFrom = document.activeElement instanceof HTMLElement && queryRoot.contains(document.activeElement) ? document.activeElement : queryRoot.querySelector<HTMLElement>('.settings-close');
       view.ask = { kind: 'close' };
       draw();
       host.querySelector<HTMLElement>('.settings-ask .dialog-button.primary')?.focus();
-      return;
+      return false;
     }
 
+    pendingAfterClose = afterClose ?? null;
     closeNow();
+    return true;
   };
 
   const navigate = (page: string): void => {
@@ -563,28 +639,35 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
 
     redraw();
-    host.querySelector<HTMLElement>('.settings-page')?.scrollTo?.({ top: 0 });
+    queryRoot.querySelector<HTMLElement>('.settings-page')?.scrollTo?.({ top: 0 });
 
     // On a phone the navigation, which had the focus, is hidden now, so the page's title takes it.
     if (isPhone()) {
-      host.querySelector<HTMLElement>('.settings-page-title h2')?.focus();
+      focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-page-title h2'));
     }
+  };
+
+  const back = (): void => {
+    const left = view.drill === 'page' ? null : (view.navPath.pop() ?? null);
+
+    view.drill = 'nav';
+    draw();
+    // The entry Back came from takes the focus: the group left, else the page shown.
+    focusLater(() => {
+      const target = left === null ? undefined : [...queryRoot.querySelectorAll<HTMLElement>('.settings-nav-entry')].find((one) => one.dataset['key'] === left);
+
+      if (target !== undefined) return target;
+      if (!queryRoot.contains(document.activeElement) || document.activeElement === document.body) {
+        return queryRoot.querySelector<HTMLElement>('.settings-nav-entry.current, .settings-nav-entry');
+      }
+
+      return null;
+    });
   };
 
   const handlers: Handlers = {
     navigate,
-    back: () => {
-      const left = view.drill === 'page' ? null : (view.navPath.pop() ?? null);
-
-      view.drill = 'nav';
-      draw();
-      // The entry Back came from takes the focus: the group left, else the page shown.
-      (left === null ? undefined : [...host.querySelectorAll<HTMLElement>('.settings-nav-entry')].find((one) => one.dataset['key'] === left))?.focus();
-
-      if (!host.contains(document.activeElement) || document.activeElement === document.body) {
-        host.querySelector<HTMLElement>('.settings-nav-entry.current, .settings-nav-entry')?.focus();
-      }
-    },
+    back,
     openGroup: (key) => {
       const entry = state === null ? null : navEntry(nav(state), key);
 
@@ -597,7 +680,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         view.navPath.push(key);
         view.drill = 'nav';
         draw();
-        host.querySelector<HTMLElement>('.settings-nav-entry')?.focus();
+        focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-nav-entry'));
         return;
       }
 
@@ -618,7 +701,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       draw();
     },
-    close: requestClose,
+    close: () => void requestClose(),
     edit,
     toggleSection: (key) => {
       if (view.opened.has(key)) {
@@ -670,10 +753,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
           view.typing.clear();
           edited();
           // The page's title takes the focus from the closed question's button.
-          host.querySelector<HTMLElement>('.settings-page-title h2')?.focus();
+          focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-page-title h2'));
         } else {
           draw();
-          host.querySelector<HTMLButtonElement>('.settings-page-end button')?.focus();
+          focusLater(() => queryRoot.querySelector<HTMLButtonElement>('.settings-page-end button'));
         }
 
         return;
@@ -683,6 +766,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         // A change made while the save ran stays open as unsaved.
         if ((await save()) && view.open) {
           closeNow();
+        } else {
+          pendingAfterClose = null;
         }
 
         return;
@@ -693,31 +778,38 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         return;
       }
 
+      pendingAfterClose = null;
       draw();
-      (askedFrom?.isConnected === true ? askedFrom : host.querySelector<HTMLElement>('.settings-close'))?.focus();
+      (askedFrom?.isConnected === true ? askedFrom : queryRoot.querySelector<HTMLElement>('.settings-close'))?.focus();
     },
   };
 
-  host.addEventListener('keydown', (event) => {
-    if (!view.open) {
+  queryRoot.addEventListener('keydown', (event) => {
+    if (!view.open || event.defaultPrevented) {
       return;
     }
 
-    // The page's own keys, such as Escape for a dialog or the voice, do not reach through Settings.
-    event.stopPropagation();
+    if (!paneMode) {
+      // The page's own keys, such as Escape for a dialog or the voice, do not reach through standalone Settings.
+      event.stopPropagation();
+    }
 
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
       // Ctrl+S saves from any field and keeps Settings open.
       event.preventDefault();
+      event.stopPropagation();
       void save();
     } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+
       if (view.ask !== null) {
         void handlers.answer('keep');
       } else {
         requestClose();
       }
     }
-  });
+  }, { signal: deps.signal });
 
   /** Reads settings.json again while Settings is open. */
   const reload = (): Promise<void> => {
@@ -741,9 +833,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   return {
     open: (page) => {
       if (view.open) {
+        if (page !== undefined) {
+          if (state === null) startPage = page;
+          else navigate(page);
+        }
+
         return;
       }
 
+      pendingAfterClose = null;
       startPage = page ?? null;
 
       view.open = true;
@@ -752,13 +850,23 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.expanded.clear();
       view.collapsed.clear();
       view.error = null;
+      deps.opened?.();
       redraw();
-      host.querySelector<HTMLElement>('.settings-nav button.current, .settings-close')?.focus();
+      focusLater(() => queryRoot.querySelector<HTMLElement>('.settings-nav button.current, .settings-nav-entry, .settings-close'));
       void load();
     },
     requestClose,
     isOpen: () => view.open,
+    dirty: isDirty,
+    drill: () => view.drill,
+    canBack: () => view.drill === 'page' || view.navPath.length > 0,
+    back,
+    subscribe: (listener) => slice?.subscribe(listener) ?? (() => {}),
     state: () => state,
     reload,
+    SideHead: () => renderSettingsSideHead(view, handlers),
+    SideNav: () => renderSettingsSideNav(state, view, handlers, isPhone() && view.drill === 'nav'),
+    MainHead: () => renderSettingsMainHead(state, view, handlers),
+    MainBody: () => renderSettingsMainBody(state, view, handlers, !isPhone() || view.drill === 'page'),
   };
 }

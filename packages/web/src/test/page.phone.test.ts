@@ -69,10 +69,9 @@ describe('the page on a phone', () => {
     // Where the composer hides off the Chat tab, by the same condition, the other tabs keep the inset.
     expect(css).toContain('#root.off-conversation #note, #root.off-conversation #composer { display: none; }');
     expect(css).toContain('\n#root.off-conversation > .main { --vc-end: env(safe-area-inset-bottom); }\n');
-    // Full-screen Settings runs to the edge too, its bar holding the inset, or without the bar its page and navigation.
-    expect(css).toContain('.settings-backdrop { padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);');
-    expect(css).toContain('.settings-bar { min-height: calc(52px + env(safe-area-inset-bottom)); padding: 2px 12px calc(2px + env(safe-area-inset-bottom)); }');
-    expect(css).toContain('.settings:not(:has(> .settings-bar)) :is(.settings-page, .settings-nav) { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }');
+    // On a phone, the sticky bottom navigation bar holds the home indicator's inset, and Settings' bar sits directly above it.
+    expect(css).toContain('#root > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: 4px; position: relative; z-index: var(--vc-z-bar); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }');
+    expect(css).toContain('.settings-bar { min-height: 52px; padding: 2px 12px; }');
   });
 
   it('gives a conversation under 600 px wide, by its own width, its side padding, dot gutter, list indent and bubble room, and leaves a wider one as it was', () => {

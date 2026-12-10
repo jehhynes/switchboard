@@ -255,6 +255,17 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & > .drawer-sash { display: block; }
 }
 :where(html:not(.phone)) #root > .icon-strip { display: flex; }
+/* The sticky bottom navigation bar on a phone (iconStrip.tsx): Work items, Task Manager, and (locally) Settings. */
+.bottom-bar { display: none; }
+:where(html.phone) #root > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space-4); position: relative; z-index: var(--vc-z-bar); padding: var(--vc-space-4) var(--vc-space-8) calc(var(--vc-space-4) + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
+.bottom-bar-button { position: relative; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--vc-space-2); min-width: var(--vc-target, 44px); min-height: var(--vc-target, 44px); padding: var(--vc-space-4) var(--vc-space-8); border: none; border-radius: var(--vc-radius-6); background: transparent; color: var(--vc-muted); cursor: pointer;
+  & > .codicon { font-size: var(--vc-text-20); line-height: 1; }
+  &:hover { background: var(--vc-toolbar-hover); }
+  &.active { color: var(--vc-foreground); background: var(--vc-toolbar-hover);
+    &::before { content: ''; position: absolute; top: -4px; left: 20%; right: 20%; height: 2px; border-radius: var(--vc-radius-2); background: var(--vc-focus); }
+  }
+}
+.bottom-bar-label { font-size: var(--vc-text-11); line-height: 1.2; white-space: nowrap; }
 :where(html:not(.phone)) #root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }
 .drawer-backdrop { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer-backdrop); background: var(--vc-drawer-backdrop); }
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop { display: block; }

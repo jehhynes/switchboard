@@ -23,8 +23,9 @@ export interface Frame {
   /** The list's sash, and the open drawer's. */
   readonly sideSash: HTMLElement;
   readonly drawerSash: HTMLElement;
-  /** The left icon strip (always visible outside the phone's layout), and the open drawer's backdrop. */
+  /** The left icon strip (always visible outside the phone's layout), the phone's bottom navigation bar, and the open drawer's backdrop. */
   readonly iconStrip: HTMLElement;
+  readonly phoneBar: HTMLElement;
   readonly backdrop: HTMLElement;
   /** The conversation's column: its header, pane, note and composer. */
   readonly main: HTMLElement;
@@ -75,6 +76,7 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div class="detail-head"></div>
         <div class="detail-body scroll"></div>
       </aside>
+      <nav class="bottom-bar" aria-label="Navigation"></nav>
       <div id="list-dialog"></div>
       <div id="dialog"></div>
       <div id="states-dialog"></div>
@@ -106,6 +108,7 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     sideSash: host('.side-sash'),
     drawerSash: sideColumn.querySelector<HTMLElement>('.drawer-sash')!,
     iconStrip: host('.icon-strip'),
+    phoneBar: host('.bottom-bar'),
     backdrop: host('.drawer-backdrop'),
     main,
     head: main.querySelector<HTMLElement>('#head')!,

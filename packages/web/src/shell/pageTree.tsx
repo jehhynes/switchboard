@@ -18,6 +18,7 @@ import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { HistoryFeature } from '../history/historyFeature.js';
 import { HeaderDialogs } from '../list/headerDialogs.js';
+import { PhoneNavBar } from '../list/iconStrip.js';
 import { ListHeader } from '../list/listHeader.js';
 import type { ListHeaderProps } from '../list/listHeader.js';
 import type { List } from '../list/listFeature.js';
@@ -27,6 +28,7 @@ import { DiagramsContext } from '../markdown/diagrams.js';
 import type { Diagrams } from '../markdown/diagrams.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
+import type { Settings } from '../settings/settings.js';
 import type { Links, Pool } from '../tabs/linksFeature.js';
 import { renderMaximize, renderPoolTabs, renderSideSwitch, renderTabs } from '../tabs/strip.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
@@ -55,10 +57,13 @@ import type { ComponentChild } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 
 /** The hosts the tree draws into through portals. */
-export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer'>;
+export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer'>;
 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
-export type HeaderParts = Pick<ListHeaderProps, 'search' | 'dialogs' | 'newSession' | 'held' | 'restart' | 'toast' | 'settings'> & { readonly post: Post };
+export type HeaderParts = Pick<ListHeaderProps, 'search' | 'dialogs' | 'newSession' | 'held' | 'restart' | 'toast'> & {
+  readonly post: Post;
+  readonly settings: Pick<Settings, 'open' | 'requestClose' | 'isOpen' | 'drill' | 'SideHead' | 'SideNav' | 'MainHead' | 'MainBody'>;
+};
 
 /** The owners whose selectors the tree draws and whose commands its controls and its effects call. */
 export interface PageTreeOwners {
@@ -69,7 +74,7 @@ export interface PageTreeOwners {
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
   readonly selecting: { select(workItemId: number): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
-  readonly layout: Pick<PageLayoutSlice, 'wide' | 'workItemOpen' | 'maximized' | 'maximize'>;
+  readonly layout: Pick<PageLayoutSlice, 'wide' | 'listing' | 'workItemOpen' | 'maximized' | 'maximize'>;
   readonly choice: Pick<TabChoice, 'main' | 'side' | 'showHome'>;
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
@@ -84,7 +89,7 @@ export interface PageTreeOwners {
   readonly seen: Pick<SeenMarks, 'Check'>;
   readonly cards: Pick<CardLinks, 'Waiting' | 'Wanted'>;
   readonly workTabs: Pick<WorkItemTabs, 'Keep'>;
-  readonly browsing: Pick<BrowserHistory, 'back' | 'Route'>;
+  readonly browsing: Pick<BrowserHistory, 'back' | 'showList' | 'Route'>;
   readonly connection: ConnectionScreen;
   readonly focus: Pick<FocusSlot, 'after' | 'Take'>;
   /** The opening the page draws; null with none. */
@@ -191,22 +196,23 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     h(DiagramsContext.Provider, { value: owners.diagrams }, h(MarkdownLinksContext.Provider, { value: owners.markdownLinks }, h(Panes, { hosts: [[hosts.panel, main], [hosts.detailBody, side]] })));
   /** A kind's pane for the work item shown, as a pane host shows it. */
   const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
-  /** What the page shows: Task Manager, the pool ticket over the work item, the work item opening, whether the column has its own place, and the scope. */
+  /** What the page shows: Settings, Task Manager, the pool ticket over the work item, the work item opening, whether the column has its own place, and the scope. */
   const shownNow = () => {
-    const taskManager = header.held.isOpen();
+    const settingsOpen = header.settings.isOpen();
+    const taskManager = !settingsOpen && header.held.isOpen();
     const scope = session.scope();
     // A pool ticket shown has its Browser pane alone, with no column beside it.
     const poolRow = pool.row();
     // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
     // While another work item opens, the columns keep their widths and the conversation's composer its place (opening.css), so nothing moves when it comes.
-    // While Task Manager is open, the right-hand detail panel hides so the table gets full width.
+    // While Settings or Task Manager is open, the right-hand detail panel hides so it gets full main area width.
     const pending = owners.opening();
 
-    return { taskManager, scope, pool: poolRow, pending, side: !taskManager && wide() && poolRow === null && (scope !== null || pending !== null) };
+    return { settingsOpen, taskManager, scope, pool: poolRow, pending, side: !settingsOpen && !taskManager && wide() && poolRow === null && (scope !== null || pending !== null) };
   };
   /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const regions = (): ComponentChild[] => {
-    const { taskManager, scope, pool: poolRow, pending, side } = shownNow();
+    const { settingsOpen, taskManager, scope, pool: poolRow, pending, side } = shownNow();
     const dot = link.dot();
     /** The regions with this head, column head and panes; the note goes before the panes, so the conversation is scrolled against its final height. */
     const tree = (headTree: ComponentChild, sideHead: ComponentChild, main: PaneShown | null, sidePane: PaneShown | null): ComponentChild[] => [
@@ -216,6 +222,17 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       taskManager ? createPortal(null, hosts.note) : noteTree(),
       panesTree(main, sidePane),
     ];
+
+    if (settingsOpen) {
+      return [
+        createPortal(barFrame(header.settings.SideHead()), hosts.sideHead),
+        createPortal(h(HeaderDialogs, { dialogs: header.dialogs, newSession: header.newSession, restart: header.restart, header: listed.get().header, local: link.local(), fetch: readLog }), hosts.listDialog),
+        createPortal(barFrame(header.settings.MainHead()), hosts.head),
+        createPortal(null, hosts.detailHead),
+        createPortal(null, hosts.note),
+        panesTree({ id: 'settings', classes: ['settings-pane'], content: header.settings.MainBody() }, null),
+      ];
+    }
 
     if (taskManager) {
       return tree(
@@ -283,21 +300,74 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * either (`hidden`).
    */
   const RootClasses = (): null => {
-    const { taskManager, pending, side } = shownNow();
-    const classes: ReadonlyArray<[string, boolean]> = [['listing', !layout.workItemOpen() && !taskManager], ['wide', side], ['item-opening', pending !== null], ['dictating', composer.dictating()], ['off-conversation', taskManager || composer.hidden()]];
+    const { settingsOpen, taskManager, pending, side } = shownNow();
+    const listing = settingsOpen ? header.settings.drill() === 'nav' : !layout.workItemOpen() && !taskManager;
+    const classes: ReadonlyArray<[string, boolean]> = [
+      ['listing', listing],
+      ['settings-open', settingsOpen],
+      ['wide', side],
+      ['item-opening', pending !== null],
+      ['dictating', composer.dictating()],
+      ['off-conversation', settingsOpen || taskManager || composer.hidden()],
+    ];
 
     useLayoutEffect(() => {
       for (const [name, on] of classes) root.classList.toggle(name, on);
     }, classes.flat());
     return null;
   };
+  /** The mobile sticky bottom navigation bar, drawn into its host by the page's tree. */
+  const PhoneBar = (): ComponentChild => {
+    const settingsOpen = header.settings.isOpen();
+    const taskManagerOpen = !settingsOpen && header.held.isOpen();
+    const active = settingsOpen ? 'settings' : taskManagerOpen ? 'task-manager' : 'work';
+
+    return h(PhoneNavBar, {
+      active,
+      local: link.local(),
+      onWorkItems: () => {
+        if (header.settings.isOpen()) {
+          header.settings.requestClose(() => {
+            browsing.showList();
+          });
+          return;
+        }
+
+        if (header.held.isOpen() || !layout.listing()) {
+          browsing.showList();
+        }
+      },
+      onTaskManager: () => {
+        if (header.settings.isOpen()) {
+          header.settings.requestClose(() => {
+            header.held.open();
+          });
+          return;
+        }
+
+        if (!header.held.isOpen()) {
+          header.held.open();
+        }
+      },
+      onSettings: () => {
+        if (!link.local() || header.settings.isOpen()) {
+          return;
+        }
+
+        header.held.close();
+        header.settings.open();
+      },
+    });
+  };
   /** The page's tree: each region drawn into its host, drawn again after each change of the state it draws. */
   const Page = (): ComponentChild => {
     useSlice(pageDraws);
+    const settingsOpen = header.settings.isOpen();
     return [
       h(RootClasses, null),
-      createPortal(h(list.Rows, null), hosts.list),
+      createPortal(settingsOpen ? header.settings.SideNav() : h(list.Rows, null), hosts.list),
       createPortal(h(list.IconStrip, null), hosts.iconStrip),
+      createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),
       // Before the panes, so a pane that focuses what it drew has the last word.
       h(focus.Take, null),

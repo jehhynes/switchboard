@@ -437,10 +437,10 @@ describe('the page in use', () => {
     await act(() => click('[data-action="list-settings"]'));
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    expect(root.querySelector('.settings[role="dialog"]')).not.toBeNull();
+    expect(root.querySelector('.main .settings-main')).not.toBeNull();
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await rendered();
-    expect(root.querySelector('.settings')).toBeNull();
+    expect(root.querySelector('.settings-main')).toBeNull();
     expect(root.querySelector('[role="dialog"][aria-modal="true"]')).toBeNull();
     page.close();
   });

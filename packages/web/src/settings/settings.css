@@ -17,6 +17,18 @@
 .settings { box-sizing: border-box; display: flex; flex-direction: column; width: min(var(--vc-dialog-wide), 100%); height: min(80vh, 100%); overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-8); box-shadow: 0 8px 32px var(--vc-shadow); background: var(--vc-content); color: var(--vc-foreground);
   & .dialog-backdrop { z-index: var(--vc-z-settings-dialog); }
 }
+/* Settings in the app's panes: nav in .side (#list), active page and Save/Discard bar in .main (#panel), confirmation modals in #settings. */
+#settings > .dialog-backdrop { z-index: var(--vc-z-settings-dialog); }
+#root.settings-open #list { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.settings-nav-pane { flex: 1; min-height: 0; display: flex; flex-direction: column;
+  & > .settings-nav { flex: 1; width: auto; min-height: 0; border-right: none; background: var(--vc-content); }
+}
+#panel.settings-pane { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.settings-main { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--vc-content); color: var(--vc-foreground); }
+.settings-side-close { display: none !important; }
+/* Outside a phone, opening Settings shows .side as a column even while the work-item list is unpinned; leaving Settings restores the drawer. */
+:where(html:not(.phone)) #root.drawers.settings-open > .side { position: relative; top: auto; bottom: auto; left: auto; z-index: auto; padding-top: 0; visibility: visible; transform: none; box-shadow: none; }
+:where(html:not(.phone)) #root.drawers.settings-open > .side-sash { display: block; }
 .settings-head { flex: none; display: flex; align-items: center; gap: var(--vc-space-4); min-height: 35px; padding: 0 var(--vc-space-4) 0 var(--vc-space-12); border-bottom: 1px solid var(--vc-border); background: var(--vc-chrome);
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen every icon button in Settings' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
@@ -149,7 +161,7 @@ textarea.settings-text { resize: vertical;
     & .settings-box { min-width: var(--vc-target-small); min-height: var(--vc-target-small); }
   }
 }
-.settings button.link { padding: 0; border: none; background: transparent; font: inherit; color: var(--vc-link); cursor: pointer;
+:is(.settings, .settings-main) button.link { padding: 0; border: none; background: transparent; font: inherit; color: var(--vc-link); cursor: pointer;
   &:hover { text-decoration: underline; }
 }
 .settings-label { font-size: var(--vc-text-13); }
@@ -176,6 +188,9 @@ textarea.settings-text { resize: vertical;
   /* Without the bar, the page and the navigation run to the bottom edge and end their content above the home indicator's inset. */
   &:not(:has(> .settings-bar)) :is(.settings-page, .settings-nav) { padding-bottom: calc(var(--vc-space-24) + env(safe-area-inset-bottom)); }
 }
+:where(html.phone) .settings-side-head .settings-back, :where(html.phone) .settings-main-head .settings-back { display: inline-flex !important; }
+:where(html.phone) .settings-side-close { display: inline-flex !important; }
+:where(html.phone) .settings-nav-pane > .settings-nav { background: var(--vc-chrome); }
 :where(html.phone) .settings-nav { width: auto; flex: 1; border-right: none; }
 :where(html.phone) .settings-nav-entry .settings-drill { display: inline-block; }
 /* On a phone each category's entries are one card, a group drilling into its own list rather than opening under its entry. */
@@ -200,8 +215,8 @@ textarea.settings-text { resize: vertical;
 :where(html.phone) .settings-name .settings-text.settings-namespace { width: 40%; }
 :where(html.phone) .settings-name .settings-text:not(.settings-namespace) { flex: 1; min-width: 0; }
 :where(html.phone) .settings-page { padding: var(--vc-space-12) var(--vc-space-12) var(--vc-space-24); }
-/* The phone's bar is one 52 px row: its 1 px top border, a 44 px button and padding of at most 3.5 px above and below it. */
-:where(html.phone) .settings-bar { min-height: calc(52px + env(safe-area-inset-bottom)); padding: var(--vc-space-2) var(--vc-space-12) calc(var(--vc-space-2) + env(safe-area-inset-bottom)); }
+/* The phone's bar is one 52 px row above .bottom-bar (which holds the bottom safe-area inset). */
+:where(html.phone) .settings-bar { min-height: 52px; padding: var(--vc-space-2) var(--vc-space-12); }
 /* A touch screen's targets are 44 px, but for the playbooks table and, outside a phone, the navigation, which are 32 px (operator decision
    2026-11-26), so a namespace's playbooks and the whole navigation stay in view: the box each shows is its whole target, and at least 4 px lies
    between two targets. On a phone the navigation's rows stay 44 px. */

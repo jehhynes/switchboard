@@ -73,10 +73,10 @@ export interface ListOwners {
   cards: Pick<CardLinks, 'forRow'>;
   /** Shows why a control failed. */
   toast: Pick<Toast, 'show' | 'clear'>;
-  /** Whether Settings is open, which F8 leaves alone. */
-  settings: Pick<Settings, 'isOpen'>;
+  /** Settings, which F8 leaves alone and the icon strip toggles or leaves. */
+  settings: Pick<Settings, 'isOpen' | 'open' | 'requestClose'>;
   /** Task Manager, which the left icon strip toggles and opening a pool ticket closes. */
-  held: Pick<HeldSessions, 'isOpen' | 'toggle' | 'close'>;
+  held: Pick<HeldSessions, 'isOpen' | 'open' | 'toggle' | 'close'>;
 }
 
 /** The list as the page composes it, with what the page runs of it. */
@@ -343,8 +343,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }
   };
   /** Navigates to a status group: clears any active search, expands the group if collapsed, opens the drawer when unpinned, and scrolls its heading into view. */
-  const openGroup = (key: string): void => {
-    let changed = false;
+  const openGroup = (key: string, afterDraw = false): void => {
+    let changed = afterDraw;
 
     if (search.get().query !== '' || search.get().filter !== '') {
       search.clear();
@@ -380,7 +380,10 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
    * column's classes, which the page sets after the list draws, change which fit.
    */
   const Fit = (): null => {
-    useLayoutEffect(fitListLinks);
+    useLayoutEffect(() => {
+      fitListLinks();
+      drawer.draw();
+    });
     return null;
   };
 
@@ -426,12 +429,40 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const IconStrip = (): ComponentChild =>
     h(StatusIconStrip, {
       groups: listed.get().groups,
-      onOpen: openGroup,
+      onOpen: (key) => {
+        if (settings.isOpen()) {
+          settings.requestClose(() => openGroup(key, true));
+          return;
+        }
+
+        openGroup(key);
+      },
       taskManagerOpen: held.isOpen(),
       onToggleTaskManager: () => {
+        if (settings.isOpen()) {
+          settings.requestClose(() => {
+            drawer.close();
+            held.open();
+          });
+          return;
+        }
+
         drawer.close();
         held.toggle();
       },
+      settingsOpen: settings.isOpen(),
+      onToggleSettings: connection.local()
+        ? () => {
+            if (settings.isOpen()) {
+              settings.requestClose();
+              return;
+            }
+
+            drawer.close();
+            held.close();
+            settings.open();
+          }
+        : undefined,
     });
   /** A row control's form, drawn into the page's dialog host by the page's tree. */
   const Form = (): ComponentChild => renderDialog(rowAction.dialog(), rowAction.acting(), dialogActions);

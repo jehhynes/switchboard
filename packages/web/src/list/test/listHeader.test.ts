@@ -485,20 +485,21 @@ describe('the list header', () => {
     await click('#list-dialog .dialog-close');
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
 
-    // Open Settings opens the page's Settings, which reads settings.json from the server.
+    // Open Settings opens the page's Settings in the app's panes, which reads settings.json from the server.
     await click('.more-actions');
     await click('.more-menu [data-action="list-settings"]');
     await flush();
     expect(root.querySelector('.more-menu')).toBeNull();
-    expect(root.querySelector('.settings')).not.toBeNull();
+    expect(root.querySelector('.side .settings-nav')).not.toBeNull();
+    expect(root.querySelector('.main .settings-main')).not.toBeNull();
     expect(posts.map((one) => one.url)).toContain('/v1/conversation/page-settings-read');
-    // The page under Settings takes no focus or clicks until Settings closes.
-    expect(root.querySelector<HTMLElement>('.side')?.closest<HTMLElement>('[inert]')).not.toBeNull();
+    // Settings lives in the panes, so .side and .main stay interactive (no modal inert state unless a confirmation dialog opens).
+    expect(root.querySelector('[inert]')).toBeNull();
     // The toast stays live over it: a failure is read out and Dismiss works.
     expect(root.querySelector('#toast')?.closest('[inert]')).toBeNull();
-    root.querySelector<HTMLButtonElement>('.settings-close')!.click();
+    root.querySelector<HTMLButtonElement>('.settings-main-head .settings-close')!.click();
     await rendered();
-    expect(root.querySelector('.settings')).toBeNull();
+    expect(root.querySelector('.settings-main')).toBeNull();
     expect(root.querySelector('[inert]')).toBeNull();
 
     page.close();

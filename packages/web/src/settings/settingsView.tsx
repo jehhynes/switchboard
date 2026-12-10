@@ -56,10 +56,111 @@ export interface Handlers {
   copyAddress(): void;
 }
 
-/** Settings: its header, the navigation and the page side by side (on a phone, one of them), and the bar under both. */
+const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, providers: [], providerLabels: {}, providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
+
+function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers }): VNode | null {
+  if (state === null) return null;
+  const shown = bar(state);
+
+  if (!shown.shown) return null;
+
+  return (
+    <div class="settings-bar">
+      <div class="settings-bar-text">
+        <span class="settings-status">{shown.status}</span>
+        {shown.warning === null ? null : <span class="settings-warning">{shown.warning}</span>}
+        {shown.warnings.map((warning) => (
+          <span class="settings-warning">{warning}</span>
+        ))}
+        {shown.errors.map((error) => (
+          <span class="settings-error">{error}</span>
+        ))}
+      </div>
+      {shown.buttons ? (
+        <div class="settings-bar-buttons">
+          <button type="button" class="dialog-button secondary" title="Drop every unsaved change and close settings" disabled={!shown.canDiscard} onClick={on.discard}>
+            Discard
+          </button>
+          <button type="button" class="dialog-button primary" title="Save settings and close (Ctrl+S saves and stays open)" disabled={!shown.canSave} onClick={on.save}>
+            Save
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Settings sidebar header in `.side-head`: title and phone subgroup Back button. */
+export function renderSettingsSideHead(view: View, on: Handlers): VNode {
+  return (
+    <div class="settings-head settings-side-head" data-drill={view.drill} data-depth={view.navPath.length}>
+      {view.navPath.length > 0 ? (
+        <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
+          <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
+        </button>
+      ) : null}
+      <h1 id="settings-title" class="settings-title">
+        Settings
+      </h1>
+      <button type="button" class="icon settings-close settings-side-close" aria-label="Close settings" title="Close settings" onClick={on.close}>
+        <span class="codicon codicon-close" aria-hidden="true"></span>
+      </button>
+    </div>
+  );
+}
+
+/** Settings navigation list in `.side` (`#list`), with the Save/Discard bar at the bottom on a phone when showing the nav list. */
+export function renderSettingsSideNav(state: EditorState | null, view: View, on: Handlers, showBar: boolean): VNode {
+  return (
+    <div class="settings-nav-pane" data-drill={view.drill} data-depth={view.navPath.length}>
+      <nav class="settings-nav" aria-label="Settings pages">
+        {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
+      </nav>
+      {showBar ? <SettingsBar state={state} on={on} /> : null}
+    </div>
+  );
+}
+
+/** Settings main pane header in `#head`: phone Back button, page title, and Close button. */
+export function renderSettingsMainHead(state: EditorState | null, view: View, on: Handlers): VNode {
+  const page = state === null ? null : pageView(state);
+
+  return (
+    <div class="settings-head settings-main-head" data-drill={view.drill} data-depth={view.navPath.length}>
+      <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
+        <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
+      </button>
+      <span class="settings-title">{page?.title ?? 'Settings'}</span>
+      <button type="button" class="icon settings-close" aria-label="Close settings" title="Close settings" onClick={on.close}>
+        <span class="codicon codicon-close" aria-hidden="true"></span>
+      </button>
+    </div>
+  );
+}
+
+/** Settings main pane body in `#panel`: the active Settings page and the Save/Discard bar. */
+export function renderSettingsMainBody(state: EditorState | null, view: View, on: Handlers, showBar: boolean): VNode {
+  const page = state === null ? null : pageView(state);
+
+  return (
+    <div class="settings-main" data-drill={view.drill} data-depth={view.navPath.length}>
+      <div class="settings-page">
+        {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
+      </div>
+      {showBar ? <SettingsBar state={state} on={on} /> : null}
+    </div>
+  );
+}
+
+/** Settings confirmation modal (`AskDialog`) rendered into `#settings` above the panes. */
+export function renderSettingsAsk(view: View, on: Handlers): VNode | null {
+  return view.ask === null ? null : <AskDialog ask={view.ask} on={on} />;
+}
+
+/** Settings standalone dialog (used by unit tests without the page shell): header, navigation and page side by side, and bar under both. */
 export function renderSettings(state: EditorState | null, view: View, on: Handlers): VNode {
   const page = state === null ? null : pageView(state);
-  const shown = bar(state ?? new EditorState({ settings: { path: '', version: null, value: {}, error: null }, providers: [], providerLabels: {}, providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' }));
+  const shown = bar(state ?? new EditorState(EMPTY_CONFIG));
 
   return (
     // A press on the backdrop, not on the dialog, closes Settings as Close does.
@@ -84,30 +185,7 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
             {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
           </div>
         </div>
-        {state === null || !shown.shown ? null : (
-          <div class="settings-bar">
-            <div class="settings-bar-text">
-              <span class="settings-status">{shown.status}</span>
-              {shown.warning === null ? null : <span class="settings-warning">{shown.warning}</span>}
-              {shown.warnings.map((warning) => (
-                <span class="settings-warning">{warning}</span>
-              ))}
-              {shown.errors.map((error) => (
-                <span class="settings-error">{error}</span>
-              ))}
-            </div>
-            {shown.buttons ? (
-              <div class="settings-bar-buttons">
-                <button type="button" class="dialog-button secondary" title="Drop every unsaved change and close settings" disabled={!shown.canDiscard} onClick={on.discard}>
-                  Discard
-                </button>
-                <button type="button" class="dialog-button primary" title="Save settings and close (Ctrl+S saves and stays open)" disabled={!shown.canSave} onClick={on.save}>
-                  Save
-                </button>
-              </div>
-            ) : null}
-          </div>
-        )}
+        {state === null || !shown.shown ? null : <SettingsBar state={state} on={on} />}
         {view.ask === null ? null : <AskDialog ask={view.ask} on={on} />}
       </div>
     </div>
@@ -316,6 +394,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
         title={`Remove playbook ${ask.name}?`}
         titleId="settings-ask-title"
         dismiss={() => on.answer('keep')}
+        escape={() => on.answer('keep')}
         backdrop="settings-ask"
         role="alertdialog"
         buttons={
@@ -339,6 +418,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
       title="Save changes to settings?"
       titleId="settings-ask-title"
       dismiss={() => on.answer('keep')}
+      escape={() => on.answer('keep')}
       backdrop="settings-ask"
       role="alertdialog"
       buttons={

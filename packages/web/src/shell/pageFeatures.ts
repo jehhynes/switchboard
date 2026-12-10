@@ -303,13 +303,32 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   // The list's header: the source icons, search and More Actions.
   watchPictures(root, signal);
-  // Settings over the whole page; it reads settings.json again when the page comes back.
+  // Settings in the app's panes (confirmation modals in `#settings`); it reads settings.json again when the page comes back.
   const settingsHost = shell.settings;
-  const settingsPane = settings(settingsHost, {
-    post,
-    closed: () => root.querySelector<HTMLElement>('.more-actions')?.focus(),
-    signal,
-  }, layers);
+  const settingsPane = settings(
+    settingsHost,
+    {
+      post,
+      root,
+      focusAfterDraw: focus.after,
+      opened: () => {
+        listView.drawer.close();
+        held.close();
+      },
+      closed: () => {
+        focus.after(() => {
+          if (!isPhone()) {
+            return root.querySelector<HTMLElement>('[data-action="icon-strip-settings"]') ?? root.querySelector<HTMLElement>('.more-actions');
+          }
+
+          return root.querySelector<HTMLElement>('[data-action="bottom-bar-settings"]') ?? root.querySelector<HTMLElement>('.more-actions');
+        });
+      },
+      signal,
+    },
+    layers,
+    store,
+  );
 
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
   const search = listSearch(store, listed, post, () => deps.now(), signal);

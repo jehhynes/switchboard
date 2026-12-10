@@ -1,18 +1,35 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from '../../shell/island.js';
 import { listGroup, listRow } from '../../test/pageFixtures.js';
-import { StatusIconStrip, STRIP_GROUPS } from '../iconStrip.js';
+import { PhoneNavBar, StatusIconStrip, STRIP_GROUPS } from '../iconStrip.js';
 
 describe('the status icon strip', () => {
   const hosts: HTMLElement[] = [];
 
   afterEach(() => hosts.splice(0).forEach(unmount));
 
-  const draw = (groups: Parameters<typeof StatusIconStrip>[0]['groups'], onOpen = vi.fn(), taskManagerOpen?: boolean, onToggleTaskManager?: () => void) => {
+  const draw = (
+    groups: Parameters<typeof StatusIconStrip>[0]['groups'],
+    onOpen = vi.fn(),
+    taskManagerOpen?: boolean,
+    onToggleTaskManager?: () => void,
+    settingsOpen?: boolean,
+    onToggleSettings?: () => void,
+  ) => {
     const host = document.createElement('div');
 
     hosts.push(host);
-    mount(host, <StatusIconStrip groups={groups} onOpen={onOpen} taskManagerOpen={taskManagerOpen} onToggleTaskManager={onToggleTaskManager} />);
+    mount(
+      host,
+      <StatusIconStrip
+        groups={groups}
+        onOpen={onOpen}
+        taskManagerOpen={taskManagerOpen}
+        onToggleTaskManager={onToggleTaskManager}
+        settingsOpen={settingsOpen}
+        onToggleSettings={onToggleSettings}
+      />,
+    );
     return { host, onOpen };
   };
 
@@ -106,5 +123,61 @@ describe('the status icon strip', () => {
 
     expect(openButton.getAttribute('aria-pressed')).toBe('true');
     expect(openButton.classList.contains('active')).toBe(true);
+  });
+
+  it('renders Settings gear below Task Manager in the bottom group with active state and hides it when omitted', () => {
+    const onTask = vi.fn();
+    const onSettings = vi.fn();
+    const withoutSettings = draw([], vi.fn(), false, onTask);
+
+    expect(withoutSettings.host.querySelector('[data-action="icon-strip-settings"]')).toBeNull();
+
+    const closed = draw([], vi.fn(), false, onTask, false, onSettings);
+    const bottomButtons = [...closed.host.querySelectorAll<HTMLButtonElement>('.icon-strip-bottom > button')];
+
+    expect(bottomButtons.map((button) => button.dataset['action'])).toEqual(['icon-strip-task-manager', 'icon-strip-settings']);
+
+    const gear = bottomButtons[1]!;
+
+    expect(gear.getAttribute('aria-label')).toBe('Settings');
+    expect(gear.title).toBe('Settings');
+    expect(gear.getAttribute('aria-pressed')).toBe('false');
+    expect(gear.classList.contains('active')).toBe(false);
+    expect(gear.querySelector('.codicon-settings-gear')).not.toBeNull();
+    gear.click();
+    expect(onSettings).toHaveBeenCalledTimes(1);
+
+    const open = draw([], vi.fn(), false, onTask, true, onSettings);
+    const openGear = open.host.querySelector<HTMLButtonElement>('[data-action="icon-strip-settings"]')!;
+
+    expect(openGear.getAttribute('aria-pressed')).toBe('true');
+    expect(openGear.classList.contains('active')).toBe(true);
+  });
+
+  it('renders PhoneNavBar with Work items, Task Manager, and local-only Settings with active state', () => {
+    const onWork = vi.fn();
+    const onTask = vi.fn();
+    const onSettings = vi.fn();
+    const remoteHost = document.createElement('div');
+
+    hosts.push(remoteHost);
+    mount(remoteHost, <PhoneNavBar active="work" local={false} onWorkItems={onWork} onTaskManager={onTask} onSettings={onSettings} />);
+    expect([...remoteHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-task-manager']);
+    expect(remoteHost.querySelector('[data-action="bottom-bar-work"]')?.classList.contains('active')).toBe(true);
+    expect(remoteHost.querySelector('[data-action="bottom-bar-work"]')?.getAttribute('aria-current')).toBe('page');
+
+    const localHost = document.createElement('div');
+
+    hosts.push(localHost);
+    mount(localHost, <PhoneNavBar active="settings" local={true} onWorkItems={onWork} onTaskManager={onTask} onSettings={onSettings} />);
+    expect([...localHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-task-manager', 'bottom-bar-settings']);
+    expect(localHost.querySelector('[data-action="bottom-bar-settings"]')?.classList.contains('active')).toBe(true);
+    expect(localHost.querySelector('[data-action="bottom-bar-settings"]')?.getAttribute('aria-current')).toBe('page');
+    localHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-work"]')!.click();
+    localHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-task-manager"]')!.click();
+    localHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-settings"]')!.click();
+    expect(onWork).toHaveBeenCalledTimes(1);
+    expect(onTask).toHaveBeenCalledTimes(1);
+    expect(onSettings).toHaveBeenCalledTimes(1);
   });
 });

@@ -42,6 +42,8 @@ export const LIST_HASH = '#list';
 export const CONVERSATION_ENTRY = 'volantConversation';
 /** The mark on the history entry a phone's Task Manager adds over the list or conversation, so the browser's back closes Task Manager. */
 export const TASK_MANAGER_ENTRY = 'volantTaskManager';
+/** The mark on the history entry a phone's Settings adds over the list or conversation, so the browser's back drills up or closes Settings. */
+export const SETTINGS_ENTRY = 'volantSettings';
 
 /** Whether a history entry's state carries the conversation's mark (`CONVERSATION_ENTRY`). */
 export function conversationEntry(state: unknown): boolean {
@@ -51,6 +53,11 @@ export function conversationEntry(state: unknown): boolean {
 /** Whether a history entry's state carries Task Manager's mark (`TASK_MANAGER_ENTRY`). */
 export function taskManagerEntry(state: unknown): boolean {
   return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[TASK_MANAGER_ENTRY] === true;
+}
+
+/** Whether a history entry's state carries Settings' mark (`SETTINGS_ENTRY`). */
+export function settingsEntry(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[SETTINGS_ENTRY] === true;
 }
 
 /** Where this device keeps the route for a start with no hash. */

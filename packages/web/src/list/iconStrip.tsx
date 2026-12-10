@@ -28,9 +28,11 @@ export interface StatusIconStripProps {
   onOpen(key: string): void;
   taskManagerOpen?: boolean | undefined;
   onToggleTaskManager?: (() => void) | undefined;
+  settingsOpen?: boolean | undefined;
+  onToggleSettings?: (() => void) | undefined;
 }
 
-export function StatusIconStrip({ groups, onOpen, taskManagerOpen = false, onToggleTaskManager }: StatusIconStripProps): VNode {
+export function StatusIconStrip({ groups, onOpen, taskManagerOpen = false, onToggleTaskManager, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
   return (
     <>
       {STRIP_GROUPS.map((entry) => {
@@ -60,21 +62,92 @@ export function StatusIconStrip({ groups, onOpen, taskManagerOpen = false, onTog
           </button>
         );
       })}
-      {onToggleTaskManager === undefined ? null : (
+      {onToggleTaskManager === undefined && onToggleSettings === undefined ? null : (
         <div class="icon-strip-bottom">
-          <button
-            type="button"
-            class={`icon-strip-button icon-strip-task-manager${taskManagerOpen ? ' active' : ''}`}
-            data-action="icon-strip-task-manager"
-            aria-label="Task Manager"
-            title="Task Manager"
-            aria-pressed={taskManagerOpen}
-            onClick={onToggleTaskManager}
-          >
-            <span class="codicon codicon-pulse" aria-hidden="true"></span>
-          </button>
+          {onToggleTaskManager === undefined ? null : (
+            <button
+              type="button"
+              class={`icon-strip-button icon-strip-task-manager${taskManagerOpen ? ' active' : ''}`}
+              data-action="icon-strip-task-manager"
+              aria-label="Task Manager"
+              title="Task Manager"
+              aria-pressed={taskManagerOpen}
+              onClick={onToggleTaskManager}
+            >
+              <span class="codicon codicon-pulse" aria-hidden="true"></span>
+            </button>
+          )}
+          {onToggleSettings === undefined ? null : (
+            <button
+              type="button"
+              class={`icon-strip-button icon-strip-settings${settingsOpen ? ' active' : ''}`}
+              data-action="icon-strip-settings"
+              aria-label="Settings"
+              title="Settings"
+              aria-pressed={settingsOpen}
+              onClick={onToggleSettings}
+            >
+              <span class="codicon codicon-settings-gear" aria-hidden="true"></span>
+            </button>
+          )}
         </div>
       )}
+    </>
+  );
+}
+
+export type PhoneNavTab = 'work' | 'task-manager' | 'settings';
+
+export interface PhoneNavBarProps {
+  active: PhoneNavTab;
+  local: boolean;
+  onWorkItems(): void;
+  onTaskManager(): void;
+  onSettings(): void;
+}
+
+/** The sticky bottom navigation bar in the phone layout: Work items, Task Manager, and (locally) Settings. */
+export function PhoneNavBar({ active, local, onWorkItems, onTaskManager, onSettings }: PhoneNavBarProps): VNode {
+  return (
+    <>
+      <button
+        type="button"
+        class={`bottom-bar-button${active === 'work' ? ' active' : ''}`}
+        data-action="bottom-bar-work"
+        aria-label="Work items"
+        title="Work items"
+        aria-current={active === 'work' ? 'page' : undefined}
+        onClick={onWorkItems}
+      >
+        <span class="codicon codicon-list-flat" aria-hidden="true"></span>
+        <span class="bottom-bar-label">Work items</span>
+      </button>
+      <button
+        type="button"
+        class={`bottom-bar-button${active === 'task-manager' ? ' active' : ''}`}
+        data-action="bottom-bar-task-manager"
+        aria-label="Task Manager"
+        title="Task Manager"
+        aria-current={active === 'task-manager' ? 'page' : undefined}
+        onClick={onTaskManager}
+      >
+        <span class="codicon codicon-pulse" aria-hidden="true"></span>
+        <span class="bottom-bar-label">Task Manager</span>
+      </button>
+      {local ? (
+        <button
+          type="button"
+          class={`bottom-bar-button${active === 'settings' ? ' active' : ''}`}
+          data-action="bottom-bar-settings"
+          aria-label="Settings"
+          title="Settings"
+          aria-current={active === 'settings' ? 'page' : undefined}
+          onClick={onSettings}
+        >
+          <span class="codicon codicon-settings-gear" aria-hidden="true"></span>
+          <span class="bottom-bar-label">Settings</span>
+        </button>
+      ) : null}
     </>
   );
 }

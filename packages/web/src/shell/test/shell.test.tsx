@@ -18,6 +18,7 @@ describe('the shell', () => {
       'main.main',
       'div.sash.chat-sash',
       'aside#detail.detail',
+      'nav.bottom-bar',
       'div#list-dialog',
       'div#dialog',
       'div#states-dialog',
@@ -38,7 +39,7 @@ describe('the shell', () => {
     expect(frame.detailHead.parentElement?.id).toBe('detail');
     expect(frame.detailBody.className).toBe('detail-body scroll');
     expect(frame.banners).toEqual([frame.side.children[1], frame.main.children[1]]);
-    expect([frame.iconStrip, frame.backdrop, frame.head, frame.panel, frame.note, frame.listDialog, frame.dialog, frame.statesDialog, frame.connection, frame.toast, frame.settings]).toEqual([
+    expect([frame.iconStrip, frame.backdrop, frame.head, frame.panel, frame.note, frame.phoneBar, frame.listDialog, frame.dialog, frame.statesDialog, frame.connection, frame.toast, frame.settings]).toEqual([
       root.children[0],
       root.children[3],
       frame.main.children[0],
@@ -48,8 +49,9 @@ describe('the shell', () => {
       root.children[8],
       root.children[9],
       root.children[10],
-      root.children[12],
+      root.children[11],
       root.children[13],
+      root.children[14],
     ]);
   });
 
