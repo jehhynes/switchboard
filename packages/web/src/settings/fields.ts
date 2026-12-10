@@ -38,7 +38,7 @@ export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
-  block?: 'devices' | 'file' | 'browser';
+  block?: 'devices' | 'file' | 'browser' | 'repos';
 }
 
 export const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -174,7 +174,7 @@ export interface FieldView {
 export interface SectionView {
   heading: string;
   advanced: boolean;
-  block?: 'devices' | 'file' | 'browser';
+  block?: 'devices' | 'file' | 'browser' | 'repos';
   /** What a collapsed Advanced section holds, beside its heading. */
   summary: string;
   fields: FieldView[];

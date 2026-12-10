@@ -718,6 +718,8 @@ describe('createServerApp', () => {
     const claimed = { ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/1' } } };
 
     expect(app.services.snapshot()).toMatchObject({ repos: [{ name: 'acme/app', folder }], repoKeys: { defaultRepositories: { board: 'acme/app' } } });
+    // The board names its tickets' repository, so Settings offers it no Repository.
+    expect((await routeOf(app, '/v1/conversation/page-settings-read')({})).body).toMatchObject({ repos: [{ name: 'acme/app', folder }], namesRepository: { board: true } });
     expect(await check({ ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/2' } } })).toEqual([]);
     expect(await check(claimed)).toEqual(['sources.second.board: sources.board already reads board acme/1.']);
     expect(await check({ ...value, sources: { board: { ...value.sources.board, short: { 'acme/tools': 'board' } } } })).toEqual(['sources.board.short.acme/tools: board names a source.']);

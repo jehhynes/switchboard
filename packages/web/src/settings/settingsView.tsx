@@ -6,6 +6,7 @@ import { type Field, type SectionView } from './fields.js';
 import { FileBlock } from './pages/advanced.js';
 import { BrowserBlock } from './pages/browser.js';
 import { DevicesBlock, type RemoteView } from './pages/devices.js';
+import { ReposBlock } from './pages/repos.js';
 import { Table } from './pages/playbooks.js';
 import { bar, EditorState, nav, pageView } from './settingsModel.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
@@ -52,6 +53,8 @@ export interface Handlers {
   discard(): void;
   answer(choice: 'save' | 'discard' | 'keep' | 'delete'): void;
   editCell(name: string, path: string, checked: boolean): void;
+  /** A `repos` entry's name or folder as typed. */
+  editRepo(index: number, key: 'name' | 'folder', text: string): void;
   pair(): void;
   signOut(id: string): void;
   /** Copies the pairing address. */
@@ -395,6 +398,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} on={on} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
+          {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}
         </div>
       </section>
     );

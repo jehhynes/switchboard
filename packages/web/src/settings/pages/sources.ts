@@ -3,6 +3,7 @@ import type { EditorConfig, Json } from '@volant/shared/routes/settingsRoutes';
 import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { type Field, type Section, declaredAt, declaredField, getAt, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
+import { repoOptions } from './repos.js';
 import { type NavEntry, type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';
 
 /** A source kind's name as the server gives it, else the kind. */
@@ -40,6 +41,7 @@ export function sourceFields(state: EditorState, name: string): Section[] {
     namespace: { kind: 'select', options: withCurrent([{ value: '', label: 'Every namespace' }, ...state.namespaces.map((entry) => ({ value: entry, label: entry }))], getAt(value, `${path}.namespace`)) },
     triagePlaybook: { kind: 'select', options: withCurrent([{ value: '', label: 'None' }, ...triage], getAt(value, `${path}.triagePlaybook`)) },
     setupPrompt: { kind: 'prompt' },
+    repository: { kind: 'select', options: repoOptions(state, getAt(value, `${path}.repository`)) },
   };
   const fields = (keys: readonly string[]): Field[] => keys.map((key) => ({ ...common(key), ...choices[key] }));
   const kind = sourceKind(value, name);
@@ -48,7 +50,10 @@ export function sourceFields(state: EditorState, name: string): Section[] {
   const advanced = [...fields(['kind']), ...options.filter((entry) => entry.advanced).map((entry) => entry.field)];
   const sections: Section[] = plain.length > 0 ? [{ heading: 'Connection', fields: plain }] : [];
 
-  sections.push({ heading: 'Work', fields: fields(['namespace', 'triagePlaybook', 'setupPrompt', 'explorerFolders', 'pollIntervalSeconds']) });
+  // A source whose tickets name their repository takes none; one that is not loaded yet offers it.
+  const names = state.config.namesRepository?.[name] === true;
+
+  sections.push({ heading: 'Work', fields: fields([...(names ? [] : ['repository']), 'namespace', 'triagePlaybook', 'setupPrompt', 'explorerFolders', 'pollIntervalSeconds']) });
 
   if (advanced.length > 0) {
     sections.push({ heading: 'Advanced', fields: advanced, advanced: true });

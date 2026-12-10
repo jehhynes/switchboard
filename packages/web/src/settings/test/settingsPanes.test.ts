@@ -39,6 +39,7 @@ describe('Settings in app panes', () => {
     await flush();
     expect(root.classList.contains('settings-open')).toBe(true);
     expect([...root.querySelectorAll('.side .settings-nav-entry .settings-nav-label')].map((one) => one.textContent)).toEqual([
+      'Repositories',
       'Sessions',
       'Triage',
       'Sources',
@@ -68,6 +69,7 @@ describe('Settings in app panes', () => {
     expect(gear().classList.contains('active')).toBe(true);
     expect([...root.querySelectorAll('.side .settings-nav-heading')].map((one) => one.textContent)).toEqual(['Work', 'App']);
     expect([...root.querySelectorAll('.side .settings-nav-entry .settings-nav-label')].map((one) => one.textContent)).toEqual([
+      'Repositories',
       'Sessions',
       'Triage',
       'Sources',

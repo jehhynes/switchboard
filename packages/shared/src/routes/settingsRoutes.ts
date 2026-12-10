@@ -35,6 +35,10 @@ export interface EditorConfig {
   inUse: Readonly<Record<string, number>>;
   enabled: Readonly<Record<string, boolean>>;
   configDir: string;
+  /** settings.json's `repos` entries, which a paired device reads only here, since it may not change them. */
+  repos?: ReadonlyArray<{ name: string; folder: string }>;
+  /** Whether each loaded source's tickets name their repository, so the source takes no `repository`. */
+  namesRepository?: Readonly<Record<string, boolean>>;
 }
 
 /** Every error and warning of a draft, each at its settings path. */
@@ -103,6 +107,8 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
     inUse: record(body['inUse'], (entry) => (typeof entry === 'number' ? entry : 0)),
     enabled: record(body['enabled'], (entry) => entry === true),
     configDir: text(body['configDir']) ?? '',
+    repos: Array.isArray(body['repos']) ? body['repos'].flatMap((entry) => (isObject(entry) && typeof entry['name'] === 'string' && typeof entry['folder'] === 'string' ? [{ name: entry['name'], folder: entry['folder'] }] : [])) : [],
+    namesRepository: record(body['namesRepository'], (entry) => entry === true),
   };
 }
 

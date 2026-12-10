@@ -104,7 +104,7 @@ export function errorPages(state: EditorState): Map<Issue, string | null> {
 
   for (const issue of state.settingsErrors) {
     const path = errorField(issue, paths);
-    const section = issue.path.split('.')[0]!;
+    const section = issue.path.split(/[.[]/)[0]!;
     // An error on no field, such as the alerts section holding no object, shows on its section's page.
     const page = path !== null ? (entries.find((entry) => entry.path === path)?.page ?? null) : (state.pages.find((entry) => entry.owns?.includes(section) === true)?.key ?? null);
 
@@ -285,7 +285,8 @@ const FIX_BY_HAND = 'Fix the file in an editor; the page reads it again when it 
 /** A New page's title and Create, before its name fields. */
 export const newPage = (title: string): PageView => ({ title, lede: null, buttons: [{ command: 'create', label: 'Create', primary: true }], notes: [], errors: [], message: null, sections: [] });
 
-export function settingsPage(state: EditorState, title: string, sections: readonly Section[], buttons: PageButton[], notes: string[], lede: string | null = null): PageView {
+/** `placed` picks the errors the page shows in its own block, such as Repositories' rows, which are left out of its loose errors. */
+export function settingsPage(state: EditorState, title: string, sections: readonly Section[], buttons: PageButton[], notes: string[], lede: string | null = null, placed: (issue: Issue) => boolean = () => false): PageView {
   const settings = state.config.settings;
   const value = state.value;
 
@@ -305,7 +306,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     .filter((issue) => {
       const on = pages.get(issue) ?? null;
 
-      return on === null || (on === state.page && errorField(issue, paths) === null);
+      return on === null || (on === state.page && errorField(issue, paths) === null && !placed(issue));
     })
     .map((issue) => `${issue.message} Fix it in settings.json: ${settings.path}`);
   const views = sections.map((section) => ({

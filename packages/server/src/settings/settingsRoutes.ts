@@ -55,6 +55,8 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
           sourceFields: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.settings.fields])),
           inUse: openPlaybooks(snapshot()),
           enabled: Object.fromEntries(Object.keys(config().settings.sources).map((name) => [name, enabled().has(name)])),
+          repos: listedRepos(file.value),
+          namesRepository: Object.fromEntries(Object.entries(config().settings.sources).map(([name, source]) => [name, (source.identity?.defaultRepository ?? null) !== null])),
         },
       };
     }),
@@ -244,6 +246,13 @@ function mergeRemote(current: Record<string, unknown>, draft: Record<string, unk
   }
 
   return out;
+}
+
+/** The `repos` entries of settings.json's value that hold a name and a folder. */
+function listedRepos(value: unknown): Array<{ name: string; folder: string }> {
+  const repos = isPlainObject(value) ? value['repos'] : undefined;
+
+  return Array.isArray(repos) ? repos.flatMap((entry) => (isPlainObject(entry) && typeof entry['name'] === 'string' && typeof entry['folder'] === 'string' ? [{ name: entry['name'], folder: entry['folder'] }] : [])) : [];
 }
 
 /** Open work items per playbook, so deleting a playbook can say what still uses it. */

@@ -1,12 +1,12 @@
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
-import { clone, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import { call, type Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
 import type { Layers } from '../shell/layers.js';
 import { isPhone } from '../shell/layout.js';
 import type { Store } from '../shell/store.js';
-import { type Field, getAt, readField, setAt } from './fields.js';
+import { type Field, getAt, isObject, readField, setAt } from './fields.js';
 import { copyAddress, NO_REMOTE } from './pages/devices.js';
 import { applyPlaybookField, setPlaybook, withPlaybook } from './pages/playbooks.js';
 import { SESSIONS_PAGE } from './pages/sessions.js';
@@ -303,6 +303,32 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
   };
 
+  /** The settings' `repos` list as `rows`; a list emptied of entries the file never had leaves the key out, so it is no change. */
+  const withRepos = (value: JsonObject, rows: Json[]): JsonObject =>
+    setAt(value, 'repos', rows.length === 0 && getAt(state!.config.settings.value, 'repos') === undefined ? undefined : rows);
+
+  /** The repos list of the settings being edited, each entry an object. */
+  const repoEntries = (value: JsonObject): JsonObject[] => {
+    const repos = value['repos'];
+
+    return Array.isArray(repos) ? repos.map((entry) => (isObject(entry) ? clone(entry) : {})) : [];
+  };
+
+  /** A `repos` entry's name or folder as typed. */
+  const editRepo = (index: number, key: 'name' | 'folder', text: string): void => {
+    const value = state?.value ?? null;
+
+    if (state === null || value === null) {
+      return;
+    }
+
+    const rows = repoEntries(value);
+
+    rows[index] = { ...rows[index], [key]: text };
+    state.setDraft(withRepos(value, rows));
+    edited();
+  };
+
   /** Keeps what was typed into a playbook field; a new kind clears every field but description and prompt, so the fields show their values anew. */
   const typedPlaybook = (field: Field, input: string): void => {
     if (field.path === 'kind') {
@@ -471,6 +497,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       case 'remove-source':
         // Its work items stay, and Discard restores it.
         change(setAt(value, `sources.${pressed.argument!}`, undefined), SESSIONS_PAGE);
+        break;
+      case 'add-repo':
+        change(withRepos(value, [...repoEntries(value), { name: '', folder: '' }]), 'repos');
+        focusLater(() => [...queryRoot.querySelectorAll<HTMLInputElement>('.settings-row.repo input')].at(-2) ?? null);
+        break;
+      case 'remove-repo':
+        change(withRepos(value, repoEntries(value).filter((_entry, index) => String(index) !== pressed.argument)), 'repos');
         break;
     }
   };
@@ -729,6 +762,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     saveStay: () => void save(),
     discard: closeNow,
     editCell,
+    editRepo,
     pair: () => void devices({ pair: true }),
     signOut: (id) => void devices({ revoke: id }),
     copyAddress: () => {

@@ -240,10 +240,10 @@
     "placed": [
       {
         "message": "sources.Bad_Name: a source's name must be lowercase letters, digits and hyphens.",
-        "field": "sources.Bad_Name.namespace",
+        "field": "sources.Bad_Name.repository",
         "page": "source:Bad_Name"
       },
-      {"message": "sources.schedule: schedules are set under schedules.", "field": "sources.schedule.namespace", "page": "source:schedule"},
+      {"message": "sources.schedule: schedules are set under schedules.", "field": "sources.schedule.repository", "page": "source:schedule"},
       {"message": "sources.adhoc: list its folder in Settings › Repositories.", "field": "sources.adhoc.repo", "page": "source:adhoc"},
       {"message": "sources.gh2.enabled is not a setting; turn a source on and off in the list's header.", "field": null, "page": null}
     ]
@@ -286,7 +286,7 @@
       }
     ],
     "placed": [
-      {"message": "sources.github.repository must be a string.", "field": null, "page": null},
+      {"message": "sources.github.repository must be a string.", "field": "sources.github.repository", "page": "source:github"},
       {"message": "sources.github.kind must be a string.", "field": "sources.github.kind", "page": "source:github"},
       {
         "message": "sources.github.pollIntervalSeconds must be a whole number of at least 10.",
@@ -321,7 +321,7 @@
       }
     ],
     "placed": [
-      {"message": "sources.zoho.repository names web, which is not in Settings › Repositories.", "field": null, "page": null},
+      {"message": "sources.zoho.repository names web, which is not in Settings › Repositories.", "field": "sources.zoho.repository", "page": "source:zoho"},
       {"message": "sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.", "field": null, "page": null}
     ]
   },
@@ -357,13 +357,13 @@
       {"path": "repos[7].name", "message": "repos[7].name: app is listed twice.", "scope": "file"}
     ],
     "placed": [
-      {"message": "repos[0].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": null, "page": null},
-      {"message": "repos[1].folder must be an absolute path.", "field": null, "page": null},
-      {"message": "repos[3].folder: d:\\b is already listed as app.", "field": null, "page": null},
-      {"message": "repos[4] must be an object with a name and a folder.", "field": null, "page": null},
-      {"message": "repos[5].extra is not a setting.", "field": null, "page": null},
-      {"message": "repos[6].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": null, "page": null},
-      {"message": "repos[7].name: app is listed twice.", "field": null, "page": null}
+      {"message": "repos[0].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": null, "page": "repos"},
+      {"message": "repos[1].folder must be an absolute path.", "field": null, "page": "repos"},
+      {"message": "repos[3].folder: d:\\b is already listed as app.", "field": null, "page": "repos"},
+      {"message": "repos[4] must be an object with a name and a folder.", "field": null, "page": "repos"},
+      {"message": "repos[5].extra is not a setting.", "field": null, "page": "repos"},
+      {"message": "repos[6].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": null, "page": "repos"},
+      {"message": "repos[7].name: app is listed twice.", "field": null, "page": "repos"}
     ]
   },
   {
@@ -423,7 +423,7 @@
     "name": "unknown kind",
     "value": {"sources": {"helpdesk": {"kind": "nokind"}}},
     "issues": [{"path": "sources.helpdesk", "message": "sources.helpdesk: Volant Code has no source kind nokind.", "scope": "source"}],
-    "placed": [{"message": "sources.helpdesk: Volant Code has no source kind nokind.", "field": "sources.helpdesk.namespace", "page": "source:helpdesk"}]
+    "placed": [{"message": "sources.helpdesk: Volant Code has no source kind nokind.", "field": "sources.helpdesk.repository", "page": "source:helpdesk"}]
   },
   {
     "name": "forum plugin errors",
@@ -453,7 +453,7 @@
       {"message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "field": null, "page": null},
       {
         "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
-        "field": "sources.forum.namespace",
+        "field": "sources.forum.repository",
         "page": "source:forum"
       }
     ]

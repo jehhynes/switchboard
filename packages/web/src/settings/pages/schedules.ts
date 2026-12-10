@@ -1,6 +1,7 @@
 import { SCHEDULE_FIELDS } from '@volant/domain/settings/sections';
 import { type Field, type Section, declaredAt, getAt, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
+import { repoOptions } from './repos.js';
 import { type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';
 
 /** A schedule's fields; the day and time show only for the period that uses them. */
@@ -12,7 +13,7 @@ function scheduleFields(state: EditorState, name: string): Section[] {
   const tasks = state.playbookNames.filter((entry) => state.playbookValue(entry)?.kind === 'task').map((entry) => ({ value: entry, label: entry }));
   const fields: Field[] = [
     { ...declaredAt(SCHEDULE_FIELDS, path, 'playbook'), kind: 'select', required: true, options: withCurrent([{ value: '', label: 'None' }, ...tasks], getAt(value, `${path}.playbook`)) },
-    { ...declaredAt(SCHEDULE_FIELDS, path, 'repo'), required: true },
+    { ...declaredAt(SCHEDULE_FIELDS, path, 'repo'), kind: 'select', required: true, options: repoOptions(state, getAt(value, `${path}.repo`)) },
     declaredAt(SCHEDULE_FIELDS, path, 'every'),
   ];
 

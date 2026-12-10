@@ -126,11 +126,13 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(await save.answer({ value: added, version }, { key: 'p1', remote: false })).toMatchObject({ status: 200, body: { saved: true } });
   });
 
-  it('keeps repos from a paired device: it reads none and may not send them', async () => {
-    const { read, save } = setup({ repos: [{ name: 'app', folder: 'D:/git/app' }], schedules: {} });
-    const { value, version } = ((await read.answer({}, { key: 'p2', remote: true })).body as { settings: { value: unknown; version: string } }).settings;
+  it('keeps repos from a paired device, which reads them apart from the file and may not send them', async () => {
+    const { read, save } = setup({ repos: [{ name: 'app', folder: 'D:/git/app' }, { name: 3 }], schedules: {} });
+    const body = (await read.answer({}, { key: 'p2', remote: true })).body as { settings: { value: unknown; version: string }; repos: unknown };
+    const { value, version } = body.settings;
 
     expect(value).toEqual({ schedules: {} });
+    expect(body.repos).toEqual([{ name: 'app', folder: 'D:/git/app' }]);
     expect(await save.answer({ value: { repos: [] }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
   });
 });

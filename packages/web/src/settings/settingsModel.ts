@@ -4,6 +4,7 @@ import { ADVANCED } from './pages/advanced.js';
 import { DEVICES } from './pages/devices.js';
 import { DISPLAY } from './pages/display.js';
 import { type NewPlaybook, type PlaybookFields, emptyNewPlaybook, PLAYBOOKS, readPlaybook } from './pages/playbooks.js';
+import { REPOS } from './pages/repos.js';
 import { SCHEDULES } from './pages/schedules.js';
 import { SESSIONS, SESSIONS_PAGE } from './pages/sessions.js';
 import { SOURCES } from './pages/sources.js';
@@ -12,6 +13,7 @@ import { type NamePart, type NavCategory, type PageView, type SettingsPage, page
 
 /** The settings pages, in the navigation's order. */
 const SETTINGS_PAGES: readonly SettingsPage[] = [
+  REPOS,
   SESSIONS,
   TRIAGE,
   SOURCES,

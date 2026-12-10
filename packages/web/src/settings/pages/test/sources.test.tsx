@@ -47,11 +47,23 @@ describe('source fields', () => {
     expect(sourceFields(bare, 'github').map(section => section.heading)).toEqual(['Work', 'Advanced']);
   });
 
-  it('offers the keys every source has on a configured source, and no repository, which Settings › Repositories names', () => {
-    const state = new EditorState(parseConfig(config({ sources: { github: {} } })));
+  it("offers the keys every source has, and the listed repositories for one whose tickets name none, with each folder as its tooltip", () => {
+    const value = { repos: [{ name: 'acme/app', folder: 'D:/git/app' }, { name: 'help', folder: 'D:/git/help' }], sources: { github: {}, zoho: { repository: 'gone' } } };
+    const state = new EditorState(parseConfig(config(value, { namesRepository: { github: true, zoho: false } })));
+    const paths = (name: string) => sourceFields(state, name).flatMap(section => section.fields.map(field => field.path));
 
     expect(sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.label))).toEqual(expect.arrayContaining(['Kind', 'Explore folders', 'Poll every', 'Namespace', 'Triage playbook', 'Setup prompt']));
-    expect(sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.path))).not.toContain('sources.github.repository');
+    // GitHub's tickets name their repository, so it takes none.
+    expect(paths('github')).not.toContain('sources.github.repository');
+    expect(sourceFields(state, 'zoho').find(section => section.heading === 'Work')!.fields[0]).toMatchObject({
+      path: 'sources.zoho.repository',
+      kind: 'select',
+      options: [{ value: '', label: 'None' }, { value: 'acme/app', label: 'acme/app', title: 'D:/git/app' }, { value: 'help', label: 'help', title: 'D:/git/help' }, { value: 'gone', label: 'gone (missing)' }],
+    });
+    // A paired device reads no repos in settings.json, so it offers the server's list.
+    const remote = new EditorState(parseConfig(config({ sources: { zoho: {} } }, { repos: [{ name: 'help', folder: 'D:/git/help' }] })), false);
+
+    expect(sourceFields(remote, 'zoho').find(section => section.heading === 'Work')!.fields[0]!.options).toEqual([{ value: '', label: 'None' }, { value: 'help', label: 'help', title: 'D:/git/help' }]);
   });
 
   it("draws a plugin's choice labels, the choice that leaves its key unset, and its unit", () => {
@@ -89,7 +101,7 @@ describe('Settings sources', () => {
     window.innerWidth = 1280;
     vi.useFakeTimers();
     posts = [];
-    answers = { 'page-settings-read': { status: 200, body: config(file, { enabled: { github: true } }) }, 'page-settings-check': { status: 200, body: { issues: [] } } };
+    answers = { 'page-settings-read': { status: 200, body: config(file, { enabled: { github: true }, namesRepository: { github: true, personal: true } }) }, 'page-settings-check': { status: 200, body: { issues: [] } } };
     host = document.createElement('div');
     document.body.replaceChildren(host);
   });

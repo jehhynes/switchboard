@@ -110,6 +110,12 @@
   }
 }
 .settings-row-errors { grid-column: 1 / -1; }
+/* Repositories: a row per entry, its name and folder side by side with Remove; on a phone each takes its own line. */
+.settings-row.repo { grid-template-columns: minmax(8em, 1fr) minmax(12em, 2fr) auto;
+  & .settings-text { width: 100%; }
+  &.heading { padding-bottom: 0; }
+}
+:where(html.phone) .settings-row.repo { grid-template-columns: minmax(0, 1fr); }
 .settings-caption { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.5); min-width: 0; overflow-wrap: anywhere; font-size: var(--vc-text-body); }
 .settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: var(--vc-space); min-width: 0; }
 .settings-help { margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted);

@@ -626,7 +626,7 @@ describe('the list header', () => {
     await click('[data-action="icon-strip-settings"]');
     await flush();
     await flush();
-    root.querySelector<HTMLButtonElement>('.settings-nav-entry')!.click();
+    root.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="sessions"]')!.click();
     await rendered();
     await flush();
     expect(concurrency().value).toBe('2');
