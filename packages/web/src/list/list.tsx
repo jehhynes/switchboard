@@ -31,42 +31,43 @@ export interface ListActions {
 
 export const ListActionsContext = handlersContext<ListActions>('A list control');
 
-/** The codicon Returned's pill shows. */
+/** The codicon Returned shows. */
 const RETURNED_GLYPH = '\u{eae2}';
 /**
- * A pill on line 2: its icon, a codicon glyph or `logo`, then its text, the full name in its tooltip; a `label`, such as a key's or an issue
- * link's `gh `, before its number is hidden from view, as its icon stands for it, but read with it; where line 2 is narrow the page's CSS
- * hides the text from view only, so it stays the pill's accessible name. `opens` makes a pill with a link open it; without it the pill is a
- * label, a click on it the row's, while the browser pane shows the links.
+ * A borderless inline link on line 2: its icon (a codicon glyph or `logo`), and when item numbers are shown its text, with the full name in
+ * its tooltip; a `label` (such as `gh `) before its number is hidden from view but read with it. When `text` is omitted, `ariaLabel` names it
+ * for screen readers. `opens` makes the link clickable; without it, clicks go to the row.
  */
-function Pill({ classes, glyph, logo, label, text, title, opens, style }: { classes: string; glyph?: string; logo?: VNode; label?: string; text: string; title: string; opens?: Opens | undefined; style?: Record<string, string> | undefined }) {
+function RowLink({ classes, glyph, logo, label, text, ariaLabel, title, opens, style }: { classes: string; glyph?: string | undefined; logo?: VNode | undefined; label?: string | undefined; text?: string | undefined; ariaLabel?: string | undefined; title: string; opens?: Opens | undefined; style?: Record<string, string> | undefined }) {
   return (
-    <span class={`pill ${classes}`} style={style} title={title} role={opens ? 'link' : undefined} tabIndex={opens ? 0 : undefined} {...opens}>
+    <span class={`row-link ${classes}`} style={style} title={title} aria-label={ariaLabel} role={opens ? 'link' : undefined} tabIndex={opens ? 0 : undefined} {...opens}>
       {logo ?? (glyph === undefined ? null : <span class="codicon" aria-hidden="true">{glyph}</span>)}
-      <span class="pill-text">
-        {label === undefined ? null : <span class="key-label">{label}</span>}
-        {text}
-      </span>
+      {text === undefined ? null : (
+        <span class="row-link-text">
+          {label === undefined ? null : <span class="key-label">{label}</span>}
+          {text}
+        </span>
+      )}
     </span>
   );
 }
 
-/** A pill's link: its attributes and its click, which opens the link rather than the row. */
+/** A link's attributes and click handler, which opens the link rather than the row. */
 type Opens = { 'data-action': string; 'data-row': string; 'data-link': string; onClick: (event: MouseEvent) => void };
 
-/** The style that gives a pill or link tab icon its link's colour in each theme (list.css, `.link-color`); undefined for none. */
+/** The style that gives a row link or link tab icon its link's colour in each theme (list.css, `.link-color`); undefined for none. */
 export function linkColor(color: { dark: string; light: string } | null): Record<string, string> | undefined {
   return color === null ? undefined : { '--link-dark': color.dark, '--link-light': color.light };
 }
 
 /**
- * A row of the list, drawn in three lines from the server's list row: line 1 the priority dot, the title, the questions waiting and the time; line 2 the
- * comment icon, the playbook with its namespace muted, the ticket key as a pill in its source's colour with
- * its source's logo in place of its source's label, the link pills and Returned; the page's CSS shrinks every pill to its icon where line 2 is narrow and leaves out the link
- * pills and Returned whole, from the last, where they do not fit (list.css, Line 2); line 3 the mark and the
- * details, a muted " · " between them, in their tones. The row's stripe is on its left edge.
+ * A row of the list, drawn in three lines from the server's list row: line 1 the primary ticket's source logo (with the priority dot on its
+ * top-right corner), the title, the questions waiting and the time; line 2 the comment icon, the playbook (without its namespace prefix, full
+ * name in tooltip), optional ticket number when item numbers are shown, secondary links (icon-only by default, with numbers when shown) and
+ * Returned right-aligned at the end; line 3 the mark and the details, a muted " · " between them, in their tones. The row's stripe is on its
+ * left edge.
  */
-function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>> }) {
+function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean }) {
   const actions = ListActionsContext.use();
   const kind = row.mark?.kind;
   // The questions waiting on the operator: an icon after the title on line 1, where only the title gives up room, so it is never cut or left out;
@@ -81,15 +82,14 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const playbook =
     row.playbook === '' ? null : (
       <span class="playbook" title={row.playbook}>
-        {colon === -1 ? null : <span class="namespace">{row.playbook.slice(0, colon + 1)}</span>}
-        {row.playbook.slice(colon + 1)}
+        {colon === -1 ? row.playbook : row.playbook.slice(colon + 1)}
       </span>
     );
   const classes = ['row', ...(row.stripe === null ? [] : [`stripe-${row.stripe}`]), ...(row.dim ? ['dim'] : []), ...(selected ? ['selected'] : [])].join(' ');
   const key = rowKey(row);
   // Where a right click opened the row's menu, from the row's corner; undefined for under the row's start.
   const [point, setPoint] = useState<{ x: number; y: number } | undefined>(undefined);
-  // Without the browser pane a pill with a link opens it instead of the row's click.
+  // Without the browser pane a link opens it instead of the row's click.
   const opens = (which: string): Opens | undefined =>
     pillsOpen
       ? {
@@ -103,15 +103,42 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
           },
         }
       : undefined;
-  // The key's source logo stands for its label, such as `gh`, which is left in for screen readers.
+  // The key's source logo stands for its label, such as `gh`, which is left in for screen readers when numbers are shown.
   const icon = icons[row.sourceKind];
   const number = icon !== undefined && row.ticketNumber !== undefined && row.ticket.endsWith(row.ticketNumber) ? row.ticketNumber : null;
-  // The link pills and Returned, each with an icon it shrinks to where line 2 is narrow.
-  // A link's name before its badge and a space, such as `gh ` of `gh 18941`, is read with it but hidden from view, as the link's icon stands for it.
-  const pills: { classes: string; glyph: string; label?: string; text: string; title: string; opens?: Opens | undefined; style?: Record<string, string> | undefined }[] = [
-    ...row.links.map((link, index) => ({ classes: `link ${link.kind}${link.color === null ? '' : ' link-color'}${link.mentioned ? ' mentioned' : ''}`, glyph: link.glyph, style: linkColor(link.color), ...(link.label.endsWith(` ${link.badge}`) ? { label: link.label.slice(0, -link.badge.length) } : {}), text: link.badge, title: `${link.label}${link.mentioned ? ', named in the ticket' : ''}\n${link.url}`, opens: opens(String(index)) })),
-    ...(row.returned > 0 ? [{ classes: 'returned', glyph: RETURNED_GLYPH, text: String(row.returned), title: `Returned ${row.returned} ${row.returned === 1 ? 'time' : 'times'}: this ticket's work with this playbook was done before` }] : []),
-  ];
+  const ticketTitle = row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`;
+  const ticketOpens = row.url === '' ? undefined : opens('ticket');
+  const secondaryLinks = row.links.map((link, linkIndex) => {
+    const linkLogo = link.icon === undefined ? undefined : <SourceLogo enabled={true} icon={link.icon} />;
+    const linkLabel = link.label.endsWith(` ${link.badge}`) ? link.label.slice(0, -link.badge.length) : undefined;
+
+    return (
+      <RowLink
+        classes={`link ${link.kind}${link.color === null ? '' : ' link-color'}${link.mentioned ? ' mentioned' : ''}`}
+        logo={linkLogo}
+        glyph={linkLogo === undefined ? link.glyph : undefined}
+        style={linkColor(link.color)}
+        label={showItemNumbers ? linkLabel : undefined}
+        text={showItemNumbers ? link.badge : undefined}
+        ariaLabel={showItemNumbers ? undefined : link.label}
+        title={`${link.label}${link.mentioned ? ', named in the ticket' : ''}\n${link.url}`}
+        opens={opens(String(linkIndex))}
+      />
+    );
+  });
+  const returned =
+    row.returned > 0 ? (
+      <span
+        class="returned"
+        role="img"
+        title={`Returned ${row.returned} ${row.returned === 1 ? 'time' : 'times'}: this ticket's work with this playbook was done before`}
+        aria-label={`Returned ${row.returned} ${row.returned === 1 ? 'time' : 'times'}`}
+      >
+        <span class="codicon" aria-hidden="true">{RETURNED_GLYPH}</span>
+        {row.returned > 1 ? <span class="returned-count">{row.returned}</span> : null}
+      </span>
+    ) : null;
+  const hasLine2 = row.comment !== null || playbook !== null || showItemNumbers || secondaryLinks.length > 0 || returned !== null;
   const details = row.details.map((detail, index) => [
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
     <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`} title={detail.title ?? undefined}>{detail.text}</span>,
@@ -177,7 +204,17 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
             }}
           >
             <span class="row-head">
-              {row.priority === null ? null : <span class="priority" role="img" title={row.priority} aria-label={row.priority}></span>}
+              <span
+                class={`row-source${ticketOpens !== undefined && showItemNumbers ? ' clickable' : ''}`}
+                title={ticketTitle}
+                aria-label={!showItemNumbers && ticketOpens !== undefined ? row.ticket : undefined}
+                role={!showItemNumbers && ticketOpens !== undefined ? 'link' : undefined}
+                tabIndex={!showItemNumbers && ticketOpens !== undefined ? 0 : undefined}
+                {...(!showItemNumbers ? ticketOpens : ticketOpens === undefined ? undefined : { onClick: ticketOpens.onClick })}
+              >
+                <SourceLogo enabled={true} icon={icon} />
+                {row.priority === null ? null : <span class="priority" role="img" title={row.priority} aria-label={row.priority}></span>}
+              </span>
               <span class="row-title">{row.title}</span>
               {waiting === 0 ? null : (
                 <span class="questions" role="button" tabIndex={-1} aria-label={waitingText} aria-description="Opens the work item at its questions" title={`${waitingText}\nOpens the work item at its questions`} data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
@@ -189,18 +226,24 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
               )}
               {row.time === null ? null : <span class="row-time" title={row.time.title}>{row.time.text}</span>}
             </span>
-            <span class="row-line">
-              {row.comment === null ? null : <span class="codicon comment" role="img" title={row.comment.title} aria-label="Comments">{row.comment.glyph}</span>}
-              {playbook}
-              <Pill classes={`ticket${icon?.keyColor === undefined ? '' : ' key-color'}`} style={icon?.keyColor === undefined ? undefined : themeColor('key', icon.keyColor)} logo={<SourceLogo enabled={true} icon={icon} />} {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })} text={number ?? row.ticket} title={row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`} opens={row.url === '' ? undefined : opens('ticket')} />
-              {pills.length === 0 ? null : (
-                <span class="row-links">
-                  {pills.map((pill) => (
-                    <Pill {...pill} />
-                  ))}
-                </span>
-              )}
-            </span>
+            {!hasLine2 ? null : (
+              <span class="row-line">
+                {row.comment === null ? null : <span class="codicon comment" role="img" title={row.comment.title} aria-label="Comments">{row.comment.glyph}</span>}
+                {playbook}
+                {!showItemNumbers ? null : (
+                  <RowLink
+                    classes={`ticket${icon?.keyColor === undefined ? '' : ' key-color'}`}
+                    style={icon?.keyColor === undefined ? undefined : themeColor('key', icon.keyColor)}
+                    {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })}
+                    text={number ?? row.ticket}
+                    title={ticketTitle}
+                    opens={ticketOpens}
+                  />
+                )}
+                {secondaryLinks.length === 0 ? null : <span class="row-links">{secondaryLinks}</span>}
+                {returned}
+              </span>
+            )}
             {mark === null && details.length === 0 ? null : (
               <span class="row-line row-details">
                 {mark}
@@ -305,15 +348,15 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour. A row's menu closes when its
  * `closeOn(rowKey)` changes.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => ''): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Volant Code starts one.</p>;
   }
 
-  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} />;
+  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} />;
 }
 
-function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>>; closeOn: (row: string) => string }) {
+function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>>; closeOn: (row: string) => string; showItemNumbers: boolean }) {
   const actions = ListActionsContext.use();
 
   return (
@@ -325,12 +368,12 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
             <WindowRows rows={shown} selected={typeof selected === 'number' ? selected : null} renderRow={(row, index) => (
-              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} />
+              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} showItemNumbers={showItemNumbers} />
             )} />
           ) : (
             <ul class="rows">
               {shown.map((row) => (
-                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} />
+                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} showItemNumbers={showItemNumbers} />
               ))}
             </ul>
           );

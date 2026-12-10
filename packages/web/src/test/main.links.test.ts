@@ -196,7 +196,7 @@ describe('the page in use', () => {
     posts = [];
     await click('button.actions');
     await click('.actions-menu [data-link="0"]');
-    await click('#list [data-work-item="1"] .pill.link.pr');
+    await click('#list [data-work-item="1"] .row-link.link.pr');
     await flush();
     expect(posts.map((post) => post.url)).not.toContain('/v1/conversation/row-open');
     expect(opened).toEqual(['https://github.com/o/r/pull/5', 'https://github.com/o/r/pull/5']);
@@ -228,7 +228,7 @@ describe('the page in use', () => {
     posts = [];
     await click('button.actions');
     await click('.actions-menu [data-link="ticket"]');
-    await click('#list [data-work-item="1"] .pill.link.pr');
+    await click('#list [data-work-item="1"] .row-link.link.pr');
     await flush();
     expect(sent).toEqual([{ type: 'links' }, { type: 'open', url: 'https://github.com/o/r/issues/1', until: 10_000 + LINK_ANSWER_MS - 500 }, { type: 'open', url: 'https://github.com/o/r/pull/5', until: 10_000 + LINK_ANSWER_MS - 500 }]);
     expect(opened).toEqual([]);
@@ -236,14 +236,14 @@ describe('the page in use', () => {
 
     // The extension was removed: the open falls back to a new tab, and once the page shows again it no longer asks the extension.
     installedExtension = false;
-    await click('#list [data-work-item="1"] .pill.link.pr');
+    await click('#list [data-work-item="1"] .row-link.link.pr');
     await flush();
     expect(opened).toEqual(['https://github.com/o/r/pull/5']);
     document.dispatchEvent(new Event('visibilitychange'));
     await rendered();
     await flush();
     sent.length = 0;
-    await click('#list [data-work-item="1"] .pill.link.pr');
+    await click('#list [data-work-item="1"] .row-link.link.pr');
     await flush();
     expect(sent).toEqual([]);
     expect(opened).toEqual(['https://github.com/o/r/pull/5', 'https://github.com/o/r/pull/5']);
@@ -269,7 +269,7 @@ describe('the page in use', () => {
 
     await turn();
     await hello(FakeSource.last!, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', links })])] });
-    await click('#list [data-work-item="1"] .pill.link.pr');
+    await click('#list [data-work-item="1"] .row-link.link.pr');
     await turn();
     vi.advanceTimersByTime(LINK_ANSWER_MS - 1);
     expect(opened).toEqual([]);
@@ -277,14 +277,14 @@ describe('the page in use', () => {
     expect(opened).toEqual(['https://github.com/o/r/pull/5']);
     // The next link opens at once, without asking the extension.
     sent.length = 0;
-    await click('#list [data-work-item="1"] .pill.link.pr');
+    await click('#list [data-work-item="1"] .row-link.link.pr');
     expect(sent).toEqual([]);
     expect(opened).toEqual(['https://github.com/o/r/pull/5', 'https://github.com/o/r/pull/5']);
     // Once it answers the probe again, links go to it.
     document.dispatchEvent(new Event('visibilitychange'));
     await rendered();
     await turn();
-    await click('#list [data-work-item="1"] .pill.link.pr');
+    await click('#list [data-work-item="1"] .row-link.link.pr');
     expect(sent.at(-1)).toEqual({ type: 'open', url: 'https://github.com/o/r/pull/5', until: 10_000 + LINK_ANSWER_MS - 500 });
     page.close();
   });
@@ -534,13 +534,13 @@ describe('the page in use', () => {
     expect(root.querySelectorAll('#detail [data-action="iframe-open"]')).toHaveLength(15);
     expect(root.querySelector('#detail iframe.browser')).toBeNull();
     posts = []; sent.length = 0;
-    await click('#list [data-work-item="2"] .pill.link'); await flush();
+    await click('#list [data-work-item="2"] .row-link.link'); await flush();
     expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([2]);
     expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
     await hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2 } }); await flush();
     expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([{ type: 'iframe-launch', workItemId: 2, url: 'https://forum.example.com/t/2' }]);
     expect(root.querySelector('#detail [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url')).toBe('https://forum.example.com/t/2');
-    await click('#list [data-work-item="2"] .pill.link'); await flush();
+    await click('#list [data-work-item="2"] .row-link.link'); await flush();
     expect(root.querySelectorAll('#detail [data-action="iframe-open"]')).toHaveLength(2);
     page.close();
   });
@@ -557,16 +557,16 @@ describe('the page in use', () => {
     const source = FakeSource.last!;
     const groups = [listGroup('progress', [listRow(1, { url: 'https://forum.example.com/t/forum/one' }), listRow(2, { url: 'https://desk.zoho.com/agent/ticket/2' })])];
     await hello(source, { settings: { iframeBrowser: true }, groups }); await flush(); posts = []; sent.length = 0;
-    await click('#list [data-work-item="2"] .pill.ticket'); await flush();
+    await click('#list [data-work-item="2"] [data-link="ticket"]'); await flush();
     // The server acknowledged 2, but its hello has not arrived. A click on 1 must still ask the server to return to 1.
-    await click('#list [data-work-item="1"] .pill.ticket'); await flush();
+    await click('#list [data-work-item="1"] [data-link="ticket"]'); await flush();
     expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([2, 1]);
     await hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2 } }); await flush();
     expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
     await hello(source, { settings: { iframeBrowser: true }, groups }); await flush();
     expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([{ type: 'iframe-launch', workItemId: 1, url: 'https://forum.example.com/t/forum/one' }]);
     sent.length = 0; refuse = true;
-    await click('#list [data-work-item="2"] .pill.ticket'); await flush();
+    await click('#list [data-work-item="2"] [data-link="ticket"]'); await flush();
     expect(root.textContent).toContain('That work item is gone.');
     await hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2 } }); await flush();
     expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
@@ -591,9 +591,9 @@ describe('the page in use', () => {
     const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' }), listRow(2, { url: 'https://desk.zoho.com/agent/ticket/2', links: [link] })])];
     await hello(source, { settings: { iframeBrowser: true }, groups }); await flush(); sent.length = 0;
     hold = true;
-    await click('#list [data-work-item="2"] .pill.ticket'); await flush();
+    await click('#list [data-work-item="2"] [data-link="ticket"]'); await flush();
     await hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2 } }); await flush();
-    await click('#list [data-work-item="2"] .pill.link'); await flush();
+    await click('#list [data-work-item="2"] .row-link.link'); await flush();
     expect(sent.filter((message) => !String(message['type']).startsWith('iframe-'))).toEqual([]);
     expect(opened).not.toHaveBeenCalled();
     await click('[data-action="iframe-open"][data-url="https://desk.zoho.com/agent/ticket/2"]');
@@ -641,7 +641,7 @@ describe('the page in use', () => {
     await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1), listRow(2, { url: 'https://desk.zoho.com/agent/ticket/2' })])] }); await flush();
     posts = []; sent.mockClear();
     for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
-      root.querySelector('#list [data-work-item="2"] .pill.ticket')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...modifier }));
+      root.querySelector('#list [data-work-item="2"] [data-link="ticket"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...modifier }));
       await rendered(); await flush();
     }
     expect(posts.map((post) => post.url)).toEqual(['/v1/conversation/row-open', '/v1/conversation/row-open']);
@@ -661,7 +661,7 @@ describe('the page in use', () => {
     });
     await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1), listRow(2, { url: 'https://forum.example.com/t/2' })])] }); await flush();
     posts = []; sent.mockClear();
-    root.querySelector('#list [data-work-item="2"] .pill.ticket')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+    root.querySelector('#list [data-work-item="2"] [data-link="ticket"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
     await rendered(); await flush();
     expect(opened).toHaveBeenCalledExactlyOnceWith('https://forum.example.com/t/2');
     expect(posts).toEqual([]); expect(sent).not.toHaveBeenCalled();
@@ -687,8 +687,8 @@ describe('the page in use', () => {
     expect(root.textContent).not.toContain('extension');
     // The work item's links open as ordinary links, in a new tab, its own row's and another row's alike.
     posts = [];
-    await click('#list [data-work-item="1"] .pill.ticket'); await flush();
-    await click('#list [data-work-item="2"] .pill.ticket'); await flush();
+    await click('#list [data-work-item="1"] [data-link="ticket"]'); await flush();
+    await click('#list [data-work-item="2"] [data-link="ticket"]'); await flush();
     expect(opened.mock.calls).toEqual([['https://github.com/o/r/issues/1'], ['https://github.com/o/r/issues/2']]);
     expect(sent.filter((message) => message['type'] === 'iframe-launch')).toEqual([]);
     expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
@@ -986,7 +986,7 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
 
     // Its link's pill and tab show that link, and its head's Start runs on the ticket.
-    await click('#list .row[data-row="ticket:9"] .pill.link'); await flush();
+    await click('#list .row[data-row="ticket:9"] .row-link.link'); await flush();
     expect(shown()).toBe(forum.url);
     expect(told()).toMatchObject({ item: null, url: forum.url });
     await click(`.bar-frame + .tabs [data-action="iframe-open"][data-url="${ticket}"]`); await flush();

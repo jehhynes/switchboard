@@ -1,6 +1,6 @@
 /* The work item list (list.tsx, listHeader.tsx, drawer.ts): its column, header, search, notices, groups, rows,
    row menus and the drawer it becomes when unpinned. */
-.row:focus-visible, .pill:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+.row:focus-visible, .row-source:focus-visible, .row-link:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
 .row { box-sizing: border-box; }
 .side { flex: none; width: 100%; display: flex; flex-direction: column; background: var(--vc-content); border-right: 1px solid var(--vc-border); }
 /* The list's header, one title row: the icons keep their width at the right. */
@@ -117,27 +117,38 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .band-count { margin-left: var(--vc-space-2); }
 .band-rule { flex: 1; height: 1px; margin-left: var(--vc-space-8); background: var(--vc-muted); opacity: 0.3; }
 .group-empty { margin: 0; padding: var(--vc-space-6) var(--vc-space-12) var(--vc-space-4) var(--vc-space-12); color: var(--vc-muted); font-style: italic; }
-/* A row: three lines, each 18 px tall with 4 px between them, in its 13 px text (its pills' 12 px); a 1 px stripe on its left
+/* A row: three lines, each 18 px tall with 4 px between them, in its 13 px text (line 2 links and Returned at 12 px); a 1 px stripe on its left
    edge, inset so neighbouring stripes stay apart, in its status colour (--vc-status-* in theme.css). Colours: the foreground for
-   texts and marks, its muted grey (--vc-row-muted) for the namespace, time, comment and details, and the same colours on the selected row, its muted grey a little lighter there (above). */
-.row { position: relative; display: flex; flex-direction: column; gap: var(--vc-space-4); width: 100%; min-height: 44px; padding: calc(var(--vc-space-6) - var(--vc-hairline)) var(--vc-space-8) var(--vc-space-6) var(--vc-space-12); border: none; border-top: 1px solid var(--vc-border); background: transparent; color: var(--vc-foreground); line-height: normal; text-align: left; cursor: pointer;
+   the title and marks, its muted grey (--vc-row-muted) for line 2 metadata, time, comment and details, and the same colours on the selected row, its muted grey a little lighter there. */
+.row { position: relative; display: flex; flex-direction: column; gap: var(--vc-space-4); width: 100%; min-height: 44px; padding: calc(var(--vc-space-8) - var(--vc-hairline)) var(--vc-space-8) var(--vc-space-8) var(--vc-space-12); border: none; border-top: 1px solid var(--vc-border); background: transparent; color: var(--vc-foreground); line-height: normal; text-align: left; cursor: pointer;
   &::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; }
   &.stripe-warning::before { background: var(--vc-status-warning); }
   &.stripe-error::before { background: var(--vc-status-error); }
   &.stripe-turn::before { background: var(--vc-status-turn); }
-  &:hover { background: var(--vc-hover); }
+  &:hover { background: var(--vc-hover);
+    & .row-source .priority { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--vc-hover), var(--vc-content)); }
+  }
   /* The selected row: the selection colour and its stripe the full height; no outline, so only a keyboard focus draws the focus ring. */
   &.selected { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); background: var(--vc-row-selected);
     &::before { top: 0; bottom: 0; }
+    & .row-source .priority { box-shadow: 0 0 0 1.5px var(--vc-row-selected); }
   }
   /* A dimmed row keeps its waiting questions at full strength, so their icon keeps its 3:1 contrast. */
   &.dim > :not(.row-head), &.dim > .row-head > :not(.questions) { opacity: 0.6; }
 }
 /* The first row in its band has no rule and no rule's 1 px. */
 .rows > li:first-child > .row { border-top: none; }
-/* Line 1: the priority dot, the title, the waiting questions and the time at its end, muted; its texts at the line's top. */
-.row-head { display: flex; align-items: flex-start; gap: var(--vc-space-6); height: 18px; min-width: 0;
-  & .priority { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--vc-priority); }
+/* Line 1: the primary ticket's source icon (with the priority dot on its top-right corner), the title, the waiting questions and the time at its end, muted. */
+.row-head { display: flex; align-items: center; gap: var(--vc-space-6); height: 18px; min-width: 0;
+  & .row-source { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; height: 18px; border-radius: var(--vc-radius-3);
+    & .source-logo { flex: none; width: 14px; height: 14px; }
+    & svg.source-logo.wide { width: calc(var(--source-icon-width) * 14 / 16); }
+    &:is([data-action], .clickable) { cursor: pointer;
+      &:hover { opacity: 0.78; }
+    }
+    &:focus-visible { outline-offset: 1px; }
+  }
+  & .priority { position: absolute; top: -1px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-priority); box-shadow: 0 0 0 1.5px var(--vc-content); }
   /* The questions waiting on the operator, after the title: the question icon alone, no count or fill (the operator's decision,
      2026-11-25), in the warning text colour the conversation's questions chip gives the same icon, 3:1 or more on every row background and under
      its hover fill; its click opens the work item at its card. */
@@ -156,59 +167,48 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   /* The marks and comment icon sit 1 px below the middle of their line, which lines a codicon up with Segoe UI's text. */
   & .mark, & .comment { position: relative; top: 1px; }
   & .comment { color: var(--vc-row-muted); }
-  /* The playbook shows whole where it fits beside the comment icon and the key; otherwise it is cut with an ellipsis, its tooltip
-     naming it whole, so line 2 never wraps (the operator's decision, 2026-11-25). */
-  & .playbook { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  & .namespace { color: var(--vc-row-muted); }
-  /* Ticket keys, link badges and Returned as pills: 18 px tall with a 14 px icon and 12 px text, outlined with an 18% fill; the key in
-     its source kind's declared key colour, a pull request purple, a link the ticket's text names grey, Returned in the
-     warning status colour with its text in the warning text colour; a pill that opens a link fills more under the pointer. */
-  & .pill { flex: none; display: inline-flex; position: relative; align-items: center; gap: var(--vc-space-4); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: 1px solid var(--vc-row-muted); border-radius: var(--vc-radius-10); padding: 0 var(--vc-space-6); font-size: var(--vc-text-12); line-height: 16px; background: color-mix(in srgb, var(--vc-foreground) 12%, transparent); color: var(--vc-foreground);
+  /* The playbook shows without its namespace prefix, muted so line 1 stays the visual anchor; its tooltip names it whole. */
+  & .playbook { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--vc-row-muted); }
+  /* Ticket numbers (when enabled) and secondary links: borderless inline links, 18 px tall with a 14 px icon and 12 px text;
+     link kinds tint their icon/text (pull request purple, source key colour), mentioned links stay muted. */
+  & .row-link { flex: none; display: inline-flex; position: relative; align-items: center; gap: var(--vc-space-2); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: none; border-radius: var(--vc-radius-3); padding: 0 var(--vc-space-2); font-size: var(--vc-text-12); line-height: 16px; background: transparent; color: var(--vc-row-muted);
     & .codicon { flex: none; font-size: var(--vc-text-14); }
     & .source-logo { flex: none; width: 14px; height: 14px; }
     & svg.source-logo.wide { width: calc(var(--source-icon-width) * 14 / 16); }
     /* A key's source label, such as `gh`, which its logo stands for: hidden from view, read with its number. */
     & .key-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: pre; }
-    /* A key takes at most 60% of line 2, so a long ad hoc key leaves the playbook its room: past that its text is cut with an ellipsis, and its
-       tooltip has it whole. */
+    /* A ticket number takes at most 60% of line 2, so a long ad hoc key leaves the playbook its room. */
     &.ticket { max-width: 60%;
-      & .pill-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      & .row-link-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     }
-    @container line2 (width < 300px) { & .pill-text { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); } }
     &[data-action] { cursor: pointer;
-      &:hover { background: color-mix(in srgb, var(--vc-foreground) 20%, transparent); }
+      &:hover { background: var(--vc-toolbar-hover);
+        & .row-link-text { text-decoration: underline; }
+      }
     }
-    &.returned { border-color: var(--vc-status-warning); background: color-mix(in srgb, var(--vc-status-warning) 18%, transparent); color: var(--vc-warning); }
   }
-  /* Line 2 by CSS alone, no measuring, so a redraw never changes it, and by line 2's width alone, the same for every row (the operator's
-     decision, 2026-11-25): where line 2 is 300 px wide or more, a list about 320 px wide, every pill, the ticket key, the link pills and Returned,
-     shows its icon and its text; under 300 px every pill shows its icon alone, its text hidden from view but kept as its accessible name, and
-     its tooltip keeps its name and URL. The line never wraps. The comment icon and the key keep their width; the link pills and Returned sit in
-     a one-line box (.row-links) that takes the room left, and those that do not fit drop out whole, Returned first, then the links from the last,
-     onto the box's clipped second line, coming back when the line widens. A pill is whole, its icon alone, or left out, never cut. */
-  &:not(.row-details) { container: line2 / inline-size; }
-  & .pill-text { white-space: nowrap; }
-  /* The box's -6 px margin cancels the line's gap before it, so it takes no room at all; each pill keeps its 6 px space inside the box. A box's
-     first item stays on its first line however wide, so an empty item goes first and every pill can wrap away. */
-  & .row-links { flex: 1 1 0; min-width: 0; margin-left: calc(-1 * var(--vc-space-6)); display: flex; flex-wrap: wrap; height: 18px; overflow: hidden;
+  & .row-link-text { white-space: nowrap; }
+  /* Secondary links sit in a one-line box (.row-links) that takes the room left before Returned; links that do not fit drop out whole
+     onto the box's clipped second line. An empty ::before lets even the first link wrap away when space is tight. */
+  & .row-links { flex: 1 1 0; min-width: 0; margin-left: calc(-1 * var(--vc-space-4)); display: flex; flex-wrap: wrap; height: 18px; overflow: hidden;
     &::before { content: ''; height: 18px; }
-    & > .pill { margin-left: var(--vc-space-6); }
+    & > .row-link { margin-left: var(--vc-space-4); }
+  }
+  /* Returned indicator: right-aligned at the end of line 2, warning-coloured icon (and count when > 1), no pill box. */
+  & .returned { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: var(--vc-space-2); height: 18px; font-size: var(--vc-text-12); line-height: 16px; color: var(--vc-warning);
+    & .codicon { flex: none; font-size: var(--vc-text-14); }
   }
 }
-/* Their texts sit at the line's top, and their icons and pills in its middle. */
+/* Their texts sit at the line's top, and their icons and links in its middle. */
 .row-line .playbook, .row-details .row-detail, .row-details .row-detail-separator { align-self: flex-start; }
 /* A key's colour, its source kind's declared key colour for each theme, comes with it as --key-dark and --key-light (list.tsx). */
 .key-color { --key-color: light-dark(var(--key-light), var(--key-dark)); }
-.row-line .pill.ticket.key-color { border-color: var(--key-color); background: color-mix(in srgb, var(--key-color) 18%, transparent);
-  &[data-action]:hover { background: color-mix(in srgb, var(--key-color) 32%, transparent); }
-}
+.row-line .row-link.ticket.key-color { color: var(--key-color); }
 /* A link's colour, its kind's for each theme, comes with its view as --link-dark and --link-light (list.tsx, linkColor). */
 .link-color { --link-color: light-dark(var(--link-light), var(--link-dark)); }
-.row-line .pill.link.link-color { border-color: var(--link-color); background: color-mix(in srgb, var(--link-color) 18%, transparent);
-  &:hover { background: color-mix(in srgb, var(--link-color) 32%, transparent); }
-}
-.row-line .pill.link.mentioned { border-color: var(--vc-row-muted); background: color-mix(in srgb, var(--vc-foreground) 12%, transparent); color: var(--vc-row-muted);
-  &:hover { background: color-mix(in srgb, var(--vc-foreground) 20%, transparent); }
+.row-line .row-link.link.link-color { color: var(--link-color); }
+.row-line .row-link.link.mentioned { color: var(--vc-row-muted);
+  & svg.source-logo { color: var(--vc-row-muted); }
 }
 /* Line 3: the mark in the foreground colour, Failed's in the error colour, then the details, muted unless they warn or fail,
    each cut with an ellipsis, with a muted · between them. */

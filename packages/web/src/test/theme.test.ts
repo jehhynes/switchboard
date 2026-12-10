@@ -163,8 +163,8 @@ describe('the theme copy', () => {
       expect(page).toContain(`.row.stripe-${tone}::before { background: var(--vc-status-${tone}); }`);
     }
 
-    // Returned's outline and fill take the warning status colour; warning text keeps the readable editorWarning colour.
-    expect(page).toContain('.row-line .pill.returned { border-color: var(--vc-status-warning); background: color-mix(in srgb, var(--vc-status-warning) 18%, transparent); color: var(--vc-warning); }');
+    // Returned is a right-aligned warning-coloured icon (and count when > 1), with no pill box; warning text keeps the readable editorWarning colour.
+    expect(page).toContain('.row-line .returned { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 2px; height: 18px; font-size: 12px; line-height: 16px; color: var(--vc-warning); }');
     expect(page).toContain('.row-details .row-detail.warning { color: var(--vc-warning); }');
 
     // A row's waiting questions: the question icon in the warning text colour, no fill, 3:1 or more on every row background and kept out of a

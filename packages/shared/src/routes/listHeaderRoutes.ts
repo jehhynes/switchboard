@@ -25,8 +25,8 @@ export interface PageRow {
   /** The ticket's URL, for its pill's tooltip; empty for an ad-hoc ticket. */
   url: string;
   playbook: string;
-  /** Line 2: the ticket's link pills, each with its codicon glyph and its colour in each theme or none, the Returned count, and the comment icon. */
-  links: Array<{ label: string; url: string; kind: 'pr' | 'issue' | 'url'; badge: string; glyph: string; color: { dark: string; light: string } | null; mentioned: boolean }>;
+  /** Line 2: the ticket's links, each with its codicon glyph or SVG icon and its colour in each theme or none, the Returned count, and the comment icon. */
+  links: Array<{ label: string; url: string; kind: 'pr' | 'issue' | 'url'; badge: string; glyph: string; icon?: SourceIcon; color: { dark: string; light: string } | null; mentioned: boolean }>;
   returned: number;
   comment: { glyph: string; title: string } | null;
   /** Line 3: the mark, then the details, each coloured by its tone. */

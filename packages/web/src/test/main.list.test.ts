@@ -240,7 +240,7 @@ describe('the page in use', () => {
     act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     await rendered();
     expect(root.querySelector('#list .row-menu')).toBeNull();
-    row().querySelector<HTMLElement>('.pill.ticket')!.click();
+    row().querySelector<HTMLElement>('[data-link="ticket"]')!.click();
     await rendered();
     expect(opened).toEqual(['https://github.com/o/r/issues/9']);
     expect(root.querySelector('#list .row-menu')).toBeNull();
@@ -299,17 +299,17 @@ describe('the page in use', () => {
     source.emit('pane', { pane: { enabled: true, extension: 'unpaired', extensionId: 'ext', marker: null, shown: false, error: null } });
     await rendered();
     posts = [];
-    await click('#list [data-work-item="2"] .pill.ticket');
-    await click('#list [data-work-item="2"] .pill.link.pr');
-    await click('#list [data-work-item="2"] .pill.link[title^="Notes"]');
-    await click('#list [data-work-item="2"] .pill.link[title^="Bad"]');
+    await click('#list [data-work-item="2"] [data-link="ticket"]');
+    await click('#list [data-work-item="2"] .row-link.link.pr');
+    await click('#list [data-work-item="2"] .row-link.link[title^="Notes"]');
+    await click('#list [data-work-item="2"] .row-link.link[title^="Bad"]');
     await flush();
     expect(opened).toEqual(['https://github.com/o/r/issues/2', 'https://github.com/o/r/pull/5', 'https://example.test/a?b=1#top']);
-    // The pill's click is not the row's: nothing is selected.
+    // The link's click is not the row's: nothing is selected.
     expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
     expect(root.querySelector('#list .row.selected')?.getAttribute('data-work-item')).toBe('1');
-    // A row without a ticket URL, such as an ad-hoc one, has a ticket pill that opens nothing.
-    expect(root.querySelector('#list [data-work-item="1"] .pill.ticket')!.hasAttribute('data-action')).toBe(false);
+    // A row without a ticket URL, such as an ad-hoc one, has a primary source icon that opens nothing.
+    expect(root.querySelector('#list [data-work-item="1"] .row-source')!.hasAttribute('data-action')).toBe(false);
     page.close();
   });
 });

@@ -1,6 +1,6 @@
 // What a link tab is: a web link the website frame may load, named and drawn by the link kinds, a row's
 // link tabs, and a work item's link tabs as the operator left them.
-import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { frameUrl as sharedFrameUrl } from '@volant/shared/routes/embedding';
 import { knownLinkView, type LinkKinds } from '@volant/domain/links/linkKinds';
 import type { LinkContext } from '@volant/domain/contract/linkKind';
@@ -18,7 +18,11 @@ export interface FrameLink {
   readonly url: string;
   readonly label: string;
   readonly name: string;
-  readonly icon: { readonly glyph: string; readonly color: { readonly dark: string; readonly light: string } | null } | { readonly source: string } | null;
+  readonly icon:
+    | { readonly svg: SourceIcon; readonly color: { readonly dark: string; readonly light: string } | null }
+    | { readonly glyph: string; readonly color: { readonly dark: string; readonly light: string } | null }
+    | { readonly source: string }
+    | null;
 }
 
 /** A tab reads only its link view's label, glyph and colour, which no row's repository key changes. */
@@ -50,7 +54,12 @@ export function frameLink(kinds: LinkKinds, url: string, name: string, source?: 
   const view = knownLinkView(kinds, parsed, tabContext(named));
 
   if (view !== null) {
-    return { url, label: view.tabLabel, name: named, icon: { glyph: view.glyph, color: view.color } };
+    return {
+      url,
+      label: view.tabLabel,
+      name: named,
+      icon: view.icon !== undefined ? { svg: view.icon, color: view.color } : { glyph: view.glyph, color: view.color },
+    };
   }
 
   return source === undefined ? { url, label: named, name: named, icon: null } : { url, label: source.ticket.replace(/^\S+ (?=\S)/, ''), name: named, icon: { source: source.kind } };

@@ -207,7 +207,7 @@ it('keeps clipped link pills out of Tab order and restores them when they fit', 
   await rendered();
   let top = 30;
   vi.spyOn(el('.row-links'), 'getBoundingClientRect').mockImplementation(() => ({ top: 10, bottom: 28, left: 0, right: 100, height: 18 }) as DOMRect);
-  const pill = el('.pill.link');
+  const pill = el('.row-link.link');
   vi.spyOn(pill, 'getBoundingClientRect').mockImplementation(() => ({ top, bottom: top + 18, left: 0, right: 50, height: 18 }) as DOMRect);
   window.dispatchEvent(new Event('resize'));
   await rendered();
@@ -225,10 +225,10 @@ it("keeps the link pills that fit out of Tab order on rows that are not the list
   for (const box of root.querySelectorAll<HTMLElement>('.row-links')) {
     vi.spyOn(box, 'getBoundingClientRect').mockImplementation(() => ({ top: 10, bottom: 28, left: 0, right: 100, height: 18 }) as DOMRect);
   }
-  for (const pill of root.querySelectorAll<HTMLElement>('.pill.link')) {
+  for (const pill of root.querySelectorAll<HTMLElement>('.row-link.link')) {
     vi.spyOn(pill, 'getBoundingClientRect').mockImplementation(() => ({ top, bottom: top + 18, left: 0, right: 50, height: 18 }) as DOMRect);
   }
-  const pill = (id: number): HTMLElement => el(`.row[data-row="item:${id}"] .pill.link`);
+  const pill = (id: number): HTMLElement => el(`.row[data-row="item:${id}"] .row-link.link`);
   el('.row[data-row="item:1"]').focus();
   await rendered();
   window.dispatchEvent(new Event('resize'));
@@ -249,19 +249,19 @@ it("fits the link pills to the layout the same draw's root classes set, as when 
   await start([group('review', [row(1, { links })])]);
   vi.spyOn(el('.row-links'), 'getBoundingClientRect').mockImplementation(() => ({ top: 10, bottom: 28, left: 0, right: 100, height: 18 }) as DOMRect);
   // The pill fits on line 2 while the list is the page's view, and wraps below it once the list is a column beside the work item.
-  vi.spyOn(el('.pill.link'), 'getBoundingClientRect').mockImplementation(() => {
+  vi.spyOn(el('.row-link.link'), 'getBoundingClientRect').mockImplementation(() => {
     const top = root.classList.contains('listing') ? 10 : 30;
     return { top, bottom: top + 18, left: 0, right: 50, height: 18 } as DOMRect;
   });
   el('.row[data-row="item:1"]').focus();
   window.dispatchEvent(new Event('resize'));
   await rendered();
-  expect(el('.pill.link').tabIndex).toBe(0);
+  expect(el('.row-link.link').tabIndex).toBe(0);
   // Opening the work item takes the list out of the page's view in one draw, with no resize, so only that draw's own fit sees the new layout.
   el('.row[data-row="item:1"]').click();
   await rendered();
   expect(root.classList.contains('listing')).toBe(false);
-  expect(el('.pill.link').tabIndex).toBe(-1);
+  expect(el('.row-link.link').tabIndex).toBe(-1);
 });
 
 it('makes the list one Tab stop, the row or heading last focused, with only that row\'s pills as stops, kept over redraws', async () => {
@@ -269,7 +269,7 @@ it('makes the list one Tab stop, the row or heading last focused, with only that
   const groups = [group('review', [row(1, { url: 'https://example.test/1', links }), row(2, { url: 'https://example.test/2', links })]), group('done', [row(3, { band: 'Today' })])];
   const source = await start(groups);
   const stops = (): string[] => [...root.querySelectorAll<HTMLElement>('.row, .group-head, .band-head')].filter((one) => one.tabIndex === 0).map((one) => one.dataset['row'] ?? one.dataset['group'] ?? one.dataset['band'] ?? '');
-  const pills = (key: string): number[] => [...el(`.row[data-row="${key}"]`).querySelectorAll<HTMLElement>('.pill[data-action="open-link"]')].map((pill) => pill.tabIndex);
+  const pills = (key: string): number[] => [...el(`.row[data-row="${key}"]`).querySelectorAll<HTMLElement>('[data-action="open-link"]')].map((pill) => pill.tabIndex);
   // Nothing focused or selected: the first heading.
   expect(stops()).toEqual(['review']);
   expect([...pills('item:1'), ...pills('item:2')]).toEqual([-1, -1, -1, -1]);
@@ -432,13 +432,28 @@ it('focuses a row without selecting it and leaves its link pills focusable', asy
   expect(selected.dataset['row']).toBe('item:1');
   expect(selected.querySelector('.row-actions')).toBeNull();
   expect((await key(selected, 'Tab')).defaultPrevented).toBe(false);
-  const pill = el('.pill[role="link"]');
+  const pill = el('[data-link][role="link"]');
+  expect(pill.matches('.row-source')).toBe(true);
   expect(pill.tabIndex).toBe(0);
   pill.focus();
   await rendered();
   await key(pill, 'Enter');
   expect(opened).toEqual(['https://example.test/1']);
   expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
+
+  // With Show item numbers enabled, keyboard focus moves to the visible line-2 ticket link without duplicating the Tab stop on line 1.
+  el('.more-actions').click();
+  await rendered();
+  el('.more-menu [data-action="list-item-numbers"]').click();
+  await rendered();
+  expect(root.querySelectorAll('.row[data-row="item:1"] [data-link="ticket"]')).toHaveLength(1);
+  const line2Ticket = el('.row[data-row="item:1"] .row-link.ticket[data-link="ticket"]');
+  expect(line2Ticket.tabIndex).toBe(0);
+  expect(el('.row[data-row="item:1"] .row-source').hasAttribute('tabindex')).toBe(false);
+  line2Ticket.focus();
+  await rendered();
+  await key(line2Ticket, 'Enter');
+  expect(opened).toEqual(['https://example.test/1', 'https://example.test/1']);
 });
 
 it('opens a row menu whose first row is a write with nothing chosen, so Enter alone runs nothing', async () => {
@@ -602,7 +617,7 @@ it('keeps the selection on the open work item while the focus, a hover or a row 
   await key(el('.row[data-row="item:3"]'), ' ');
   expect(marked()).toEqual([['item:3', 'true']]);
   // page.css: the focus is the theme's focus ring, which the selected row's rule neither draws nor hides.
-  expect(css).toContain('.row:focus-visible, .pill:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }');
+  expect(css).toContain('.row:focus-visible, .row-source:focus-visible, .row-link:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }');
   expect(css).not.toMatch(/\.row\.selected[^{]*\{[^}]*outline/);
   expect(css).not.toMatch(/\.row:(hover|focus)[^{]*\{[^}]*--vc-row-selected/);
 });
@@ -837,7 +852,7 @@ it('starts F8 from the row whose link pill a right click opened the menu of, not
   await start([group('review', [row(1, { stripe: 'turn' }), row(2, { stripe: 'turn', url: 'https://example.test/2' }), row(3, { stripe: 'turn' })])]);
   el('.row[data-work-item="1"]').focus();
   await rendered();
-  const pill = el('.row[data-work-item="2"] .pill.ticket');
+  const pill = el('.row[data-work-item="2"] [data-link="ticket"]');
   pill.focus();
   await rendered();
   await rightClick(pill, { button: 2 });
@@ -882,7 +897,7 @@ it('places a row menu again when its Open link submenu opens and makes it taller
 it("closes a row's menu when a link pill in that row opens its link, by click or by Enter", async () => {
   await start([group('review', [row(1, { url: 'https://example.test/1' })])]);
   await key(el('.row'), 'ContextMenu');
-  const pill = el('.pill.ticket');
+  const pill = el('[data-link="ticket"]');
   act(() => {
     pill.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     pill.focus();
@@ -892,9 +907,9 @@ it("closes a row's menu when a link pill in that row opens its link, by click or
   await flush();
   expect(root.querySelector('.row-menu')).toBeNull();
   await key(el('.row'), 'ContextMenu');
-  el('.pill.ticket').focus();
+  el('[data-link="ticket"]').focus();
   await rendered();
-  await key(el('.pill.ticket'), 'Enter');
+  await key(el('[data-link="ticket"]'), 'Enter');
   await flush();
   expect(opened.length).toBe(2);
   expect(root.querySelector('.row-menu')).toBeNull();

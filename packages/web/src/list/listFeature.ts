@@ -16,6 +16,7 @@ import type { DialogActions } from '../dialogs/dialog.js';
 import type { Documents } from '../documents/documents.js';
 import type { Settings } from '../settings/settings.js';
 import { isPhone } from '../shell/layout.js';
+import { device } from '../shell/deviceStorage.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { tabUrl } from '../tabs/linkTab.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -30,7 +31,7 @@ import type { ListActions } from './list.js';
 import { listGroups } from './listGroups.js';
 import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
-import { ListShownContext, rowKey, rowLink } from './listState.js';
+import { ITEM_NUMBERS_KEY, ListShownContext, rowKey, rowLink } from './listState.js';
 import { rowActions } from './rowActions.js';
 import type { RowActionPorts } from './rowActions.js';
 import type { RowControlSlice } from './rowControl.js';
@@ -81,6 +82,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, history, cards, toast, settings } = owners;
   const pool = links.pool;
   const groups = listGroups(store);
+  const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
   const rowAction = rowActions(store, ports, listed, session, toast);
   const drawer = listDrawer(store, ports, signal, layout);
   let listFocus: string | null = null;
@@ -88,17 +90,17 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const menuCloses = store.own<'rowMenuCloses', { readonly all: number; readonly rows: ReadonlyMap<string, number> }>('rowMenuCloses', { all: 0, rows: new Map() });
   const menuCloseOn = (key: string): string => `${menuCloses.get().all}:${menuCloses.get().rows.get(key) ?? 0}`;
   const listRowElement = (key: string): HTMLElement | undefined => [...list.querySelectorAll<HTMLElement>('.row')].find((one) => one.dataset['row'] === key);
-  /** Pills clipped onto line 2's hidden wrap are not keyboard stops, nor are pills outside the list's Tab stop row (setListTabStop). */
+  /** Links clipped onto line 2's hidden wrap are not keyboard stops, nor are links outside the list's Tab stop row (setListTabStop). */
   const fitListLinks = (): void => {
     for (const links of list.querySelectorAll<HTMLElement>('.row-links')) {
       const box = links.getBoundingClientRect();
       if (box.height === 0) continue;
       const stop = links.closest<HTMLElement>('.row')?.tabIndex === 0;
-      for (const pill of links.querySelectorAll<HTMLElement>('.pill[data-link]')) {
-        const rect = pill.getBoundingClientRect();
+      for (const link of links.querySelectorAll<HTMLElement>('[data-link]')) {
+        const rect = link.getBoundingClientRect();
         const index = stop && rect.top >= box.top - 0.5 && rect.bottom <= box.bottom + 0.5 && rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 ? 0 : -1;
-        if (pill.tabIndex !== index) pill.tabIndex = index;
-        if (pill.tabIndex === -1 && document.activeElement === pill) pill.closest<HTMLElement>('.row')?.focus({ preventScroll: true });
+        if (link.tabIndex !== index) link.tabIndex = index;
+        if (link.tabIndex === -1 && document.activeElement === link) link.closest<HTMLElement>('.row')?.focus({ preventScroll: true });
       }
     }
   };
@@ -106,7 +108,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   let listStop: string | null = null;
   const stopId = (one: Element): string => (one.matches('.row') ? `row:${(one as HTMLElement).dataset['row']}` : one.matches('.group-head') ? `group:${(one as HTMLElement).dataset['group']}` : `band:${(one as HTMLElement).dataset['band']}`);
   /**
-   * Makes one row or heading the list's Tab stop, so Tab passes the list in one press plus that row's pills: the one the focus was last on, else the selected row, else the first. Moves no focus.
+   * Makes one row or heading the list's Tab stop, so Tab passes the list in one press plus that row's links: the one the focus was last on, else the selected row, else the first. Moves no focus.
    */
   const setListTabStop = (): void => {
     const stops = [...list.querySelectorAll<HTMLElement>('.row, .group-head, .band-head')];
@@ -114,7 +116,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     // Set only where it changes, so a redraw that changes nothing writes nothing.
     const set = (one: HTMLElement, index: number): void => { if (one.tabIndex !== index) one.tabIndex = index; };
     for (const one of stops) set(one, one === stop ? 0 : -1);
-    for (const pill of list.querySelectorAll<HTMLElement>('.pill[data-link], .row-head .questions')) set(pill, pill.closest('.row') === stop ? 0 : -1);
+    for (const control of list.querySelectorAll<HTMLElement>('[data-link], .row-head .questions')) set(control, control.closest('.row') === stop ? 0 : -1);
     fitListLinks();
   };
   window.addEventListener('resize', fitListLinks, { signal });
@@ -184,7 +186,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   list.addEventListener('keydown', (event) => {
     if (event.defaultPrevented) return;
     const target = event.target as HTMLElement;
-    if (target.matches('.pill[data-link], .row-head .questions') && (event.key === 'Enter' || event.key === ' ')) {
+    if (target.matches('[data-link], .row-head .questions') && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       target.click();
       return;
@@ -374,7 +376,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     const title = listed.title();
     const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
     const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
-    const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
+    const focusLink = focused?.matches('[data-link]') ? focused.dataset['link'] : undefined;
     // A search shows only the rows that match, in every group, open.
     const shown = search.filtered(listed.get().groups);
     const { collapsed, bands } = groups.get();
@@ -400,7 +402,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     useLayoutEffect(() => {
       document.title = title;
     }, [title]);
-    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
+    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn, itemNumbers.get()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
   /** The unpinned list's vertical icon strip, drawn into its host by the page's tree. */
   const IconStrip = (): ComponentChild => h(StatusIconStrip, { groups: listed.get().groups, onOpen: openGroup });
@@ -437,6 +439,16 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     },
     /** Closes the row control's form, as another work item is chosen. */
     cancelDialog: rowAction.cancel,
+    /** Whether the list shows ticket and link numbers on this device. */
+    showItemNumbers: (): boolean => itemNumbers.get(),
+    /** Toggles whether the list shows ticket and link numbers, keeping the choice on this device. */
+    toggleItemNumbers: (): void => {
+      const next = !itemNumbers.get();
+
+      if (next) device.write(ITEM_NUMBERS_KEY, '1');
+      else device.remove(ITEM_NUMBERS_KEY);
+      itemNumbers.set(next);
+    },
   };
 }
 

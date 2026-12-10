@@ -59,6 +59,7 @@ export interface RowLink {
   kind: 'pr' | 'issue' | 'url';
   badge: string;
   glyph: string;
+  icon?: SourceIcon;
   color: LinkView['color'];
   mentioned: boolean;
 }
@@ -354,7 +355,7 @@ function linksOf(entry: WorkItemView | PoolView, kinds: LinkKinds, keys: RepoKey
 
     const view = linkView(kinds, link.target, linkContext(entry.ticket, keys, link.label));
 
-    return [{ label: view.rowLabel, url: link.target, kind: view.kind, badge: view.badge, glyph: view.glyph, color: view.color, mentioned: link.mentioned }];
+    return [{ label: view.rowLabel, url: link.target, kind: view.kind, badge: view.badge, glyph: view.glyph, ...(view.icon === undefined ? {} : { icon: view.icon }), color: view.color, mentioned: link.mentioned }];
   });
 }
 
