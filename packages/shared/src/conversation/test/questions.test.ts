@@ -123,11 +123,11 @@ describe('parsing questions', () => {
         '- `n/total` is an optional prefix on the headline;',
         '- only a body change marks a state unread.',
         '',
-        "Verify passes and Codex's three review findings are fixed. Merging migrates stored statuses and stages into the new states table on your hub. I'll merge, reinstall and push.",
+        "Verify passes and Codex's three review findings are fixed. Merging migrates stored statuses and stages into the new states table on your server. I'll merge, reinstall and push.",
       ].join('\n'),
     );
     expect(question!.options.map((option) => [option.letter, option.label, option.description, option.recommended])).toEqual([
-      ['A', 'Accept and merge', 'the stored data is migrated when the hub restarts.', true],
+      ['A', 'Accept and merge', 'the stored data is migrated when the server restarts.', true],
       ['B', 'Change something first', 'tell me what to adjust.', false],
     ]);
     expect(questionLines(text)).toEqual({ first: 2, last: 11 });

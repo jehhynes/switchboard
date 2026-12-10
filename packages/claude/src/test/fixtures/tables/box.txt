@@ -9,7 +9,7 @@
   │ `system-ui, "Ubuntu", "Droid Sans", sans-serif`                  │ diff headers                                             │ (`--vscode-font-family`)                                               │
   ├────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
   │ `Consolas, "Courier New", monospace`                             │ Inline and block code, command boxes, prompts in         │ theme.css:102 (./packages/web/src/theme.css#L102)                    │
-  │                                                                │ settings, the pairing code, the hub log, diff lines      │ (`--vscode-editor-font-family`)                                        │
+  │                                                                │ settings, the pairing code, the server log, diff lines   │ (`--vscode-editor-font-family`)                                        │
   ├────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
   │ `ui-monospace, Consolas, monospace`                              │ Code in Markdown documents and text artifacts            │ page.css:681 (./packages/web/src/page.css#L681), page.css:685        │
   │                                                                │                                                          │ (./packages/web/src/page.css#L685)                                   │

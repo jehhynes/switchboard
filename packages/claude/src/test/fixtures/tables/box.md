@@ -5,7 +5,7 @@ Besides the main Segoe UI stack, the app uses two system fonts for text and two 
 | Font stack | Used for | Defined in |
 |---|---|---|
 | `-apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif` | All page text: list, conversation, artifacts, settings, diff headers | [theme.css:100](./packages/web/src/theme.css#L100) (`--vscode-font-family`) |
-| `Consolas, "Courier New", monospace` | Inline and block code, command boxes, prompts in settings, the pairing code, the hub log, diff lines | [theme.css:102](./packages/web/src/theme.css#L102) (`--vscode-editor-font-family`) |
+| `Consolas, "Courier New", monospace` | Inline and block code, command boxes, prompts in settings, the pairing code, the server log, diff lines | [theme.css:102](./packages/web/src/theme.css#L102) (`--vscode-editor-font-family`) |
 | `ui-monospace, Consolas, monospace` | Code in Markdown documents and text artifacts | [page.css:681](./packages/web/src/page.css#L681), [page.css:685](./packages/web/src/page.css#L685) |
 | `Consolas, "Courier New", monospace`, 13px | The Console tab's terminal | [console.ts:75](./packages/web/src/console.ts#L75) |
 | `system-ui, -apple-system, "Segoe UI", sans-serif` | The page shown while Volant Code loads | [index.html:19](./packages/web/src/index.html#L19) |

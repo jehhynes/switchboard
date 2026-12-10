@@ -12,7 +12,7 @@ Zoho Desk API reads, pools, scope entry history, and custom-field search.
 
 - **Date:** 2026-10-03.
 - **Versions:** Zoho Desk REST API v1, a token command, Claude Code CLI 2.1.288.
-- **Experiment:** read-only GETs: `/tickets/search?status=Open` paged by 100, `/teams`, and one ticket's detail, conversations, threads and history. Then the Zoho source and a hub in an isolated home with draft `triage:zoho` and `support:case` playbooks, which triaged the pool and started no session.
+- **Experiment:** read-only GETs: `/tickets/search?status=Open` paged by 100, `/teams`, and one ticket's detail, conversations, threads and history. Then the Zoho source and a server in an isolated home with draft `triage:zoho` and `support:case` playbooks, which triaged the pool and started no session.
 - **Result:**
   - A poll that pages every Open ticket takes about 0.7 seconds a page of 100. Tickets in scope held by members of the pool teams went to the pool; those held by anyone else were left out.
   - `/tickets/search` returns `cf` and `createdTime`. The conversation list and the history come newest first. The list omits thread bodies, so each thread is read on its own.
