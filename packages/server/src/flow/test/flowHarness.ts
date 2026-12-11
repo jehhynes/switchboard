@@ -1,6 +1,7 @@
 import { handle } from '../flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../flow.js';
 import type { ProviderInstructions, SessionLaunch } from '../../../../domain/src/contract/provider.js';
+import type { SessionMode } from '../../../../domain/src/model.js';
 import { providerValues, sessionViewOf } from '../../../../domain/src/providers/provider.js';
 import type { PolledTicket, SourceIdentity } from '../../../../domain/src/contract/source.js';
 import { parsePlaybook } from '../../../../domain/src/settings/playbook.js';
@@ -104,10 +105,10 @@ export class Harness {
   }
 
   /** The built-in providers' choices for a new session, with this harness's UUIDs; none for another provider. */
-  prepare(provider: string): SessionLaunch {
+  prepare(provider: string, mode: SessionMode): SessionLaunch {
     const kind = this.#providers[provider];
 
-    return kind === undefined ? {} : kind.prepare(providerValues(this.settings.sessions, providerSettings(provider)!), () => `uuid-${++this.#uuids}`);
+    return kind === undefined ? {} : kind.prepare(providerValues(this.settings.sessions, providerSettings(provider)!), () => `uuid-${++this.#uuids}`, mode);
   }
 
   /** What the built-in providers' sessions are told about asking. */
@@ -117,7 +118,7 @@ export class Harness {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider) => this.prepare(provider), providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider, mode) => this.prepare(provider, mode), modes: (provider) => this.#providers[provider]?.modes, providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id) }),
     );
   }
 

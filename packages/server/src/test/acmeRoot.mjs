@@ -31,8 +31,11 @@ export const ACME = {
     held: true,
     noMessages: null,
     noConsole: 'Acme sessions have no console.',
+    modes: { run: 'only', mode: 'structured' },
+    limitContinues: null,
   }),
-  limitContinues: null,
+  // Acme asks its approvals through its own protocol and has no terminal.
+  modes: { run: 'only', mode: 'structured' },
 };
 
 /** The contributions; the test replaces the provider's `create` with a runtime of its own. */

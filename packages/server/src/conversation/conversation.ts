@@ -8,7 +8,7 @@ import type { ConversationAdapter, ConversationChange, ConversationChanged, Conv
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
 import { artifactsDir } from '@volant/core/folders/paths';
-import { SESSION_ENDED } from '@volant/domain/providers/provider';
+import { runsIn, SESSION_ENDED } from '@volant/domain/providers/provider';
 import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
 import { summarizeMessage } from '@volant/domain/transitions/adhoc';
 import { backgroundCounts } from '@volant/domain/list/group';
@@ -411,7 +411,14 @@ export class ConversationService {
 
     this.#artifacts.clear();
     this.#external.clear();
-    for (const adapter of this.#adapters.values()) adapter.close();
+    // Each adapter closes even when one before it fails, so a failed close leaves no other adapter's watcher running.
+    for (const adapter of this.#adapters.values()) {
+      try {
+        adapter.close();
+      } catch (error) {
+        this.deps.log(`conversation: an adapter did not close: ${String(error)}`, 'warn');
+      }
+    }
 
     // A send still running records no outcome now, so it ends here rather than hold the server's activity; the next server settles its message.
     for (const done of this.#sending.values()) done();
@@ -522,11 +529,13 @@ export class ConversationService {
   #view(session: Session, interactive = this.deps.work.workItem(session.workItemId)?.interactive === true): SessionView {
     const adapter = this.#adapter(session);
     const shown = this.deps.providerView(session);
-    // A prompt in the terminal goes to the page only when its adapter reads the prompts its sessions show.
-    const interactions = [...(adapter?.requests?.(session) ?? []), ...(adapter?.prompts === undefined ? [] : shown.pending)];
+    // Native requests come from a session in structured mode, and a prompt in the terminal from one in terminal mode, only when its adapter reads the prompts its sessions show.
+    const requests = runsIn(shown, 'structured') ? adapter?.requests : undefined;
+    const prompts = runsIn(shown, 'terminal') && adapter?.prompts !== undefined ? shown.pending : [];
+    const interactions = [...(requests?.call(adapter, session) ?? []), ...prompts];
     const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions };
     // An adapter with native requests says why the session cannot take a message now.
-    if (adapter?.requests === undefined) return view;
+    if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
   }
 
@@ -542,7 +551,7 @@ export class ConversationService {
     const { sessionId } = scope;
     const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
-    if (session === null || session.state === 'ended' || adapter?.answer === undefined) return { status: 409, body: { error: 'This session has no pending request.' } };
+    if (session === null || session.state === 'ended' || adapter?.answer === undefined || !runsIn(this.deps.providerView(session), 'structured')) return { status: 409, body: { error: 'This session has no pending request.' } };
     // The answer takes the session's lane, after a Stop or resume admitted before it, and under the launch the page answered.
     const reservation = await this.deps.input.reserve(sessionId, session.launchId ?? null, 'answer');
     if ('refused' in reservation) return { status: 409, body: { error: reservation.refused } };
@@ -650,9 +659,14 @@ export class ConversationService {
 
 
 
-  /** The session's terminal prompts, read through its adapter; none for a session whose adapter does not read the prompts it shows. */
+  /** The session's terminal prompts, read through its adapter; none for a session not in terminal mode or whose adapter does not read the prompts it shows. */
   prompts(session: Session): TerminalPrompts | undefined {
-    return this.#adapter(session)?.prompts;
+    return runsIn(this.deps.providerView(session), 'terminal') ? this.#adapter(session)?.prompts : undefined;
+  }
+
+  /** The conversation adapter of a registered provider; none for one not registered. */
+  adapterOf(provider: string): ConversationAdapter | undefined {
+    return this.#adapters.get(provider);
   }
 
   /**

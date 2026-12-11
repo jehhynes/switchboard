@@ -268,6 +268,7 @@ describe('ad-hoc', () => {
       name: 'volant · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: null,
+      mode: 'terminal',
       providerRecord: heldRecord(false),
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',

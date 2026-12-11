@@ -112,7 +112,7 @@ describe('a new Claude session', () => {
     const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
     const codeMode = (on: boolean) => settings({ codeMode: on });
 
-    expect(provider.prepare(codeMode(true), ids)).toEqual({ nativeSessionId: 'uuid-1', launchId: 'uuid-2', providerRecord: heldRecord(true) });
+    expect(provider.prepare(codeMode(true), ids, 'terminal')).toEqual({ nativeSessionId: 'uuid-1', launchId: 'uuid-2', providerRecord: heldRecord(true) });
     expect(claudeLaunch(codeMode(false), ids)).toEqual({ nativeSessionId: 'uuid-3', launchId: 'uuid-4', providerRecord: heldRecord(false) });
   });
 });

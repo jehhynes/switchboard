@@ -1,7 +1,8 @@
-import type { Session, SessionKind, Ticket, WorkItem, PermissionMode, Provider } from '@volant/domain/model';
+import type { Session, SessionKind, SessionMode, Ticket, WorkItem, PermissionMode, Provider } from '@volant/domain/model';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Settings } from '@volant/domain/settings/settings';
-import type { ProviderInstructions, SessionLaunch } from '@volant/domain/contract/provider';
+import type { ModeSupport, ProviderInstructions, SessionLaunch } from '@volant/domain/contract/provider';
+import { providerValues, startMode } from '@volant/domain/providers/provider';
 import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '@volant/domain/reports/reports';
@@ -64,8 +65,10 @@ export interface StartConfig {
   /** The report tools, which decide the reports a session offers and apply those with a transition. */
   reports: Registry<ReportTool>;
   newSessionId(): string;
-  /** The choices of `provider` for a new session of it, such as IDs a restarted server finds it by (ProviderKind.prepare); none for an unknown one. */
-  prepare(provider: Provider): SessionLaunch;
+  /** The choices of `provider` for a new session of it in `mode`, such as IDs a restarted server finds it by (ProviderKind.prepare); none for an unknown one. */
+  prepare(provider: Provider, mode: SessionMode): SessionLaunch;
+  /** The modes `provider`'s sessions run in; none for an unknown one. */
+  modes(provider: Provider): ModeSupport | undefined;
   /** The settings `provider` declares, which give a new session's permission mode and model; none for an unknown one. */
   providerSettings(provider: Provider): ProviderSettings | undefined;
   /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
@@ -201,8 +204,12 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const native = provider === itemProvider(settings, context.playbooks, item);
   const launchPlaybook = native ? playbook : null;
   const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
+  const support = context.modes(provider);
+  const declared = context.providerSettings(provider);
+  // An unknown provider's start fails, so its mode is never used.
+  const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, providerValues(sessions, declared), declared, null);
   // Stored before the start, so a server restarted during it finds the session.
-  const launch = context.prepare(provider);
+  const launch = context.prepare(provider, mode);
   // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it.
   const guided = kind === 'task' && !approved && fresh === null;
   const full = sessionPrompt(prompt, id, guided ? item.guidance : null);
@@ -252,6 +259,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     name: interactive ? '' : sessionName(kind, item, ticket),
     ...launchOptions(settings, launchPlaybook, kind, context.providerSettings(provider)),
     ...(fresh?.model != null ? { model: fresh.model } : native && playbook === null && item.model != null ? { model: item.model } : {}),
+    mode,
     ...launch,
   });
 

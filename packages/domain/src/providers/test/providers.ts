@@ -17,10 +17,10 @@ export const PROVIDERS: ProviderDeclarations = [
  * What Claude and Codex choose for a new session, tell it, stop it by and refuse, as the server registers them; Claude reads Install hooks through
  * `installHooks`, as its provider reads its runner's port.
  */
-export function builtInSessions(installHooks: () => boolean): Record<string, Pick<ProviderKind, 'prepare' | 'instructions' | 'stopTarget' | 'interactiveRefusal'>> {
+export function builtInSessions(installHooks: () => boolean): Record<string, Pick<ProviderKind, 'prepare' | 'instructions' | 'stopTarget' | 'interactiveRefusal' | 'modes'>> {
   return {
-    claude: { prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS, stopTarget: claudeStopTarget, interactiveRefusal: () => (installHooks() ? null : NEEDS_HOOKS) },
-    codex: { prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS, stopTarget: codexStopTarget, interactiveRefusal: () => null },
+    claude: { modes: CLAUDE.modes, prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS, stopTarget: claudeStopTarget, interactiveRefusal: () => (installHooks() ? null : NEEDS_HOOKS) },
+    codex: { modes: CODEX.modes, prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS, stopTarget: codexStopTarget, interactiveRefusal: () => null },
   };
 }
 
@@ -36,6 +36,8 @@ const stubView = (session: Session): ProviderSessionView => ({
   held: true,
   noMessages: null,
   noConsole: null,
+  modes: { run: 'only', mode: 'terminal' },
+  limitContinues: null,
 });
 
 /** Two providers no built-in code knows: Acme, with a program path, a nested section and a flag, and Beta, with one mode of Acme's. */
@@ -48,7 +50,7 @@ export const STUB_PROVIDERS: ProviderDeclarations = [
       program: { name: 'Acme', setting: 'acmePath' },
       ownsModel: (model) => model.startsWith('acme-'),
       view: stubView,
-      limitContinues: null,
+      modes: { run: 'only', mode: 'terminal' },
       settings: {
         fields: [
           { key: 'acmePath', label: 'Acme path', type: 'path', default: 'acme', advanced: true },
@@ -69,7 +71,7 @@ export const STUB_PROVIDERS: ProviderDeclarations = [
       program: { name: 'Beta', setting: 'betaPath' },
       ownsModel: (model) => model.startsWith('beta-'),
       view: stubView,
-      limitContinues: null,
+      modes: { run: 'only', mode: 'terminal' },
       settings: { fields: [{ key: 'betaMode', label: 'Mode', type: 'select', default: 'careful', options: ['careful'] }], permissionModes: ['careful'], launch: { permissionMode: 'betaMode', model: 'betaModel' } },
     },
   ],

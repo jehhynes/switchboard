@@ -1,5 +1,8 @@
 import type { DoneReason } from '@volant/shared/list/marks';
 import type { TileColor } from '@volant/shared/list/workLook';
+import type { SessionMode } from '@volant/shared/sessionMode';
+
+export type { SessionMode };
 
 /** Work item statuses. */
 export type WorkItemStatus = 'triaging' | 'unstarted' | 'queued' | 'setup' | 'running' | 'awaiting-approval' | 'finished' | 'blocked' | 'failed' | 'done';
@@ -254,7 +257,7 @@ export interface ProviderRecord {
  * What a runner read about a limit a turn stopped at: `usage` is a usage limit with a reset time, `throttle` a temporary refusal.
  * `resetsAt` is epoch milliseconds, or null when nothing gave it; `exact` says it came from a field, not from text cut to the minute. `cli`:
  * the session's CLI waits for the reset in the session's own process and continues by itself, which its provider words
- * (`ProviderDeclaration.limitContinues`).
+ * (`ProviderSessionView.limitContinues`).
  */
 export interface LimitReading {
   kind: 'usage' | 'throttle';

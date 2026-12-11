@@ -22,6 +22,8 @@ export interface SnapshotBuilderOptions {
   worker: { script: string; data: SnapshotWorkerData } | null;
   now(): number;
   log(line: string, level?: LogLevel): void;
+  /** Hears each provider defect a worker build found, as `inThread` reports its own. */
+  defect?(reason: string): void;
 }
 
 /**
@@ -223,6 +225,10 @@ export class SnapshotBuilder {
     if ('error' in reply) {
       pending.reject(new Error(reply.error));
     } else {
+      for (const reason of reply.defects ?? []) {
+        this.options.defect?.(reason);
+      }
+
       pending.resolve({ snapshot: JSON.parse(reply.snapshot) as Snapshot, model: JSON.parse(reply.model) as ReadModel });
     }
   }

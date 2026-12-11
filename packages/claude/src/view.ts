@@ -12,6 +12,9 @@ export const PERMISSION_PROMPT = 'permission-prompt';
 /** Why a Claude session an earlier server ran outside the terminal holder takes no messages and has no console. */
 export const NOT_HELD = 'Volant Code did not hold this session in its terminal host, so it cannot reach it.';
 
+/** Who continues a Claude session after a usage limit Claude Code waits for itself. */
+const CONTINUES = 'Claude Code continues on its own';
+
 /**
  * A Claude session as the server shows it. Every session Volant Code starts is held in the terminal holder, where the page's
  * Console shows it, and takes messages once it has ended too; one an earlier server did not hold shows in History and takes nothing here.
@@ -33,6 +36,8 @@ export function claudeView(session: Session): ProviderSessionView {
     held,
     noMessages: held ? null : NOT_HELD,
     noConsole: held ? null : NOT_HELD,
+    modes: { run: 'only', mode: 'terminal' },
+    limitContinues: CONTINUES,
   };
 }
 

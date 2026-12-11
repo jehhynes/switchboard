@@ -213,8 +213,6 @@ const str = (value: unknown): string => (value === null || value === undefined ?
 export interface HistoryProviders {
   view(session: Session): ProviderSessionView;
   label(provider: string): string;
-  /** `ProviderDeclaration.limitContinues`; null for a provider not registered. */
-  limitContinues(provider: string): string | null;
 }
 
 /**
@@ -324,7 +322,7 @@ class Builder {
   limitContinues(sessionId: string | null): string | null {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
 
-    return session === undefined ? null : this.providers.limitContinues(session.provider);
+    return session === undefined ? null : this.providers.view(session).limitContinues;
   }
 
   /** `session abc12345`, or `the session` before it has a short ID. */

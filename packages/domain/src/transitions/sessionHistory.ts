@@ -55,7 +55,7 @@ export interface ObservedFact {
 
 /**
  * How the entry names the event's session: `session abc12345`, or `the session` before it has a short ID, and its mode, such as ` in Code Mode`;
- * and who continues it after a usage limit its CLI waits for, in its provider's words (`ProviderDeclaration.limitContinues`).
+ * and who continues it after a usage limit its CLI waits for, in its provider's words (`ProviderSessionView.limitContinues`).
  */
 export interface SessionNames {
   name: string;
@@ -68,7 +68,7 @@ export interface ObservedSessions {
   name(sessionId: string): string;
   /** What the session waited on with `detail`; null when its provider is not known. */
   waitsOn(sessionId: string, detail: string | null): WaitKind | null;
-  /** `ProviderDeclaration.limitContinues`; null when its provider is not known. */
+  /** `ProviderSessionView.limitContinues`; null when its provider is not known. */
   continues(sessionId: string): string | null;
 }
 

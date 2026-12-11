@@ -1,4 +1,4 @@
-import type { Immediacy, LimitReading, ProviderRecord, Session, SessionState, Severity, PermissionMode, Provider } from '../model.js';
+import type { Immediacy, LimitReading, ProviderRecord, Session, SessionMode, SessionState, Severity, PermissionMode, Provider } from '../model.js';
 import type { Field } from '@volant/shared/settings/field';
 import type { ConversationProvider } from './conversation.js';
 import type { LogLevel, RepeatedWarnings } from './log.js';
@@ -62,6 +62,22 @@ export interface TerminalPrompt {
  */
 export type PendingInteraction = TerminalPrompt;
 
+/** The modes a provider's sessions run in. */
+export type ModeSupport =
+  /** Both at once on every session: structured drives it and the terminal is a second client. */
+  | { run: 'together' }
+  /** Both, one at a time per session; the operator switches. Its `settings.launch.mode` holds new sessions' mode. */
+  | { run: 'switch' }
+  /** Only this one. */
+  | { run: 'only'; mode: SessionMode };
+
+/** A session's modes as its view states them: one shape per kind of support, so no field combination is left for readers to decode. */
+export type SessionModes =
+  | { run: 'together' }
+  | { run: 'only'; mode: SessionMode }
+  /** `switchRefusal`: why the session cannot switch now; null when it can. */
+  | { run: 'switch'; mode: SessionMode; switchRefusal: string | null };
+
 /**
  * What the server shows and offers for a session that only its provider knows, from the stored session alone: rows, the read model, the console,
  * the conversation view and History read it instead of the provider's own fields.
@@ -86,6 +102,13 @@ export interface ProviderSessionView {
   noMessages: string | null;
   /** Why the page has no console for it; null when it has one. */
   noConsole: string | null;
+  /** The modes it runs in; its `run` always equals its provider's `modes.run`, and `sessionViewOf` treats a mismatch as no provider. */
+  modes: SessionModes;
+  /**
+   * Who continues it after a usage limit when its CLI waits for the reset itself (`LimitReading.cli`), as the row and History say it; null
+   * when its CLI never waits.
+   */
+  limitContinues: string | null;
 }
 
 /** What the server knows of a provider without running it: enough to check settings.json and draw its settings and sessions. */
@@ -95,11 +118,8 @@ export interface ProviderDeclaration extends Omit<ProviderDescriptor, 'id'> {
   ownsModel(model: string): boolean;
   /** A session of it as the server shows it; it reads the stored session only. */
   view(session: Session): ProviderSessionView;
-  /**
-   * Who continues a session of it whose CLI waits for a usage limit's reset itself (`LimitReading.cli`), as the row and History say it; null when
-   * its CLI never waits.
-   */
-  limitContinues: string | null;
+  /** The modes its sessions run in, which the server checks against its members at startup (`checkModes`). */
+  modes: ModeSupport;
   /** The variables of its sessions' shells that the report command sends to the server, by which it tells the copy that ran it; none when it tells none. */
   environment?: readonly string[];
   /** Its CLI's name, and the key of its setting that holds the CLI's path, whose folder starts the PATH its sessions get. */
@@ -183,8 +203,8 @@ export interface ProviderKind extends ProviderDeclaration {
   models(settings: ProviderValues, named: readonly string[]): Promise<{ configured: string; choices: ModelChoice[] }>;
   /** Triage in its CLI. */
   classify(input: ClassifyInput, settings: ProviderValues): Promise<ClassifyResult>;
-  /** Its choices for a new session, with `newUuid` for the IDs it picks; no side effect. */
-  prepare(settings: ProviderValues, newUuid: () => string): SessionLaunch;
+  /** Its choices for a new session in `mode`, with `newUuid` for the IDs it picks; no side effect. */
+  prepare(settings: ProviderValues, newUuid: () => string, mode: SessionMode): SessionLaunch;
   /**
    * Starts a session with what `prepare` chose and resolves once it runs. A start that may have run without confirmation resolves `pending` and never
    * an error, so it is not retried while it may run; the server fails a start that throws.
@@ -289,6 +309,8 @@ export type StartAction = {
   name: string;
   permissionMode: PermissionMode;
   model: string | null;
+  /** The mode it starts in: one of its provider's modes, and for `together`, `structured`, which drives it. */
+  mode: SessionMode;
 } & SessionLaunch;
 
 export type StopReason = 'operator' | 'release';

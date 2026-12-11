@@ -15,8 +15,8 @@ export interface TicketHistoryDeps {
   now(): number;
   /** A session as its provider shows it, which names its short ID and limit in History. */
   providerView(session: Session): ProviderSessionView;
-  /** The registered providers, whose labels and limit wording History shows. */
-  providers(): ReadonlyArray<{ id: string; label: string; limitContinues: string | null }>;
+  /** The registered providers, whose labels History shows. */
+  providers(): ReadonlyArray<{ id: string; label: string }>;
   /** The registered source kinds' key labels, which name sources in History's keys (`keyLabelsOf`). */
   keyLabels(): KeyLabels;
   /** The report tools, whose History lines a ticket's History shows; the built-ins without it. */
@@ -37,7 +37,7 @@ export function ticketHistoryRoute(deps: TicketHistoryDeps): RouteHandler {
       return { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } };
     }
 
-    const providers = { view: (session: Session) => deps.providerView(session), label: (id: string) => provider(id)?.label ?? id, limitContinues: (id: string) => provider(id)?.limitContinues ?? null };
+    const providers = { view: (session: Session) => deps.providerView(session), label: (id: string) => provider(id)?.label ?? id };
 
     return { status: 200, body: { view: historyView(history, deps.now(), providers, deps.keyLabels(), deps.reports), categories: [...CATEGORIES] } };
   });

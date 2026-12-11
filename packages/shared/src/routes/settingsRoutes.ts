@@ -86,7 +86,7 @@ function providerSettings(value: unknown): ProviderSettings {
   return {
     fields: drawnFields(entry['fields']),
     permissionModes: strings(entry['permissionModes']),
-    launch: { permissionMode: text(launch['permissionMode']) ?? '', model: text(launch['model']) ?? '' },
+    launch: { permissionMode: text(launch['permissionMode']) ?? '', model: text(launch['model']) ?? '', ...(typeof launch['mode'] === 'string' ? { mode: launch['mode'] } : {}) },
   };
 }
 
@@ -165,6 +165,9 @@ export interface ProviderSettings {
   fields: readonly Field[];
   /** The permission modes its sessions can run in, which a playbook run in it may name. */
   permissionModes: readonly string[];
-  /** The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override. */
-  launch: { permissionMode: string; model: string };
+  /**
+   * The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override, and, for a provider whose
+   * modes switch, `mode`: a select field of `SessionMode` values holding new sessions' mode.
+   */
+  launch: { permissionMode: string; model: string; mode?: string };
 }

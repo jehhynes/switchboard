@@ -1,4 +1,5 @@
 import type { Exec, ProviderDeclaration, ProviderKind, ProviderContributions, ProviderPorts, ProviderRuntime } from '@volant/domain/contract/provider';
+import type { ConversationAdapter } from '@volant/domain/contract/conversation';
 import type { FlowEvent } from '../flow/flow.js';
 import type { RepeatedLog } from '@volant/core/log';
 import type { Store } from '../db/store.js';
@@ -8,7 +9,7 @@ import type { Registry } from '@volant/shared/registry';
 import { artifactsDir } from '@volant/core/folders/paths';
 import { launchOptions, sessionName } from '@volant/domain/transitions/sessionStart';
 import { itemProvider } from '@volant/domain/transitions/starts';
-import { providerValues } from '@volant/domain/providers/provider';
+import { checkModes, providerValues } from '@volant/domain/providers/provider';
 import { conversationRules } from '@volant/domain/conversation/conversationRules';
 import type { HolderLookup } from '@volant/holder';
 import type { Activity, Track } from '../activity.js';
@@ -149,4 +150,18 @@ export function registerProviders(providers: Providers, contributions: ProviderC
 
     throw error;
   }
+}
+
+/** Why a registered provider cannot run the modes it declares (`checkModes`), naming it, or null when each can. */
+export function providerModesRefusal(providers: readonly (readonly [string, ProviderKind])[], adapterOf: (provider: string) => ConversationAdapter | undefined): string | null {
+  for (const [id, kind] of providers) {
+    const adapter = adapterOf(id);
+    const why = adapter === undefined ? `${kind.label} has no conversation adapter.` : checkModes(kind, adapter);
+
+    if (why !== null) {
+      return `The provider ${id} cannot start: ${why}`;
+    }
+  }
+
+  return null;
 }

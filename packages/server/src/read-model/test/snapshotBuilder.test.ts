@@ -6,6 +6,7 @@ import { readModel } from '../readModel.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { buildSnapshot } from '../snapshot.js';
 import { SnapshotBuilder } from '../snapshotBuilder.js';
+import type { Session } from '@volant/domain/model';
 import type { Built } from '../snapshotBuilder.js';
 import { inputs, storeWithItem, T0, until } from './snapshotFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -25,6 +26,23 @@ afterEach(() => {
 
 
 describe('buildSnapshot', () => {
+  it("reports a provider's view of a session in modes it does not declare, as the work item's sessions are shown", () => {
+    const store = storeWithItem();
+    // Claude, declared terminal only, shows its sessions structured.
+    const providers = BUILT_IN_PROVIDERS.map(([id, kind]) => [id, id === 'claude' ? { ...kind, view: (session: Session) => ({ ...kind.view(session), modes: { run: 'only', mode: 'structured' } as const }) } : kind] as const);
+    const defects: string[] = [];
+
+    try {
+      store.sessions.insertSession({ id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: '', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: null, shortId: null });
+      buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS, (reason) => defects.push(reason));
+      expect(defects).toEqual([]);
+      buildSnapshot(store, inputs(), providers, (reason) => defects.push(reason));
+      expect(defects).toEqual(['Provider claude showed session s1 in modes it does not declare: its view runs only structured but the provider declares only terminal.']);
+    } finally {
+      store.close();
+    }
+  });
+
   it("carries the registered providers, and names each work item's provider: its latest session's, else the one it starts in", () => {
     const store = storeWithItem();
     const codex = { ...inputs(), settings: { ...inputs().settings, sessions: { ...inputs().settings.sessions, provider: 'codex' } } };

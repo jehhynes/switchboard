@@ -9,6 +9,7 @@ import { spawnExec } from '@volant/core/exec';
 import { Store } from './db/store.js';
 import { volantFolderOf } from '@volant/core/folders/paths';
 import { sessionViewOf } from '@volant/domain/providers/provider';
+import type { Session } from '@volant/domain/model';
 import type { CodeHost } from '@volant/domain/contract/codeHost';
 import type { Exec } from '@volant/domain/contract/provider';
 import type { FlowEvent, FlowResult } from './flow/flow.js';
@@ -87,7 +88,7 @@ import { HookInstalls } from './sessions/hookInstalls.js';
 import { SessionLanes } from './sessions/lanes.js';
 import type { OperationKind } from './sessions/lanes.js';
 import { LimitContinue } from './sessions/limitContinue.js';
-import { providerPorts, registerProviders } from './sessions/providerPorts.js';
+import { providerModesRefusal, providerPorts, registerProviders } from './sessions/providerPorts.js';
 import type { Providers } from './sessions/providerPorts.js';
 import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
@@ -325,12 +326,21 @@ export function composeServices(parts: ServiceParts): Services {
       roster.stop();
       minute.stop();
     },
+    /** Closes every provider and the holder, each even when one before it fails; throws the first failure after. */
     close: () => {
-      for (const [, provider] of providers.all()) {
-        provider.close();
+      const failures: unknown[] = [];
+
+      for (const close of [...providers.all().map(([, provider]) => () => provider.close()), () => holder.close()]) {
+        try {
+          close();
+        } catch (error) {
+          failures.push(error);
+        }
       }
 
-      holder.close();
+      if (failures.length > 0) {
+        throw failures[0];
+      }
     },
     snapshot: () => buildSnapshot(store, snapshotInputs(), providers.all()),
     snapshotInputs,
@@ -419,6 +429,15 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   const { flow, held, sources } = services;
   const registered = services.providers;
+  // A provider whose view does not match its declared modes is warned of once per session and reason, whichever read finds it.
+  const defects = new Set<string>();
+  const defect = (reason: string): void => {
+    if (!defects.has(reason)) {
+      defects.add(reason);
+      log(reason, 'warn');
+    }
+  };
+  const providerView = (session: Session) => sessionViewOf(registered.all(), session, defect);
   const launch = options.launch ?? launcher();
   const address = new PageAddress(() => settings().web.port);
   const remote = new RemoteAccessReader({ exec, log });
@@ -441,8 +460,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   });
   const builder = new SnapshotBuilder({
     inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries() }),
+    defect,
     inThread: (inputs) => {
-      const snapshot = buildSnapshot(store, inputs, registered.all());
+      const snapshot = buildSnapshot(store, inputs, registered.all(), defect);
 
       return { snapshot, model: readModel(snapshot, inputs.now, windows, linkKinds, workActions) };
     },
@@ -477,7 +497,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
     session: (id) => store.sessions.session(id),
-    providerView: (session) => sessionViewOf(registered.all(), session),
+    providerView,
     view: (session, handlers) => held.view(session, handlers),
     reserve: (sessionId, start) => held.reserve(sessionId, start, 'send'),
     write: (session, data) => held.write(session, data, true),
@@ -497,7 +517,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     transaction: (run) => store.transaction(run),
     pageScopes: scopes,
     pageEvents,
-    providerView: (session) => sessionViewOf(registered.all(), session),
+    providerView,
     tracked: (session) => followsTurns(registered, session),
     actor: (key) => scopes.signInOf(key),
     now,
@@ -538,12 +558,28 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     newId: randomUUID,
     resume: services.resumes.message,
-    providerView: (session) => sessionViewOf(registered.all(), session),
+    providerView,
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
     messageAdded: titles.messageAdded,
     log,
   });
+  // Every provider and its adapter must have the members its declared modes need before the server takes a request or starts a timer.
+  const refused = providerModesRefusal(registered.all(), (provider) => conversation.adapterOf(provider));
+
+  if (refused !== null) {
+    // Each part closes even when one before it fails, and the refusal stays the error the server reports.
+    for (const close of [() => conversation.stop(), () => services.close(), () => builder.close(), () => store.close()]) {
+      try {
+        await close();
+      } catch (error) {
+        log(`server: could not close after the refusal: ${String(error)}`, 'warn');
+      }
+    }
+
+    throw new Error(refused);
+  }
+
   pageEvents.register(questions);
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
   // The background image in the Volant Code folder, which every page shows; each change reaches every page with its view settings.
@@ -612,7 +648,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageUploadRoute({ session: (id) => store.sessions.session(id), refusesMessages: (session) => conversation.refusesMessages(session), now }),
     pageResumeRoute({ session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
     ...pagePromptRoutes(
-      new PagePrompts({ session: (id) => store.sessions.session(id), providerView: (session) => sessionViewOf(registered.all(), session), prompts: (session) => conversation.prompts(session), input, now, log }),
+      new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => conversation.prompts(session), input, now, log }),
     ),
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
     pageFocusRoute(pageTargets),
@@ -621,8 +657,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ticketHistoryRoute({
       history: (ticketId) => store.ticketHistory(ticketId),
       now,
-      providerView: (session) => sessionViewOf(registered.all(), session),
-      providers: () => registered.all().map(([id, { label, limitContinues }]) => ({ id, label, limitContinues })),
+      providerView,
+      providers: () => registered.all().map(([id, { label }]) => ({ id, label })),
       keyLabels: () => keyLabelsOf(plugins.current.all()),
       reports: tools,
     }),

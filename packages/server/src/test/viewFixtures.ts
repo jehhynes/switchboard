@@ -12,7 +12,6 @@ import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 export const HISTORY_PROVIDERS: HistoryProviders = {
   view: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
   label: (id) => BUILT_IN_PROVIDERS.find(([one]) => one === id)?.[1].label ?? id,
-  limitContinues: (id) => BUILT_IN_PROVIDERS.find(([one]) => one === id)?.[1].limitContinues ?? null,
 };
 
 export const NOW = Date.UTC(2026, 9, 3, 12);
@@ -90,7 +89,7 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     waits: [],
     providerLabels: PROVIDER_LABELS,
     latestProvider: patch.sessions?.at(-1)?.provider ?? 'claude',
-    limitContinues: BUILT_IN_PROVIDERS.find(([one]) => one === (patch.sessions?.at(-1)?.provider ?? 'claude'))?.[1].limitContinues ?? null,
+    limitContinues: patch.sessions?.at(-1)?.view.limitContinues ?? null,
     ...patch,
   };
 }

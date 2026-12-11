@@ -3,6 +3,7 @@ import type { Reservation } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
 import type { ProviderSessionView } from '@volant/domain/contract/provider';
 import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
+import { noConsoleOf } from '@volant/domain/providers/provider';
 import { CONSOLE_INPUT } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConsoleInput } from '@volant/shared/routes/sessionInputRoutes';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
@@ -57,7 +58,7 @@ export class PageConsole {
     const { key, sessionId } = scope;
     const session = this.deps.session(sessionId);
     const view = session === null ? null : this.deps.providerView(session);
-    const why = view === null ? 'The session is gone.' : view.noConsole;
+    const why = view === null ? 'The session is gone.' : noConsoleOf(view);
     let viewer: { close(): void } | null = null;
     let closed = false;
     const entry = {
@@ -194,7 +195,7 @@ export class PageConsole {
    */
   #refused(sessionId: string, launch: string | null): Refusal | null {
     const session = this.deps.session(sessionId);
-    const why = session === null ? 'The session is gone.' : this.deps.providerView(session).noConsole;
+    const why = session === null ? 'The session is gone.' : noConsoleOf(this.deps.providerView(session));
 
     if (why !== null) {
       return { status: 409, body: { error: why } };

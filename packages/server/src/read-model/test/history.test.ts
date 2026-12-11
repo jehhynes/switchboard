@@ -10,7 +10,7 @@ import type { HistoryEvent, TicketHistory } from '../../db/store.js';
 import type { HistoryFact } from '@volant/domain/transitions/facts';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { Settings } from '@volant/domain/settings/settings';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, heldRecord } from '@volant/claude';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_MODES, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, heldRecord } from '@volant/claude';
 import { describe, expect, it } from 'vitest';
 import { durationText, historyView, outcomeText, sessionOpen, timeText } from '../history.js';
 import type { Entry } from '../history.js';
@@ -49,7 +49,7 @@ class Run {
   constructor(readonly store: Store = migrated.open()) {}
 
   send(event: FlowEvent): void {
-    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(providerValues(SETTINGS.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
+    this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(SETTINGS.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
   }
 
   history(): TicketHistory {
@@ -128,7 +128,7 @@ describe('History model', () => {
   it('says when a schedule came due and when its open run kept it from making another', () => {
     const store = migrated.open();
     const settings: Settings = { ...SETTINGS, schedules: { cleanup: { playbook: 'dev:question', repo: 'widgets', every: 'day', day: null, at: 10 * 60 } } };
-    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(providerValues(settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
+    const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
 
     tick(T0);
     tick(T0 + 61 * MINUTE);
@@ -146,7 +146,7 @@ describe('History model', () => {
     const cleanup = { playbook: 'dev:question', repo: 'widgets', every: 'day' as const, day: null, at: 10 * 60 };
     const tick = (now: number, schedules: Settings['schedules']) => {
       const settings: Settings = { ...SETTINGS, schedules };
-      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(providerValues(settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
+      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(providerValues(settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
     };
 
     tick(T0, { cleanup });

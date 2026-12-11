@@ -183,6 +183,11 @@ export interface ConversationAdapter {
   /** The context meter's details, read when the page asks; the server adds the session's limit. */
   details?(session: Session): ProviderContextDetails | Promise<ProviderContextDetails>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
+  /**
+   * Structured mode: ends the running turn and keeps the session and its queued messages, holding its input like an answer; resolves once the
+   * interrupt is settled, with why not, or null. No provider has it yet; it becomes required of structured providers once both implement it.
+   */
+  interrupt?(session: Session, guard: ResolveGuard): Promise<string | null>;
   /** A dictated message's text as the provider types it after the message's tags; the text as written for a provider that does not escape it. */
   pasteText(text: string): string;
   /** Messages pasted together into one launch, as the provider types them as one text; without it each message is typed alone. */

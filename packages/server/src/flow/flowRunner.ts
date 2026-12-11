@@ -347,11 +347,12 @@ export class FlowRunner {
         report: this.deps.reportCommand(),
         reports: this.deps.reports,
         newSessionId: this.deps.newSessionId,
-        prepare: (provider) => {
+        prepare: (provider, mode) => {
           const kind = providers.get(provider);
 
-          return kind?.prepare(providerValues(settings.sessions, kind.settings), randomUUID) ?? {};
+          return kind?.prepare(providerValues(settings.sessions, kind.settings), randomUUID, mode) ?? {};
         },
+        modes: (provider) => providers.get(provider)?.modes,
         providerRefusal: (provider) => (providers.get(provider) !== undefined ? null : `Choose ${providers.all().map(([, kind]) => kind.label).join(' or ')}.`),
         interactiveRefusal: (provider) => providers.get(provider)?.interactiveRefusal() ?? null,
         stopTarget: (session) => providers.get(session.provider)?.stopTarget(session) ?? null,

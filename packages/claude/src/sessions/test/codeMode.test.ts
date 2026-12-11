@@ -336,6 +336,7 @@ const ACTION: StartAction = {
   name: 'Volant Code · #1',
   permissionMode: 'auto',
   model: 'haiku',
+  mode: 'terminal',
   nativeSessionId: NATIVE,
   launchId: LAUNCH,
 };

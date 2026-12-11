@@ -145,7 +145,7 @@ describe('a new Codex session', () => {
   it("runs as an app-server thread under a launch chosen before its start", () => {
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
 
-    expect(provider.prepare(settings(''), () => 'uuid-1')).toEqual({ launchId: 'uuid-1', providerRecord: threadRecord(null) });
+    expect(provider.prepare(settings(''), () => 'uuid-1', 'structured')).toEqual({ launchId: 'uuid-1', providerRecord: threadRecord(null) });
     expect(codexLaunch(() => 'uuid-2')).toEqual({ launchId: 'uuid-2', providerRecord: threadRecord(null) });
   });
 

@@ -53,7 +53,7 @@ Extension points use two patterns: **interfaces** declared in `packages/domain/s
 | `SourcePlugin` / `Source` | [contract/source.ts](../packages/domain/src/contract/source.ts) | Polls tickets, defines assigned/pool state, builds triage context, declares settings fields. Built-ins: GitHub, Zoho Desk; also loadable from external modules via `plugins` in settings. |
 | `CodeHost` | [contract/codeHost.ts](../packages/domain/src/contract/codeHost.ts) | Recognizes repository remotes and pull request URLs and reads branch stacks. Built-in: GitHub. |
 | `LinkKind` | [contract/linkKind.ts](../packages/domain/src/contract/linkKind.ts) | Canonicalizes, labels, and styles recognized URLs; unmatched URLs fall back to generic web links. |
-| `ProviderContribution` / `ProviderRuntime` | [contract/provider.ts](../packages/domain/src/contract/provider.ts) | Starts, observes, resumes, and stops agent sessions and runs one-shot triage. Built-ins: Claude Code, Codex. |
+| `ProviderContribution` / `ProviderRuntime` | [contract/provider.ts](../packages/domain/src/contract/provider.ts) | Starts, observes, resumes, and stops agent sessions and runs one-shot triage. Declares the session modes it runs (`modes`: terminal, structured, both together, or one at a time), which the server checks against its members at startup and reads from each session's view. Built-ins: Claude Code (terminal only), Codex (both together). |
 | `ConversationAdapter` | [contract/conversation.ts](../packages/domain/src/contract/conversation.ts) | Reads a provider's transcripts/screens/events into the shared conversation model and sends guarded input. |
 
 ### Loaded modules and security

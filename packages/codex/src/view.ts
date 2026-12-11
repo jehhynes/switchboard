@@ -37,5 +37,8 @@ export function codexView(session: Session): ProviderSessionView {
     held: appServer,
     noMessages: appServer ? null : NOT_THREAD,
     noConsole: thread ? null : appServer ? 'This Codex session has no thread yet, so it has no console.' : NOT_THREAD,
+    // The app-server drives every thread, and its console is a second client of it.
+    modes: { run: 'together' },
+    limitContinues: null,
   };
 }

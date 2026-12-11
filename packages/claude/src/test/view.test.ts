@@ -16,6 +16,7 @@ describe("a Claude session's view", () => {
   it('gives a held session its own process as its console, and takes messages in its terminal, which resume it once it has ended', () => {
     expect(claudeView(session())).toEqual({
       displayId: 'native-1', console: { ...CLAUDE_TERMINAL, session: { mode: 'Code Mode' } }, messageResumes: true, waitsOn: null, pending: [], held: true, noMessages: null, noConsole: null,
+      modes: { run: 'only', mode: 'terminal' }, limitContinues: 'Claude Code continues on its own',
     });
     expect(claudeView(session({ state: 'ended', endedAt: 1 })).messageResumes).toBe(true);
     // A session its start never gave a Claude session ID has nothing to resume.

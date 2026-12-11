@@ -15,7 +15,7 @@ const archive = workAction('acme-archive', {
 const here = claude();
 
 export const CONTRIBUTIONS = {
-  providers: [['claude', { ...here, label: 'Claude here', limitContinues: 'Claude here', view: (session) => ({ ...here.view(session), noMessages: 'Not taken here.' }) }]],
+  providers: [['claude', { ...here, label: 'Claude here', view: (session) => ({ ...here.view(session), noMessages: 'Not taken here.', limitContinues: 'Claude here' }) }]],
   linkKinds: linkKindRegistry(githubLinkKinds.filter((entry) => entry.id !== 'github-pull-request')),
   workActions: workActionRegistry([...BUILT_IN_ACTIONS, archive]),
 };

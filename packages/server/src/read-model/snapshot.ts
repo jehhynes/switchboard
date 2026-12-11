@@ -91,7 +91,7 @@ export interface WorkItemView extends WorkItem {
   providerLabels: Readonly<Record<string, string>>;
   /** The latest session's provider, else the one its next session starts in. */
   latestProvider: Provider;
-  /** Who continues its latest session after a usage limit that session's CLI waits for itself (`ProviderDeclaration.limitContinues`). */
+  /** Who continues its latest session after a usage limit that session's CLI waits for itself (`ProviderSessionView.limitContinues`). */
   limitContinues: string | null;
   /** The pids that last kept the latest session, an ended Code Mode session, from resuming, which Stop ends; absent otherwise. */
   leftovers?: number[];
@@ -180,7 +180,7 @@ function shown({ lastTree: _lastTree, providerRecord: _record, ...session }: Ses
  * The views of `items` and the pool entries of `pool` as the snapshot shows them, each record they read loaded once for all of them;
  * the list's search further back builds older Done rows with it too.
  */
-export function workItemViews(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations, items: readonly WorkItem[], pool: readonly Ticket[] = []): { views: WorkItemView[]; pool: PoolView[] } {
+export function workItemViews(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations, items: readonly WorkItem[], pool: readonly Ticket[] = [], defect?: (reason: string) => void): { views: WorkItemView[]; pool: PoolView[] } {
   const { settings } = inputs;
   const playbooks = new Map(inputs.playbooks);
   const guarded = new Map(inputs.guarded);
@@ -222,6 +222,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
     const stored = sessions.get(item.id) ?? [];
     const siblings = ticketItems.get(item.ticketId) ?? [];
     const provider = stored.at(-1)?.provider ?? itemProvider(settings, playbooks, item);
+    const sessionViews = stored.map((session) => ({ ...shown(session), view: sessionViewOf(providers, session, defect) }));
 
     return {
       ...item,
@@ -230,7 +231,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       triage: own.at(-1) ?? null,
       state: states.get(item.id) ?? null,
       focus: effectiveFocus(own, ticket.url),
-      sessions: stored.map((session) => ({ ...shown(session), view: sessionViewOf(providers, session) })),
+      sessions: sessionViews,
       ...leftoversOf(stored.at(-1)),
       ...(stored.at(-1)?.state === 'ended' && resuming.has(stored.at(-1)!.id) ? { resuming: true as const } : {}),
       worktree: worktrees.get(item.ticketId) ?? null,
@@ -244,7 +245,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
       providerLabels,
       latestProvider: provider,
-      limitContinues: providers.find(([id]) => id === provider)?.[1].limitContinues ?? null,
+      limitContinues: sessionViews.at(-1)?.view.limitContinues ?? null,
     };
   };
 
@@ -269,8 +270,11 @@ function groupBy<T, K>(values: readonly T[], key: (value: T) => K): Map<K, T[]> 
   return groups;
 }
 
-/** The snapshot of `store` and `inputs`, with each session as its provider among `providers` shows it. */
-export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations): Snapshot {
+/**
+ * The snapshot of `store` and `inputs`, with each session as its provider among `providers` shows it; `defect` hears why a provider's view of
+ * a session does not match its declared modes.
+ */
+export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations, defect?: (reason: string) => void): Snapshot {
   const { settings, settingsError, playbookErrors } = inputs;
   const playbooks = new Map(inputs.playbooks);
   const enabled = new Set(inputs.enabled);
@@ -279,7 +283,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
   // Every work item not done is read, so a pool ticket with one shows as that work item instead.
   const open = new Set(items.filter((item) => item.status !== 'done').map((item) => item.ticketId));
   // A disabled source's pool is not read, so its tickets are not shown.
-  const views = workItemViews(store, inputs, providers, items, store.work.poolTickets().filter((ticket) => sources.has(ticket.source) && !open.has(ticket.id)));
+  const views = workItemViews(store, inputs, providers, items, store.work.poolTickets().filter((ticket) => sources.has(ticket.source) && !open.has(ticket.id)), defect);
   const held = inputs.held;
 
   return {
