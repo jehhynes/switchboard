@@ -107,8 +107,9 @@ export function iconMatches(icons: WorkIconFile['icons'], query: string): string
 const SHOWN_MATCHES = 200;
 
 /**
- * Customize's icon picker: the chosen icon's tile in `color` with its name, a search over the icons' names and search words, None and the
- * common icons, and the matches with their count. `shapes` draws the chosen icon until the set loads, which it starts.
+ * Customize's icon picker: the chosen icon's tile in `color` with its name, a search over the icons' names and search words, and one grid of
+ * None then the common icons, or while searching the matches with their count. `shapes` draws the chosen icon until the set loads, which it
+ * starts. The search box keeps focus as the grid changes, and None keeps its button.
  */
 export function IconPicker({ label, value, shapes, color, choose }: { label: string; value: string | null; shapes: IconShapes | null; color: TileColor | null; choose: (name: string | null) => void }): VNode {
   const [file, setFile] = useState<WorkIconFile | null>(null);
@@ -131,6 +132,7 @@ export function IconPicker({ label, value, shapes, color, choose }: { label: str
   const chosen = value === null ? null : shapesOf(value);
   const cell = (name: string | null): VNode => (
     <button
+      key={name ?? ''}
       type="button"
       role="radio"
       class={`icon-choice${name === value ? ' on' : ''}${name === null ? ' none' : ''}`}
@@ -164,18 +166,13 @@ export function IconPicker({ label, value, shapes, color, choose }: { label: str
             <input type="search" class="dialog-input icon-search-input" aria-label="Search icons" placeholder={`Search ${Object.keys(file.icons).length.toLocaleString('en-US')} icons…`} value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
           </div>
           <div class="icon-grid-head">
-            <span>Common</span>
+            <span>{searching ? 'Matches' : 'Common'}</span>
             {searching ? <span class="icon-count">{`${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`}</span> : null}
           </div>
-          <div class="icon-grid" role="radiogroup" aria-label="Common icons">
+          <div class={`icon-grid${searching ? ' icon-matches' : ''}`} role="radiogroup" aria-label={searching ? 'Matching icons' : 'Common icons'}>
             {cell(null)}
-            {COMMON_ICONS.filter((name) => name in file.icons).map(cell)}
+            {!searching ? COMMON_ICONS.filter((name) => name in file.icons).map(cell) : matches.length === 0 ? <p class="icon-empty">{`No icon matches “${query.trim()}”.`}</p> : matches.slice(0, SHOWN_MATCHES).map(cell)}
           </div>
-          {searching ? (
-            <div class="icon-grid icon-matches" role="radiogroup" aria-label="Matching icons">
-              {matches.length === 0 ? <p class="icon-empty">{`No icon matches “${query.trim()}”.`}</p> : matches.slice(0, SHOWN_MATCHES).map(cell)}
-            </div>
-          ) : null}
         </>
       )}
     </div>

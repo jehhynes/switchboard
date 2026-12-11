@@ -100,7 +100,7 @@ a.dialog-button { display: inline-flex; align-items: center; text-decoration: no
 }
 .icon-grid-head { display: flex; justify-content: space-between; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: calc(var(--vc-space) * 0.5); }
-.icon-grid.icon-matches { max-height: 160px; overflow-y: auto; overscroll-behavior: contain; align-content: start; padding-top: calc(var(--vc-space) * 1.5); border-top: 1px solid var(--vc-border); }
+.icon-grid.icon-matches { max-height: 160px; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 .icon-choice { display: inline-flex; align-items: center; justify-content: center; aspect-ratio: 1; min-height: var(--vc-target, 36px); padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
   & > .work-icon-svg { width: 20px; height: 20px; }
   &.none { font-size: var(--vc-text-secondary); color: var(--vc-muted); }
