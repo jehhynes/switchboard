@@ -3,6 +3,7 @@ import type { Approval, Session, Ticket, Triage, WorkItem, WorkItemStatus, Provi
 import { playbookRefusal } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
+import { returnsToApproval } from './approval.js';
 import { TURN_ENDED } from './observation.js';
 import { TURN_IN_PROGRESS } from './starts.js';
 
@@ -231,12 +232,14 @@ export interface ItemSessionRecords {
   ticketSessions: readonly Pick<Session, 'id' | 'workItemId' | 'state'>[];
 }
 
-/** What New session in this work item… starts; for a done work item, what its return to In progress clears and the approval its run holds. */
+/** What New session in this work item… starts; for a done work item, what its return to In progress clears. */
 export interface ItemSessionChanges {
   prompt: string;
   provider: Provider;
   model: string | null;
-  reopened: { patch: Partial<NewWorkItem>; approval: 'pending' | null } | null;
+  reopened: { patch: Partial<NewWorkItem> } | null;
+  /** `pending` when the new session's run holds the work item's approval, so a run that ends without a report returns to it; else null. */
+  approval: 'pending' | null;
   /** The ticket's sessions in a turn, which Stop ends before the new session starts; none to start it now. */
   stop: Pick<Session, 'id' | 'workItemId'>[];
 }
@@ -245,6 +248,14 @@ export interface ItemSessionChanges {
 export const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup', 'awaiting-approval']);
 
 export const ITEM_SESSION_STATUS = 'A new session cannot start while the work item is triaging, queued, setting up a worktree or awaiting approval.';
+
+/**
+ * The statuses in which Continue on another provider… would cut across work the server runs: triage, the queue and setup. An approval does not
+ * refuse it: the new session holds the approval while it runs, as a session the operator resumes does.
+ */
+export const NO_CARRIED_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup']);
+
+export const CARRIED_SESSION_STATUS = 'The work item cannot continue on another provider while it is triaging, queued or setting up a worktree.';
 
 export const HOLDS_APPROVAL = 'The session in a turn holds the approval the work item waits on, and a stop returns it to that approval, so no new session started.';
 
@@ -257,7 +268,9 @@ export const RUNS_AGAIN = 'A session of this work item runs again since it was s
  * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, read-only on the page. A session of the ticket in a
  * turn is stopped first, as Stop does, so none is left running where the page cannot answer it; the new session starts once it ended. A work item not started starts with it, as Start would, but at once and without its playbook's prompt; a done one returns to In
  * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another session claims the ticket's assignment.
- * Continue on another provider… (`carried`) is the same, but also stops the work item's own sessions that have not ended.
+ * Continue on another provider… (`carried`) is the same, but also starts while the work item awaits approval, and stops the work item's own sessions
+ * that have not ended. Its session holds the approval the work item awaits, or the one the stopped run held: the approval stays pending, and a
+ * run that ends without a new report returns the work item to it, with Approve offered again, as after the operator resumes a session.
  */
 export function itemSession({ item, ticketItems, ticket, approval, provider, ticketSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
   if (item === null || ticket === null) {
@@ -270,8 +283,12 @@ export function itemSession({ item, ticketItems, ticket, approval, provider, tic
     return { refused: 'Write the first message of the new conversation.' };
   }
 
-  if (NO_ITEM_SESSION.has(item.status)) {
+  if (event.carried === undefined && NO_ITEM_SESSION.has(item.status)) {
     return { refused: ITEM_SESSION_STATUS };
+  }
+
+  if (NO_CARRIED_SESSION.has(item.status)) {
+    return { refused: CARRIED_SESSION_STATUS };
   }
 
   if (item.status === 'done') {
@@ -292,12 +309,14 @@ export function itemSession({ item, ticketItems, ticket, approval, provider, tic
     return { refused: ticketSessions.some((one) => TURN_IN_PROGRESS.includes(one.state)) ? IN_TURN_AGAIN : RUNS_AGAIN };
   }
 
-  // Stop returns a run that holds the approval to it, which refuses the new session, so the run is not stopped for nothing.
-  if (stop.length > 0 && item.status !== 'done' && approval?.state === 'pending') {
+  // Stop returns a run that holds the approval to it, which refuses New session in this work item…, so the run is not stopped for nothing.
+  // Continue on another provider… starts in the approval the stop returns to.
+  if (stop.length > 0 && item.status !== 'done' && approval?.state === 'pending' && event.carried === undefined) {
     return { refused: HOLDS_APPROVAL };
   }
 
-  const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED }, approval: approval?.state === 'kept' ? ('pending' as const) : null } : null;
+  const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED } } : null;
+  const held = item.status === 'done' ? approval?.state === 'kept' : event.carried !== undefined && returnsToApproval(item, approval);
 
-  return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model), reopened, stop } };
+  return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model), reopened, approval: held ? 'pending' : null, stop } };
 }

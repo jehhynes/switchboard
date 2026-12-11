@@ -136,6 +136,81 @@ describe('Continue on another provider…', () => {
     await h.activity.settled();
   });
 
+  it('continues a work item that awaits approval, whose new session holds the approval until it reports or its turn ends', async () => {
+    const { h, first, starts, claudeRunner, answer } = await handoffWorld();
+
+    h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'running', detail: null });
+    h.services.flow.send({ type: 'report', sessionId: first.id, report: { kind: 'approval', prompt: '/publish', summary: 'Post the fix', report: null } });
+    h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'idle', detail: null });
+    expect(h.store.work.workItem(1)!.status).toBe('awaiting-approval');
+
+    const reply = await answer(HANDOFF, { opId: 'a1', provider: 'codex', model: 'gpt-6-luna', note: null });
+
+    expect(reply).toMatchObject({ status: 200, body: { workItemId: 1 } });
+    expect(claudeRunner.stops).toEqual([first.id]);
+
+    const started = h.store.sessions.sessionsFor(1).at(-1)!;
+
+    expect(starts).toEqual([expect.objectContaining({ sessionId: started.id })]);
+    expect(started.reports).toContain('approval');
+    expect(h.store.work.workItem(1)!.status).toBe('running');
+    expect(h.store.work.approval(1)).toMatchObject({ state: 'pending', prompt: '/publish', summary: 'Post the fix', approved: false });
+
+    // The new session's turn ends without a report, so the work item awaits the same approval again.
+    h.services.flow.send({ type: 'state-observed', sessionId: started.id, state: 'running', detail: null });
+    h.services.flow.send({ type: 'state-observed', sessionId: started.id, state: 'idle', detail: null });
+    expect(h.store.work.workItem(1)!.status).toBe('awaiting-approval');
+    expect(h.store.work.approval(1)).toMatchObject({ prompt: '/publish', summary: 'Post the fix' });
+    await h.activity.settled();
+  });
+
+  it('continues a work item whose session was stopped, starting the new session without stopping an ended one', async () => {
+    const { h, first, starts, claudeRunner, answer } = await handoffWorld();
+
+    expect(h.services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    await h.activity.settled();
+    expect(h.store.sessions.sessionsFor(1)[0]).toMatchObject({ state: 'ended', outcome: 'stopped' });
+    expect(claudeRunner.stops).toEqual([first.id]);
+
+    const reply = await answer(HANDOFF, { opId: 's1', provider: 'codex', model: 'gpt-6-luna', note: null });
+
+    expect(reply).toMatchObject({ status: 200, body: { workItemId: 1 } });
+    expect(claudeRunner.stops).toEqual([first.id]);
+    expect(starts).toHaveLength(1);
+    expect(h.store.work.workItem(1)!.status).toBe('running');
+    await h.activity.settled();
+  });
+
+  it("returns a work item to the approval it awaited when the new session's start fails", async () => {
+    const { h, first, answer } = await handoffWorld();
+
+    h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'running', detail: null });
+    h.services.flow.send({ type: 'report', sessionId: first.id, report: { kind: 'approval', prompt: '/publish', summary: 'Post the fix', report: null } });
+    h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'idle', detail: null });
+    expect(await answer(HANDOFF, { opId: 'a2', provider: 'codex', model: 'gpt-6-luna', note: null })).toMatchObject({ status: 200 });
+
+    const started = h.store.sessions.sessionsFor(1).at(-1)!;
+
+    h.services.flow.send({ type: 'session-start-failed', sessionId: started.id, message: 'codex exited with code 1' });
+    expect(h.store.work.workItem(1)).toMatchObject({ status: 'awaiting-approval', error: 'codex exited with code 1' });
+    expect(h.store.work.approval(1)).toMatchObject({ prompt: '/publish', summary: 'Post the fix' });
+    await h.activity.settled();
+  });
+
+  it("continues a work item whose session failed, ending it first", async () => {
+    const { h, first, starts, claudeRunner, answer } = await handoffWorld();
+
+    h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'failed', detail: 'API Error: 500' });
+
+    const reply = await answer(HANDOFF, { opId: 'f1', provider: 'codex', model: 'gpt-6-luna', note: null });
+
+    expect(reply).toMatchObject({ status: 200, body: { workItemId: 1 } });
+    expect(claudeRunner.stops).toEqual([first.id]);
+    expect(starts).toHaveLength(1);
+    expect(h.store.work.workItem(1)!.status).toBe('running');
+    await h.activity.settled();
+  });
+
   it("refuses a model whose size it does not know, one not offered and the session's own provider, stopping and writing nothing", async () => {
     const { h, first, folder, claudeRunner, answer } = await handoffWorld();
 

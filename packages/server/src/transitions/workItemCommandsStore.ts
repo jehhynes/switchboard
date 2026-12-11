@@ -182,7 +182,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     return outcome;
   }
 
-  const { prompt, provider, model, reopened, stop } = outcome.changes;
+  const { prompt, provider, model, reopened, approval, stop } = outcome.changes;
   const refused = context.providerRefusal(provider) ?? context.interactiveRefusal(provider) ?? freshRefusal(store, context.playbooks, item!);
 
   if (refused !== null) {
@@ -205,10 +205,11 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
 
   if (reopened !== null) {
     store.work.updateWorkItem(event.workItemId, reopened.patch);
+  }
 
-    if (sessionId !== null && reopened.approval !== null) {
-      store.work.setApprovalState(event.workItemId, reopened.approval);
-    }
+  // The start's status change clears the approval's state, so the approval the new run holds is set after it.
+  if (sessionId !== null && approval !== null) {
+    store.work.setApprovalState(event.workItemId, approval);
   }
 
   const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', provider: event.carried.label, model: model ?? '', messages: event.carried.messages, tokens: event.carried.tokens } as const);

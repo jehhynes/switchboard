@@ -2,7 +2,7 @@
 import { activeSession, groupOf, ownPrompt, retries, retryOffered } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
 import { MAX_NAME_CHARS } from '@volant/domain/transitions/operatorActions';
-import { NO_ITEM_SESSION } from '@volant/domain/transitions/workItemCommands';
+import { NO_CARRIED_SESSION } from '@volant/domain/transitions/workItemCommands';
 import { workIconShapes } from '../read-model/workIcons.js';
 import type { WorkItemView } from '../read-model/snapshot.js';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
@@ -141,12 +141,11 @@ function retryInForm(item: WorkItemView): ActionForm | null {
 }
 
 /**
- * Whether the work item offers Continue on another provider…: a session of it started, another provider is registered, and a new session may
- * start, as New session in this work item… allows: not while it is triaging, queued, setting up or awaiting approval, and a done one only when it
- * can be reopened.
+ * Whether the work item offers Continue on another provider…: a session of it started, another provider is registered, and the work item is not
+ * triaging, queued or setting up; a done one only when it can be reopened. A session in any state carries, stopped, ended or failed included.
  */
 function continues(item: WorkItemView): boolean {
-  return item.sessions.some((one) => one.nativeSessionId !== null) && Object.keys(item.providerLabels).length > 1 && !NO_ITEM_SESSION.has(item.status) && (item.status !== 'done' || item.reopenable);
+  return item.sessions.some((one) => one.nativeSessionId !== null) && Object.keys(item.providerLabels).length > 1 && !NO_CARRIED_SESSION.has(item.status) && (item.status !== 'done' || item.reopenable);
 }
 
 /** Continue on another provider…'s form: the provider and model, which the page fills from `handoff-preview`, and a note for the new session. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../../settings/playbook.js';
-import { editedPrompt, HOLDS_APPROVAL, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, reopen, retry, RUNS_AGAIN, SETUP_ONLY, start } from '../workItemCommands.js';
+import { CARRIED_SESSION_STATUS, editedPrompt, HOLDS_APPROVAL, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, reopen, retry, RUNS_AGAIN, SETUP_ONLY, start } from '../workItemCommands.js';
 import type { ReopenRecords } from '../workItemCommands.js';
 
 // The transitions run on records built here: no store, no providers, no harness.
@@ -134,9 +134,9 @@ describe('New session in this work item…', () => {
   const records = (over: Partial<Parameters<typeof itemSession>[0]> = {}): Parameters<typeof itemSession>[0] => ({ item, ticketItems: [item], ticket: { claimKey: null }, approval: null, provider: 'claude', ticketSessions: [{ id: 's1', workItemId: 4, state: 'idle' }], ...over });
 
   it('starts with the trimmed message in the chosen provider, else the work item’s, and the trimmed model chosen, else none', () => {
-    expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude', model: null, reopened: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: null, reopened: null, stop: [] } });
-    expect(itemSession(records(), { ...ASK, provider: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: 'gpt-5.5', reopened: null, stop: [] } });
+    expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude', model: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: null, reopened: null, approval: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, provider: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: 'gpt-5.5', reopened: null, approval: null, stop: [] } });
   });
 
   it('starts in a work item not started, in progress, blocked, ready for review or failed, as it is', () => {
@@ -177,12 +177,28 @@ describe('New session in this work item…', () => {
     expect(itemSession(records({ ticketSessions: [ticketSessions[3]!] }), { ...carried, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
+  it('Continue on another provider… starts while the work item awaits approval, and its session holds the approval, but not during triage, the queue or setup', () => {
+    const carried = { ...ASK, carried: { label: 'Codex', messages: 4, tokens: 900 } };
+    const awaiting = { id: 4, status: 'awaiting-approval' as const };
+    const idle = [{ id: 'idle', workItemId: 4, state: 'idle' as const }];
+
+    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, ticketSessions: idle }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }] } });
+    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, ticketSessions: [{ id: 'idle', workItemId: 4, state: 'ended' }] }), { ...carried, afterStop: true })).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });
+    // A run that holds the approval is stopped, which returns the work item to the approval the new session then holds.
+    expect(itemSession(records({ item: { id: 4, status: 'running' }, approval: { state: 'pending' }, ticketSessions: [{ id: 'run', workItemId: 4, state: 'running' }] }), carried)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
+    expect(itemSession(records({ item: { id: 4, status: 'running' }, ticketSessions: [] }), carried)).toMatchObject({ changes: { approval: null } });
+
+    for (const status of ['triaging', 'queued', 'setup'] as const) {
+      expect(itemSession(records({ item: { id: 4, status } }), carried)).toEqual({ refused: CARRIED_SESSION_STATUS });
+    }
+  });
+
   it('returns a done work item to In progress, clearing what Reopen clears, and holds an approval it kept during the run', () => {
     const done = { id: 4, status: 'done' as const };
     const cleared = { doneAt: null, doneReason: null, arrivedAt: null, warning: null, unassignedAt: null };
 
-    expect(itemSession(records({ item: done, ticketItems: [done] }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared, approval: null } } });
-    expect(itemSession(records({ item: done, ticketItems: [done], approval: { state: 'kept' } }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared, approval: 'pending' } } });
+    expect(itemSession(records({ item: done, ticketItems: [done] }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared }, approval: null } });
+    expect(itemSession(records({ item: done, ticketItems: [done], approval: { state: 'kept' } }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared }, approval: 'pending' } });
   });
 
   it('refuses a blank message, work the server runs or an approval waits on, a done work item Reopen refuses, a claimed one not started, and an unknown one', () => {

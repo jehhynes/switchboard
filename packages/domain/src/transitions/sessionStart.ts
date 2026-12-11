@@ -1,4 +1,4 @@
-import type { Session, SessionKind, Ticket, WorkItem, PermissionMode } from '../model.js';
+import type { Approval, Session, SessionKind, Ticket, WorkItem, PermissionMode } from '../model.js';
 import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import type { Settings } from '../settings/settings.js';
 import type { TemplateVariable } from '../settings/template.js';
@@ -6,7 +6,8 @@ import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '../reports/reports.js';
 import type { StartAction } from '../contract/provider.js';
 import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
-import { status } from './observation.js';
+import { returnsToApproval } from './approval.js';
+import { restoreApproval, status } from './observation.js';
 import type { SessionStep } from './observation.js';
 
 /** A session's start as the flow issues it: what its provider runs, and what the server checks before. */
@@ -80,9 +81,10 @@ export function startUnconfirmed(session: Session, item: WorkItem | null, messag
 
 /**
  * The start failed. One that failed before its provider confirmed it, under a launch its provider chose, has no session to resume, so the IDs
- * chosen for it go; Retry starts a new session. `item` is the session's latest work item.
+ * chosen for it go; Retry starts a new session. `item` is the session's latest work item. A start that held the work item's approval, as
+ * Continue on another provider… does, returns it to that approval with the cause, as a run that ends without a report does.
  */
-export function startFailed(session: Session, item: WorkItem | null, cause: string, now: number): SessionStep[] {
+export function startFailed(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state'> | null, cause: string, now: number): SessionStep[] {
   const unused = session.shortId === null && session.launchId != null ? { nativeSessionId: null, launchId: null } : {};
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { state: 'ended', stateDetail: null, stateAt: now, endedAt: now, outcome: 'failed', outcomeDetail: cause, released: true, ...unused } }];
 
@@ -96,7 +98,7 @@ export function startFailed(session: Session, item: WorkItem | null, cause: stri
 
   if (session.stateDetail !== null && item.warning === session.stateDetail) steps.push(patch(item, { warning: null }));
 
-  return [...steps, status(item, { status: 'failed', error: cause, queuedAt: null })];
+  return [...steps, returnsToApproval(item, approval) ? restoreApproval(item, cause) : status(item, { status: 'failed', error: cause, queuedAt: null })];
 }
 
 /**

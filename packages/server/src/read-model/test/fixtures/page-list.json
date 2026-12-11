@@ -467,6 +467,33 @@
               "form": null
             },
             {
+              "id": "continue",
+              "label": "Continue on another provider…",
+              "icon": "arrow-swap",
+              "group": "work",
+              "form": {
+                "subtitle": null,
+                "detail": "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the provider you choose that reads the file first. Tool calls, tool results and attached files are left out.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "handoff",
+                    "key": "choice",
+                    "label": "Continue on"
+                  },
+                  {
+                    "kind": "text",
+                    "key": "text",
+                    "text": null,
+                    "label": "Note for the new session (optional)"
+                  }
+                ],
+                "question": "Continue on another provider",
+                "action": "Continue"
+              }
+            },
+            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",

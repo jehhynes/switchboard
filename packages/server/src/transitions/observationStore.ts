@@ -244,7 +244,7 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
       const item = session === null ? null : latest(store, session);
       // A start that its process's end interrupted failed.
       if (session !== null && session.state === 'starting') {
-        write(store, context, startFailed(session, item, event.cause, now));
+        write(store, context, startFailed(session, item, item === null ? null : store.work.approval(item.id), event.cause, now));
         break;
       }
 
@@ -283,9 +283,12 @@ export function applyStart(store: ObservationStore, context: ObservationContext,
     case 'session-start-unconfirmed':
       write(store, context, startUnconfirmed(session, latest(store, session), event.message));
       break;
-    case 'session-start-failed':
-      write(store, context, startFailed(session, latest(store, session), event.message, now));
+    case 'session-start-failed': {
+      const item = latest(store, session);
+
+      write(store, context, startFailed(session, item, item === null ? null : store.work.approval(item.id), event.message, now));
       break;
+    }
   }
 
   return { fact: null };

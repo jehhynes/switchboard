@@ -223,15 +223,20 @@ describe('pageActions', () => {
     expect(offer!.form).toMatchObject({ question: 'Continue on another provider', action: 'Continue', danger: false, fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note for the new session (optional)' }] });
     expect(sendsOn(finished, 'continue', { until: null })).toEqual({ refused: 'Continue on another provider… runs from its dialog.' });
 
-    for (const status of ['running', 'blocked', 'failed', 'done'] as const) {
+    for (const status of ['running', 'awaiting-approval', 'blocked', 'failed', 'done'] as const) {
       expect(ids(item(1, { status, sessions: [started()] }))).toContain('continue');
+    }
+
+    // Whatever state its session is in: stopped, failed or finished its turn.
+    for (const [status, state] of [['blocked', 'ended'], ['failed', 'failed'], ['finished', 'idle'], ['failed', 'ended']] as const) {
+      expect(ids(item(1, { status, sessions: [started({ state })] }))).toContain('continue');
     }
 
     // Not before a session started, or while the server runs the work item's setup or triage.
     expect(ids(item(1, { status: 'finished', sessions: [started({ nativeSessionId: null })] }))).not.toContain('continue');
     expect(ids(item(1, { status: 'unstarted' }))).not.toContain('continue');
 
-    for (const status of ['triaging', 'queued', 'setup', 'awaiting-approval'] as const) {
+    for (const status of ['triaging', 'queued', 'setup'] as const) {
       expect(ids(item(1, { status, sessions: [started()] }))).not.toContain('continue');
     }
   });
