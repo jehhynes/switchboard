@@ -72,7 +72,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * name in tooltip), optional ticket number when item numbers are shown, secondary links (icon-only by default, with numbers when shown) and
  * Returned right-aligned at the end; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
  * provider's mark right-aligned (`providers`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
- * A work item's icon tile sits before its title, and a pinned one's pin mark before the time; in the phone's Pinned group, its `badge` (null
+ * A work item's icon tile sits before its title, and a pinned one's pin mark before the time; in the Pinned group, its `badge` (null
  * for none) takes the pin mark's place.
  */
 function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, providers, badge }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; providers: readonly ProviderDescriptor[]; badge?: { count: number; tone: StripBadgeTone } | null | undefined }) {
@@ -343,7 +343,7 @@ export function placeAtRow(entry: HTMLElement): void {
   placeInView(entry);
 }
 
-/** The phone's Pinned group, which heads the list: the pinned work items in `groups`, in the order pinned; null with none. */
+/** The Pinned group, which heads the list: the pinned work items in `groups`, in the order pinned; null with none. */
 export function pinnedGroup(groups: readonly PageGroup[]): PageGroup | null {
   const rows = pinnedEntries(groups).map((entry) => entry.row);
 

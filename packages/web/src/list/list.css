@@ -365,6 +365,6 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-tile { width: 18px; height: 18px; border-radius: var(--vc-radius-mark);
   & > .work-icon-svg { width: 12px; height: 12px; }
 }
-/* A pinned row's mark, and in a phone's Pinned group its badge, at the end of line 1. */
+/* A pinned row's mark, and in the Pinned group its badge, at the end of line 1. */
 .row-pin { flex: none; font-size: var(--vc-text-secondary); color: var(--vc-row-muted); }
 .icon-strip-badge.row-badge { position: static; flex: none; }

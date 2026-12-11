@@ -119,9 +119,12 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       }
     }
   };
-  /** The list's one Tab stop, by `row:<key>`, `group:<key>` or `band:<key>`: the row or heading the focus was last on in the list. */
+  /**
+   * The list's one Tab stop, by `row:<group>:<key>`, `group:<key>` or `band:<key>`: the row or heading the focus was last on in the list. A row
+   * names its group, since a pinned row is also in the Pinned group.
+   */
   let listStop: string | null = null;
-  const stopId = (one: Element): string => (one.matches('.row') ? `row:${(one as HTMLElement).dataset['row']}` : one.matches('.group-head') ? `group:${(one as HTMLElement).dataset['group']}` : `band:${(one as HTMLElement).dataset['band']}`);
+  const stopId = (one: Element): string => (one.matches('.row') ? `row:${one.closest<HTMLElement>('.group')?.dataset['group']}:${(one as HTMLElement).dataset['row']}` : one.matches('.group-head') ? `group:${(one as HTMLElement).dataset['group']}` : `band:${(one as HTMLElement).dataset['band']}`);
   /**
    * Makes one row or heading the list's Tab stop, so Tab passes the list in one press plus that row's links: the one the focus was last on, else the selected row, else the first. Moves no focus.
    */
@@ -427,8 +430,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     useLayoutEffect(() => {
       document.title = title;
     }, [title]);
-    // On a phone, which has no strip, the Pinned group heads the list.
-    const pinned = isPhone() ? pinnedGroup(shown.groups) : null;
+    // The Pinned group heads the list on every layout.
+    const pinned = pinnedGroup(shown.groups);
     const listedGroups = pinned === null ? shown.groups : [pinned, ...shown.groups];
 
     return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn, itemNumbers.get(), listed.providers()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
