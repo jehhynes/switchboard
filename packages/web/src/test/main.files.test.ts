@@ -3,6 +3,7 @@ import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { PAGE_ASSETS } from '@volant/web';
 import { loadMermaid, startPage } from '../main.js';
+import { closeTabKey } from '../shell/pageFeatures.js';
 import { rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -536,6 +537,96 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     expect(shown()).toBe('changes');
     expect(kept().slice(before)).toEqual([expect.objectContaining({ close: { path: 'chat/plan.md', updatedAt: 1_500 } }), expect.objectContaining({ close: { path: 'chat/p.html', updatedAt: 1_500 } })]);
     page.close();
+  });
+
+  it('closes the selected tab with a close mark on Ctrl+W in the installed app, and never its window', async () => {
+    window.innerWidth = 1440;
+    installed = true;
+    const { page, source } = start();
+
+    answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
+    await hello(source);
+
+    const shown = () => root.querySelector('#detail .side-switch > .selected[data-id]')?.getAttribute('data-id');
+    const press = async (init: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', ctrlKey: true, bubbles: true, cancelable: true, ...init });
+
+      act(() => void document.body.dispatchEvent(event));
+      await rendered();
+      return event.defaultPrevented;
+    };
+
+    await click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
+    expect(shown()).toBe('artifact:chat/p.html');
+    // Ctrl+Shift+W is not the key; Ctrl+W closes the tab shown, for its neighbour.
+    expect(await press({ shiftKey: true })).toBe(false);
+    expect(shown()).toBe('artifact:chat/p.html');
+    expect(await press()).toBe(true);
+    expect(root.querySelector('#detail .artifact-tab[data-path="chat/p.html"]')).toBeNull();
+    expect(shown()).toBe('artifact:chat/plan.md');
+
+    // Over a dialog, and on a tab with no close mark, it closes nothing, nor the window.
+    const dialog = document.createElement('div');
+
+    dialog.setAttribute('aria-modal', 'true');
+    root.append(dialog);
+    expect(await press()).toBe(true);
+    expect(shown()).toBe('artifact:chat/plan.md');
+    dialog.remove();
+    await click('#detail [data-action="diff-tab"]');
+    expect(await press()).toBe(true);
+    expect(shown()).toBe('changes');
+
+    // A key a part stops, as the console typing, is its own, but the window still stays.
+    await click('#detail .artifact-tab[data-path="chat/plan.md"] .tab-open');
+    const taken = (event: Event) => event.stopPropagation();
+
+    document.body.addEventListener('keydown', taken, { once: true });
+    expect(await press()).toBe(true);
+    expect(shown()).toBe('artifact:chat/plan.md');
+
+    // Task Manager and Settings cover the work item's tabs, so it closes none of them.
+    const closes = () => posts.filter((post) => post.url.endsWith('/page-tabs') && 'close' in post.body).length;
+    const before = closes();
+
+    await click('.icon-strip [data-action="icon-strip-task-manager"]');
+    expect(await press()).toBe(true);
+    await click('.icon-strip [data-action="icon-strip-work"]');
+    expect(shown()).toBe('artifact:chat/plan.md');
+    await click('.icon-strip [data-action="icon-strip-settings"]');
+    await flush();
+    expect(await press()).toBe(true);
+    expect(closes()).toBe(before);
+    page.close();
+  });
+
+  it('leaves Ctrl+W to a browser tab, which closes it', async () => {
+    window.innerWidth = 1440;
+    const { page, source } = start();
+    const event = new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', ctrlKey: true, bubbles: true, cancelable: true });
+
+    answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
+    await hello(source);
+    await click('#detail .artifact-tab[data-path="chat/plan.md"] .tab-open');
+    act(() => void document.body.dispatchEvent(event));
+    await rendered();
+    expect(event.defaultPrevented).toBe(false);
+    expect(root.querySelector('#detail .artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/plan.md');
+    page.close();
+  });
+
+  it('reads Ctrl+W, Cmd+W on macOS, and the W key of a layout without Latin letters as the key that closes a tab', () => {
+    const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', ...init });
+
+    expect(closeTabKey(key({ ctrlKey: true }), false)).toBe(true);
+    expect(closeTabKey(key({ key: 'W', ctrlKey: true, shiftKey: true }), false)).toBe(false);
+    expect(closeTabKey(key({ ctrlKey: true, altKey: true }), false)).toBe(false);
+    expect(closeTabKey(key({ metaKey: true }), false)).toBe(false);
+    expect(closeTabKey(key({ metaKey: true }), true)).toBe(true);
+    expect(closeTabKey(key({ ctrlKey: true }), true)).toBe(false);
+    expect(closeTabKey(key({ key: 'ц', ctrlKey: true }), false)).toBe(true);
+    // Dvorak's comma sits on the W key's place, and the browser reads it as a comma.
+    expect(closeTabKey(key({ key: ',', ctrlKey: true }), false)).toBe(false);
   });
 
   it('shows the conversation in place of an artifact another device closes on a narrow page, and Status on a wide one, keeping no choice', async () => {

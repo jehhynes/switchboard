@@ -127,6 +127,34 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     choice().open(saved?.workItemId === session.scope()?.workItemId ? saved?.tab : null);
   };
 
+  /**
+   * Closes a tab with a close mark: History, a link, an artifact or a file, through its kind. Closing the tab shown
+   * shows its neighbour in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
+   * a narrow one; closing another changes nothing else. What shows next is no choice of the operator's, so it posts no `page-tabs`; only an
+   * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).
+   */
+  const closeTab = (id: string, focused = false): void => {
+    const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).filter((one) => one.closable);
+    const at = tabs.findIndex((one) => one.id === id);
+    const tab = tabs[at];
+
+    tab?.kind.close?.(tab);
+
+    if (tab?.selected === true) {
+      const next = tabs[at - 1] ?? tabs[at + 1];
+
+      if (next === undefined) {
+        choose(layout.wide() ? choice().sideFallback() : choice().home);
+      } else {
+        next.kind.show?.(next);
+      }
+    }
+
+    if (tab?.selected === true || focused) {
+      focusAfterDraw(() => strip().querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]'));
+    }
+  };
+
   return {
     /** Builds the choice of the page's tab kinds, given in strip order, once they are built; the page reads the choice for its draw. */
     register(set: TabKindSet): TabChoice {
@@ -197,31 +225,16 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     /** Where the column folds into the conversation's strip, shows the conversation's tab, or the kind that opens in its place (`TabChoice.fold`). */
     fold: (): void => choice().fold(),
     saveTab,
+    closeTab,
     /**
-     * Closes a tab with a close mark: History, a link, an artifact or a file, through its kind. Closing the tab shown
-     * shows its neighbour in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
-     * a narrow one; closing another changes nothing else. What shows next is no choice of the operator's, so it posts no `page-tabs`; only an
-     * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).
+     * Closes the selected tab of the strip shown when it has a close mark (`closeTab`), as Ctrl+W in the installed app; does nothing while the page
+     * shows no work item's tabs or when the selected tab has no close mark.
      */
-    closeTab(id: string, focused = false): void {
-      const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).filter((one) => one.closable);
-      const at = tabs.findIndex((one) => one.id === id);
-      const tab = tabs[at];
+    closeShown(): void {
+      const tab = showing() === null ? undefined : stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).find((one) => one.selected && one.closable);
 
-      tab?.kind.close?.(tab);
-
-      if (tab?.selected === true) {
-        const next = tabs[at - 1] ?? tabs[at + 1];
-
-        if (next === undefined) {
-          choose(layout.wide() ? choice().sideFallback() : choice().home);
-        } else {
-          next.kind.show?.(next);
-        }
-      }
-
-      if (tab?.selected === true || focused) {
-        focusAfterDraw(() => strip().querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]'));
+      if (tab !== undefined) {
+        closeTab(tab.id);
       }
     },
     openTabs,
