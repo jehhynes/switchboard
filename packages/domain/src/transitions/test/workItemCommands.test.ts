@@ -226,7 +226,7 @@ describe('a reply in an earlier session (pick-session)', () => {
   const records = (patch: Partial<PickSessionRecords> = {}): PickSessionRecords => ({ item: { id: 4, status: 'finished' }, sessions: [old, current], approval: null, refusesMessages: null, ...patch });
 
   it('makes the earlier session current above the current one, naming both for History, and stops nothing', () => {
-    expect(pickSession(records(), PICK, 100)).toEqual({ changes: { session: { id: 'old', currentAt: 100 }, picked: 'aaaa1111', previous: 'bbbb2222', run: null } });
+    expect(pickSession(records(), PICK, 100)).toEqual({ changes: { session: { id: 'old', currentAt: 100 }, picked: 'aaaa1111', previous: 'bbbb2222', run: null, settle: false } });
     // A clock that has not passed the current session's currentAt still puts it above.
     expect(pickSession(records(), PICK, 50)).toMatchObject({ changes: { session: { id: 'old', currentAt: 51 } } });
     expect(commandLine({ type: 'session-picked', session: 'aaaa1111', previous: 'bbbb2222' }).text).toBe("You replied in session aaaa1111; it is now the work item's session in place of bbbb2222");
@@ -243,7 +243,10 @@ describe('a reply in an earlier session (pick-session)', () => {
     expect(pickSession(records({ item: { id: 4, status: 'blocked' }, sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: { approval: null } } });
     expect(pickSession(records({ item: { id: 4, status: 'awaiting-approval' }, sessions: [running, current], approval: { state: 'none' } }), PICK, 100)).toMatchObject({ changes: { run: { approval: 'pending' } } });
     // Running already, or an ended session the reply resumes: its resumed turn moves the work item.
-    expect(pickSession(records({ item: { id: 4, status: 'running' }, sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: null } });
+    expect(pickSession(records({ item: { id: 4, status: 'running' }, sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: null, settle: false } });
+    // Running for the replaced session, the work item follows the picked one, whose turn has ended.
+    expect(pickSession(records({ item: { id: 4, status: 'running' } }), PICK, 100)).toMatchObject({ changes: { run: null, settle: true } });
+    expect(pickSession(records({ item: { id: 4, status: 'running' }, sessions: [{ ...old, state: 'idle' }, current] }), PICK, 100)).toMatchObject({ changes: { settle: true } });
   });
 
   it('refuses while triaging, queued or setting up, for a setup session, a session that takes no message, and one not of the work item', () => {

@@ -335,8 +335,9 @@ export interface PickSessionRecords {
 /**
  * What a reply in an earlier session writes: the session's `currentAt`, and the sessions for History; null when it is current already. `run`:
  * the session is in a turn, so the work item runs again, as when its turn started, holding its approval (`pending`) while it awaits one.
+ * `settle`: the work item runs for the session it replaces while the picked one's turn has ended, so it settles as at the picked one's turn end.
  */
-export type PickSessionChanges = { session: { id: string; currentAt: number }; picked: string; previous: string; run: { approval: 'pending' | null } | null } | null;
+export type PickSessionChanges = { session: { id: string; currentAt: number }; picked: string; previous: string; run: { approval: 'pending' | null } | null; settle: boolean } | null;
 
 export const PICK_SESSION_STATUS = 'A reply cannot go to an earlier session while the work item is triaging, queued or setting up a worktree.';
 
@@ -384,5 +385,8 @@ export function pickSession({ item, sessions, approval, refusesMessages }: PickS
   const inTurn = TURN_IN_PROGRESS.includes(session.state);
   const run = inTurn && (item.status === 'blocked' || item.status === 'finished') ? { approval: null } : inTurn && item.status === 'awaiting-approval' && approval !== null ? { approval: 'pending' as const } : null;
 
-  return { changes: { session: { id: session.id, currentAt }, picked: session.shortId ?? session.id, previous: current.shortId ?? current.id, run } };
+  // A work item running for the session it replaces follows the picked one, whose turn has ended; the reply's resume runs it again.
+  const settle = !inTurn && item.status === 'running';
+
+  return { changes: { session: { id: session.id, currentAt }, picked: session.shortId ?? session.id, previous: current.shortId ?? current.id, run, settle } };
 }

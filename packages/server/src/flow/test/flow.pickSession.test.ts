@@ -3,6 +3,8 @@ import type { FlowAction } from '../flow.js';
 import { Harness, issue } from './flowHarness.js';
 import { PICK_SESSION_STATUS, SETUP_READ_ONLY } from '../../../../domain/src/transitions/workItemCommands.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
+import { SESSION_ENDED_MESSAGE } from '../../transitions/statusStore.js';
+import { QUESTION_CARD } from '../../../../domain/src/list/group.js';
 import { queueRecords } from '../../transitions/startsStore.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
@@ -50,7 +52,8 @@ describe('a reply in an earlier session (pick-session)', () => {
     expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual([setup, second, first]);
     expect(h.store.sessions.session(first)!.currentAt).toBe(h.now);
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'pick-session', refused: null, fact: { type: 'session-picked', session: 'first111', previous: 'second22' } });
-    expect(h.item(1).status).toBe('running');
+    // The work item follows the first session, which has ended, not the second's run: until the reply resumes it, as when a resume fails.
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: SESSION_ENDED_MESSAGE });
     // Only the current session holds a concurrency slot: the first has ended, and the second runs in the background.
     expect(usedSlots(queueRecords(h.store, 1).live)).toBe(0);
 
@@ -58,7 +61,52 @@ describe('a reply in an earlier session (pick-session)', () => {
     const ended = h.act({ type: 'state-observed', sessionId: second, state: 'idle', detail: null });
 
     expect(stops(ended)).toEqual([[second, 'release']]);
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: SESSION_ENDED_MESSAGE });
+
+    // The reply's resume runs the first session's turn, which the work item follows.
+    h.act({ type: 'resumed', sessionId: first, launchId: 'launch-2' });
+    h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
+  });
+
+  it("blocks the work item with the picked session's failure while the replaced session still runs", () => {
+    const h = new Harness();
+    const { first, second } = replaced(h);
+
+    h.store.sessions.updateSession(first, { state: 'failed', stateDetail: 'overloaded', released: false });
+    h.act({ type: 'pick-session', workItemId: 1, sessionId: first });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: overloaded.' });
+    // The replaced session runs on in the background; its turn end leaves the work item to the picked session.
+    expect(h.store.sessions.session(second)!.state).toBe('running');
+    h.act({ type: 'state-observed', sessionId: second, state: 'idle', detail: null });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: overloaded.' });
+  });
+
+  it("settles on the picked session as its turn's end would: a question card's wait or a standalone session's turn end keeps it running, a failure blocks it", () => {
+    const card = new Harness();
+    const one = replaced(card);
+
+    card.store.sessions.updateSession(one.first, { state: 'idle', stateDetail: QUESTION_CARD, released: false });
+    card.act({ type: 'pick-session', workItemId: 1, sessionId: one.first });
+    expect(card.item(1)).toMatchObject({ status: 'running', error: null });
+
+    const standalone = new Harness();
+    const two = replaced(standalone);
+
+    standalone.store.work.updateWorkItem(1, { interactive: true });
+    standalone.store.sessions.updateSession(two.first, { state: 'failed', stateDetail: 'overloaded', released: false });
+    standalone.act({ type: 'pick-session', workItemId: 1, sessionId: two.first });
+    expect(standalone.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: overloaded.' });
+  });
+
+  it('returns a work item that awaits approval to its approval with the picked session\'s failure', () => {
+    const h = new Harness();
+    const { first } = replaced(h);
+
+    h.store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: null, state: 'pending', approved: false });
+    h.store.sessions.updateSession(first, { outcome: 'failed', outcomeDetail: 'The session could not start.' });
+    h.act({ type: 'pick-session', workItemId: 1, sessionId: first });
+    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: 'The session could not start.' });
   });
 
   it('cancels a release the picked session still waits on, as a held session waits until it idles past the limit', () => {

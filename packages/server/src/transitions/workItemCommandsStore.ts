@@ -4,9 +4,10 @@ import type { Applied } from '@volant/domain/transitions/domain';
 import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
 import { freshRefusal, queueRecords, queuedItem, startSession } from './startsStore.js';
 import type { QueueStore, StartContext, StartStore } from './startsStore.js';
-import { endHeldSessions, markDone, queue, setStatus } from './statusStore.js';
+import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, returnsToItsApproval, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
 import type { Session } from '@volant/domain/model';
+import { QUESTION_CARD } from '@volant/domain/list/group';
 import { itemSession, markedDone, pickSession, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
@@ -237,7 +238,7 @@ export function applyPickSession(store: StatusStore, context: StatusContext & { 
     return { made: null, fact: null };
   }
 
-  const { session, picked, previous, run } = outcome.changes;
+  const { session, picked, previous, run, settle } = outcome.changes;
 
   // The current session is not released, so a release its replacement left pending, such as a held session's until it idles past the limit, is
   // cancelled; one already running ends it, and the reply then resumes it.
@@ -250,6 +251,32 @@ export function applyPickSession(store: StatusStore, context: StatusContext & { 
     setStatus(store, context.now, event.workItemId, { status: 'running', error: null }, run.approval ?? undefined);
   }
 
+  if (settle && item !== null && named !== undefined) {
+    settleOnPicked(store, context, item, named);
+  }
+
   endHeldSessions(store, context, event.workItemId);
   return { made: { workItemId: event.workItemId, sessionId: session.id }, fact: { type: 'session-picked', session: picked, previous } };
+}
+
+/**
+ * A work item running for the session a reply replaced follows the picked one, whose turn has ended, as observeState and ended settle it at
+ * that turn's or process's end: a failed turn or session blocks it with why, so a resume the reply cannot make leaves that failure shown, not
+ * the replaced session's run. A standalone session's or a question card's wait leaves it running, as a turn end does.
+ */
+function settleOnPicked(store: StatusStore, context: StatusContext, item: WorkItem, picked: Session): void {
+  const cause = picked.state === 'failed' ? `The turn failed: ${picked.stateDetail ?? 'unknown error'}.` : picked.outcome === 'failed' ? picked.outcomeDetail : null;
+
+  if (item.unassignedAt !== null) {
+    markDone(store, context, item.id, 'unassigned', null);
+  } else if (picked.outcome === 'done' || (cause === null && (item.interactive === true || picked.stateDetail === QUESTION_CARD))) {
+    // A done report settles through its recheck.
+    return;
+  } else if (returnsToItsApproval(store, item)) {
+    restoreApproval(store, context.now, item.id, cause);
+  } else if (cause !== null) {
+    block(store, context.now, item.id, cause);
+  } else {
+    endRun(store, context.now, item.id, picked, picked.state !== 'ended');
+  }
 }
