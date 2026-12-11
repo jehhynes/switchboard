@@ -84,7 +84,8 @@ export class Handoffs {
 
     const carried: CarriedSession[] = [];
 
-    for (const session of sessions) {
+    // Oldest first by start, as the file reads, whichever session is current.
+    for (const session of [...sessions].sort((a, b) => a.startedAt - b.startedAt)) {
       const kind = this.deps.providers.get(session.provider);
       const read = kind === undefined ? { error: `${session.provider} is not a registered provider.` } : await kind.exportConversation(session);
 

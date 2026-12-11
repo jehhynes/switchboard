@@ -18,6 +18,9 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;`,
   // 115: the mode New session chose for a work item's next session, which that session's start clears.
   "ALTER TABLE workItems ADD COLUMN mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured'));",
+  // 116: when a session became its work item's current session: its start, or the operator's reply that picked it.
+  `ALTER TABLE sessions ADD COLUMN currentAt INTEGER NOT NULL DEFAULT 0;
+  UPDATE sessions SET currentAt = startedAt;`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -214,7 +217,8 @@ export const SCHEMA = `
     promptless INTEGER NOT NULL DEFAULT 0,
     rateLimit TEXT,
     turnAt INTEGER,
-    providerRecord TEXT
+    providerRecord TEXT,
+    currentAt INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);

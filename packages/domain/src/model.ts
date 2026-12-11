@@ -250,6 +250,11 @@ export interface Session {
   promptless?: boolean;
   /** The usage or rate limit the session's last turn stopped at, until a new turn starts. Absent reads as none. */
   rateLimit?: SessionLimit | null;
+  /**
+   * When it became its work item's current session: its start, or the operator's reply in it as an earlier session. The work item's sessions
+   * are ordered by it, so the current one is last. The store sets it to `startedAt` at insert when absent.
+   */
+  currentAt?: number;
 }
 
 /** A session's record that only its provider writes and reads, such as the launch options it keeps across resumes; `version` says which form `data` has. */

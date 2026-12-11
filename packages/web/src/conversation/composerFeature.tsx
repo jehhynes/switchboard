@@ -223,7 +223,9 @@ export function composerFeature(
     return newSession.shown()
       ? 'First message of the new session…'
       : full
-        ? 'Message…'
+        ? session.scope()?.earlier === true
+          ? 'Reply in this earlier session…'
+          : 'Message…'
         : session.scope()?.earlier === true
           ? 'Switch to the current session to send a message.'
           : shownSession?.state === 'ended' && shownSession.conversation !== 'none'

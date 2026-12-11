@@ -81,6 +81,8 @@ export function issue(key: string, assigned = true): PolledTicket {
 export class Harness {
   readonly store: Store;
   now = T0;
+  /** Why a session takes no message from the page, by its ID; one not here takes one. */
+  readonly noMessages = new Map<string, string>();
   settings: Settings;
   playbooks: Map<string, Playbook>;
   /** The report tools; a test registers its own beside the built-ins. */
@@ -135,7 +137,7 @@ export class Harness {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider, mode) => this.prepare(provider, mode), modes: (provider) => this.#modes[provider] ?? this.#providers[provider]?.modes, providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings: (provider) => this.providerSettings(provider), instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider, mode) => this.prepare(provider, mode), modes: (provider) => this.#modes[provider] ?? this.#providers[provider]?.modes, providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings: (provider) => this.providerSettings(provider), instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null }),
     );
   }
 

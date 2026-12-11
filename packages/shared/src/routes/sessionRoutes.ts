@@ -16,6 +16,13 @@ export interface ContextDetails extends ProviderContextDetails {
 
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended';
 
+/**
+ * What a reply in an earlier session the page shows does: `resumes` it and makes it the work item's session; resumes it `beside` the current
+ * session, which is in a turn in the same folder; makes it the work item's session again while it is still `running`; or nothing, as it is
+ * `read-only` (a setup session, or one that takes no message, whose `reason` says why).
+ */
+export type EarlierReply = 'resumes' | 'beside' | 'running' | 'read-only';
+
 export interface SessionView {
   readonly id: string;
   readonly title: string;
@@ -38,6 +45,8 @@ export interface SessionView {
    * null otherwise.
    */
   readonly background: Readonly<BackgroundCounts> | null;
+  /** For an earlier session of the work item the page shows, what a reply in it does; absent for the current session. */
+  readonly earlier?: EarlierReply;
 }
 
 /** A question or approval a session asks through its provider's own protocol, answered with the `answer` command. */

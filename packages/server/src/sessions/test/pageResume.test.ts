@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Session as StoredSession } from '@volant/domain/model';
-import { RESUME } from '@volant/shared/routes/sessionInputRoutes';
+import { RESUME, SESSION_STOP } from '@volant/shared/routes/sessionInputRoutes';
 import { heldRecord } from '@volant/claude';
 import { PageScopes } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';
 import { NOW, session } from '../../test/viewFixtures.js';
-import { pageResumeRoute } from '../pageResume.js';
+import { pageResumeRoute, pageSessionStopRoute } from '../pageResume.js';
 
 describe('pageResume', () => {
   it("resumes the page's own current session once it has ended, and only that, and sends the page its sessions again", async () => {
@@ -55,5 +55,33 @@ describe('pageResume', () => {
     scopes.select(page, 3, 's3');
     expect((await resume({ pageKey: page, scopeGen: scopes.scope(page)!.scopeGen, sessionId: 's3' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     expect(resumed).toHaveLength(2);
+  });
+
+  it('stops the earlier session the page shows, by its ID, answers a repeated operation as before, and refuses a session the page does not show', async () => {
+    const store = migrated.open();
+    const view = world();
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'k1' });
+    const stops: string[] = [];
+    let refusal: string | null = null;
+    const route = pageSessionStopRoute((workItemId, sessionId) => {
+      stops.push(`${workItemId} ${sessionId}`);
+      return refusal;
+    });
+    const stop = async (body: Record<string, unknown>) => declared(SESSION_STOP, await route.answer({ pageKey: 'k1', ...body }, { key: 'k1', remote: false, scopes }));
+
+    stored(store, view);
+    store.sessions.insertSession({ ...store.sessions.session('s3')!, id: 'e3', startedAt: NOW - 5_000, currentAt: NOW - 5_000 });
+    scopes.update(view.view);
+    scopes.openPage();
+    scopes.select('k1', 3, 'e3');
+
+    const gen = scopes.scope('k1')!.scopeGen;
+
+    expect(await stop({ scopeGen: gen, opId: 'a', sessionId: 'e3' })).toEqual({ status: 200, body: { done: true } });
+    refusal = 'Session e3 is not a running open session of the work item.';
+    expect(await stop({ scopeGen: gen, opId: 'a', sessionId: 'e3' })).toEqual({ status: 200, body: { done: true } });
+    expect(await stop({ scopeGen: gen, opId: 'b', sessionId: 'e3' })).toEqual({ status: 409, body: { error: refusal } });
+    expect((await stop({ scopeGen: gen, opId: 'c', sessionId: 's3' })).status).toBe(403);
+    expect(stops).toEqual(['3 e3', '3 e3']);
   });
 });

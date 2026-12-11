@@ -140,7 +140,7 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       list.cancelDialog();
     },
     /**
-     * Shows one session of the shown work item from its dropdown or the earlier session's note: an earlier one read-only, or with null its current
+     * Shows one session of the shown work item from its dropdown or the earlier session's note: an earlier one, or with null its current
      * one, through the same requests as `select`, keeping the tab, the artifact and the places shown.
      */
     async openSession(workItemId: number, sessionId: string | null): Promise<void> {

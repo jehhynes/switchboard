@@ -192,6 +192,9 @@ describe('the built-in work item actions', () => {
 
     expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', subtitle: null, detail: `Its running session is stopped. ${kept} ${returns}`, action: 'Delete', danger: true, clear: null, fields: [] });
     expect(confirm(item(7, { sessions: [session({ state: 'idle', released: true })] }))?.detail).toBe(`${kept} ${returns}`);
+    // A session a reply in an earlier one replaced may still run beside it, and Delete stops both.
+    expect(confirm(item(7, { sessions: [session({ id: 'old' }), session()] }))?.detail).toBe(`Its 2 running sessions are stopped. ${kept} ${returns}`);
+    expect(confirm(item(7, { sessions: [session({ id: 'old' }), session({ state: 'ended', released: true })] }))?.detail).toBe(`Its running session is stopped. ${kept} ${returns}`);
     expect(confirm(item(7, { status: 'done', sessions: [session({ state: 'ended' })] }))?.detail).toBe(`${kept} ${returns}`);
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'adhoc' } }))?.detail).toBe(kept);
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'schedule' } }))?.detail).toBe(`${kept} Its schedule makes the next work item at its next time or Run now.`);

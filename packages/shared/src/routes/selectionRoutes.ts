@@ -20,7 +20,7 @@ export const SEEN_MAX_IDS = 200;
 
 export type Select = {
   workItemId: number;
-  /** One of the work item's sessions to show, an earlier one read-only; null or left out for its current one. */
+  /** One of the work item's sessions to show, an earlier one, which a reply makes current; null or left out for its current one. */
   sessionId?: string | null;
 };
 

@@ -414,7 +414,8 @@ export class Store {
       ...item,
       prompted: taskPrompt !== null,
       prompt: ownPrompt({ playbook: item.playbook, taskPrompt }),
-      sessions: this.sessions.sessionsFor(item.id),
+      // In start order, which History lists them in, whichever is current.
+      sessions: this.sessions.sessionsFor(item.id).sort((a, b) => a.startedAt - b.startedAt),
       triages: triages.filter((triage) => triage.workItemId === item.id),
       // The states the store keeps, oldest first.
       states: this.conversations.workItemStates(item.id),

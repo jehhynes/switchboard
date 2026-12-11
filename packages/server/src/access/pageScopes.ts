@@ -80,16 +80,19 @@ export interface ScopeSource {
   scope(key: string): PageScope | null;
   /** The session as the store has it now: the work item's current session, an earlier one, or null for none of its sessions. */
   storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | null;
+  /** Whether an earlier session takes a reply: a task session whose view takes messages. */
+  repliable?(sessionId: string): boolean;
 }
 
 /**
  * Checks a `work-item` or `session` route against the page's scope: 403 for a key no page holds, a page with
  * no work item open, or a work item or session the input names that the page does not show; 409 for a scope generation that is no longer the
- * page's; and for `session`, 409 for an earlier session the page shows read-only or a work item with no session yet.
+ * page's; and for `session`, 409 for a work item with no session yet, and for an earlier session the page shows unless the route takes one
+ * (`earlier`: a reply in it, which makes it the work item's session, and what goes with a reply).
  */
-export function checkScope(source: ScopeSource, key: string, need: 'session', ids: ScopeIds): ScopeRefusal | SessionScope;
-export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds): ScopeRefusal | WorkItemScope;
-export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds): ScopeRefusal | WorkItemScope {
+export function checkScope(source: ScopeSource, key: string, need: 'session', ids: ScopeIds, earlier?: boolean): ScopeRefusal | SessionScope;
+export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds, earlier?: boolean): ScopeRefusal | WorkItemScope;
+export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds, earlier = false): ScopeRefusal | WorkItemScope {
   const known = source.isPage(key);
   const page = known ? source.scope(key) : null;
   const scope = page?.workItemId == null ? null : { ...page, workItemId: page.workItemId };
@@ -110,21 +113,26 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
       return { status: 409, body: { error: NO_SESSION } };
     }
 
-    if (scope.earlier === true) {
+    if (scope.earlier === true && !earlier) {
       return { status: 409, body: { error: EARLIER_SESSION } };
     }
 
-    // The store may have a newer session, or none, before the page's scope follows it.
+    // The store may have a newer session, or none, before the page's scope follows it. An earlier session the page shows may have become current.
     const stored = source.storedSession(scope.workItemId, sessionId);
 
-    if (stored !== 'current') {
+    if (stored !== (scope.earlier === true ? 'earlier' : 'current') && stored !== 'current') {
       return named !== null ? outOfScope(known, scope) : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
+    }
+
+    // An earlier session that takes no reply, such as a setup session, stays read-only for every route.
+    if (stored === 'earlier' && source.repliable?.(sessionId) !== true) {
+      return { status: 409, body: { error: EARLIER_SESSION } };
     }
   }
 
   const recheck = (session = false): ScopeRefusal | null => {
     if (named !== null) {
-      const again = checkScope(source, key, need, ids);
+      const again = checkScope(source, key, need, ids, earlier);
 
       return 'recheck' in again ? null : again;
     }
@@ -139,7 +147,7 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
     // As at entry: the store may have a newer session, or none, before the page's scope follows it.
     const stored = need === 'session' ? source.storedSession(scope.workItemId, sessionId!) : 'current';
 
-    return stored === 'current' ? null : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
+    return stored === 'current' || (stored === 'earlier' && scope.earlier === true && earlier && source.repliable?.(sessionId!) === true) ? null : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
   };
   const follow = (): ScopeRefusal | WorkItemScope => {
     const now = checkScope(source, key, 'work-item', {});
@@ -235,6 +243,8 @@ export interface PageScopesDeps {
     sessionsFor(workItemId: number): Array<Pick<Session, 'id' | 'cwd'>>;
   };
   newKey?(): string;
+  /** Whether an earlier session takes a reply (`ScopeSource.repliable`); none does without it. */
+  repliable?(sessionId: string): boolean;
   /** Whether a folder exists; tests replace it. */
   isFolder?(path: string): boolean;
 }
@@ -300,11 +310,11 @@ export class PageScopes implements ScopeSource {
   }
 
   /**
-   * A page's selected work item again: its title, folders and current session; true when its selection, session or linked worktree changed.
-   * Only a new selection or session raises `scopeGen`: a worktree linked mid-session changes what the tabs read, not the conversation.
+   * A page's selected work item again: its title, folders and current session; true when its selection, session, pin or linked worktree
+   * changed. Only a new selection, session or pin raises `scopeGen`: a worktree linked mid-session changes what the tabs read, not the conversation.
    */
   #bind(page: Page): boolean {
-    const before = { selected: page.selected, sessionId: page.sessionId, linked: page.linked };
+    const before = { selected: page.selected, sessionId: page.sessionId, pinned: page.pinned, linked: page.linked };
 
     if (page.selected !== null && this.deps.store.workItem(page.selected) === null) {
       page.selected = null;
@@ -313,7 +323,8 @@ export class PageScopes implements ScopeSource {
     this.#place(page);
     this.#follow(page);
 
-    const changed = page.selected !== before.selected || page.sessionId !== before.sessionId;
+    // An earlier session the page showed that became current, after a reply in it, is no longer pinned.
+    const changed = page.selected !== before.selected || page.sessionId !== before.sessionId || page.pinned !== before.pinned;
 
     if (changed) {
       page.scopeGen++;
@@ -385,6 +396,10 @@ export class PageScopes implements ScopeSource {
     };
   }
 
+  repliable(sessionId: string): boolean {
+    return this.deps.repliable?.(sessionId) === true;
+  }
+
   storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | null {
     const sessions = this.deps.store.sessionsFor(workItemId);
 
@@ -400,7 +415,7 @@ export class PageScopes implements ScopeSource {
 
   /**
    * Selects any work item the store knows, raising the page's `scopeGen`; the scope rule then holds it to that work
-   * item. `sessionId` names one of the work item's sessions, an earlier one to show it read-only or the current one. False for an unknown
+   * item. `sessionId` names one of the work item's sessions, an earlier one to show it, which changes nothing until a reply in it, or the current one. False for an unknown
    * key, work item or session.
    */
   select(key: string, workItemId: number, sessionId: string | null = null): boolean {

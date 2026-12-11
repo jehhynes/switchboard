@@ -36,6 +36,30 @@ describe('checkScope', () => {
     expect(checkScope(source(shown).read, 'p', 'session', {})).toMatchObject({ workItemId: 1, sessionId: 's1' });
   });
 
+  it('lets a route that takes a reply act on an earlier session the page shows only while it takes one, also once the reply made it current', () => {
+    const earlier: PageScope = { ...shown, sessionId: 's1', earlier: true };
+    const replies = new Set(['s1']);
+    const { now, read } = source(earlier, true, ['s1', 's2']);
+    const replying: ScopeSource = { ...read, repliable: (id) => replies.has(id) };
+    const refused = { status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } };
+
+    const scope = checkScope(replying, 'p', 'session', { sessionId: 's1' }, true);
+
+    expect(scope).toMatchObject({ workItemId: 1, sessionId: 's1', earlier: true });
+    // Routes that take no reply, such as Resume, still refuse it.
+    expect(checkScope(replying, 'p', 'session', {})).toEqual(refused);
+    // A setup session, or one whose view takes no message, stays read-only for every route.
+    replies.clear();
+    expect(checkScope(replying, 'p', 'session', {}, true)).toEqual(refused);
+    expect('recheck' in scope && scope.recheck()).toEqual(refused);
+    replies.add('s1');
+    expect('recheck' in scope && scope.recheck()).toBeNull();
+    // The pick made it the work item's session before the page's scope followed.
+    now.sessions = ['s2', 's1'];
+    expect(checkScope(replying, 'p', 'session', {}, true)).toMatchObject({ sessionId: 's1' });
+    expect('recheck' in scope && scope.recheck()).toBeNull();
+  });
+
   it('rechecks a route that names its session in full, so a page that moved is refused 403, and any other by its work item, folder and generation', () => {
     const named = source(shown);
     const bySession = checkScope(named.read, 'p', 'session', { sessionId: 's1', scopeGen: 2 });
@@ -135,5 +159,21 @@ describe('the select route', () => {
     scopes.close(key);
     expect(await select(key, { workItemId: 1 })).toMatchObject({ status: 403, body: { code: 'page-closed' } });
     expect(changed).toEqual([]);
+  });
+
+  it('follows an earlier session the page shows that a reply made current: the pin clears and the page is told, under a new generation', async () => {
+    let order = ['s2', 's3'];
+    const scopes = new PageScopes({ store: { workItem: (id) => ({ id, ticketId: id, status: 'running' }), ticket: (id) => ({ title: `Issue ${id}`, repoRoot: '' }), sessionsFor: () => order.map((id) => ({ id, cwd: 'D:/w2' })) as never } });
+    const key = scopes.openPage();
+
+    scopes.select(key, 2, 's2');
+    const before = scopes.scope(key)!;
+
+    expect(before).toMatchObject({ sessionId: 's2', earlier: true });
+    expect(scopes.update({ workItems: [] } as never)).toEqual([]);
+    order = ['s3', 's2'];
+    expect(scopes.update({ workItems: [] } as never)).toEqual([key]);
+    expect(scopes.scope(key)).toMatchObject({ sessionId: 's2', scopeGen: before.scopeGen + 1 });
+    expect(scopes.scope(key)!.earlier).toBeUndefined();
   });
 });

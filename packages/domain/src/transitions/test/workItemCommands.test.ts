@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../../settings/playbook.js';
-import { CARRIED_SESSION_STATUS, editedPrompt, HOLDS_APPROVAL, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, reopen, retry, RUNS_AGAIN, SETUP_ONLY, start } from '../workItemCommands.js';
+import { CARRIED_SESSION_STATUS, editedPrompt, HOLDS_APPROVAL, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, PICK_SESSION_STATUS, pickSession, reopen, retry, RUNS_AGAIN, SETUP_ONLY, SETUP_READ_ONLY, start } from '../workItemCommands.js';
+import type { PickSessionRecords } from '../workItemCommands.js';
+import { commandLine } from '../commandHistory.js';
 import type { ReopenRecords } from '../workItemCommands.js';
 
 // The transitions run on records built here: no store, no providers, no harness.
@@ -214,5 +216,46 @@ describe('New session in this work item…', () => {
     // A claim does not hold back work that has started.
     expect(itemSession(records({ ticket: { claimKey: 'assignment-1' } }), ASK)).toHaveProperty('changes');
     expect(itemSession(records({ item: null, ticket: null }), ASK)).toEqual({ refused: 'Unknown work item 4.' });
+  });
+});
+
+describe('a reply in an earlier session (pick-session)', () => {
+  const PICK = { type: 'pick-session', workItemId: 4, sessionId: 'old' } as const;
+  const old = { id: 'old', kind: 'task' as const, shortId: 'aaaa1111', currentAt: 10, startedAt: 10, state: 'ended' as const };
+  const current = { id: 'new', kind: 'task' as const, shortId: 'bbbb2222', currentAt: 50, startedAt: 50, state: 'idle' as const };
+  const records = (patch: Partial<PickSessionRecords> = {}): PickSessionRecords => ({ item: { id: 4, status: 'finished' }, sessions: [old, current], approval: null, refusesMessages: null, ...patch });
+
+  it('makes the earlier session current above the current one, naming both for History, and stops nothing', () => {
+    expect(pickSession(records(), PICK, 100)).toEqual({ changes: { session: { id: 'old', currentAt: 100 }, picked: 'aaaa1111', previous: 'bbbb2222', run: null } });
+    // A clock that has not passed the current session's currentAt still puts it above.
+    expect(pickSession(records(), PICK, 50)).toMatchObject({ changes: { session: { id: 'old', currentAt: 51 } } });
+    expect(commandLine({ type: 'session-picked', session: 'aaaa1111', previous: 'bbbb2222' }).text).toBe("You replied in session aaaa1111; it is now the work item's session in place of bbbb2222");
+  });
+
+  it('changes nothing for the current session, as after a reply that already picked it', () => {
+    expect(pickSession(records(), { ...PICK, sessionId: 'new' }, 100)).toEqual({ changes: null });
+  });
+
+  it('runs the work item again when the picked session is still in its turn, holding a pending approval', () => {
+    const running = { ...old, state: 'running' as const };
+
+    expect(pickSession(records({ sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: { approval: null } } });
+    expect(pickSession(records({ item: { id: 4, status: 'blocked' }, sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: { approval: null } } });
+    expect(pickSession(records({ item: { id: 4, status: 'awaiting-approval' }, sessions: [running, current], approval: { state: 'none' } }), PICK, 100)).toMatchObject({ changes: { run: { approval: 'pending' } } });
+    // Running already, or an ended session the reply resumes: its resumed turn moves the work item.
+    expect(pickSession(records({ item: { id: 4, status: 'running' }, sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: null } });
+  });
+
+  it('refuses while triaging, queued or setting up, for a setup session, a session that takes no message, and one not of the work item', () => {
+    for (const status of ['triaging', 'queued', 'setup'] as const) {
+      expect(pickSession(records({ item: { id: 4, status } }), PICK, 100)).toEqual({ refused: PICK_SESSION_STATUS });
+    }
+
+    expect(pickSession(records({ sessions: [{ ...old, kind: 'setup' }, current] }), PICK, 100)).toEqual({ refused: SETUP_READ_ONLY });
+    expect(pickSession(records({ refusesMessages: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.' }), PICK, 100)).toEqual({ refused: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.' });
+    expect(pickSession(records({ sessions: [current] }), PICK, 100)).toEqual({ refused: 'Session old is not a session of the work item.' });
+    expect(pickSession(records({ item: null }), PICK, 100)).toEqual({ refused: 'Unknown work item 4.' });
+    // A done work item takes the reply, and stays done.
+    expect(pickSession(records({ item: { id: 4, status: 'done' } }), PICK, 100)).toMatchObject({ changes: { run: null } });
   });
 });

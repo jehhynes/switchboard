@@ -157,5 +157,5 @@ export function pageUpload(deps: PageUploadDeps, scope: SessionScope, name: stri
 
 /** The `upload` route, for the page's current session. */
 export function pageUploadRoute(deps: PageUploadDeps): RouteHandler {
-  return handleUpload(UPLOAD, async ({ name }, bytes, scope) => pageUpload(deps, scope, name, bytes));
+  return handleUpload(UPLOAD, async ({ name }, bytes, scope) => pageUpload(deps, scope, name, bytes), true);
 }

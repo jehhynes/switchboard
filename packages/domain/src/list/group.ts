@@ -115,9 +115,17 @@ export function waitsOnQuestion(item: Asking): boolean {
   return latest?.state === 'waiting' || (waitsOnCard(latest) && item.status === 'running') || opened;
 }
 
-/** The work item waits on the operator's answer or fix: it is blocked or failed, or a question waits on the operator. */
+/**
+ * A session other than the work item's current one waits on the operator: a permission or question prompt in its turn, which nothing else
+ * answers, as when the operator replied in an earlier session while the one it replaced was still running. Its first such session, or null.
+ */
+export function waitingInBackground<S extends Pick<Session, 'state'>>(item: { status: WorkItem['status']; sessions: readonly S[] }): S | null {
+  return item.status === 'done' ? null : (item.sessions.slice(0, -1).find((one) => one.state === 'waiting') ?? null);
+}
+
+/** The work item waits on the operator's answer or fix: it is blocked or failed, a question waits on the operator, or a background session waits. */
 export function blocksOnYou(item: Asking): boolean {
-  return item.status === 'blocked' || item.status === 'failed' || waitsOnQuestion(item);
+  return item.status === 'blocked' || item.status === 'failed' || waitsOnQuestion(item) || waitingInBackground(item) !== null;
 }
 
 /**
@@ -131,6 +139,11 @@ export function groupOf(item: Grouped): Group {
 
   if (item.status === 'unstarted' || item.status === 'triaging' || failedAtTriage(item)) {
     return 'unstarted';
+  }
+
+  // A background session's prompt would be unseen in Ready for review, which the current session's questions do not leave.
+  if (waitingInBackground(item) !== null) {
+    return 'blocked';
   }
 
   if (inReview(item)) {
@@ -155,7 +168,7 @@ export function inReview(item: Pick<WorkItem, 'status' | 'readyAt'> & { triage: 
 
 /** Whose turn it is: standalone conversations between turns have none; blocked work and review wait on the operator. */
 export function turnOf(item: Grouped): 'operator' | 'agent' | null {
-  if (idleStandalone(item)) return null;
+  if (idleStandalone(item) && waitingInBackground(item) === null) return null;
   switch (groupOf(item)) {
     case 'blocked':
       return 'operator';
@@ -173,7 +186,7 @@ export function needsYou(item: Grouped & { ticket: { snoozed: boolean } }): bool
   return !item.ticket.snoozed && turnOf(item) === 'operator';
 }
 
-/** A session whose work item is running and not waiting on a question holds a concurrency slot. */
+/** A session whose work item is running and not waiting on a question holds a concurrency slot; only the current session counts (`waitsOnQuestion`). */
 export function holdsSlot(item: Asking): boolean {
   return (item.status === 'setup' || item.status === 'running') && !waitsOnQuestion(item);
 }
@@ -226,6 +239,13 @@ export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approval
 
       if (item.status === 'failed' || item.status === 'blocked') {
         return item.status;
+      }
+
+      // A background session's prompt, which puts the work item in Blocked on you.
+      const background = waitingInBackground<Viewed>(item);
+
+      if (background !== null) {
+        return background.view.waitsOn === 'permission' ? 'permission' : 'question';
       }
 
       if (item.status === 'awaiting-approval') {

@@ -455,12 +455,14 @@ describe('the web page in the window scope rule', () => {
     // The work item's folder stays the current session's, so its artifacts and changes stay its own.
     expect(shown).toMatchObject({ workItemId: 3, sessionId: 's3', earlier: true, cwd: 'D:/w3' });
     expect(hello.scope).toMatchObject({ sessionId: 's3', earlier: true });
-    expect(hello.sessions).toMatchObject([{ id: 's3', conversation: 'read-only', reason: 'This is an earlier session of the work item, shown read-only.' }]);
-    // An earlier session that still runs, as an older held one can, is read-only too: nothing types into it, resumes it or pins it.
+    // A setup session stays read-only, and takes no reply.
+    expect(hello.sessions).toMatchObject([{ id: 's3', conversation: 'read-only', reason: null, earlier: 'read-only' }]);
+    // An earlier task session that still holds its process, between turns, takes a reply, which makes it the work item's session; the page's scopes here take no reply
+    // in an earlier session (`repliable`), so the router refuses it.
     expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's4' }).status).toBe(200);
     const gen = scopes.scope(page.key)!.scopeGen;
 
-    expect((pageEvents.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
+    expect((pageEvents.hello(page.key) as { sessions: Array<{ conversation: string; earlier?: string }> }).sessions[0]).toMatchObject({ conversation: 'full', earlier: 'resumes' });
     expect(await sendVia(service, { pageKey: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
     // Reading it is allowed.
     expect((await historyVia(service, { pageKey: page.key, scopeGen: gen, sessionId: 's4', before: null })).status).toBe(200);

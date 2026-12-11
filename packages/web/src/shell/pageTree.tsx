@@ -85,7 +85,7 @@ export interface PageTreeOwners {
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
   readonly composer: Pick<ComposerFeature, 'Shows' | 'newSession' | 'draftNote' | 'newDraft' | 'dictating' | 'hidden' | 'subscribe'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'subscribe'>;
-  readonly resuming: Pick<Resume, 'resume' | 'resuming'>;
+  readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
   readonly history: Pick<HistoryFeature, 'open'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
   readonly links: Pick<Links, 'Place'>;
@@ -182,7 +182,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const headerActions: HeaderActions = {
     back: () => browsing.back(),
     open: (workItemId) => openWorkItem(workItemId),
-    // An earlier session of the shown work item, read-only.
+    // An earlier session of the shown work item.
     openSession: selecting.openSession,
     // New session in this work item… opens on the Chat tab.
     newSession: () => {
@@ -198,8 +198,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, list.rowControls(tree));
   /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
   const drafting = (): boolean => composer.newDraft.drafting(session.scope()?.workItemId ?? null);
-  /** The ended session's note's Resume, and the earlier session's Show current session. */
-  const endedActions: EndedNoteActions = { resume: () => void resuming.resume(), showCurrent: (workItemId) => openWorkItem(workItemId) };
+  /** The ended session's note's Resume, and the earlier session's Show current session and Stop session. */
+  const endedActions: EndedNoteActions = { resume: () => void resuming.resume(), showCurrent: (workItemId) => openWorkItem(workItemId), stop: (sessionId) => void resuming.stop(sessionId) };
   /** The note above the composer: New session in this work item…'s draft, or the work item's issue, ended or earlier session's note. */
   const noteTree = (): ComponentChild => {
     const scope = session.scope();

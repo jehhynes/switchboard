@@ -16,8 +16,9 @@ export function conversationRoutes(conversation: ConversationService): RouteHand
   return [
     handleWorkItemRoute(SEEN, async (input) => conversation.seen(input)),
     handleWorkItemRoute(CONVERSATION_HISTORY, async (input) => conversation.history(input)),
-    handleSessionRoute(SEND, async (input, scope) => conversation.send(scope, input)),
-    handleSessionRoute(ANSWER, async (input, scope) => conversation.answer(scope, input)),
+    handleSessionRoute(SEND, async (input, scope) => conversation.send(scope, input), { earlier: true }),
+    // A background session's request is answered in it, which does not make it the work item's session.
+    handleSessionRoute(ANSWER, async (input, scope) => conversation.answer(scope, input), { earlier: true }),
     // Each reads from its provider, so the page may have moved by the answer.
     handleWorkItemRoute(CONTEXT_DETAILS, async (input, scope) => {
       const reply = await conversation.contextDetails(input);

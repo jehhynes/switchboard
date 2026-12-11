@@ -44,10 +44,11 @@ import { conversationRoutes } from './conversation/conversationRoutes.js';
 import { conversationTitles } from './conversation/conversationTitles.js';
 import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
 import { pageUploadRoute } from './conversation/uploads.js';
-import { pageResumeRoute } from './sessions/pageResume.js';
+import { pageResumeRoute, pageSessionStopRoute } from './sessions/pageResume.js';
 import { PagePrompts, pagePromptRoutes } from './sessions/terminalPrompts.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
 import { FlowRunner } from './flow/flowRunner.js';
+import { waitingInBackground } from '@volant/domain/list/group';
 import type { Git } from './git/command.js';
 import { nodeGit } from './git/command.js';
 import { pageAsset } from './install/pageAssets.js';
@@ -85,7 +86,7 @@ import { heldRoutes } from './sessions/heldRoutes.js';
 import { HolderLink } from './sessions/holder.js';
 import type { HolderLinkDeps } from './sessions/holder.js';
 import { HookInstalls } from './sessions/hookInstalls.js';
-import { SessionLanes } from './sessions/lanes.js';
+import { ENDS, SessionLanes } from './sessions/lanes.js';
 import type { OperationKind } from './sessions/lanes.js';
 import { LimitContinue } from './sessions/limitContinue.js';
 import { providerDefects, providerModesRefusal, providerPorts, registerProviders } from './sessions/providerPorts.js';
@@ -437,7 +438,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The page that raises needs-you alerts.
   const pageTargets = new PageTargets();
   // Each window sees only its own work item; views are built off the main thread and published whole.
-  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) } });
+  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, repliable: (sessionId) => conversation.repliable(sessionId) });
   // The bell's notices' first times and dismissals, and the one-time notices.
   // The page's events, which every feature sends through.
   const pageEvents = new PageEvents({ isPage: (key) => scopes.isPage(key), now });
@@ -501,7 +502,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const input = { reserve: (sessionId: string, start: string | null, kind: 'send' | 'answer') => held.reserve(sessionId, start, kind), write: (session: string, data: string, ifRev?: number) => held.write(session, data, false, ifRev), cannotType: () => held.cannotType() };
   const views = () => builder.views();
   // The page's list, as `PAGE_LIST` answers it and the list stream sends it.
-  const listNow = () => pageList(views().model, views().snapshot, (item) => questions.waiting(item));
+  const listNow = () => pageList(views().model, views().snapshot, (item) => ({ count: questions.waiting(item), session: waitingInBackground(item)?.id ?? null }));
   const questions = new Questions({
     index: questionIndex(store),
     conversations: store.conversations,
@@ -551,6 +552,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     newId: randomUUID,
     resume: services.resumes.message,
+    pick: (workItemId, sessionId) => flow.pickSession(workItemId, sessionId),
+    ending: (sessionId) => (services.lanes.pending(sessionId, ENDS) ? services.lanes.enter(sessionId, 'send').then((hold) => hold.release()) : null),
     providerView,
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
@@ -633,6 +636,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...questionRoutes(questions),
     pageUploadRoute({ session: (id) => store.sessions.session(id), refusesMessages: (session) => conversation.refusesMessages(session), now }),
     pageResumeRoute({ session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
+    pageSessionStopRoute((workItemId, sessionId) => flow.send({ type: 'stop', workItemId, sessionId }).refused),
     ...pagePromptRoutes(
       new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => conversation.prompts(session), input, now, log }),
     ),

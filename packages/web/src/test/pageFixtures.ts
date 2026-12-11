@@ -186,6 +186,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     case 'console-input':
     case 'card-draft':
     case 'card-dismiss':
+    case 'session-stop':
       return { done: true };
     case 'commands':
       return { commands: [] };

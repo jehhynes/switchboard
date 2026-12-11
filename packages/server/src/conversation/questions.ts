@@ -5,7 +5,7 @@ import type { ConversationMessage, ConversationReply, MessageAnswer } from '@vol
 import type { ConversationQueries } from '../db/conversation.js';
 import type { Store } from '../db/store.js';
 import type { ProviderSessionView } from '@volant/domain/contract/provider';
-import type { Session } from '@volant/domain/model';
+import type { Session, WorkItem } from '@volant/domain/model';
 import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@volant/shared/conversation/questions';
 import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@volant/shared/conversation/questions';
 import type { CardDraft, QuestionsView, CardDismissal, CardDraftChange } from '@volant/shared/routes/questionRoutes';
@@ -176,17 +176,25 @@ export class Questions implements HelloPart, ConversationQuestions {
 
   /**
    * How many of a work item's questions wait on the operator, for its list row: the open questions of its latest session's cards, the
-   * number the conversation's chip shows, while the page can answer them; none on a done work item.
+   * number the conversation's chip shows, while the page can answer them; and those of each background session waiting on a prompt, at least
+   * one each, since its prompt waits; none on a done work item.
    */
-  waiting(item: { status: string; sessions: ReadonlyArray<{ id: string }> }): number {
-    const latest = item.sessions.at(-1);
-    const session = item.status === 'done' || latest === undefined ? null : this.deps.sessions.session(latest.id);
-
-    if (session === null || sessionView(session, this.deps.providerView(session), true, this.deps.tracked(session)).conversation !== 'full') {
+  waiting(item: { status: WorkItem['status']; sessions: ReadonlyArray<Pick<Session, 'id'> & { state?: Session['state'] }> }): number {
+    if (item.status === 'done') {
       return 0;
     }
 
-    return this.#openCount(session.id);
+    const answerable = (id: string): Session | null => {
+      const session = this.deps.sessions.session(id);
+
+      return session !== null && sessionView(session, this.deps.providerView(session), true, this.deps.tracked(session)).conversation === 'full' ? session : null;
+    };
+    const latest = item.sessions.at(-1);
+    const current = latest === undefined ? null : answerable(latest.id);
+    const background = item.sessions.slice(0, -1).filter((one) => one.state === 'waiting');
+    const count = (current === null ? 0 : this.#openCount(current.id)) + background.reduce((total, one) => total + Math.max(1, this.#openCount(one.id)), 0);
+
+    return count;
   }
 
   /**
@@ -508,5 +516,5 @@ function closedReason(state: string): string {
 
 /** The `card-draft` and `card-dismiss` routes, for the page's current session. */
 export function questionRoutes(questions: Questions): RouteHandler[] {
-  return [handleSessionRoute(CARD_DRAFT, async (input) => questions.cardDraft(input)), handleSessionRoute(CARD_DISMISS, async (input, scope) => questions.cardDismiss(scope, input))];
+  return [handleSessionRoute(CARD_DRAFT, async (input) => questions.cardDraft(input), { earlier: true }), handleSessionRoute(CARD_DISMISS, async (input, scope) => questions.cardDismiss(scope, input), { earlier: true })];
 }

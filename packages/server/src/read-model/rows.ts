@@ -1,4 +1,4 @@
-import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, retryOffered, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@volant/domain/list/group';
+import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, retryOffered, reviewOrder, triageLabel, turnOf, waitingInBackground, waitsOnQuestion } from '@volant/domain/list/group';
 import type { FlowEvent } from '../flow/flow.js';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import type { TicketBlocker } from '@volant/domain/model';
@@ -72,8 +72,11 @@ export type RowOperatorEvent =
 /** What Delete asks before it deletes the work item. */
 export function deleteConfirm(item: WorkItemView, stops: boolean, keys: SourceKeys): { question: string; detail: string; action: string } {
   const builtIn = builtInSource(item.ticket.source);
+  // A session replaced by a reply in an earlier one may still run beside it, and Delete stops both.
+  const background = item.sessions.slice(0, -1).filter((one) => one.state !== 'ended' && isStoppableSession(one)).length;
+  const running = (stops ? 1 : 0) + background;
   const detail = [
-    stops ? 'Its running session is stopped.' : null,
+    running === 0 ? null : running === 1 ? 'Its running session is stopped.' : `Its ${running} running sessions are stopped.`,
     `Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and ${item.providerLabels[item.latestProvider] ?? item.latestProvider}'s session files stay.`,
     builtIn === null ? 'The ticket gets a new work item only when it is assigned to you again.' : builtIn.nextWorkItem,
   ];
@@ -164,8 +167,13 @@ export function clockOf(item: WorkItemView): Clock {
     const byStatus = item.status === 'blocked' || item.status === 'failed';
 
     const latest = item.sessions.at(-1);
+    const background = waitingInBackground(item);
 
-    return !byStatus && latest !== undefined && waitsOnQuestion(item) ? { since: latest.stateAt, label: 'Waiting since' } : { since: item.statusAt, label: item.status === 'blocked' ? 'Blocked since' : item.status === 'failed' ? 'Failed since' : 'Waiting since' };
+    return !byStatus && latest !== undefined && waitsOnQuestion(item)
+      ? { since: latest.stateAt, label: 'Waiting since' }
+      : !byStatus && background !== null
+        ? { since: background.stateAt, label: 'Waiting since' }
+        : { since: item.statusAt, label: item.status === 'blocked' ? 'Blocked since' : item.status === 'failed' ? 'Failed since' : 'Waiting since' };
   }
 
   if (group === 'review') {

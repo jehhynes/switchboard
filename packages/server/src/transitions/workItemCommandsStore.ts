@@ -4,9 +4,10 @@ import type { Applied } from '@volant/domain/transitions/domain';
 import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
 import { freshRefusal, queueRecords, queuedItem, startSession } from './startsStore.js';
 import type { QueueStore, StartContext, StartStore } from './startsStore.js';
-import { markDone, queue, setStatus } from './statusStore.js';
+import { endHeldSessions, markDone, queue, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
-import { itemSession, markedDone, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
+import type { Session } from '@volant/domain/model';
+import { itemSession, markedDone, pickSession, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
 import type { StopEvent } from '@volant/domain/transitions/sessionStop';
@@ -215,4 +216,40 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
   const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', provider: event.carried.label, model: model ?? '', messages: event.carried.messages, tokens: event.carried.tokens } as const);
 
   return { made: sessionId === null ? null : { workItemId: event.workItemId, sessionId }, fact: carried };
+}
+
+/**
+ * A reply in an earlier session: makes it the work item's session, then applies the end rule to the work item's sessions, which releases the
+ * session it replaced once that one's turn has ended; one in a turn runs on, and its turn's end releases it. `refusesMessages` is why the session
+ * takes no message, from its provider's view.
+ */
+export function applyPickSession(store: StatusStore, context: StatusContext & { refusesMessages(session: Session): string | null }, event: Extract<WorkItemCommandEvent, { type: 'pick-session' }>): Applied<CommandFact> {
+  const item = store.work.workItem(event.workItemId);
+  const sessions = item === null ? [] : store.sessions.sessionsFor(item.id);
+  const named = sessions.find((one) => one.id === event.sessionId);
+  const outcome = pickSession({ item, sessions, approval: item === null ? null : store.work.approval(item.id), refusesMessages: named === undefined ? null : context.refusesMessages(named) }, event, context.now);
+
+  if ('refused' in outcome) {
+    return outcome;
+  }
+
+  if (outcome.changes === null) {
+    return { made: null, fact: null };
+  }
+
+  const { session, picked, previous, run } = outcome.changes;
+
+  // The current session is not released, so a release its replacement left pending, such as a held session's until it idles past the limit, is
+  // cancelled; one already running ends it, and the reply then resumes it.
+  store.sessions.updateSession(session.id, { currentAt: session.currentAt, ...(named?.releasing === true && !named.released ? { releasing: false } : {}) });
+
+  if (run !== null) {
+    // As a turn's start after its end: an outcome or done check from before no longer settles the work item.
+    store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
+    store.sessions.endDoneCheck(session.id);
+    setStatus(store, context.now, event.workItemId, { status: 'running', error: null }, run.approval ?? undefined);
+  }
+
+  endHeldSessions(store, context, event.workItemId);
+  return { made: { workItemId: event.workItemId, sessionId: session.id }, fact: { type: 'session-picked', session: picked, previous } };
 }

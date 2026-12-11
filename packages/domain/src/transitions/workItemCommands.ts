@@ -8,7 +8,7 @@ import { TURN_ENDED } from './observation.js';
 import { TURN_IN_PROGRESS } from './starts.js';
 
 /**
- * The operator's commands on a work item: Start, Retry, Reopen, Mark done and New session in this work item…. Each
+ * The operator's commands on a work item: Start, Retry, Reopen, Mark done, New session in this work item… and a reply in an earlier session. Each
  * transition takes the records it declares and the event, and returns a refusal or the changes its store module writes, with the status writes of
  * the status area.
  */
@@ -27,7 +27,9 @@ export type WorkItemCommandEvent =
    * `carried`: Continue on another provider…, which also stops the work item's own sessions that have not ended, in any state, and records what
    * it carried to `label`, the provider's label.
    */
-  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string; afterStop?: true; carried?: Carried };
+  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string; afterStop?: true; carried?: Carried }
+  /** The operator's reply in an earlier session of the work item: it becomes the work item's session before the reply is sent to it. */
+  | { type: 'pick-session'; workItemId: number; sessionId: string };
 
 /** What Continue on another provider… carried: the target provider's label, and how many messages of about how many tokens. */
 export interface Carried {
@@ -265,7 +267,7 @@ export const RUNS_AGAIN = 'A session of this work item runs again since it was s
 
 /**
  * New session in this work item…: another session of the work item, started at once with the operator's first message as its prompt, in the
- * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, read-only on the page. A session of the ticket in a
+ * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, and a reply in one makes it current again. A session of the ticket in a
  * turn is stopped first, as Stop does, so none is left running where the page cannot answer it; the new session starts once it ended. A work item not started starts with it, as Start would, but at once and without its playbook's prompt; a done one returns to In
  * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another session claims the ticket's assignment.
  * Continue on another provider… (`carried`) is the same, but also starts while the work item awaits approval, and stops the work item's own sessions
@@ -319,4 +321,68 @@ export function itemSession({ item, ticketItems, ticket, approval, provider, tic
   const held = item.status === 'done' ? approval?.state === 'kept' : event.carried !== undefined && returnsToApproval(item, approval);
 
   return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model), reopened, approval: held ? 'pending' : null, stop } };
+}
+
+export interface PickSessionRecords {
+  item: Pick<WorkItem, 'id' | 'status'> | null;
+  /** The work item's sessions, its current session last. */
+  sessions: readonly Pick<Session, 'id' | 'kind' | 'shortId' | 'currentAt' | 'startedAt' | 'state'>[];
+  approval: Pick<Approval, 'state'> | null;
+  /** Why the named session takes no message from the page, as its view says; null when it takes one. */
+  refusesMessages: string | null;
+}
+
+/**
+ * What a reply in an earlier session writes: the session's `currentAt`, and the sessions for History; null when it is current already. `run`:
+ * the session is in a turn, so the work item runs again, as when its turn started, holding its approval (`pending`) while it awaits one.
+ */
+export type PickSessionChanges = { session: { id: string; currentAt: number }; picked: string; previous: string; run: { approval: 'pending' | null } | null } | null;
+
+export const PICK_SESSION_STATUS = 'A reply cannot go to an earlier session while the work item is triaging, queued or setting up a worktree.';
+
+export const SETUP_READ_ONLY = 'An earlier setup session is read-only.';
+
+/**
+ * A reply in an earlier session makes it the work item's session: it becomes the latest by `currentAt`, so every rule that reads the work
+ * item's latest session follows it. Refused while the work item is triaging, queued or setting up a worktree, for a setup session, and for a
+ * session that takes no message. The session it replaces is never stopped here; the end rule releases it once its turn ends. A picked session
+ * in its turn moves the work item as its turn's start would have, had it been current.
+ */
+export function pickSession({ item, sessions, approval, refusesMessages }: PickSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'pick-session' }>, now: number): Outcome<PickSessionChanges> {
+  if (item === null) {
+    return { refused: `Unknown work item ${event.workItemId}.` };
+  }
+
+  const session = sessions.find((one) => one.id === event.sessionId);
+
+  if (session === undefined) {
+    return { refused: `Session ${event.sessionId} is not a session of the work item.` };
+  }
+
+  const current = sessions.at(-1)!;
+
+  if (current.id === session.id) {
+    return { changes: null };
+  }
+
+  if (NO_CARRIED_SESSION.has(item.status)) {
+    return { refused: PICK_SESSION_STATUS };
+  }
+
+  if (session.kind === 'setup') {
+    return { refused: SETUP_READ_ONLY };
+  }
+
+  if (refusesMessages !== null) {
+    return { refused: refusesMessages };
+  }
+
+  // Above the current session's, so a session that started in the same millisecond does not stay current.
+  const currentAt = Math.max(now, (current.currentAt ?? current.startedAt) + 1);
+
+  // A session still in its turn, whose turn start its work item did not follow while it was replaced, moves it as that start would have.
+  const inTurn = TURN_IN_PROGRESS.includes(session.state);
+  const run = inTurn && (item.status === 'blocked' || item.status === 'finished') ? { approval: null } : inTurn && item.status === 'awaiting-approval' && approval !== null ? { approval: 'pending' as const } : null;
+
+  return { changes: { session: { id: session.id, currentAt }, picked: session.shortId ?? session.id, previous: current.shortId ?? current.id, run } };
 }

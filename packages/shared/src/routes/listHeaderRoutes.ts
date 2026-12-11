@@ -70,6 +70,8 @@ export interface PageRow {
   band: string | null;
   /** Line 1's waiting questions after the title: how many of the work item's questions wait on the operator; missing or 0 for none. */
   questions?: number;
+  /** A session other than the current one whose prompt the questions wait in, which they open; absent for the current session. */
+  questionSession?: string;
   /** The ticket whose History the row's menu opens: its ID and key; null when the row offers none. */
   history: { ticketId: number; key: string } | null;
   /** The provider of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent with no session. */

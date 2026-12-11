@@ -106,12 +106,12 @@ function declares(route: { path: string; access: { scope: string } }, ...scopes:
 }
 
 /** The router's check of a scoped route's input against the page's scope: the checked scope, or why not. */
-function scopeOf(route: { path: string; access: { scope: string } }, need: 'work-item' | 'session', input: unknown, context: RouteContext): ScopeRefusal | WorkItemScope {
+function scopeOf(route: { path: string; access: { scope: string } }, need: 'work-item' | 'session', input: unknown, context: RouteContext, earlier = false): ScopeRefusal | WorkItemScope {
   if (context.scopes === undefined) {
     throw new Error(`${route.path} needs the page's scopes, which only the page's router has.`);
   }
 
-  return checkScope(context.scopes, context.key, need, input as ScopeIds);
+  return checkScope(context.scopes, context.key, need, input as ScopeIds, earlier);
 }
 
 /**
@@ -128,10 +128,12 @@ export type Before<I, O> = (input: I, context: RouteContext, shown: PageScope | 
 export interface ScopedOptions<I, O> {
   before?: Before<I, O>;
   refused?: (why: ScopeRefusal, context: RouteContext, input: I) => RouteReply<O>;
+  /** A `session` route that also acts on an earlier session the page shows that takes a reply: a reply in it, or what goes with one. */
+  earlier?: true;
 }
 
 /** Joins a `work-item` or `session` route to the handler, which runs on parsed input once the router checked its scope, and gets that scope. */
-function handleScoped<I, O, S extends WorkItemScope>(route: Route<I, O>, need: 'work-item' | 'session', handle: (input: I, scope: S, context: RouteContext) => Promise<RouteReply<O>>, { before, refused }: ScopedOptions<I, O>): RouteHandler {
+function handleScoped<I, O, S extends WorkItemScope>(route: Route<I, O>, need: 'work-item' | 'session', handle: (input: I, scope: S, context: RouteContext) => Promise<RouteReply<O>>, { before, refused, earlier }: ScopedOptions<I, O>): RouteHandler {
   declares(route, need);
 
   return {
@@ -150,7 +152,7 @@ function handleScoped<I, O, S extends WorkItemScope>(route: Route<I, O>, need: '
         return first;
       }
 
-      const scope = scopeOf(route, need, input.value, context);
+      const scope = scopeOf(route, need, input.value, context, earlier === true);
 
       return 'recheck' in scope ? handle(input.value, scope as S, context) : (refused?.(scope, context, input.value) ?? scope);
     },
@@ -235,9 +237,9 @@ export function handleWorkItemStream<I>(route: StreamRoute<I>, open: (caller: St
 
 /**
  * Joins a `session` upload route's declaration to the server's handler, which runs only on a query the declaration parsed, once the file's bytes
- * are read and the router checked the scope.
+ * are read and the router checked the scope; `earlier` also takes an earlier session the page shows that takes a reply.
  */
-export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, bytes: Buffer, scope: SessionScope, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
+export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, bytes: Buffer, scope: SessionScope, context: RouteContext) => Promise<RouteReply<O>>, earlier = false): RouteHandler {
   declares(route, 'session');
 
   return {
@@ -249,7 +251,7 @@ export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, 
         return { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } };
       }
 
-      const scope = scopeOf(route, 'session', input.value, context);
+      const scope = scopeOf(route, 'session', input.value, context, earlier);
 
       return 'recheck' in scope ? handle(input.value, bytes, scope as SessionScope, context) : scope;
     },

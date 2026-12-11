@@ -1,4 +1,4 @@
-// The page's input to the session it shows: an answer to a native request, a resume, a key on the prompt its
+// The page's input to the session it shows: an answer to a native request, a resume, a stop of an earlier session still running, a key on the prompt its
 // terminal shows, the console's stream and keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
 // Send is declared in conversationRoutes.ts, and the prompt, the context details and the commands in sessionRoutes.ts.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS, UPLOAD_MS } from './route.js';
@@ -35,6 +35,21 @@ export const RESUME: Route<Resume, { resumed: true }> = {
   input: expecting('Expected {pageKey, scopeGen, opId, sessionId}.', objectOf<Resume>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema })),
   response: objectOf<{ resumed: true }>({ resumed: trueSchema }),
   access: { localOnly: false, scope: 'session' },
+  timeoutMs: COMMAND_MS,
+};
+
+export type SessionStop = { scopeGen: number; opId: string; sessionId: string };
+
+/**
+ * Stops the session the page shows, an earlier session of its work item still running beside the current one, as Stop session does; 409 with the
+ * stop's refusal. A repeated `opId` answers the first result.
+ */
+export const SESSION_STOP: Route<SessionStop, { done: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}session-stop`,
+  input: expecting('Expected {pageKey, scopeGen, opId, sessionId}.', objectOf<SessionStop>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema })),
+  response: objectOf<{ done: true }>({ done: trueSchema }),
+  access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
 

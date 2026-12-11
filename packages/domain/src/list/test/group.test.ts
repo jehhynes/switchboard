@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitsOnCard } from '../group.js';
+import { activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
 import { MARK_ICONS, MARK_TONES, SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
 import type { DoneReason } from '@volant/shared/list/marks';
@@ -286,5 +286,39 @@ describe('sessionIcon', () => {
     const icons = Object.entries(SESSION_ICONS).filter(([kind]) => kind !== 'starting').map(([, icon]) => icon);
 
     expect(new Set(icons).size).toBe(icons.length);
+  });
+});
+
+describe('a background session waiting on the operator', () => {
+  // The earlier session waits on a prompt in its turn after a reply made another session the work item's.
+  const permission = { state: 'waiting' as SessionState, outcome: null as SessionOutcome | null, view: { waitsOn: 'permission' as const } };
+
+  it('puts the work item in Blocked on you, ahead of Ready for review, on the operator\'s turn, with its prompt as the mark', () => {
+    const running = { ...item('running', 'waiting', 'running'), sessions: [permission, ...item('running', 'running').sessions] };
+
+    expect(waitingInBackground(running)).toBe(permission);
+    expect([groupOf(running), blocksOnYou(running), turnOf(running), markOf({ ...running, interactive: false, doneReason: null, approvalSends: false })]).toEqual(['blocked', true, 'operator', 'permission']);
+    expect(groupOf({ ...running, readyAt: 1000 })).toBe('blocked');
+    // A question prompt marks a question.
+    expect(markOf({ ...item('finished', 'waiting', 'idle'), interactive: false, doneReason: null, approvalSends: false })).toBe('question');
+  });
+
+  it('wakes an idle standalone session\'s work item, which otherwise has no turn', () => {
+    const standalone = { ...item('running', 'waiting', 'idle'), interactive: true };
+
+    expect(turnOf(standalone)).toBe('operator');
+    expect(turnOf({ ...item('running', 'ended', 'idle'), interactive: true })).toBeNull();
+  });
+
+  it('leaves the current session to decide the concurrency slot, and a done work item done', () => {
+    const running = item('running', 'waiting', 'running');
+
+    // Only the current session holds a slot, and it is not waiting.
+    expect(holdsSlot(running)).toBe(true);
+    expect(holdsSlot(item('running', 'running', 'waiting'))).toBe(false);
+    expect(waitingInBackground(item('done', 'waiting', 'ended'))).toBeNull();
+    expect(groupOf(item('done', 'waiting', 'ended'))).toBe('done');
+    // The current session waiting is no background wait.
+    expect(waitingInBackground(item('running', 'ended', 'waiting'))).toBeNull();
   });
 });

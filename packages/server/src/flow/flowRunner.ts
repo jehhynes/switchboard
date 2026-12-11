@@ -12,7 +12,7 @@ import type { Carried } from '@volant/domain/transitions/workItemCommands';
 import type { Registry } from '@volant/shared/registry';
 import { handle } from './flow.js';
 import { recordRefusal } from './eventLog.js';
-import { providerValues, sessionViewOf } from '@volant/domain/providers/provider';
+import { providerValues, SESSION_ENDED, sessionViewOf } from '@volant/domain/providers/provider';
 import { QUESTION_CARD } from '@volant/domain/list/group';
 import type { Activity, Track } from '../activity.js';
 import { questionIndex } from '../conversation/questions.js';
@@ -148,6 +148,11 @@ export class FlowRunner {
     }
 
     return this.itemSession({ ...event, afterStop: true }, made, () => {}) ?? { refused: 'The session was not started.' };
+  }
+
+  /** A reply in an earlier session of the work item makes it the work item's session: why not, or null. */
+  pickSession(workItemId: number, sessionId: string): string | null {
+    return this.send({ type: 'pick-session', workItemId, sessionId }).refused;
   }
 
   /** The server stops: each wait on a stopped session ends, refusing its new session. */
@@ -357,6 +362,11 @@ export class FlowRunner {
         interactiveRefusal: (provider) => providers.get(provider)?.interactiveRefusal() ?? null,
         stopTarget: (session) => providers.get(session.provider)?.stopTarget(session) ?? null,
         view: (session) => sessionViewOf(providers.all(), session),
+        refusesMessages: (session) => {
+          const view = sessionViewOf(providers.all(), session);
+
+          return view.noMessages ?? (session.state === 'ended' && !view.messageResumes ? SESSION_ENDED : null);
+        },
         providerSettings: (provider) => providers.get(provider)?.settings,
         instructions: (provider) => providers.get(provider)?.instructions,
         questionCard: (sessionId) => questionCardOpen(store, sessionId),

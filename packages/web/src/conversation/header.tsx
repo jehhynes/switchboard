@@ -40,7 +40,7 @@ export interface HeaderActions {
   back(): void;
   /** Shows the work item's current session. */
   open(workItemId: number): void;
-  /** Shows an earlier session of the work item, read-only. */
+  /** Shows an earlier session of the work item. */
   openSession(workItemId: number, sessionId: string): void;
   /** New session in this work item…. */
   newSession(): void;
@@ -271,7 +271,7 @@ function SessionMark({ provider, state }: { provider: string | undefined; state:
 
 /**
  * An earlier session's row under its conversation's in the dropdown: its state codicon, provider's mark, CLI name and age, checked while the page
- * shows it; choosing it opens it read-only. `SessionLabel` draws it, as it draws the dropdown's button while the page shows it.
+ * shows it; choosing it opens it, which changes nothing until a reply in it. `SessionLabel` draws it, as it draws the dropdown's button while the page shows it.
  */
 function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one: SessionRow; state: HeaderShown; now: number; close: () => void }) {
   const actions = HeaderActionsContext.use();

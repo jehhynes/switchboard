@@ -8,7 +8,7 @@ import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
 import { rendered } from './rendered.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
+import { message, reply, sendAnswer, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 /** The composer's mic as drawn: its state's class, whether it is pressed and busy, and its glyph. */
@@ -795,13 +795,15 @@ describe('the page in use', () => {
     await flush();
     expect(selects()).toHaveLength(3);
 
-    // The server shows it read-only: the composer is off, the note says why and offers the current session, and the button names the session.
+    // The server shows it read-only, as it cannot resume: the composer is off, the note says why and offers the current session, and the button
+    // names the session.
     const shown = { ...listed, scopeGen: 4, sessionId: 's1', earlier: true };
 
     source.emit('scope', { scope: shown });
     await rendered();
-    await hello(source, { scope: shown, sessions: [session({ id: 's1', title: 'Task session s1', state: 'ended', conversation: 'read-only', reason: 'This is an earlier session of the work item, shown read-only.' })], items: [reply('old', 1)] });
-    expect(root.querySelector('.session-note-text')!.textContent).toBe('Earlier session, read-only.');
+    await hello(source, { scope: shown, sessions: [session({ id: 's1', title: 'Task session s1', state: 'ended', conversation: 'read-only', reason: 'The session has ended.', earlier: 'read-only' })], items: [reply('old', 1)] });
+    expect(root.querySelector('.session-note-text')!.textContent).toBe('Earlier session, read-only. The session has ended.');
+    expect(root.querySelector('.session-note .state-icon')!.classList.contains('tone-muted')).toBe(true);
     expect(root.querySelector('[data-action="resume"]')).toBeNull();
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.disabled).toBe(true);
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.placeholder).toBe('Switch to the current session to send a message.');
@@ -839,6 +841,51 @@ describe('the page in use', () => {
     await click('.session-note [data-action="select"]');
     await flush();
     expect(selects()).toHaveLength(5);
+    page.close();
+  });
+
+  it('warns what a reply in an earlier session does, takes the reply in it, and stops an earlier session still running from its note', async () => {
+    const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'idle' as const, startedAt: 1_000, provider: 'claude' }];
+    const shown = { ...scope, scopeGen: 4, sessionId: 's1', earlier: true, workItem: { ...scope.workItem!, sessionId: 's2', sessionTitle: 'Fix the badge count', sessionStartedAt: 1_200, sessions: earlier } };
+    const { page, source } = start();
+    const box = () => root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
+    const note = () => root.querySelector('.session-note-text')!.textContent;
+    const tone = () => [...root.querySelector('.session-note .state-icon')!.classList].find((one) => one.startsWith('tone-'));
+
+    await hello(source, { scope: shown, sessions: [session({ id: 's1', title: 'Task session s1', state: 'ended', earlier: 'resumes' })], items: [reply('old', 1)] });
+    expect([note(), tone()]).toEqual(["Earlier session. Replying resumes it and makes it the work item's session.", 'tone-attention']);
+    expect(box().disabled).toBe(false);
+    expect(box().placeholder).toBe('Reply in this earlier session…');
+    expect(root.querySelector('.session-note [data-action="stop-earlier"]')).toBeNull();
+    expect(root.querySelector('.session-note [data-action="select"]')!.textContent!.trim()).toBe('Show current session');
+
+    // The current session still in its turn in the same folder: the note says the reply runs beside it.
+    source.emit('session', { session: session({ id: 's1', title: 'Task session s1', state: 'ended', earlier: 'beside' }) });
+    await rendered();
+    expect(note()).toBe('Earlier session. Replying resumes it beside the current session, which is still running in the same folder.');
+
+    // The reply goes to the earlier session the page shows; the server makes it the work item's session.
+    box().value = 'Carry on here';
+    box().dispatchEvent(new Event('input'));
+    await rendered();
+    answers['/send'] = { status: 200, body: sendAnswer('m9') };
+    await click('button.send');
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/send')).map((post) => [post.body['sessionId'], post.body['text']])).toEqual([['s1', 'Carry on here']]);
+
+    // Still running, as when it was replaced in its turn: Stop session stops this session, by its ID.
+    source.emit('session', { session: session({ id: 's1', title: 'Task session s1', state: 'running', earlier: 'running' }) });
+    await rendered();
+    expect(note()).toBe("Earlier session, still running. Replying makes it the work item's session again.");
+    await click('.session-note [data-action="stop-earlier"]');
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/session-stop')).map((post) => [post.body['sessionId'], post.body['scopeGen']])).toEqual([['s1', 4]]);
+
+    // A setup session stays read-only: no reason after the note, the composer off.
+    source.emit('session', { session: session({ id: 's1', title: 'Worktree setup session', state: 'ended', conversation: 'read-only', reason: null, earlier: 'read-only' }) });
+    await rendered();
+    expect([note(), tone()]).toEqual(['Earlier session, read-only.', 'tone-muted']);
+    expect(box().disabled).toBe(true);
     page.close();
   });
 

@@ -282,15 +282,16 @@ function StillOpen({ keys, questions, data, canAnswer }: { keys: string[]; quest
 }
 
 /**
- * Why a card takes no answer, pointing to what the page offers: Show current session for an earlier session, Resume for an ended session the
- * page resumes, else the session's reason; null while the card takes answers, as an ended Codex thread's does, since sending resumes it.
+ * Why a card takes no answer, pointing to what the page offers: Show current session for an earlier session that takes no reply, Resume for
+ * an ended session the page resumes, else the session's reason; null while the card takes answers, as an ended Codex thread's does, since
+ * sending resumes it, and an earlier session's does, since its Send is a reply.
  */
 export function cardNote(state: Pick<TimelineData, 'scope' | 'session'>): string | null {
-  if (state.scope?.earlier === true) {
-    return 'Earlier session, read-only.';
-  }
-
   const session = state.session;
+
+  if (state.scope?.earlier === true) {
+    return session?.conversation === 'full' && session.earlier !== 'read-only' ? null : 'Earlier session, read-only.';
+  }
 
   if (session?.conversation === 'full') {
     return null;

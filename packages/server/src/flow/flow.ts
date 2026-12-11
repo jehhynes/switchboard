@@ -38,7 +38,7 @@ import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from '@volant/domain/transitions/triag
 import type { TriageAction, TriageEvent } from '@volant/domain/transitions/triage';
 import { applyTriageEnd, scheduleTriages } from '../transitions/triageStore.js';
 import { alwaysLogged, eventRecord, factOf, recordFact, recordRequest, requestFact } from './eventLog.js';
-import { applyItemSession, applyMarkDone, applyReopen, applyRetry, applyStart as applyStartCommand } from '../transitions/workItemCommandsStore.js';
+import { applyItemSession, applyMarkDone, applyPickSession, applyReopen, applyRetry, applyStart as applyStartCommand } from '../transitions/workItemCommandsStore.js';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
 
 export const MESSAGES = {
@@ -95,6 +95,8 @@ export interface FlowContext extends StartConfig {
   view(session: Session): FlowView;
   /** What stops `session`, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
   stopTarget(session: Session): StopTarget | null;
+  /** Why the session takes no message from the page, from its provider's view; null when it takes one. */
+  refusesMessages?(session: Session): string | null;
   /** Whether the session's conversation holds a question card no message has answered yet; none without it. */
   questionCard?(sessionId: string): boolean;
   /** Whether the server is resuming the ended session now, so Stop ends what the resume starts; none without it. */
@@ -262,6 +264,8 @@ class Flow {
             event,
           ),
         );
+      case 'pick-session':
+        return this.applied(applyPickSession(store, { ...writes, refusesMessages: (session) => context.refusesMessages?.(session) ?? null }, event));
       case 'conversation-title':
         return applyConversationTitle(store.work, event);
       case 'start':

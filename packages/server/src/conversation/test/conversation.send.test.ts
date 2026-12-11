@@ -51,6 +51,102 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     service.stop();
   });
 
+  it("makes an earlier session the work item's session before a reply in it is sent, then resumes it as any ended session; a refused pick sends nothing", async () => {
+    const calls: string[] = [];
+    let refuse: string | null = null;
+    const pick = (workItemId: number, sessionId: string): string | null => {
+      calls.push(`pick ${workItemId} ${sessionId}`);
+
+      if (refuse === null) {
+        // As the flow's pick-session writes it.
+        context.store.sessions.updateSession(sessionId, { currentAt: NOW + 1 });
+      }
+
+      return refuse;
+    };
+    const resume = async (sessionId: string): Promise<string | null> => {
+      calls.push(`resume ${sessionId} current ${context.store.sessions.sessionsFor(2).at(-1)!.id}`);
+
+      return 'Not resumed in this test.';
+    };
+    const context = setupSend(new FakeHeld(), { pick, resume });
+    const { service, store, scopes, open } = context;
+    const current = store.sessions.session('s2')!;
+
+    store.sessions.insertSession({ ...current, id: 'e1', nativeSessionId: 'n-e1', shortId: 'n-e1', state: 'ended', launchId: null, startedAt: current.startedAt - 1_000, currentAt: current.startedAt - 1_000 });
+    const { key } = open(2);
+
+    expect(scopes.select(key, 2, 'e1')).toBe(true);
+    const gen = scopes.scope(key)!.scopeGen;
+
+    refuse = 'A reply cannot go to an earlier session while the work item is triaging, queued or setting up a worktree.';
+    expect(await sendVia(service, { pageKey: key, scopeGen: gen, opId: 'r-1', sessionId: 'e1', launch: null, text: 'Go on here' })).toEqual({ status: 409, body: { error: refuse } });
+    expect(store.conversations.messageByOpId('e1', 'r-1')).toBeNull();
+
+    refuse = null;
+    const sent = await sendVia(service, { pageKey: key, scopeGen: gen, opId: 'r-2', sessionId: 'e1', launch: null, text: 'Go on here' });
+
+    expect(sent).toMatchObject({ status: 200, body: { message: { sessionId: 'e1', text: 'Go on here' } } });
+    await settled(() => expect(calls).toEqual(['pick 2 e1', 'pick 2 e1', 'resume e1 current e1']));
+    // The page's scope follows the pick with the next snapshot (PageScopes.update).
+    expect(scopes.scope(key)).toMatchObject({ sessionId: 'e1', earlier: true });
+  });
+
+  it('holds a reply until a stop or release in the session\'s lane ends, then resumes the session it ended', async () => {
+    const calls: string[] = [];
+    let ended!: () => void;
+    const ending = new Promise<void>((resolve) => (ended = resolve));
+    const context = setupSend(new FakeHeld(), {
+      pick: () => null,
+      ending: (sessionId) => (sessionId === 'e1' ? ending : null),
+      resume: async (sessionId) => {
+        calls.push(`resume ${sessionId}`);
+        return 'Not resumed in this test.';
+      },
+    });
+    const { service, store, scopes, open } = context;
+    const current = store.sessions.session('s2')!;
+
+    store.sessions.insertSession({ ...current, id: 'e1', nativeSessionId: 'n-e1', shortId: 'n-e1', state: 'idle', releasing: true, launchId: null, startedAt: current.startedAt - 1_000, currentAt: current.startedAt - 1_000 });
+    const { key } = open(2);
+
+    scopes.select(key, 2, 'e1');
+    expect(await sendVia(service, { pageKey: key, scopeGen: scopes.scope(key)!.scopeGen, opId: 'r-1', sessionId: 'e1', launch: null, text: 'Go on here' })).toMatchObject({ status: 200 });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(calls).toEqual([]);
+
+    // The release ended the session, so the reply resumes it.
+    store.sessions.updateSession('e1', { state: 'ended', released: true, releasing: false });
+    ended();
+    await settled(() => expect(calls).toEqual(['resume e1']));
+  });
+
+  it('tells the page what a reply in an earlier session does: resume it, resume it beside the current one in a turn, take it while it runs, or nothing', () => {
+    const { store, scopes, open, pageEvents } = setupSend();
+    const current = store.sessions.session('s2')!;
+
+    store.sessions.insertSession({ ...current, id: 'e1', nativeSessionId: 'n-e1', shortId: 'n-e1', state: 'ended', launchId: null, startedAt: current.startedAt - 1_000, currentAt: current.startedAt - 1_000 });
+    const { key } = open(2);
+    const shown = () => (pageEvents.hello(key) as { sessions: Array<{ id: string; conversation: string; reason: string | null; earlier?: string }> }).sessions[0]!;
+
+    scopes.select(key, 2, 'e1');
+    store.sessions.updateSession('s2', { state: 'idle' });
+    expect(shown()).toMatchObject({ id: 'e1', conversation: 'full', earlier: 'resumes' });
+    store.sessions.updateSession('s2', { state: 'running' });
+    expect(shown()).toMatchObject({ conversation: 'full', earlier: 'beside' });
+    // In another folder, it does not share the current session's files.
+    store.sessions.updateSession('e1', { cwd: 'D:/elsewhere' });
+    expect(shown()).toMatchObject({ earlier: 'resumes' });
+    store.sessions.updateSession('e1', { state: 'running', cwd: current.cwd });
+    expect(shown()).toMatchObject({ conversation: 'full', earlier: 'running' });
+    // A session Volant Code cannot reach stays read-only, with why.
+    store.sessions.updateSession('e1', { state: 'ended', providerRecord: null });
+    expect(shown()).toMatchObject({ conversation: 'none', earlier: 'read-only', reason: 'Volant Code did not hold this session in its terminal host, so it cannot reach it.', interactions: [] });
+    // The current session shown says nothing of a reply.
+    scopes.select(key, 2);
+    expect(shown()).not.toHaveProperty('earlier');
+  });
+
   it("types a message into the window's session, answers at once with it open, and shows it sent once the transcript has it, in its own window only", async () => {
     const { service, held, open, body, view, store } = setupSend();
     const mine = open(2);
@@ -467,7 +563,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     held.menu = false;
     await settled(() => expect(store.conversations.message('m-2')).toBeNull());
     expect(frames.at(-1)).toMatchObject({ type: 'message', message: { id: 'm-2', delivery: 'not-sent', text: 'Fix the build' } });
-    expect(logs).toContain('session s2: message m-2 not-sent: A newer session of this work item started; the message was not sent.');
+    expect(logs).toContain('session s2: message m-2 not-sent: Another session became the work item\'s session; the message was not sent.');
     expect(held.writes).toEqual([]);
   });
 

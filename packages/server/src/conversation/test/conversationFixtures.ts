@@ -176,7 +176,9 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
   const store = migrated.open();
   const view = world();
   let keys = 0;
-  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
+  // Whether an earlier session takes a reply, as the service says once made.
+  let replies: ((sessionId: string) => boolean) | null = null;
+  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}`, repliable: (id) => replies?.(id) === true });
   const projects = join(dir, 'projects');
   const logs: string[] = [];
   let id = 0;
@@ -213,6 +215,8 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
     return { pageEvents, questions, service: declaredAnswers(claudeService({ ...deps, questions })) };
   };
   const { pageEvents, service, questions } = make();
+
+  replies = (id) => service.repliable(id);
 
   stored(store, view);
   store.sessions.updateSession('s2', { launchId: 'launch-1' });

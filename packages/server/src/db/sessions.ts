@@ -64,6 +64,7 @@ const SESSION: Columns<Session> = {
   lastTree: optional(json(isTree, 'a JSON process tree')),
   promptless: flag,
   rateLimit: optional(json(isLimit, 'a JSON limit')),
+  currentAt: number,
 };
 
 /** Reads a `sessions` row; throws naming the column when the row does not hold a session. */
@@ -97,7 +98,7 @@ export class SessionQueries {
     this.#session = db.prepare('SELECT * FROM sessions WHERE id = ?');
     this.#sessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
     this.#providerSessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? AND provider = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
-    this.#sessionsFor = db.prepare('SELECT * FROM sessions WHERE workItemId = ? ORDER BY startedAt, rowid');
+    this.#sessionsFor = db.prepare('SELECT * FROM sessions WHERE workItemId = ? ORDER BY currentAt, rowid');
     this.#activeSessions = db.prepare("SELECT * FROM sessions WHERE state <> 'ended' ORDER BY startedAt, rowid");
     this.#startedSessions = db.prepare('SELECT * FROM sessions WHERE shortId IS NOT NULL ORDER BY startedAt, rowid');
     this.#nativeSessionIds = db.prepare('SELECT nativeSessionId, retiredIds FROM sessions');
@@ -108,7 +109,14 @@ export class SessionQueries {
     this.#endDoneCheck = db.prepare('DELETE FROM doneChecks WHERE sessionId = ?');
   }
 
+  /**
+   * Inserts the session as its work item's current one: `currentAt` is its start unless given, raised above the current session's, which a
+   * reply may have picked later than this start.
+   */
   insertSession(session: Session): void {
+    const above = this.#statements.prepared('SELECT MAX(currentAt) + 1 AS above FROM sessions WHERE workItemId = ?').get(session.workItemId)?.['above'];
+
+    session = { ...session, currentAt: session.currentAt ?? Math.max(session.startedAt, typeof above === 'number' ? above : -Infinity) };
     insertRow(this.#statements, 'sessions', SESSION, session);
 
     if (this.#recorder.recording()) {
@@ -138,9 +146,9 @@ export class SessionQueries {
     return row === undefined ? null : decodeSession(row);
   }
 
-  /** The sessions of `workItemIds`, oldest first, in one read. */
+  /** The sessions of `workItemIds`, each work item's current session last (by `currentAt`), in one read. */
   sessionsAmong(workItemIds: readonly number[]): Session[] {
-    return this.#statements.among('sessions', 'workItemId', workItemIds, 'startedAt, rowid').map(decodeSession);
+    return this.#statements.among('sessions', 'workItemId', workItemIds, 'currentAt, rowid').map(decodeSession);
   }
 
   /** Which of `workItemIds` started a session: one that has a short ID, which a failed launch lacks. */
@@ -148,7 +156,7 @@ export class SessionQueries {
     return new Set(this.#statements.prepared('SELECT DISTINCT workItemId FROM sessions WHERE shortId IS NOT NULL AND workItemId IN (SELECT value FROM json_each(?))').all(JSON.stringify(workItemIds)).map((row) => Number(row['workItemId'])));
   }
 
-  /** Oldest first. */
+  /** The work item's sessions by when each became current, so the current one is last: by start, unless a reply picked an earlier one. */
   sessionsFor(workItemId: number): Session[] {
     return this.#sessionsFor.all(workItemId).map(decodeSession);
   }

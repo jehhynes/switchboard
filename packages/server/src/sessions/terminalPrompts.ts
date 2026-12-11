@@ -238,13 +238,15 @@ export class PagePrompts {
   }
 }
 
-/** The `prompt` and `prompt-key` routes, for the page's current session. */
+/** The `prompt` and `prompt-key` routes, for the page's current session or an earlier one that takes a reply. */
 export function pagePromptRoutes(prompts: PagePrompts): RouteHandler[] {
   return [
-    handleSessionRoute(PROMPT, async (_input, scope) => prompts.prompt(scope)),
+    handleSessionRoute(PROMPT, async (_input, scope) => prompts.prompt(scope), { earlier: true }),
     handleSessionRoute(PROMPT_KEY, async (input, scope) => prompts.promptKey(scope, input), {
       before: ({ opId }, { key }) => prompts.pressed(key, opId),
       refused: (why, { key }, { opId }) => prompts.remember(key, opId, why),
+      // A background session's prompt is answered in it, which does not make it the work item's session.
+      earlier: true,
     }),
   ];
 }

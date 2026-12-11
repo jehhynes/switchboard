@@ -6,7 +6,7 @@ import { backgroundDetail } from '@volant/domain/list/group';
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { Store } from '../../db/store.js';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
-import type { Session as StoredSession } from '@volant/domain/model';
+import type { Session as StoredSession, WorkItemStatus } from '@volant/domain/model';
 import type { ConversationAdapter, ConversationChanged } from '@volant/domain/contract/conversation';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@volant/claude';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
@@ -47,7 +47,7 @@ describe('Questions', { timeout: 20_000 }, () => {
 
     it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes", async () => {
       let counter: Questions | null = null;
-      const item2 = (status = 'running') => ({ status, sessions: [{ id: 's2' }] });
+      const item2 = (status: WorkItemStatus = 'running') => ({ status, sessions: [{ id: 's2' }] });
       const context = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, questions: counter!.waiting(item2()) } as never] }]);
       const { service, questions, store, open, body } = context;
 
@@ -98,7 +98,7 @@ describe('Questions', { timeout: 20_000 }, () => {
 
     it('counts no waiting questions on a done work item or for a session the page cannot answer, but does for an ended session a message resumes', () => {
       const { service, questions, store } = setupCards();
-      const running = { status: 'running', sessions: [{ id: 's2' }] };
+      const running = { status: 'running' as const, sessions: [{ id: 's2' }] };
 
       expect(questions.waiting(running)).toBe(2);
       expect(questions.waiting({ status: 'done', sessions: [{ id: 's2' }] })).toBe(0);
@@ -111,6 +111,17 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.waiting(running)).toBe(2);
       store.sessions.updateSession('s2', { nativeSessionId: null });
       expect(questions.waiting(running)).toBe(0);
+    });
+
+    it("adds a background session's waiting prompt to the count, at least one, with its open card questions when it has some", () => {
+      const { questions } = setupCards();
+      const background = { status: 'running' as const, sessions: [{ id: 's2', state: 'waiting' as const }, { id: 'none', state: 'running' as const }] };
+
+      // s2's cards hold two open questions; the current session here has none the page can answer.
+      expect(questions.waiting(background)).toBe(2);
+      expect(questions.waiting({ status: 'running', sessions: [{ id: 'quiet', state: 'waiting' }, { id: 's2', state: 'idle' }] })).toBe(3);
+      expect(questions.waiting({ status: 'running', sessions: [{ id: 'quiet', state: 'idle' }, { id: 's2', state: 'idle' }] })).toBe(2);
+      expect(questions.waiting({ ...background, status: 'done' })).toBe(0);
     });
 
     it("reads the transcript of an ended session a page selects before its hello, so its hello carries the list and the questions as they stand after the read", async () => {
@@ -138,7 +149,7 @@ describe('Questions', { timeout: 20_000 }, () => {
 
     it("keeps a session's count while its conversation is unchanged, so a list build reads no ledger again", () => {
       const { service, questions, store } = setupCards();
-      const running = { status: 'running', sessions: [{ id: 's2' }] };
+      const running = { status: 'running' as const, sessions: [{ id: 's2' }] };
 
       expect(questions.waiting(running)).toBe(2);
 
@@ -158,7 +169,7 @@ describe('Questions', { timeout: 20_000 }, () => {
 
     it('counts the questions of an answer that becomes unconfirmed as waiting again, until a line confirms it', async () => {
       const { service, questions, store, open, body } = setupCards();
-      const running = { status: 'running', sessions: [{ id: 's2' }] };
+      const running = { status: 'running' as const, sessions: [{ id: 's2' }] };
       const mine = open(2);
 
       expect(questions.waiting(running)).toBe(2);

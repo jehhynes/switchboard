@@ -81,7 +81,7 @@ describe('the conversation status row and question card', () => {
   it('says send or resume in the ended note for a session that takes messages', () => {
     const note = document.createElement('div');
 
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'full' }), false, { resume: () => {}, showCurrent: () => {} }));
+    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'full' }), false, { resume: () => {}, showCurrent: () => {}, stop: () => {} }));
     expect(note.querySelector('.session-note-text')!.textContent).toBe('The session has ended. Send a message or press Resume to continue it.');
     expect(note.querySelector('[data-action="resume"]')!.textContent).toBe('Resume');
   });
@@ -89,13 +89,13 @@ describe('the conversation status row and question card', () => {
   it('says resume to send in the ended note for a read-only session', () => {
     const note = document.createElement('div');
 
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' }), false, { resume: () => {}, showCurrent: () => {} }));
+    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' }), false, { resume: () => {}, showCurrent: () => {}, stop: () => {} }));
     expect(note.querySelector('.session-note-text')!.textContent).toBe('The session has ended. Resume it to send a message.');
     expect(note.querySelector('[data-action="resume"]')).not.toBeNull();
   });
 
   it('combines a work item issue with Resume into one calm note with its severity icon, and yields to an earlier session note', () => {
-    const actions = { resume: () => {}, showCurrent: () => {} };
+    const actions = { resume: () => {}, showCurrent: () => {}, stop: () => {} };
     const note = document.createElement('div');
 
     // Attention issue on an ended resumable session: one .session-note with warning icon, full message and Resume.

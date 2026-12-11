@@ -13,10 +13,11 @@ import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversat
 import { summarizeMessage } from '@volant/domain/transitions/adhoc';
 import { backgroundCounts } from '@volant/domain/list/group';
 import { waitsOnLimit } from '@volant/domain/transitions/limit';
+import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
-import type { BackgroundCounts, ContextView, ContextDetails, NativeRequest, SessionRead, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
+import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionRead, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
 import { ConversationLog } from './conversationLog.js';
 import type { ConversationDeps } from './conversationLog.js';
@@ -87,6 +88,8 @@ export interface SessionView {
    * or null otherwise.
    */
   background: BackgroundCounts | null;
+  /** For an earlier session of the work item the page shows, what a reply in it does; absent for the current session. */
+  earlier?: EarlierReply;
 }
 
 /** A message names its work item, so a window that hears one was not sent puts it back in that conversation's draft only. */
@@ -217,7 +220,7 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
   return { ...reply, primaryResponse: primaryResponse ?? null, provisional: !inTranscript(item), unread: seenAt === null && countsUnread(reply) };
 }
 
-/** An earlier session of a page's dropdown entry, which the page can open read-only. */
+/** An earlier session of a page's dropdown entry, which the page can open; a reply in it makes it current. */
 export interface SessionEntry {
   sessionId: string;
   /** Its name as its CLI gives it, else its first message, else its session type. */
@@ -249,7 +252,7 @@ export interface WorkItemEntry {
 export type ScopeView = PageScope & { workItem: WorkItemEntry | null };
 
 /** Why a message waiting to be typed is no longer typed into its session. */
-export const NEWER_SESSION = 'A newer session of this work item started; the message was not sent.';
+export const NEWER_SESSION = 'Another session became the work item\'s session; the message was not sent.';
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
 const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
 
@@ -300,6 +303,10 @@ export interface ConversationServiceDeps {
   messageAdded?(workItemId: number, text: string): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent; why not, or null. */
   resume?(sessionId: string): Promise<string | null>;
+  /** Makes an earlier session of the work item its session, before a reply in it is sent (`pick-session`): why not, or null. */
+  pick?(workItemId: number, sessionId: string): string | null;
+  /** Settles once the stops and releases in the session's lane have ended; null while none is pending. */
+  ending?(sessionId: string): Promise<void> | null;
   /** Something the page's list shows changed: a work item's entry, which its row shows. */
   listChanged?(): void;
   /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
@@ -539,6 +546,13 @@ export class ConversationService {
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
   }
 
+  /** Whether an earlier session takes a reply, which makes it the work item's session: a task session whose view takes messages. */
+  repliable(sessionId: string): boolean {
+    const session = this.deps.sessions.session(sessionId);
+
+    return session !== null && session.kind === 'task' && this.#view(session).conversation === 'full';
+  }
+
   /** Why the session takes no message from the page now, as its composer shows it; null while it takes one. */
   refusesMessages(session: Session): string | null {
     const view = this.#view(session);
@@ -637,7 +651,8 @@ export class ConversationService {
     const all = this.deps.sessions.sessionsFor(item.id);
     const session = all.at(-1) ?? null;
     const view = session === null ? null : this.#view(session, item.interactive === true);
-    const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.providerView(one)));
+    // The earlier sessions newest first by their start, whichever of them was current before.
+    const earlier = all.slice(0, -1).sort((a, b) => b.startedAt - a.startedAt).map((one) => sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.providerView(one)));
 
     return {
       workItemId: item.id,
@@ -1041,7 +1056,10 @@ export class ConversationService {
     this.workItemChanged();
   }
 
-  /** The session a window shows, as it is sent: an earlier session the page chose is read-only, with no request to answer. */
+  /**
+   * The session a window shows, as it is sent. An earlier session the page chose says what a reply in it does (`earlier`): it takes the reply
+   * as the current session would, unless it is a setup session or takes no message, which it shows read-only with no request to answer.
+   */
   #shownView(scope: PageScope, session: Session): SessionView {
     const view = this.#view(session);
 
@@ -1049,7 +1067,14 @@ export class ConversationService {
       return view;
     }
 
-    return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason: view.conversation === 'none' ? view.reason : EARLIER_SESSION, interactions: [] };
+    if (session.kind === 'setup' || view.conversation !== 'full') {
+      return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason: session.kind === 'setup' ? null : view.reason, interactions: [], earlier: 'read-only' };
+    }
+
+    const current = this.deps.sessions.sessionsFor(session.workItemId).at(-1);
+    const earlier = TURN_IN_PROGRESS.includes(session.state) ? 'running' : current !== undefined && current.id !== session.id && TURN_IN_PROGRESS.includes(current.state) && current.cwd === session.cwd ? 'beside' : 'resumes';
+
+    return { ...view, earlier };
   }
 
   /** Sends each window its current session when its view differs from the one it was last sent. */
@@ -1120,13 +1145,20 @@ export class ConversationService {
       return { status: 409, body: { error: cannotType } };
     }
 
-    if (given !== null) {
-      const written = this.deps.questions.answerText(session.id, given);
+    const written = given === null ? null : this.deps.questions.answerText(session.id, given);
 
-      if ('refused' in written) {
-        return { status: 409, body: { error: written.refused } };
-      }
+    if (written !== null && 'refused' in written) {
+      return { status: 409, body: { error: written.refused } };
+    }
 
+    // A reply in an earlier session first makes it the work item's session, so the message goes to the current session, resuming it if it ended.
+    const picked = scope.earlier !== true ? null : this.deps.pick === undefined ? EARLIER_SESSION : this.deps.pick(session.workItemId, session.id);
+
+    if (picked !== null) {
+      return { status: 409, body: { error: picked } };
+    }
+
+    if (written !== null) {
       const message = this.#type(session, pageKey, launch, written.text, { opId, command: false, answers: written.answers });
 
       this.deps.questions.told(session.id, written.dismissals, message.id);
@@ -1229,22 +1261,34 @@ export class ConversationService {
         new Promise<void>((done) => {
           this.#sending.set(message.id, done);
 
-          if (session.state !== 'ended') {
-            deliver(session, launch);
+          const go = (current: Session): void => {
+            if (current.state !== 'ended') {
+              deliver(current, launch);
+            } else {
+              // An ended session resumes under a new launch, which the message is then sent to; its provider waits until the resumed session
+              // can take it. The message names that launch, so a server that restarts while it is typed settles it in that launch.
+              void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
+                const resumed = this.deps.sessions.session(sessionId);
+
+                if (refused !== null || resumed === null || resumed.state === 'ended') {
+                  this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? SESSION_ENDED });
+                  return;
+                }
+
+                this.deps.conversations.updateMessage(message.id, { launch: resumed.launchId ?? null });
+                deliver(resumed, resumed.launchId ?? null);
+              }, (error: unknown) => this.#delivered(message.id, { delivery: 'not-sent', error: String(error) }));
+            }
+          };
+
+          // A stop or release in the session's lane, as of a replaced session a reply picked, may end it: the message waits for it, then goes
+          // to the session as it stands, resuming it if it ended.
+          const ending = this.deps.ending?.(sessionId) ?? null;
+
+          if (ending === null) {
+            go(session);
           } else {
-            // An ended session resumes under a new launch, which the message is then sent to; its provider waits until the resumed session
-            // can take it. The message names that launch, so a server that restarts while it is typed settles it in that launch.
-            void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
-              const resumed = this.deps.sessions.session(sessionId);
-
-              if (refused !== null || resumed === null || resumed.state === 'ended') {
-                this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? SESSION_ENDED });
-                return;
-              }
-
-              this.deps.conversations.updateMessage(message.id, { launch: resumed.launchId ?? null });
-              deliver(resumed, resumed.launchId ?? null);
-            }, (error: unknown) => this.#delivered(message.id, { delivery: 'not-sent', error: String(error) }));
+            void ending.then(() => go(this.deps.sessions.session(sessionId) ?? session));
           }
         }),
     );

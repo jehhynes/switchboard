@@ -334,10 +334,13 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       listFocus = key;
       void selecting.select(workItemId);
     },
-    // A row's waiting questions open its work item at its oldest open card, within a few seconds of its conversation coming.
+    // A row's waiting questions open its work item at its oldest open card, within a few seconds of its conversation coming; in the background
+    // session whose prompt they wait in, when the row names one.
     questions: (key, workItemId) => {
       listFocus = key;
-      cards.forRow(workItemId, selecting.select(workItemId));
+      const background = listed.rowByKey(key)?.questionSession;
+
+      cards.forRow(workItemId, background === undefined ? selecting.select(workItemId) : selecting.select(workItemId, background));
     },
     // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
     poolRow: (key) => showPool(key),

@@ -34,6 +34,7 @@ const SESSION_ROW = {
   rateLimit: JSON.stringify(LIMIT),
   turnAt: 11,
   providerRecord: '{"version":1,"data":{"codeMode":true}}',
+  currentAt: 10,
 };
 
 const NEW_SESSION: Session = {
@@ -137,9 +138,16 @@ describe('SessionQueries', () => {
       rateLimit: LIMIT,
       launchId: null,
       promptless: false,
+      // Current from its start until a reply picks it.
+      currentAt: 10,
     });
     expect(sessions.session('s9')).toBeNull();
     expect(sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s1', 's3']);
+    // A reply in s1 makes it current again, so it reads last; start order lists stay as they were.
+    sessions.updateSession('s1', { currentAt: 30 });
+    expect(sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s3', 's1']);
+    expect(sessions.sessionsAmong([1]).map((one) => one.id)).toEqual(['s3', 's1']);
+    sessions.updateSession('s1', { currentAt: 10 });
     // Many work items' sessions read at once, oldest first, and which of them started one.
     expect(sessions.sessionsAmong([2, 1, 9]).map((one) => one.id)).toEqual(['s2', 's1', 's3']);
     expect(sessions.sessionsAmong([])).toEqual([]);
@@ -152,14 +160,32 @@ describe('SessionQueries', () => {
     expect(sessions.nativeSessionIds()).toEqual(new Set(['n0', 'n1', 'n2', 'n3']));
   });
 
-  it("reads many work items' sessions oldest first, those started at the same time in the order stored", () => {
+  it("reads many work items' sessions by when each became current, those current from the same time in the order stored", () => {
     const sessions = new SessionQueries(db, recorder());
 
     sessions.insertSession({ ...NEW_SESSION, id: 'b', startedAt: 10 });
     sessions.insertSession({ ...NEW_SESSION, id: 'a', workItemId: 2, startedAt: 10 });
-    sessions.insertSession({ ...NEW_SESSION, id: 'c', startedAt: 3 });
+    sessions.insertSession({ ...NEW_SESSION, id: 'd', workItemId: 2, startedAt: 3 });
 
-    expect(sessions.sessionsAmong([1, 2]).map((one) => one.id)).toEqual(['c', 'b', 'a']);
+    expect(sessions.sessionsAmong([1, 2]).map((one) => one.id)).toEqual(['b', 'a', 'd']);
+    // A session inserted with an earlier start than the current one's still becomes current, above it.
+    expect(sessions.session('d')?.currentAt).toBe(11);
+  });
+
+  it('makes a new session current above an earlier one a reply picked in the same millisecond', () => {
+    const sessions = new SessionQueries(db, recorder());
+
+    sessions.insertSession({ ...NEW_SESSION, id: 'first', startedAt: 10 });
+    sessions.insertSession({ ...NEW_SESSION, id: 'second', startedAt: 20 });
+    // Two picks in one millisecond raise currentAt past the clock (pickSession).
+    sessions.updateSession('first', { currentAt: 21 });
+    sessions.insertSession({ ...NEW_SESSION, id: 'third', startedAt: 20 });
+
+    expect(sessions.sessionsFor(1).map((one) => [one.id, one.currentAt])).toEqual([
+      ['second', 20],
+      ['first', 21],
+      ['third', 22],
+    ]);
   });
 
   it("records each session write's changes with the session's work item and ticket, and only while recording", () => {

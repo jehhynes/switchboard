@@ -3,7 +3,7 @@
 import type { ComponentProps, RefObject, VNode } from 'preact';
 import type { IconTone } from '@volant/shared/list/marks';
 import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
-import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import type { EarlierReply, SessionView } from '@volant/shared/routes/sessionRoutes';
 import { useRef } from 'preact/hooks';
 import { ModelSelect } from '../list/modelSelect.js';
 import { handlersContext } from '../shell/handlersContext.js';
@@ -218,11 +218,19 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
   );
 }
 
-/** What the note above the composer offers: Resume, and the current session from an earlier one. */
+/** What the note above the composer offers: Resume, the current session from an earlier one, and Stop session for an earlier one still running. */
 export interface EndedNoteActions {
   resume(): void;
   showCurrent(workItemId: number): void;
+  stop(sessionId: string): void;
 }
+
+/** The earlier session's note, by what a reply in it does (`SessionView.earlier`). */
+const EARLIER_NOTES: Record<Exclude<EarlierReply, 'read-only'>, string> = {
+  resumes: "Earlier session. Replying resumes it and makes it the work item's session.",
+  beside: 'Earlier session. Replying resumes it beside the current session, which is still running in the same folder.',
+  running: "Earlier session, still running. Replying makes it the work item's session again.",
+};
 
 const ISSUE_ICONS: Record<IconTone, string> = {
   error: 'error',
@@ -235,12 +243,21 @@ const ISSUE_ICONS: Record<IconTone, string> = {
  * When a work item has an active error or warning and its session has ended, both combine into one calm note with Resume beside the message.
  */
 export function renderEndedNote(session: SessionView | null, resuming: boolean, actions: EndedNoteActions, earlierOf: number | null = null, issue: PageRowIssue | null = null): VNode | null {
-  // An earlier session of work item `earlierOf` is only read, so it offers no Resume, ended or not, but a way back to the current one.
+  // An earlier session of work item `earlierOf` offers no Resume, ended or not: a reply resumes it. It warns what a reply does, offers a way back
+  // to the current session, and Stop session while it still runs; one that takes no reply is read-only, with why.
   if (earlierOf !== null && session !== null) {
+    const reply = session.earlier ?? 'read-only';
+    const text = reply === 'read-only' ? ['Earlier session, read-only.', session.reason].filter((one) => one !== null).join(' ') : EARLIER_NOTES[reply];
+
     return (
-      <div class="session-note" role="status">
-        <span class="codicon codicon-history state-icon tone-muted" aria-hidden="true"></span>
-        <span class="session-note-text">Earlier session, read-only.</span>
+      <div class={`session-note${reply === 'read-only' ? '' : ' earlier-warning'}`} role="status">
+        <span class={`codicon codicon-history state-icon tone-${reply === 'read-only' ? 'muted' : 'attention'}`} aria-hidden="true"></span>
+        <span class="session-note-text">{text}</span>
+        {reply === 'running' ? (
+          <button type="button" class="session-resume" data-action="stop-earlier" onClick={() => actions.stop(session.id)}>
+            Stop session
+          </button>
+        ) : null}
         <button type="button" class="session-resume" data-action="select" data-work-item={String(earlierOf)} onClick={() => actions.showCurrent(earlierOf)}>
           Show current session
         </button>
