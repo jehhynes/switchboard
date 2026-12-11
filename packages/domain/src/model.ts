@@ -92,6 +92,11 @@ export interface WorkItem {
   pinnedAt?: number | null;
   /** Provider chosen when this ad-hoc work item was created, used while it has no playbook; absent keeps the configured default. */
   provider?: Provider | null;
+  /**
+   * The mode chosen for the work item's next session, which that session's start clears, a setup session's excepted; null or absent for its
+   * provider's setting, as always for a provider that does not switch modes.
+   */
+  mode?: SessionMode | null;
   id: number;
   ticketId: number;
   /** Null for an ad-hoc work item and before triage chooses one. */

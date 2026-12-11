@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { Approval, ApprovalState, Comment, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '@volant/domain/model';
+import type { Approval, ApprovalState, Comment, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree, SessionMode } from '@volant/domain/model';
 import type { DoneReason } from '@volant/shared/list/marks';
 import type { NewTicket, NewTriage, NewWorkItem } from '@volant/domain/transitions/domain';
 import { pathKey } from '@volant/domain/git/repo';
@@ -139,6 +139,7 @@ const WORK_ITEM: Columns<WorkItem> = {
   icon: optionalText,
   color: optional(oneOf<TileColor>(Object.fromEntries(TILE_COLORS.map((color) => [color, true])) as Record<TileColor, true>)),
   pinnedAt: optionalNumber,
+  mode: optional(oneOf<SessionMode>({ terminal: true, structured: true })),
 };
 
 /** Reads a `workItems` row; throws naming the column when the row does not hold a work item. */

@@ -16,6 +16,8 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE workItems ADD COLUMN color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey'));
   ALTER TABLE workItems ADD COLUMN pinnedAt INTEGER;
   CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;`,
+  // 115: the mode New session chose for a work item's next session, which that session's start clears.
+  "ALTER TABLE workItems ADD COLUMN mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured'));",
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -92,7 +94,8 @@ export const SCHEMA = `
     name TEXT,
     icon TEXT,
     color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey')),
-    pinnedAt INTEGER
+    pinnedAt INTEGER,
+    mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured'))
   );
   CREATE INDEX workItemsByTicket ON workItems (ticketId);
   CREATE INDEX workItemsByStatus ON workItems (status);

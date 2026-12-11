@@ -206,8 +206,16 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
   const support = context.modes(provider);
   const declared = context.providerSettings(provider);
+  // The mode kept on the work item for its next session, which a setup session leaves for the session after it. A provider that does not
+  // switch modes ignores it.
+  const chosen = kind === 'setup' ? null : (item.mode ?? null);
   // An unknown provider's start fails, so its mode is never used.
-  const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, providerValues(sessions, declared), declared, null);
+  const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, providerValues(sessions, declared), declared, support.run === 'switch' ? chosen : null);
+
+  // The kept choice is used once, cleared with the session's row and record in this transaction.
+  if (kind !== 'setup' && item.mode != null) {
+    store.work.updateWorkItem(item.id, { mode: null });
+  }
   // Stored before the start, so a server restarted during it finds the session.
   const launch = context.prepare(provider, mode);
   // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it.

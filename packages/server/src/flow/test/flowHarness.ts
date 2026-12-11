@@ -1,6 +1,7 @@
 import { handle } from '../flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../flow.js';
-import type { ProviderInstructions, SessionLaunch } from '../../../../domain/src/contract/provider.js';
+import type { ModeSupport, ProviderInstructions, SessionLaunch } from '../../../../domain/src/contract/provider.js';
+import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import type { SessionMode } from '../../../../domain/src/model.js';
 import { providerValues, sessionViewOf } from '../../../../domain/src/providers/provider.js';
 import type { PolledTicket, SourceIdentity } from '../../../../domain/src/contract/source.js';
@@ -92,12 +93,15 @@ export class Harness {
   readonly questionCards = new Set<string>();
   /** The sessions the server's resume guard holds leftover pids for. */
   readonly guarded = new Set<string>();
+  /** Modes a test declares for a built-in provider in place of its own; one that switches keeps its mode setting in `sessions.<provider>.mode`. */
+  readonly #modes: Readonly<Record<string, ModeSupport>>;
 
   /**
    * `store`: one opened from a file; an in-memory one by default. `sessions`: how many sessions an earlier harness
    * started in that store, so new session IDs follow theirs.
    */
-  constructor(options: { settings?: Settings; playbooks?: Map<string, Playbook>; store?: Store; sessions?: number } = {}) {
+  constructor(options: { settings?: Settings; playbooks?: Map<string, Playbook>; store?: Store; sessions?: number; modes?: Readonly<Record<string, ModeSupport>> } = {}) {
+    this.#modes = options.modes ?? {};
     this.store = options.store ?? migrated.open();
     this.#sessions = options.sessions ?? 0;
     this.settings = options.settings ?? settings();
@@ -111,6 +115,19 @@ export class Harness {
     return kind === undefined ? {} : kind.prepare(providerValues(this.settings.sessions, providerSettings(provider)!), () => `uuid-${++this.#uuids}`, mode);
   }
 
+  /** The settings a provider declares, with its mode setting while a test has it switch modes. */
+  providerSettings(provider: string): ProviderSettings | undefined {
+    const declared = providerSettings(provider);
+
+    if (declared === undefined || this.#modes[provider]?.run !== 'switch') {
+      return declared;
+    }
+
+    const field = { key: `${provider}.mode`, label: 'Mode', type: 'select', default: 'terminal', options: ['terminal', 'structured'] } as const;
+
+    return { ...declared, fields: [...declared.fields, field], launch: { ...declared.launch, mode: field.key } };
+  }
+
   /** What the built-in providers' sessions are told about asking. */
   instructions(provider: string): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined {
     return this.#providers[provider]?.instructions;
@@ -118,7 +135,7 @@ export class Harness {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider, mode) => this.prepare(provider, mode), modes: (provider) => this.#providers[provider]?.modes, providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (provider, mode) => this.prepare(provider, mode), modes: (provider) => this.#modes[provider] ?? this.#providers[provider]?.modes, providerRefusal: (provider) => (this.#providers[provider] === undefined ? 'Choose Claude or Codex.' : null), interactiveRefusal: (provider) => this.#providers[provider]?.interactiveRefusal() ?? null, stopTarget: (session) => this.#providers[session.provider]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(PROVIDERS, session), providerSettings: (provider) => this.providerSettings(provider), instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id) }),
     );
   }
 

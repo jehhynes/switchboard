@@ -61,7 +61,7 @@ describe('the current schema', () => {
     const current = schemaOf(SCHEMA);
 
     try {
-      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 114]);
+      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 115]);
       expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();
@@ -84,6 +84,7 @@ describe('the current schema', () => {
     ["a migration's column left out", '    name TEXT,\n    icon TEXT,\n', '    name TEXT,\n'],
     ["a migration's check dropped", " CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey'))", ''],
     ["a migration's index dropped", 'CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;', ''],
+    ["a migration's mode check dropped", " CHECK (mode IS NULL OR mode IN ('terminal', 'structured'))", ''],
   ])('differs from the recorded schema with %s', (_name, from, to) => {
     const mutated = SCHEMA.replace(from, to);
     const recorded = schemaOf(`${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')}`);
