@@ -848,7 +848,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.list-title')).toEqual(['display: none;']);
     expect(declarationsOf((selector) => selector === ':where(html.phone) .list-title')).toEqual([expect.stringMatching(/^display: flex; flex: 1;.*min-width: 0;/)]);
     expect(css).toContain(':where(html.phone) .list-header .header-sources, :where(html.phone) .list-header .header-separator { display: none; }');
-    expect(css).toContain(':where(html:not(.phone)) .more-menu .more-source { display: none; }');
+    // Outside the phone's layout More's source rows show only while the header folded the icons into it (headerFit.ts).
+    expect(css).toContain(':where(html:not(.phone)) .more-menu:not(.folded) .more-source { display: none; }');
     expect(declarationsOf((selector) => selector === '.list-title-text')).toEqual([expect.stringContaining('text-overflow: ellipsis')]);
   });
 

@@ -3,14 +3,15 @@
 .row:focus-visible, .row-source:focus-visible, .row-link:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
 .row { box-sizing: border-box; }
 .side { flex: none; width: 100%; display: flex; flex-direction: column; background: var(--vc-content); border-right: 1px solid var(--vc-border); }
-/* The list's header, one title row: the source icons and the auto-start switch at the left, the other icons at the right, each keeping its width. */
+/* The list's header, one title row that never wraps: the source icons and the auto-start switch at the left, the other icons at the right, each
+   keeping its width. Its items have no margins but the switch's auto margin, so their widths and gaps are what the row needs (headerFit.ts). */
 .side-head { flex: none; }
-.list-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vc-gap-tight); min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 5); background: var(--vc-bar-background);
+.list-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: var(--vc-gap-tight); min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 5); background: var(--vc-bar-background);
   & > .menu-anchor { flex: none; }
   & button.icon { flex: none; justify-content: center; min-width: var(--vc-target, var(--vc-control-height)); height: var(--vc-control-height); min-height: var(--vc-target, auto); }
 }
-/* Outside the phone's layout the header has no title at its left, so its icons take its width; a list too narrow for them all wraps the last
-   ones onto a second row rather than lay one over another. */
+/* Outside the phone's layout the header has no title at its left, so its icons take its width; a row too narrow for them all moves the source
+   icons to More actions (headerFit.ts). */
 :where(html:not(.phone)) .list-header { padding-left: var(--vc-space); }
 /* On a phone the list is its own view and no window title names the app, so the header starts with the icon and "Volant Code", which take
    what is left and end in an ellipsis; outside the phone's layout the window or tab title shows it. */
@@ -27,7 +28,7 @@
 svg.source-logo.source-color { color: var(--source-color); }
 svg.source-logo.wide { width: var(--source-icon-width); }
 .source-logo.off, svg.source-logo.off { color: var(--vc-source-off); }
-.header-separator { flex: none; width: 1px; height: 16px; margin: 0 var(--vc-space); background: var(--vc-border); }
+.header-separator { flex: none; width: 1px; height: 16px; border-inline: var(--vc-space) solid transparent; background: var(--vc-border); background-clip: content-box; }
 /* The auto-start switch (listHeader.tsx, AutoStartSwitch) ends the header's left part, after the source icons, so the separator, bell and the
    rest keep to the right; on a phone the title takes the free width instead, so the switch sits before the bell. On: an accent track with the
    white knob at the right carrying run-all. Off: an amber outlined, faintly tinted track with the amber knob at the left carrying debug-pause. */
@@ -58,9 +59,13 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .search-links { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 3); }
 .search-field button.icon { min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .menu-row .source-logo { flex: none; margin-right: calc(var(--vc-space) * 0.5); }
-/* On a phone the source icons leave the title row for the top of More Actions, as check rows; outside the phone's layout they are in the row. */
+/* On a phone, and in a row too narrow for them (`.sources-folded`, headerFit.ts), the source icons leave the title row for the top of More
+   Actions, as check rows; otherwise they are in the row. Folded outside the phone's layout, they and the separator stay drawn out of sight and
+   out of the row's flow, so the header can measure whether they fit again, at the header's right edge, so a wide set spills only to the left,
+   which never scrolls. */
 :where(html.phone) .list-header .header-sources, :where(html.phone) .list-header .header-separator { display: none; }
-:where(html:not(.phone)) .more-menu .more-source { display: none; }
+.list-header.sources-folded > :is(.header-sources, .header-separator) { position: absolute; top: 0; right: 0; visibility: hidden; pointer-events: none; }
+:where(html:not(.phone)) .more-menu:not(.folded) .more-source { display: none; }
 /* The bell: only while an action notice is there, with the unread dot on the icon's top-right corner, inside the button's own box, so the button
    alone takes presses. */
 .notice-bell { position: relative;
@@ -302,9 +307,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 @media (pointer: fine) {
   :where(html:not(.phone)) .work-list { --group-head-height: calc(var(--vc-space) * 8); }
 }
-/* A source's check row (the header's source menu, and More Actions' source rows on a phone) shows it on only by its check, and in More Actions
-   also by its logo's colour, so the focus a click or tap leaves on it, while the menu stays open, changes nothing: keyboard focus shows the
-   focus outline, only a pointer that can hover tints the row, in the list's hover grey, and a tap leaves no highlight (the operator's decision). */
+/* A source's check row (the header's source menu, and More Actions' source rows on a phone or with the icons folded) shows it on only by its
+   check, and in More Actions also by its logo's colour, so the focus a click or tap leaves on it, while the menu stays open, changes nothing:
+   keyboard focus shows the focus outline, only a pointer that can hover tints the row, in the list's hover grey, and a tap leaves no highlight
+   (the operator's decision). */
 :is(.source-menu, .more-source) .menu-row { -webkit-tap-highlight-color: transparent;
   &:is(:hover, :focus) { outline: none; background: transparent; color: inherit; }
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
@@ -327,4 +333,6 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   .list-header :is(button.icon, a.icon, button.actions) { box-sizing: border-box; min-width: var(--vc-target); min-height: var(--vc-target); border: var(--vc-hairline) solid transparent; background-clip: padding-box; align-items: center; justify-content: center;
     & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
   }
+  /* A row too narrow for its buttons even with the source icons folded (headerFit.ts) narrows them to a mouse's width, keeping their height. */
+  :where(html:not(.phone)) .list-header.narrowed :is(button.icon, a.icon, button.actions) { min-width: var(--vc-control-height); }
 }

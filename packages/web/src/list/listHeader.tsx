@@ -1,6 +1,6 @@
 // The list's header: its title row of source icons, the auto-start switch, the bell, Search, New session, More actions and the
-// pin, and the search row under it, with their menus (menu.tsx), each holding whether it is open; the search, the dialogs and the sources are
-// the server's and the slices'.
+// pin, which never wraps (headerFit.ts), and the search row under it, with their menus (menu.tsx), each holding whether it is open; the search,
+// the dialogs and the sources are the server's and the slices'.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { SourceIcon, ThemeColor, NoticeAction, PageHeader, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
@@ -15,6 +15,7 @@ import type { Toast } from '../shell/toast.js';
 import type { RestartHolder } from './holderRestart.js';
 import type { ListSlice } from './listSlice.js';
 import type { NewSession } from './newSession.js';
+import { useHeaderFit } from './headerFit.js';
 import { bellShows, NoticeBell } from './noticeBell.js';
 import { Menu } from '../shell/menu.js';
 import { RANGES } from './search.js';
@@ -113,6 +114,17 @@ function SourceButton({ group, turn }: { group: SourceGroup; turn(name: string):
   );
 }
 
+/** A folded source kind's icon (`.sources-folded`, list.css): drawn as its button is, out of sight, so the header measures what it would need. */
+function SourceStandIn({ group }: { group: SourceGroup }) {
+  return (
+    <div class="menu-anchor">
+      <button type="button" class="icon source-toggle" tabIndex={-1}>
+        <SourceLogo enabled={group.enabled} icon={group.icon} />
+      </button>
+    </div>
+  );
+}
+
 /** How long the switch shows a press the server has taken before its list header, which carries the change, arrives. */
 const AUTO_START_PENDING_MS = 5_000;
 
@@ -189,10 +201,10 @@ interface MoreActions {
 }
 
 /**
- * More actions: Show item numbers and Check sources now. On a phone, where the header has no room for them, the
- * source icons come first as a check row per source.
+ * More actions: Show item numbers and Check sources now. On a phone, and in a header too narrow for them (`folded`), the source icons come
+ * first as a check row per source.
  */
-function MoreMenu({ header, showItemNumbers, actions }: { header: PageHeader | null; showItemNumbers: boolean; actions: MoreActions }) {
+function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHeader | null; folded: boolean; showItemNumbers: boolean; actions: MoreActions }) {
   const sources = (header?.sources ?? []).flatMap((group) =>
     group.sources.map((one) => (
       <li role="none" class="more-source">
@@ -205,7 +217,7 @@ function MoreMenu({ header, showItemNumbers, actions }: { header: PageHeader | n
   );
 
   return (
-    <ul class="glass menu more-menu" role="menu" aria-label="More actions">
+    <ul class={`glass menu more-menu${folded ? ' folded' : ''}`} role="menu" aria-label="More actions">
       {sources.length === 0 ? null : [...sources, <Separator classes="menu-separator more-source" />]}
       <li role="none">
         <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={showItemNumbers} data-action="list-item-numbers" onClick={actions.toggleItemNumbers}>
@@ -247,11 +259,14 @@ export interface ListHeaderProps {
 
 /**
  * The header: one title row, the title taking what is left and ending in an ellipsis, then the source icons and the auto-start switch at the
- * left, and the bell, Search, New session, More actions and the pin at the right; and the box and the searched range under it while the search is open. Each menu is a `Menu`, which holds whether it is
- * open and takes its keys.
+ * left, and the bell, Search, New session, More actions and the pin at the right; and the box and the searched range under it while the search
+ * is open. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
+ * holds whether it is open and takes its keys.
  */
 export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  const fit = useHeaderFit(row, () => row.current?.querySelector<HTMLElement>('.more-actions') ?? null);
   const box = useRef<HTMLInputElement>(null);
   /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
   const focusNext = useRef<{ readonly current: HTMLElement | null } | null>(null);
@@ -315,18 +330,17 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
     <>
       {/* The bar alone in its box, so its sticky position has no room to move (shell.css). */}
       <div class="bar-frame">
-        <div class="list-header">
+        <div ref={row} class={`list-header${fit.folded ? ' sources-folded' : ''}${fit.narrowed === null ? '' : ' narrowed'}`}>
           {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}
           <span class="list-title">
             <img class="list-title-icon" src="icons/icon-16.png" srcset="icons/icon-32.png 2x, icons/icon-48.png 3x" alt="" width="16" height="16" />
             <span class="list-title-text">Volant Code</span>
             <ConnectionDot dot={connection.dot()} />
           </span>
+          {/* Folded, stand-ins out of sight keep the icons' width measured; their menus close as the buttons go. */}
           {sources.length === 0 ? null : (
-            <div class="header-sources">
-              {sources.map((group) => (
-                <SourceButton key={group.kind} group={group} turn={turn} />
-              ))}
+            <div class="header-sources" aria-hidden={fit.folded ? 'true' : undefined} inert={fit.folded}>
+              {sources.map((group) => (fit.folded ? <SourceStandIn key={group.kind} group={group} /> : <SourceButton key={group.kind} group={group} turn={turn} />))}
             </div>
           )}
           {/* Ends the header's left part: what follows keeps to the right (list.css). */}
@@ -358,6 +372,7 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
               return (
                 <MoreMenu
                   header={header}
+                  folded={fit.folded}
                   showItemNumbers={showItemNumbers}
                   actions={{
                     turn,

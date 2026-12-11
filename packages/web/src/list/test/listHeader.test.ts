@@ -477,7 +477,7 @@ describe('the list header', () => {
     await click('.more-actions');
     expect(root.querySelector('.more-actions')?.getAttribute('aria-expanded')).toBe('true');
     expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Show item numbers', '-', 'Check sources now']);
-    // The source rows are the phone's: page.css hides them outside the phone's layout, where the icons are in the header.
+    // The source rows are for a phone and a header too narrow for the icons: page.css hides them outside the phone's layout while the icons are in the header.
     expect([...root.querySelectorAll('.more-menu .more-source')]).toHaveLength(4);
     expect(root.querySelector('.more-menu [data-source="help"]')?.getAttribute('aria-checked')).toBe('false');
     await click('.more-menu [data-source="help"]');
