@@ -8,6 +8,7 @@ import { askerOf, renderTimeline } from '../conversation/timeline.js';
 import type { CardDictationState } from '../conversation/cardDictation.js';
 import type { CardDraft as CardDraftShown } from '../conversation/cardDraft.js';
 import type { ShownPrompt } from '../conversation/interactions.js';
+import type { ReplyPlace } from '../files/localLinks.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import { Panes } from '../shell/panes.js';
 import { DiagramsContext } from '../markdown/diagrams.js';
@@ -113,15 +114,16 @@ export const customizeAction = (form: PageForm): PageAction => ({ id: 'customize
 /** Snooze…'s form over the row titled `title`, as the server sends it (builtInActions.ts). */
 export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'wake', key: 'until', label: 'Snooze until' }] });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
-/** What the timeline draws beside the page's state: the folds open and what the interactions draw, none at first. */
+/** What the timeline draws beside the page's state: the folds open, what the interactions draw and where pictures are read, none at first. */
 export interface TimelineUi {
   open: Set<string>;
   cards: Map<string, CardDraftShown>;
   requestValues: Map<string, string>;
   prompt: ShownPrompt | null;
   dictation: CardDictationState | null;
+  place: ReplyPlace | null;
 }
-export const timelineUi = (): TimelineUi => ({ open: new Set(), cards: new Map(), requestValues: new Map(), prompt: null, dictation: null });
+export const timelineUi = (): TimelineUi => ({ open: new Set(), cards: new Map(), requestValues: new Map(), prompt: null, dictation: null, place: null });
 /** The Chat tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
 export const timelineOf = (state: Shown, ui: TimelineUi, now = Date.now()) =>
   h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline({ ...state, ...ui, asker: askerOf(state.header, state.session), drafting: false, now }, timelineHandlers(), cardHandlers()));

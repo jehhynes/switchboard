@@ -239,6 +239,45 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("draws a reply's pictures from the files its links open, through the local file route, and a note for one the server refuses", async () => {
+    const { page, source } = start();
+    const opening = 'Before and after:\n\n![Before](./.wip/shots/before.png) ![Outside](../elsewhere/out.png) ![Odd](mailto:odd@example.com)\n\nSee [the shot](./.wip/shots/before.png).';
+
+    answers['/local-file?'] = { status: 200, body: { path: 'D:/w/.wip/shots/before.png', name: 'before.png', kind: 'image', contents: null, tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
+    await hello(source, { items: [reply('r1', 1, { opening })] });
+
+    const pictures = () => [...root.querySelectorAll<HTMLImageElement>('li.reply img[data-picture]')];
+    const asked = (img: HTMLImageElement) => new URL(img.getAttribute('src')!, 'http://page');
+    const [before, outside] = pictures();
+    const shown = before!.getAttribute('src');
+
+    expect(pictures().map((img) => img.alt)).toEqual(['Before', 'Outside']);
+    expect(asked(before!).pathname).toBe('/v1/conversation/local-file-raw');
+    expect(asked(before!).searchParams.get('pageKey')).toBe('pk');
+    expect(asked(outside!).searchParams.get('path')).toBe('../elsewhere/out.png');
+    // A scheme the route never reads shows its note at once; a picture the server refuses, once it fails to load.
+    expect(root.querySelector('li.reply .picture.broken .picture-missing')!.textContent).toBe('Picture not shown: Odd');
+    outside!.dispatchEvent(new Event('error'));
+    before!.dispatchEvent(new Event('load'));
+    await rendered();
+    expect(outside!.parentElement!.classList.contains('broken')).toBe(true);
+    expect(outside!.parentElement!.querySelector('.picture-missing')!.textContent).toBe('Picture not shown: Outside');
+    expect(before!.parentElement!.classList.contains('broken')).toBe(false);
+
+    // In another session's folder the same path is another file, at another address.
+    await hello(source, { scope: { ...scope, cwd: 'D:/other', sessionId: 's2' }, sessions: [session({ id: 's2' })], items: [reply('r1', 1, { opening, sessionId: 's2' })] });
+    expect(pictures()[0]!.getAttribute('src')).not.toBe(shown);
+    expect(asked(pictures()[0]!).searchParams.get('path')).toBe('./.wip/shots/before.png');
+
+    // The picture is read as the reply's link to the same path opens its file.
+    await click('li.reply a.path-link');
+    await flush();
+    const read = posts.find((post) => post.url.startsWith('/v1/conversation/local-file?'))!;
+
+    expect(new URL(shown!, 'http://page').searchParams.get('path')).toBe(new URL(read.url, 'http://page').searchParams.get('path'));
+    page.close();
+  });
+
   it("runs Open in VS Code through the server and opens Open report's draft in a file tab from the menu's opens group, and shows a refusal", async () => {
     const { page, source } = start();
     const opens = [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/1/reply.md' }];

@@ -36,7 +36,7 @@ function outOfScope(known: boolean, scope: PageScope | null): ScopeRefusal {
 const CONVERSATION_CHANGED = "You switched to another session, so that was not done. Try again.";
 
 /** The 409 for a command or read for a scope generation that is no longer the page's, as after it opened another conversation. */
-function scopeChanged(): ScopeRefusal {
+export function scopeChanged(): ScopeRefusal {
   return { status: 409, body: { error: CONVERSATION_CHANGED, code: REFUSAL.scopeChanged } };
 }
 

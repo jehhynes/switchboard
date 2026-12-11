@@ -1,6 +1,6 @@
 // Local file links: reading a link's target and line, the server's routes for a local file, and a local Markdown
 // file drawn as HTML, its relative links and pictures resolved against its own folder.
-import { LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
+import { LOCAL_FILE, LOCAL_FILE_RAW, shownIn } from '@volant/shared/routes/fileRoutes';
 import type { LocalFileView } from '@volant/shared/routes/fileRoutes';
 import { routeUrl } from '../connection/call.js';
 import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
@@ -92,9 +92,12 @@ export function joinPath(dir: string, href: string): string {
 /** Whether a link names a place by itself: a scheme, a drive or an absolute path, not one relative to the file it is in. */
 const absolute = (href: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('/') || href.startsWith('\\');
 
+/** Text in markdown-it's attribute with its escaping undone. */
+const unescaped = (text: string): string => text.replace(/&(amp|quot|lt|gt|#39);/g, (_match, name: string) => ({ amp: '&', quot: '"', lt: '<', gt: '>', '#39': "'" })[name]!);
+
 /** A target as written, from markdown-it's attribute: its escaping undone and its percent-encoding decoded, or kept when malformed. */
 export function decodedTarget(text: string): string {
-  const plain = text.replace(/&(amp|quot|lt|gt|#39);/g, (_match, name: string) => ({ amp: '&', quot: '"', lt: '<', gt: '>', '#39': "'" })[name]!);
+  const plain = unescaped(text);
 
   try {
     return decodeURIComponent(plain);
@@ -106,6 +109,40 @@ export function decodedTarget(text: string): string {
 /** A link's attributes that open its target, as `linkTarget` reads it, in a file tab of the page (`LocalFilesController`). */
 export function fileTabLink(target: string): LinkAnswer {
   return { attributes: { class: 'path-link', title: target, tabindex: '0', role: 'link', 'data-action': 'local-file', 'data-target': target } };
+}
+
+/** Where a conversation's relative links and pictures resolve: the page key, and the shown session and its folder, which the server resolves them in. */
+export interface ReplyPlace {
+  key: string;
+  sessionId: string | null;
+  cwd: string | null;
+}
+
+/** A place as text (`shownIn`), which tells apart the HTML and the picture addresses of different places. */
+export const placeName = (place: ReplyPlace): string => shownIn(place.sessionId, place.cwd);
+
+/**
+ * A reply's picture's address, read as a link in the reply opens its file (`linkTarget`, the local file route): a `file:` URI's path, an
+ * absolute path, or a path the server resolves against the shown session's working folder; its query and fragment dropped. Null for another
+ * scheme. `src` is markdown-it's escaped attribute. The address names the place (`shown`), which the server answers only while the page shows
+ * it, since a page reuses a picture it holds by its address, and the same relative path in another session's folder is another file.
+ */
+export function replyPicture(place: ReplyPlace, src: string): string | null {
+  let path = unescaped(src).split(/[?#]/)[0]!;
+
+  if (/^file:/i.test(path)) {
+    path = fileUriPath(path);
+  } else if (/^[a-z][a-z0-9+.-]*:/i.test(path) && !/^[a-z]:[\\/]/i.test(path)) {
+    return null;
+  }
+
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // A malformed escape stays as written.
+  }
+
+  return path.trim() === '' ? null : routeUrl(LOCAL_FILE_RAW, place.key, { path, shown: placeName(place) });
 }
 
 /** A segment of a name the artifact route serves, as `ARTIFACT_SEGMENT` in packages/server/src/conversation/artifacts.ts reads it. */

@@ -1,14 +1,14 @@
 // The page's local file routes: a file's or folder's view, and a picture's, PDF's, recording's or
 // video's bytes, read for the page key's selected conversation.
 import { createHash } from 'node:crypto';
-import { LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
+import { LOCAL_FILE, LOCAL_FILE_RAW, shownIn } from '@volant/shared/routes/fileRoutes';
 import { handleFileRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { ticketRoot } from '@volant/domain/git/repo';
 import type { Session } from '@volant/domain/model';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
-import { readInScope } from '../access/pageScopes.js';
+import { readInScope, scopeChanged } from '../access/pageScopes.js';
 import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
 import { listedRow } from '../read-model/readModel.js';
 import type { ReadModel } from '../read-model/readModel.js';
@@ -66,18 +66,28 @@ const outside = (_why: unknown, { remote }: { remote: boolean }) => notFound(rem
 /**
  * Opens the target for the scope the router checked, and once more in the page's scope now when that scope or the session it shows, which
  * decides where a paired device may read, moved while it opened but the page still shows the work item (`readInScope`); a file not answered is
- * closed.
+ * closed. With `shown` (`shownIn`), the file is answered only from the session and folder the page named, so a picture's address never gets
+ * another session's file.
  */
-async function openChecked(open: OpenLocal, scope: WorkItemScope, target: string, paired: boolean): Promise<LocalOpened | ScopeRefusal | null> {
+async function openChecked(open: OpenLocal, scope: WorkItemScope, target: string, paired: boolean, shown?: string): Promise<LocalOpened | ScopeRefusal | null> {
   const opened = await readInScope(scope, (now) => open(now, target, paired), { session: true, drop: (found) => void found?.handle?.close() });
 
-  return 'value' in opened ? opened.value : opened;
+  if (!('value' in opened)) {
+    return opened;
+  }
+
+  if (shown !== undefined && shown !== shownIn(opened.scope.sessionId, opened.scope.cwd ?? opened.scope.folder)) {
+    void opened.value?.handle?.close();
+    return scopeChanged();
+  }
+
+  return opened.value;
 }
 
 export function localFileRoutes(open: OpenLocal): RouteHandler[] {
   return [
-    handleWorkItemRoute(LOCAL_FILE, async ({ path }, scope, { remote }) => {
-      const found = await openChecked(open, scope, path ?? '', remote);
+    handleWorkItemRoute(LOCAL_FILE, async ({ path, shown }, scope, { remote }) => {
+      const found = await openChecked(open, scope, path ?? '', remote, shown);
 
       if (found === null) {
         return notFound(remote);
@@ -94,8 +104,8 @@ export function localFileRoutes(open: OpenLocal): RouteHandler[] {
     }, { refused: outside }),
     // A picture shows in an img, a PDF in a frame of the page, a recording or a video in its player. The bytes come from the handle the check
     // was made on.
-    handleFileRoute(LOCAL_FILE_RAW, async ({ path }, scope, { remote }) => {
-      const found = await openChecked(open, scope, path ?? '', remote);
+    handleFileRoute(LOCAL_FILE_RAW, async ({ path, shown }, scope, { remote }) => {
+      const found = await openChecked(open, scope, path ?? '', remote, shown);
 
       if (found === null) {
         return notFound(remote);

@@ -21,7 +21,7 @@ describe('the timeline view (timelineView.ts)', () => {
       { store: new Store(), signal: page.signal, now: () => NOW, panel },
       {
         session: { get: () => NO_SESSION },
-        connection: { connected: () => true },
+        connection: { connected: () => true, key: () => 'k' },
         settings: { get: () => ({ foldReplyDetails: true, messageTimes: false, iframeBrowser: false, holdToTalk: false }) },
         list: { get: () => ({ groups: [], header: null }) },
         asked: { get: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() },

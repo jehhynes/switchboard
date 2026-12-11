@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { artifactTarget, joinPath, linkTarget, localFileUrl, localMarkdown } from '../localLinks.js';
+import { artifactTarget, joinPath, linkTarget, localFileUrl, localMarkdown, replyPicture } from '../localLinks.js';
 import type { LocalFileData } from '../localLinks.js';
 import { Markup, renderMarkdown } from '../../markdown/markdown.js';
+import { shownIn } from '@volant/shared/routes/fileRoutes';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { LINK_ANSWER_MS } from '../../tabs/linksFeature.js';
@@ -143,6 +144,48 @@ describe('local file link targets', () => {
     // A link to a place in the file goes to its heading's anchor.
     expect(host.querySelector<HTMLElement>('a.anchor-link')!.dataset['target']).toBe('review');
     expect(host.querySelector('h1')!.getAttribute('data-anchor')).toBe('review');
+  });
+});
+
+describe("a reply's picture", () => {
+  const place = { key: 'pk', sessionId: 's', cwd: 'D:/w' };
+  /** The path a picture's address asks the local file route for, null for none. */
+  const asked = (src: string, at = place): string | null => {
+    const url = replyPicture(at, src);
+
+    return url === null ? null : new URL(url, 'http://page').searchParams.get('path');
+  };
+
+  it('asks the local file route for the path a link with the same target opens, without its query or fragment', () => {
+    for (const target of ['./.wip/artifacts/w884/chat/shadows/flyout-light-before.png', '.wip/my%20shot%20%231.png', 'D:/w/a.png', 'D:\\w\\b.png', '/home/alex/c.png', 'file:///D:/My%20Docs/d.png', 'file://server/share/e.png']) {
+      expect(asked(target)).toBe(linkTarget(target)!.path);
+    }
+
+    expect(new URL(replyPicture(place, 'a.png')!, 'http://page').pathname).toBe('/v1/conversation/local-file-raw');
+    expect(new URL(replyPicture(place, 'a.png')!, 'http://page').searchParams.get('pageKey')).toBe('pk');
+    expect(asked('shots/a.png?raw=1#top')).toBe('shots/a.png');
+    expect(asked('file:///D:/w/a%23b.png#x')).toBe('D:/w/a#b.png');
+    // markdown-it's attribute escaping is undone, and a malformed escape stays as written.
+    expect(asked('a&amp;b.png')).toBe('a&b.png');
+    expect(asked('a%zz.png')).toBe('a%zz.png');
+  });
+
+  it('reads no other scheme and no empty path', () => {
+    expect(replyPicture(place, 'ftp://host/a.png')).toBeNull();
+    expect(replyPicture(place, 'javascript:alert(1)')).toBeNull();
+    expect(replyPicture(place, '#top')).toBeNull();
+    expect(replyPicture(place, '?x=1')).toBeNull();
+  });
+
+  it('names the session and folder in its address, so the same path in another folder is another picture', () => {
+    const one = replyPicture(place, 'a.png');
+
+    expect(replyPicture({ ...place }, 'a.png')).toBe(one);
+    expect(replyPicture({ ...place, cwd: 'D:/other' }, 'a.png')).not.toBe(one);
+    expect(replyPicture({ ...place, sessionId: 't' }, 'a.png')).not.toBe(one);
+    expect(asked('a.png', { ...place, cwd: 'D:/other' })).toBe('a.png');
+    // The server answers the address only while the page shows that session and folder.
+    expect(new URL(one!, 'http://page').searchParams.get('shown')).toBe(shownIn('s', 'D:/w'));
   });
 });
 

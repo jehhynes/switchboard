@@ -20,7 +20,9 @@ import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
-import { renderMarkdown } from '../markdown/markdown.js';
+import { renderMarkdown, renderMarkdownIn } from '../markdown/markdown.js';
+import { placeName, replyPicture } from '../files/localLinks.js';
+import type { ReplyPlace } from '../files/localLinks.js';
 import { pageQuestions } from './pageQuestions.js';
 import type { PageQuestions } from './pageQuestions.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
@@ -99,9 +101,14 @@ interface ReplyCard {
  * What a reply draws: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
  * reply, so a fold opened or closed draws it again.
  */
-type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean };
+type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean; place: ReplyPlace | null };
 
-function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, ...asked }: ReplyProps) {
+/** A reply's Markdown, its pictures read as its links open files (`replyPicture`); with no place, before the page has a key, none shows. */
+function replyMarkdown(text: string, place: ReplyPlace | null) {
+  return place === null ? renderMarkdown(text) : renderMarkdownIn(text, `${place.key}\n${placeName(place)}`, (src) => replyPicture(place, src));
+}
+
+function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, place, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
   const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, mic: asked.mic }} />;
 
@@ -129,7 +136,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
   const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`);
   // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
   const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
-    const markdown = (one: string): ComponentChild => trusted(renderMarkdown(one), skipped);
+    const markdown = (one: string): ComponentChild => trusted(replyMarkdown(one, place), skipped);
 
     return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped);
   };
@@ -183,7 +190,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
         {earlier === null ? null : (
           <details class="fold" data-fold={`earlier:${item.id}`} open={opened.has(`earlier:${item.id}`)}>
             <summary>Rewritten</summary>
-            <div class="was">{trusted(renderMarkdown(earlier.opening))}</div>
+            <div class="was">{trusted(replyMarkdown(earlier.opening, place))}</div>
           </details>
         )}
       </MarkdownBody>
@@ -319,7 +326,7 @@ function cardOf(key: string, questions: PageQuestions, data: TimelineData, canAn
 /**
  * What the Chat tab draws: the session slice's scope, session, items, whether earlier ones remain and its questions; the artifacts; whether the page
  * is connected; the web settings Fold reply details and Show message times and notes; who asks in the session's terminal (`askerOf`); whether New
- * session in this work item…'s draft shows; what the interactions draw (interactions.ts); the folds open; and the time now.
+ * session in this work item…'s draft shows; what the interactions draw (interactions.ts); the folds open; where the replies' pictures are read; and the time now.
  */
 export interface TimelineData {
   readonly scope: ScopeView | null;
@@ -340,6 +347,8 @@ export interface TimelineData {
   readonly dictation: CardDictationState | null;
   /** The folds open, by name: a reply's rest (`more:`), its rewrite (`earlier:`) and its runs of questions (`questions:`). */
   readonly open: ReadonlySet<string>;
+  /** Where the replies' pictures are read, the same object while it stays; null before the page has a key or a work item. */
+  readonly place: ReplyPlace | null;
   readonly now: number;
 }
 
@@ -380,7 +389,7 @@ export function renderTimeline(data: TimelineData, actions: TimelineActions, car
 
 function Timeline({ data: state }: { data: TimelineData }): VNode {
   const actions = TimelineActionsContext.use();
-  const { now, drafting, open } = state;
+  const { now, drafting, open, place } = state;
 
   // New session in this work item…'s draft is empty until its first message starts its session.
   if (drafting) {
@@ -405,7 +414,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const replyRow = (item: ReplyView, earlier: ReplyView | null, shown: boolean, isLatest: boolean): VNode => {
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} earlier={earlier} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} />;
+    return <KeptReply key={item.id} item={item} earlier={earlier} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} place={place} />;
   };
   const rows = entries.flatMap((entry) => {
     if (entry.type === 'artifact') {

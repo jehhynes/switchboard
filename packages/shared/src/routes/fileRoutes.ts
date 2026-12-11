@@ -28,10 +28,16 @@ export interface LocalFileView {
   artifact?: string;
 }
 
-/** A link's target: a `file:` URI's path, an absolute path or a path relative to the session's working folder. */
-export type LocalQuery = { path?: string };
+/**
+ * A link's target: a `file:` URI's path, an absolute path or a path relative to the session's working folder; with `shown`, the session and
+ * folder the page showed as it asked (`shownIn`), whose read is refused once the page shows another, as a reply's picture is.
+ */
+export type LocalQuery = { path?: string; shown?: string };
 
-const localQuery = objectOf<LocalQuery>({ path: absentOr(stringSchema) });
+/** The session and folder a page shows, as `LocalQuery.shown` names them: the session, else none, and the folder its relative paths resolve in. */
+export const shownIn = (sessionId: string | null, cwd: string | null): string => `${sessionId ?? ''}\n${cwd ?? ''}`;
+
+const localQuery = objectOf<LocalQuery>({ path: absentOr(stringSchema), shown: absentOr(stringSchema) });
 const page = { localOnly: false, scope: 'work-item' } as const;
 
 /**

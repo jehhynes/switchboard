@@ -14,7 +14,7 @@ import { migrated } from '../../test/migrated.js';
 import { NOW, session } from '../../test/viewFixtures.js';
 import { handleRoute, handleSessionRoute, handleWorkItemRoute } from '../routeHandler.js';
 import { COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
-import { LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
+import { LOCAL_FILE, LOCAL_FILE_RAW, shownIn } from '@volant/shared/routes/fileRoutes';
 import { PICKER_FILES } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConversationService } from '../../conversation/conversation.js';
 import { conversationRoutes } from '../../conversation/conversationRoutes.js';
@@ -256,6 +256,40 @@ describe('a read that answers after an await', () => {
 
     expect(await file!.answer({ path: 'a.png' }, { key: t.page, remote: false, scopes: t.scopes })).toEqual(changed);
     expect(opened).toEqual(['D:/w3', 'D:/w3-1']);
+  });
+
+  it.each(scopeMoves)('answers a file asked for the session and folder the page showed only from them: %s while it opened', async (name, move) => {
+    for (const raw of [false, true]) {
+      const t = setup();
+      const closed: string[] = [];
+      const [file, bytes] = localFileRoutes(async (scope, target) => {
+        const real = `${scope.cwd}/${target}`;
+
+        if (closed.length === 0 && real === 'D:/w3/a.png') {
+          move?.(t, 'D:/w3b');
+        }
+
+        await Promise.resolve();
+        return {
+          real,
+          view: { path: real, name: target, kind: 'image', contents: null, tooLarge: false, size: 3, entries: null, more: false, modified: 1 },
+          handle: { close: async () => void closed.push(real) } as unknown as LocalOpened['handle'],
+        };
+      });
+      const answer = await (raw ? bytes! : file!).answer({ path: 'a.png', shown: shownIn('s3', 'D:/w3') }, { key: t.page, remote: false, scopes: t.scopes });
+
+      // Once the page shows another session or folder, the file read there is not this address's.
+      expect(answer).toMatchObject(name === 'nothing moved' ? { status: 200 } : changed);
+    }
+  });
+
+  it('refuses a file asked for a session or folder the page no longer shows, before any move', async () => {
+    const t = setup();
+    const [file] = localFileRoutes(async () => ({ real: 'D:/w3/a.png', view: { path: 'D:/w3/a.png', name: 'a.png', kind: 'image', contents: null, tooLarge: false, size: 3, entries: null, more: false, modified: 1 }, handle: null }));
+
+    expect(await file!.answer({ path: 'a.png', shown: shownIn('s3', 'D:/elsewhere') }, { key: t.page, remote: false, scopes: t.scopes })).toEqual(changed);
+    expect(await file!.answer({ path: 'a.png', shown: shownIn('s9', 'D:/w3') }, { key: t.page, remote: false, scopes: t.scopes })).toEqual(changed);
+    expect(await file!.answer({ path: 'a.png', shown: shownIn('s3', 'D:/w3') }, { key: t.page, remote: false, scopes: t.scopes })).toMatchObject({ status: 200 });
   });
 
   it('declares the local file routes it answers', () => {

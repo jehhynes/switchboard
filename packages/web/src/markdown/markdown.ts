@@ -578,6 +578,8 @@ markdown.renderer.rules.code_block = (...args) => `<div class="code-block">${COP
  * conversation fits and a long document is rendered each time rather than kept.
  */
 const rendered = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
+/** `renderMarkdownIn`'s HTML by its place and text, apart from `rendered`, whose keys are any text. */
+const placed = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
 
 /**
  * What a link resolver answers for a link to a path: the attributes of its `<a>` by name, their values as plain text, which this file escapes;
@@ -608,6 +610,30 @@ export function renderMarkdown(text: string, base?: (path: string) => string | n
   if (html === undefined) {
     html = made(linkify(markdown.render(text)));
     rendered.set(text, html);
+  }
+
+  return html;
+}
+
+/**
+ * Markdown as `renderMarkdown` draws it without a resolver, its pictures' sources that are not on the web resolved by `base`, which resolves
+ * them in `place`. Only a text with such a picture is rendered again, and kept by `place` and its text, so a conversation's replies cost what
+ * they did and a reply's HTML changes with the folder its pictures are read in.
+ */
+export function renderMarkdownIn(text: string, place: string, base: (path: string) => string | null): Markup {
+  const plain = renderMarkdown(text);
+
+  // Without a resolver every picture not on the web is drawn as its note alone; Markdown's text can never draw this markup itself.
+  if (!Markup.html(plain).includes('<span class="picture broken">')) {
+    return plain;
+  }
+
+  const key = `${place}\0${text}`;
+  let html = placed.get(key);
+
+  if (html === undefined) {
+    html = made(linkify(markdown.render(text), base));
+    placed.set(key, html);
   }
 
   return html;
@@ -688,7 +714,7 @@ function picture(to: string | null, src: string, alt: string, rest: string): str
   const open = webLink(src) ? ` <a href="${src}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
   const note = `<span class="picture-missing" title="${src}">Picture not shown: ${named}${open}</span>`;
 
-  return to === null ? `<span class="picture broken">${note}</span>` : `<span class="picture"><img src="${to}" alt="${alt}"${rest} data-picture="">${note}</span>`;
+  return to === null ? `<span class="picture broken">${note}</span>` : `<span class="picture"><img src="${to}" alt="${alt}"${rest} loading="lazy" data-picture="">${note}</span>`;
 }
 
 /** Front matter dropped from a Markdown file before it is drawn, as the VS Code preview does not show it either. */

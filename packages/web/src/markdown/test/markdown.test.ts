@@ -4,7 +4,7 @@ import MarkdownIt from 'markdown-it';
 import { PAGE_ASSETS } from '@volant/web';
 import { describe, expect, it, vi } from 'vitest';
 import { KEPT_LONGEST } from '../lru.js';
-import { Markup, renderCardText as cardMarkup, renderInline as inlineMarkup, renderMarkdown as markdownMarkup, slug } from '../markdown.js';
+import { Markup, renderCardText as cardMarkup, renderInline as inlineMarkup, renderMarkdown as markdownMarkup, renderMarkdownIn, slug } from '../markdown.js';
 import { stylesheet } from '../../test/css.js';
 
 /** The renderers' HTML, to compare as text. */
@@ -205,7 +205,7 @@ describe('GitHub-flavoured Markdown', () => {
     }
 
     // A quote in a value cannot leave the attribute.
-    expect(img('<img src=\'x.png" onerror="alert(1)\'>')!.getAttributeNames().sort()).toEqual(['alt', 'data-picture', 'src']);
+    expect(img('<img src=\'x.png" onerror="alert(1)\'>')!.getAttributeNames().sort()).toEqual(['alt', 'data-picture', 'loading', 'src']);
     // Only a <p> or <div> with no attributes but align is dropped; any other stays text.
     expect(renderMarkdown('<p align="center">\n<img src="x.png">\n</p>', base)).not.toContain('&lt;p');
     expect(renderInline('<div class="x">a')).toBe('&lt;div class=&quot;x&quot;&gt;a');
@@ -433,5 +433,45 @@ describe('renderMarkdown kept', () => {
     } finally {
       render.mockRestore();
     }
+  });
+});
+
+describe('renderMarkdownIn', () => {
+  const sources = (markup: Markup): Array<string | null> => {
+    const host = document.createElement('div');
+
+    host.innerHTML = Markup.html(markup);
+    return [...host.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+  };
+
+  it('resolves a picture not on the web in its place, keeping the HTML by place and text', () => {
+    const base = vi.fn((src: string) => (src === 'denied.png' ? null : `/raw?path=${src}`));
+    const text = 'See ![a](shots/a.png) ![w](https://example.com/w.png) ![d](denied.png)';
+    const here = renderMarkdownIn(text, 'here', base);
+
+    expect(sources(here)).toEqual(['/raw?path=shots/a.png', 'https://example.com/w.png']);
+    // A picture the resolver refuses shows its note at once.
+    const host = document.createElement('div');
+
+    host.innerHTML = Markup.html(here);
+    expect(host.querySelector('.picture.broken .picture-missing')!.textContent).toBe('Picture not shown: d');
+    expect(renderMarkdownIn(text, 'here', base)).toBe(here);
+    expect(base).toHaveBeenCalledTimes(2);
+    expect(renderMarkdownIn(text, 'there', (src) => `/there?path=${src}`)).not.toBe(here);
+    expect(sources(renderMarkdownIn(text, 'there', (src) => `/there?path=${src}`))[0]).toBe('/there?path=shots/a.png');
+  });
+
+  it('gives a text with no picture to resolve the HTML renderMarkdown keeps, asking the resolver nothing', () => {
+    const base = vi.fn(() => 'x');
+
+    for (const text of ['No pictures, a [link](a.md) and `![code](a.png)`.', 'Only ![web](https://example.com/w.png).']) {
+      expect(renderMarkdownIn(text, 'here', base)).toBe(markdownMarkup(text));
+    }
+
+    expect(base).not.toHaveBeenCalled();
+  });
+
+  it('draws a picture lazily, so a long conversation reads only the pictures in view', () => {
+    expect(Markup.html(renderMarkdownIn('![a](a.png)', 'here', () => '/a'))).toContain('loading="lazy"');
   });
 });

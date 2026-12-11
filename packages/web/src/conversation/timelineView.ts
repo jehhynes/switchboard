@@ -15,6 +15,7 @@ import type { Interactions } from './interactions.js';
 import type { CardActions } from './questionCard.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { askerOf, renderTimeline } from './timeline.js';
+import type { ReplyPlace } from '../files/localLinks.js';
 import type { TimelineActions, TimelineData } from './timeline.js';
 
 /** What the timeline is given from outside the page's state. */
@@ -35,7 +36,7 @@ export interface TimelinePorts {
  */
 export interface TimelineOwners {
   readonly session: Pick<SessionSlice, 'get'>;
-  readonly connection: Pick<ConnectionSlice, 'connected'>;
+  readonly connection: Pick<ConnectionSlice, 'connected' | 'key'>;
   readonly settings: Pick<WebSettingsSlice, 'get'>;
   readonly list: Pick<ListSlice, 'get'>;
   readonly asked: Pick<Interactions, 'get' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest'>;
@@ -112,6 +113,21 @@ export function timelineView(
     answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
     openArtifact: (path) => documents.openArtifact(path),
   };
+  let place: ReplyPlace | null = null;
+  /**
+   * Where the replies' pictures are read: the page key, and the shown session and its folder, which the server resolves a reply's relative
+   * paths against; the same object while they stay, so a scope change that moves none of them draws no reply again.
+   */
+  const placeOf = (scope: TimelineData['scope']): ReplyPlace | null => {
+    const key = connection.key();
+    const next = key === null || scope === null ? null : { key, sessionId: scope.sessionId, cwd: scope.cwd ?? scope.folder };
+
+    if (next === null || place === null || next.key !== place.key || next.sessionId !== place.sessionId || next.cwd !== place.cwd) {
+      place = next;
+    }
+
+    return place;
+  };
   /** What the timeline draws now. */
   const data = (): TimelineData => {
     const shown = session.get();
@@ -135,6 +151,7 @@ export function timelineView(
       requestValues: asking.requestValues,
       dictation: dictation.view(),
       open: folds.get(),
+      place: placeOf(shown.scope),
       now: now(),
     };
   };
