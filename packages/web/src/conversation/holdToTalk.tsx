@@ -7,7 +7,7 @@
 // message, another work item opening, the composer's own dictation) it stays in its corner, dimmed, and a press says why instead of
 // listening. Only this module writes the `holdToTalk` slice. One dictation at a time: a hold ends when another of the page's mics starts.
 // While the composer shows when the hold starts, the hold dictates into its box as the composer's mic does, and its release sends the whole box
-// as Send does; slid off, its words leave the box. The place a hold's words go is chosen as it starts and kept to its end. A hold on its own line
+// as Send does; slid away, it sends nothing and leaves its words in the box to edit. The place a hold's words go is chosen as it starts and kept to its end. A hold on its own line
 // that ends before its release, other than by sliding off, sends nothing and puts its words below its work item's draft, with why; one in the
 // box leaves its words there, with why.
 import type { VNode } from 'preact';
@@ -26,9 +26,13 @@ import type { SessionSlice } from './sessionSlice.js';
 import type { MicState } from './voiceControls.js';
 
 /** The button's accessible name and tooltip. */
-export const HOLD_NAME = 'Hold to talk. Release to send what you said; slide off to cancel.';
-/** The line while the finger is off the button. */
+export const HOLD_NAME = 'Hold to talk. Release to send what you said; slide away to cancel.';
+/** The button's accessible name and tooltip while the composer shows, whose box a hold dictates into. */
+export const HOLD_NAME_BOX = 'Hold to talk into the message box. Release to send the box; slide away to keep the words there without sending.';
+/** The line while the finger is slid away from the button. */
 export const HOLD_CANCEL = 'Release to cancel';
+/** The line while the finger is slid away from a hold in the composer's box, whose words stay there. */
+export const HOLD_KEEP = 'Release to keep without sending';
 /** The line while held before any word is heard. */
 export const HOLD_LISTENING = 'Listening…';
 /** Above the draft a hold's words go to when its work item or session changed, or stopped taking a message, before they were sent. */
@@ -96,7 +100,7 @@ export interface HoldPorts {
 export interface HoldOwners {
   readonly settings: Pick<WebSettingsSlice, 'holdToTalk'>;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'get' | 'subscribe' | 'hidden' | 'sendWords' | 'giveBack' | 'voice' | 'holdDictate' | 'holdSend' | 'holdCancel' | 'holdFinish'>;
+  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'get' | 'subscribe' | 'hidden' | 'sendWords' | 'giveBack' | 'voice' | 'holdDictate' | 'holdSend' | 'holdFinish'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'phone'>;
   readonly connection: { connected(): boolean };
   /** Brings the conversation to its end for a send, as the composer's Send does. */
@@ -131,8 +135,8 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     set(slice.get().box ? { ...IDLE, mic: 'off' } : IDLE);
   };
   /**
-   * Drops the hold's words and stops at once: nothing is sent, and a hold in the box takes its words back out on a cancel. A send already on
-   * its way goes on. `cause` names why for the log.
+   * Stops at once and sends nothing: a hold on its own line drops its words, and one in the box leaves them there, those still being heard as
+   * they are. A send already on its way goes on. `cause` names why for the log.
    */
   const discard = (cause: string): void => {
     const { phase, box } = slice.get();
@@ -146,8 +150,6 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
     if (!box) {
       dictation.abort(cause);
-    } else if (cause === 'cancel') {
-      composer.holdCancel(pressEnd ?? undefined);
     } else {
       composer.holdFinish(cause, null, pressEnd ?? undefined);
     }
@@ -517,15 +519,19 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
     const heard = state.words !== '' || state.live !== '';
     const look = state.outside ? 'cancel' : state.phase === 'idle' ? (why === null ? 'idle' : 'unavailable') : 'held';
+    // A hold in the box shows its words there, so its line shows only what a release slid away does.
+    const lined = state.box ? state.phase === 'holding' && state.outside : state.phase === 'holding' || (state.phase === 'finishing' && heard);
+    // Idle, a hold would go into the box while the composer shows.
+    const name = (state.phase === 'idle' ? !composer.hidden() : state.box) ? HOLD_NAME_BOX : HOLD_NAME;
 
     return (
       <>
-        {!state.box && (state.phase === 'holding' || (state.phase === 'finishing' && heard)) ? (
+        {lined ? (
           <div class={`hold-talk-line ${look}`} ref={line}>
             {state.outside ? (
               <span class="hold-talk-note">
                 <span class="codicon codicon-close" aria-hidden="true"></span>
-                {HOLD_CANCEL}
+                {state.box ? HOLD_KEEP : HOLD_CANCEL}
               </span>
             ) : heard ? (
               <span class="hold-talk-words">
@@ -540,8 +546,8 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
         <button
           type="button"
           class={`hold-talk ${look} ${state.mic}`}
-          title={why ?? HOLD_NAME}
-          aria-label={HOLD_NAME}
+          title={why ?? name}
+          aria-label={name}
           aria-disabled={why === null ? undefined : 'true'}
           aria-description={why ?? undefined}
           aria-pressed={state.phase === 'holding' ? 'true' : 'false'}

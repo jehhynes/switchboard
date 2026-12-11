@@ -11,7 +11,7 @@ import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
 import { MicGroup, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
-import { HOLD_BELOW, HOLD_CANCEL, HOLD_CANCEL_PX, HOLD_KEPT, HOLD_LISTENING, HOLD_LOST, HOLD_NAME, HOLD_WHY, holdLost, holdToTalk } from '../holdToTalk.js';
+import { HOLD_BELOW, HOLD_CANCEL, HOLD_CANCEL_PX, HOLD_KEEP, HOLD_KEPT, HOLD_LISTENING, HOLD_LOST, HOLD_NAME, HOLD_NAME_BOX, HOLD_WHY, holdLost, holdToTalk } from '../holdToTalk.js';
 import type { PressEnd } from '../pageVoice.js';
 
 const flush = async () => {
@@ -279,7 +279,8 @@ describe('the hold-to-talk button', () => {
       expect(button()!.getAttribute('aria-disabled'), why).toBe('true');
       expect(button()!.getAttribute('title'), why).toBe(why);
       expect(button()!.getAttribute('aria-description'), why).toBe(why);
-      expect(button()!.getAttribute('aria-label'), why).toBe(HOLD_NAME);
+      // The composer shows under every tab while its mic is on, so a hold then would go into its box.
+      expect(button()!.getAttribute('aria-label'), why).toBe(why === HOLD_WHY.composerMic ? HOLD_NAME_BOX : HOLD_NAME);
 
       const made = FakeRecognition.made.length;
 
@@ -860,17 +861,22 @@ describe('the hold-to-talk button', () => {
       close();
     });
 
-    it('takes its words back out of the box when slid off, leaving the draft as it was', async () => {
-      const { pointer, type, box, sends, close } = start({}, { composerShown: true, phone: false });
+    it('says so in its name, and when slid away sends nothing and leaves its words in the box to edit, those still being heard as they are', async () => {
+      const { pointer, type, box, sends, button, line, reports, close } = start({}, { composerShown: true, phone: false });
 
+      expect([button()!.getAttribute('aria-label'), button()!.getAttribute('title')]).toEqual([HOLD_NAME_BOX, HOLD_NAME_BOX]);
       type('draft');
-      pointer('pointerdown');
+      pointer('pointerdown', 0, 0, 1, 0);
       FakeRecognition.last!.hear(['scratch that', true], ['too', false]);
       pointer('pointermove', 100, 100);
-      pointer('pointerup', 100, 100);
       await flush();
-      expect([box.value, sends, FakeRecognition.last!.aborted]).toEqual(['draft', [], true]);
-      expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft');
+      // Its line shows only what a release there does.
+      expect([button()!.className, line()!.textContent]).toEqual(['hold-talk cancel listening', HOLD_KEEP]);
+      pointer('pointerup', 100, 100, 1, 500);
+      await flush();
+      expect([box.value, sends, FakeRecognition.last!.aborted, line()]).toEqual(['draft scratch that too', [], true, null]);
+      expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft scratch that too');
+      expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 500, movedPx: Math.hypot(100, 100), offPx: Math.hypot(100, 100) } }]);
       close();
     });
 
@@ -908,8 +914,23 @@ describe('the hold-to-talk button', () => {
       close();
     });
 
-    it('takes its words back out when slid off after the browser stopped listening', async () => {
-      const { pointer, type, box, sends, close } = start({}, { composerShown: true, phone: false });
+    it("finishes a dictation the composer's mic stopped, still giving its last words, when slid away, keeping them and logging the press", async () => {
+      const { pointer, box, sends, mic, reports, close } = start({}, { composerShown: true, phone: false });
+
+      pointer('pointerdown', 0, 0, 1, 0);
+      FakeRecognition.last!.hear(['still', true], ['coming', false]);
+      mic().click();
+      await flush();
+      pointer('pointermove', 100, 100);
+      pointer('pointerup', 100, 100, 1, 300);
+      await flush();
+      expect([box.value, sends, FakeRecognition.last!.aborted]).toEqual(['still coming', [], true]);
+      expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 300, movedPx: Math.hypot(100, 100), offPx: Math.hypot(100, 100) } }]);
+      close();
+    });
+
+    it('leaves its words in the box when slid away after the browser stopped listening', async () => {
+      const { pointer, type, box, sends, button, close } = start({}, { composerShown: true, phone: false });
 
       type('draft');
       pointer('pointerdown');
@@ -919,8 +940,8 @@ describe('the hold-to-talk button', () => {
       pointer('pointermove', 100, 100);
       pointer('pointerup', 100, 100);
       await flush();
-      expect([box.value, sends]).toEqual(['draft', []]);
-      expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft');
+      expect([box.value, sends, button()!.className]).toEqual(['draft scratch that', [], 'hold-talk idle off']);
+      expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft scratch that');
       close();
     });
 

@@ -188,9 +188,9 @@ export function composerFeature(
   });
   /**
    * A hold-to-talk dictating into the box (`holdDictate`), until the hold ends: what it is told of the end of its dictation, or of a Send that
-   * took its words, the box before it, which its cancel puts back, and the press that ends it, for the log.
+   * took its words, and the press that ends it, for the log.
    */
-  let holding: { ended(cause: string): void; before: { text: string; dictated: boolean }; press?: PressEnd | undefined } | null = null;
+  let holding: { ended(cause: string): void; press?: PressEnd | undefined } | null = null;
   /** Ends dictation at once, its words still being heard added to the box, as when another of the page's mics starts. */
   const finishMine = (): void => dictation.finish('other-mic');
 
@@ -669,15 +669,13 @@ export function composerFeature(
         return false;
       }
 
-      const before = { text: text(), dictated: isDictated(workItemId) };
-
       startDictation();
 
       if (slice.get().dictation === 'off') {
         return false;
       }
 
-      holding = { ended, before };
+      holding = { ended };
       return true;
     },
     /** The hold was released: the whole box is sent as Send sends it, the live words as they are; with nothing to send, dictation stops. */
@@ -690,28 +688,10 @@ export function composerFeature(
 
       holding = null;
     },
-    /** The hold was cancelled by `press`: its words go and the box is as it was before it. */
-    holdCancel(press?: PressEnd): void {
-      const hold = holding;
-      const workItemId = shown();
-
-      if (hold === null) {
-        return;
-      }
-
-      hold.press = press;
-      dictation.abort('cancel');
-      holding = null;
-
-      if (workItemId !== null) {
-        keepDictated(workItemId, hold.before.dictated);
-      }
-
-      editing.changed(hold.before.text);
-      set({ text: hold.before.text });
-      keep();
-    },
-    /** The hold ended before its release, as by `press`: dictation stops, its words kept in the box, saying why with `said`. */
+    /**
+     * The hold ended before its release, as by `press`, or was slid away from (`cancel`): dictation stops, its words, those still being heard as
+     * they are, kept in the box unsent, saying why with `said`.
+     */
     holdFinish(cause: string, said: string | null, press?: PressEnd): void {
       if (holding === null) {
         return;
@@ -719,8 +699,8 @@ export function composerFeature(
 
       holding.press = press;
 
-      // After the browser ended its dictation, only `said` is left to say.
-      if (slice.get().dictation === 'off') {
+      // After its dictation ended, only `said` is left to say; one stopped and still giving its last words finishes now, as one listening does.
+      if (!dictation.running) {
         holding = null;
 
         if (said !== null) {

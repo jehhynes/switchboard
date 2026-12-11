@@ -169,6 +169,11 @@ export class Dictation {
     return this.Class !== null;
   }
 
+  /** Whether a recognition has not ended yet, including one stopped and still giving its last words. */
+  get running(): boolean {
+    return this.#recognition !== null;
+  }
+
   start(): void {
     if (this.Class === null || this.deps.state() !== 'off') {
       return;
