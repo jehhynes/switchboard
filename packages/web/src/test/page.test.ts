@@ -938,8 +938,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.header > .back-toggle' || selector === '.side-sash')).toEqual([]);
   });
 
-  it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, and Update ready and the toast over every sheet and dialog', () => {
-    const order = ['bar', 'sash', 'bar-menu', 'maximized', 'hold-talk', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
+  it('stacks the page\'s layers by one scale: the install invitation over the top bars and under the sashes, the sashes over the top bars, a bar\'s open menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, and Update ready and the toast over every sheet and dialog', () => {
+    const order = ['bar', 'invite', 'sash', 'bar-menu', 'maximized', 'hold-talk', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
     const parts = ['menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
     const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));
@@ -952,6 +952,7 @@ describe("the list's CSS", () => {
     expect(css).toContain(':is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--vc-z-bar-menu); }');
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer)')]);
     expect(declarationsOf((selector) => selector === '.icon-strip')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-icon-strip)'));
+    expect(declarationsOf((selector) => selector === '#install-invite')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-invite)'));
     expect(declarationsOf((selector) => selector === '.drawer-backdrop')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer-backdrop)')]);
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop')).toEqual(['display: block;']);
     // Update ready stays clickable while Settings or a dialog is open, as #connection stays live over them (layers.ts).

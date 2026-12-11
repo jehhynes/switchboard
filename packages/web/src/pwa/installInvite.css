@@ -1,0 +1,24 @@
+/* The invitation to add Volant Code to the home screen (installInvite.tsx): a card over the bottom of the list, clear of the phone's bottom
+   bar and, outside the phone's layout, of the home indicator; at --vc-z-invite, under the list's menus and every dialog. */
+#install-invite { position: absolute; left: calc(var(--vc-space) * 2); right: calc(var(--vc-space) * 2); bottom: calc(var(--vc-space) * 2); z-index: var(--vc-z-invite); display: flex; justify-content: center; pointer-events: none;
+  &:empty { display: none; }
+}
+:where(html:not(.phone)) #install-invite { bottom: max(calc(var(--vc-space) * 2), env(safe-area-inset-bottom)); }
+.install-invite { position: relative; box-sizing: border-box; width: 100%; max-width: 440px; padding: calc(var(--vc-space) * 3.5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-bubble); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-body); line-height: 1.4; box-shadow: var(--vc-shadow-notice); pointer-events: auto; animation: vc-invite-in 0.15s ease-out;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+.install-invite-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); padding-right: calc(var(--vc-space) * 8); }
+.install-invite-icon { flex: none; width: 40px; height: 40px; }
+.install-invite-title { margin: 0; font-size: var(--vc-text-heading); font-weight: var(--vc-weight-strong); line-height: 1.3; }
+.install-invite-line { margin: calc(var(--vc-space) * 0.5) 0 0; color: var(--vc-muted); font-size: var(--vc-text-secondary); }
+/* Width and height, not their least values, so the least values, --vc-target's 44 px, win on a touch screen. */
+.install-invite-close { position: absolute; top: var(--vc-space); right: var(--vc-space); justify-content: center; width: var(--vc-control-height-large); height: var(--vc-control-height-large); min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
+.install-invite-steps { display: grid; gap: calc(var(--vc-space) * 1.5); margin: calc(var(--vc-space) * 3) 0 0; padding: 0; list-style: none;
+  & li { display: flex; align-items: center; gap: var(--vc-gap-stack); }
+  & b { font-weight: var(--vc-weight-strong); }
+}
+.install-invite-number { flex: none; display: grid; place-items: center; width: calc(var(--vc-space) * 4.5); height: calc(var(--vc-space) * 4.5); border-radius: 50%; background: color-mix(in srgb, var(--vc-highlight) 25%, transparent); font-size: var(--vc-text-caption); }
+.install-invite-glyph { width: var(--vc-icon-inline); height: var(--vc-icon-inline); vertical-align: -0.15em; }
+.install-invite-menu { font-weight: var(--vc-weight-bold); }
+.install-invite-buttons { margin-top: calc(var(--vc-space) * 3); }
+@keyframes vc-invite-in { from { opacity: 0; } }

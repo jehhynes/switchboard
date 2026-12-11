@@ -27,7 +27,7 @@ describe('the shell', () => {
       'div#toast',
       'div#settings',
     ]);
-    expect([...frame.side.children].map((one) => one.id || one.className)).toEqual(['side-head', 'conn-banner-host', 'list', 'sash drawer-sash']);
+    expect([...frame.side.children].map((one) => one.id || one.className)).toEqual(['side-head', 'conn-banner-host', 'list', 'install-invite', 'sash drawer-sash']);
     expect([...frame.main.children].map((one) => one.id || one.className)).toEqual(['head', 'conn-banner-host', 'panel', 'hold-talk', 'note', 'composer']);
     expect(frame.sideHead.parentElement).toBe(frame.side);
     expect(frame.list.id).toBe('list');

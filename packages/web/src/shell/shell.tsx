@@ -20,6 +20,8 @@ export interface Frame {
   readonly side: HTMLElement;
   readonly sideHead: HTMLElement;
   readonly list: HTMLElement;
+  /** The invitation to add Volant Code to the home screen, over the list's bottom. */
+  readonly installInvite: HTMLElement;
   /** The list's sash, and the open drawer's. */
   readonly sideSash: HTMLElement;
   readonly drawerSash: HTMLElement;
@@ -50,7 +52,7 @@ export interface Frame {
 }
 
 /**
- * The frame: the left icon strip; the list's column with its header, banner, list and the drawer's sash; the list's sash and the open
+ * The frame: the left icon strip; the list's column with its header, banner, list, the install invitation and the drawer's sash; the list's sash and the open
  * drawer's backdrop; the conversation's header, banner, pane, hold-to-talk button, note and composer; the conversation's sash; the History and Artifacts column;
  * the list header's dialog, the page's dialog, History's States dialog, the connection screen, the live region, the toast and Settings.
  */
@@ -62,6 +64,8 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div class="side-head"></div>
         <div class="conn-banner-host"></div>
         <div id="list"></div>
+        {/* The invitation to add Volant Code to the home screen, over the list's bottom (installInvite.tsx). */}
+        <div id="install-invite"></div>
         <div class="sash drawer-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
       </aside>
       <div class="sash side-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
@@ -108,6 +112,7 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     side: sideColumn,
     sideHead: sideColumn.querySelector<HTMLElement>('.side-head')!,
     list: sideColumn.querySelector<HTMLElement>('#list')!,
+    installInvite: sideColumn.querySelector<HTMLElement>('#install-invite')!,
     sideSash: host('.side-sash'),
     drawerSash: sideColumn.querySelector<HTMLElement>('.drawer-sash')!,
     iconStrip: host('.icon-strip'),

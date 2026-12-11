@@ -40,6 +40,8 @@ import { listSearch } from '../list/search.js';
 import { diagrams as mermaidDiagrams } from '../markdown/diagrams.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { fontReloader } from '../pwa/fonts.js';
+import { installInvite } from '../pwa/installInvite.js';
+import type { InviteBrowser } from '../pwa/installInvite.js';
 import { settings } from '../settings/settings.js';
 import { webSettings } from '../settings/webSettings.js';
 import { linksFeature } from '../tabs/linksFeature.js';
@@ -121,7 +123,7 @@ export interface FeatureBase {
 }
 
 /** The frame's hosts the features draw into and listen on: all but the list header's, the icon strip's, the note's and the connection's, which the page's tree and the connection's draw fill. */
-export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'toast' | 'settings'>;
+export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'toast' | 'settings'>;
 
 /** Builds the page's features into `shell`'s hosts. */
 export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageDeps, { store, focus, signal }: FeatureBase, hooks: FeatureHooks) {
@@ -460,6 +462,20 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   // The server routes needs-you alerts to a page only once it may show notifications, so the page says when that changes.
   askForNotifications(document, () => seen.report(true));
+
+  // The invitation to add Volant Code to the home screen, in a phone's or tablet's browser (installInvite.tsx).
+  installInvite({
+    host: shell.installInvite,
+    storage: device,
+    now: () => deps.now(),
+    events: window,
+    browser: navigator as InviteBrowser,
+    matches: (query) => typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
+    installed: () => standalone(),
+    setTimeout: (run, ms) => setTimeout(run, ms),
+    clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+    signal,
+  });
 
   return {
     layout: shownLayout,
