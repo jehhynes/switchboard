@@ -17,9 +17,6 @@ import { LiveWords, MicButton, useLiveWords } from './voiceControls.js';
 
 const COMPOSER_MAX_PX = 200;
 
-/** Send's tooltip while dictated words may still change. */
-export const SEND_WAIT_TIP = 'Wait for dictation to finish';
-
 /** The composer box's tallest: 200 px, or a third of the visible height, the keyboard's room left out where the browser reports it (V5). */
 export function composerMax(view: { innerHeight: number; visualViewport?: { height: number } | null }): number {
   const height = view.visualViewport?.height ?? view.innerHeight;
@@ -49,8 +46,6 @@ export interface ComposerView {
   /** Whether the + button takes files: a session the composer can talk to. */
   attach: boolean;
   send: boolean;
-  /** Whether Send waits for dictated words that may still change. */
-  waiting: boolean;
   /** The context meter, which a page with no session has none of, and the mic, shown only for a session it can talk to. */
   meter: ComponentProps<typeof ContextMeter> | null;
   mic: ComponentProps<typeof MicButton> | null;
@@ -208,8 +203,8 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             <button
               class="send"
               type="button"
-              title={view.waiting ? SEND_WAIT_TIP : 'Send (Enter)'}
-              aria-label={view.waiting ? `Send. ${SEND_WAIT_TIP}` : 'Send'}
+              title="Send (Enter)"
+              aria-label="Send"
               disabled={!view.send}
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}
               onClick={actions.send}

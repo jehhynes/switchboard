@@ -338,7 +338,9 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   const block = (text: string): ComponentChild => trusted(renderCardText(text));
   const role = question.multi ? 'checkbox' : 'radio';
   const commentId = commentFieldId(key, slug);
-  const count = draftAnswers(card, draft).length;
+  // A comment's dictated words that may still change answer its question too: Send adds them as they are (`beforeSend`).
+  const heard = render.mic?.card === key && render.mic.live.trim() !== '' ? render.mic.slug : null;
+  const count = draftAnswers(card, draft).length + (heard !== null && !picked(draft?.picks[heard]) ? 1 : 0);
   const last = at === steps.length - 1;
 
   return (
@@ -413,7 +415,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
               {render.sending === true ? 'Sending…' : sendLabel(count, steps.length)}
             </button>
           ) : (
-            <button type="button" class="qc-primary qc-next" disabled={locked || !picked(pick)} onClick={() => actions.step(key, 'next')}>
+            <button type="button" class="qc-primary qc-next" disabled={locked || (!picked(pick) && heard !== slug)} onClick={() => actions.step(key, 'next')}>
               Next
             </button>
           )}

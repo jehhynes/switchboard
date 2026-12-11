@@ -193,12 +193,13 @@ export function composerFeature(
   /** Whether the composer takes files now: a conversation shown whose session can take a message. */
   const canAttach = (): boolean => shown() !== null && connection.key() !== null && session.scope() !== null && connection.connected() && session.session()?.conversation === 'full';
   // New session in this work item…'s draft sends its text alone, with no session yet to take files or commands. Dictated words that may still
-  // change are not in the text yet, so Send waits for them.
+  // change go with the text, as they are when Send is pressed.
   const canSend = (): boolean =>
     connection.connected() &&
     !slice.get().sending &&
-    slice.get().live === '' &&
-    (newSession.shown() ? !newSession.sending() && newSession.modelReady() && text().trim() !== '' : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || shownFiles().length > 0));
+    (newSession.shown()
+      ? !newSession.sending() && newSession.modelReady() && text().trim() !== ''
+      : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || slice.get().live.trim() !== '' || shownFiles().length > 0));
   /** The box's placeholder: what it types, or why it cannot send. */
   const placeholder = (full: boolean): string => {
     const shownSession = session.session();
@@ -240,7 +241,6 @@ export function composerFeature(
           readOnly: sending || newSession.sending(),
           attach: talks(),
           send: canSend(),
-          waiting: live !== '',
           meter: meter.meter(talks(), (error) => refuse(workItemId, error)),
           mic: (talks() || (dictating && takesWords())) && dictation.supported ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop() } : null,
           box,
@@ -336,10 +336,6 @@ export function composerFeature(
     }
   };
   const submit = async (): Promise<void> => {
-    if (slice.get().live !== '') {
-      return;
-    }
-
     if (newSession.shown()) {
       const from = shown();
 
@@ -357,6 +353,10 @@ export function composerFeature(
       return;
     }
 
+    // Dictation stops, and the words still being heard join the box as they are, so they go with the message and stay in the box if it is not
+    // sent; words heard after Send are not part of it.
+    dictation.finish('send');
+
     // Attached files go as mentions after the text.
     const attached = shownFiles().slice();
     const typed = text();
@@ -365,8 +365,6 @@ export function composerFeature(
     const command = editing.asCommand(message);
     const from = shown();
 
-    // Words heard after Send are not part of the message.
-    dictation.abort('send');
     // A list open or asked for belongs to the text being sent.
     list.close();
     // The conversation follows the composer's sends to its end.

@@ -39,9 +39,13 @@ describe("the question card's mic", () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     onTestFinished(() => void vi.unstubAllGlobals());
   };
-  const start = () => {
+  /** The page, whose server takes every command, or refuses Send with `refuseSend`. */
+  const start = (refuseSend: string | null = null) => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
+      if (refuseSend !== null && url.endsWith('/send')) {
+        return { status: 409, ok: false, json: async () => ({ error: refuseSend }), text: async () => '' } as unknown as Response;
+      }
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadMermaid: async () => false, openUrl: () => undefined });
@@ -342,6 +346,31 @@ describe("the question card's mic", () => {
     expect(recognition.aborted).toBe(true);
     expect(keptComments()).toEqual({ 'port-choice': 'port two' });
     expect(root.querySelector('.toast .toast-text')?.textContent).toBe(SESSION_STOP);
+  });
+
+  it("offers Send for words still being heard alone, sends them as they are with the card's answers, and keeps them in the comment when Send is refused", async () => {
+    speech();
+
+    const { source } = start('The session is busy.');
+
+    await hello(source);
+    await click('.qc-option[data-letter="A"]');
+    await click('.qc-next');
+    await click('.question-card button.mic');
+    await heard((recognition) => recognition.listen());
+    expect(root.querySelector<HTMLButtonElement>('.qc-send')!.textContent).toBe('Send 1 of 2');
+    await heard((recognition) => recognition.hear(['next week', false]));
+    expect(root.querySelector<HTMLButtonElement>('.qc-send')!.disabled).toBe(false);
+    expect(root.querySelector<HTMLButtonElement>('.qc-send')!.textContent).toBe('Send 2 answers');
+    await click('.qc-send');
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+    expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([
+      { card: 'reply:r1', slug: 'port-choice', letters: ['A'], other: '' },
+      { card: 'reply:r1', slug: 'keep-route', letters: [], other: 'next week' },
+    ]);
+    expect(field().value).toBe('next week');
+    expect(root.querySelector('.qc-error')?.textContent).toBe('The session is busy.');
   });
 
   it('says why dictation stopped, as the composer does', async () => {

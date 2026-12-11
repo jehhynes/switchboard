@@ -246,7 +246,7 @@ export class Dictation {
 
   /**
    * The mic button's stop: the words still being heard are finished and added. A browser that has not ended the recognition after
-   * {@link STOP_WAIT_MS} has its words that may still change added as they are, so they cannot hold Send back.
+   * {@link STOP_WAIT_MS} has its words that may still change added as they are, so they do not stay dimmed.
    */
   stop(): void {
     const recognition = this.#recognition;

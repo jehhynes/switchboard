@@ -10,7 +10,6 @@ import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { message, PROVIDERS, scope, sendAnswer, session } from '../../test/pageFixtures.js';
-import { SEND_WAIT_TIP } from '../composer.js';
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
 import { HIDDEN_STOP, SESSION_STOP } from '../dictation.js';
 import { keepNewDraft } from '../drafts.js';
@@ -659,49 +658,48 @@ describe("the composer's sends", () => {
     close();
   });
 
-  it('holds Send and Enter while dictated words may still change, and sends them once they are final or the browser ends dictation', async () => {
+  it('sends dictated words that may still change with the box, as they are, stopping dictation, and keeps them in the box when the send fails', async () => {
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
 
-    const { host, box, typeIn, key, send, sends, pending, mic, close } = start();
+    const { host, box, typeIn, key, send, sends, pending, mic, error, close } = start();
     const live = () => host.querySelector<HTMLElement>('.live-words')!;
 
     mic()!.click();
     FakeRecognition.last!.listen();
     typeIn('Please');
-    FakeRecognition.last!.hear(['fix the', false]);
-    expect([send().disabled, send().title, send().getAttribute('aria-label')]).toEqual([true, SEND_WAIT_TIP, `Send. ${SEND_WAIT_TIP}`]);
-
-    // Enter sends nothing and adds no line while the words may still change.
-    expect(key('Enter')).toBe(false);
-    send().click();
-    await flush();
-    expect(sends()).toEqual([]);
-    expect(box.value).toBe('Please');
-    expect(FakeRecognition.last!.aborted).toBe(false);
-
-    // Final, they join the box and Send takes the whole message.
-    FakeRecognition.last!.hear(['fix the login', true]);
+    FakeRecognition.last!.hear(['fix the', true], ['login', false]);
     expect([send().disabled, send().title, send().getAttribute('aria-label')]).toEqual([false, 'Send (Enter)', 'Send']);
-    key('Enter');
+
+    // Enter sends the typed text, the final words and the words still being heard as one message, and dictation stops.
+    const first = FakeRecognition.last!;
+
+    expect(key('Enter')).toBe(false);
     await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'Please fix the login' });
+    expect(sends()).toEqual([expect.objectContaining({ text: 'Please fix the login', dictated: true })]);
+    expect([first.aborted, mic()!.getAttribute('aria-pressed'), live().hidden]).toEqual([true, 'false', true]);
+    // Words heard after Send are not part of it.
+    first.hear(['fix the', true], ['login page', true]);
+    expect(box.value).toBe('Please fix the login');
     pending.shift()!.answer(sendAnswer('m1'));
     await flush();
+    expect(box.value).toBe('');
 
-    // Stopped by the mic with words that may still change: Send waits until the browser ends, which adds them.
+    // Only words still being heard, with the mic stopped and the browser not ended yet: Send takes them.
     mic()!.click();
     FakeRecognition.last!.hear(['check the logs', false]);
     mic()!.click();
-    expect([mic()!.getAttribute('aria-pressed'), send().disabled, live().hidden]).toEqual(['false', true, false]);
-    FakeRecognition.last!.end();
-    expect([box.value, send().disabled, live().hidden]).toEqual(['check the logs', false, true]);
-    key('Enter');
+    expect([mic()!.getAttribute('aria-pressed'), send().disabled, live().hidden]).toEqual(['false', false, false]);
+    send().click();
     await flush();
     expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
-    pending.shift()!.answer(sendAnswer('m2'));
+
+    // Refused, the whole text stays in the box, the words that were still being heard too.
+    pending.shift()!.fail(409, 'The session is busy.');
     await flush();
+    expect([box.value, error()]).toEqual(['check the logs', 'The session is busy.']);
 
     // A recognition error keeps the words heard so far.
+    typeIn('');
     mic()!.click();
     FakeRecognition.last!.hear(['run the tests', false]);
     FakeRecognition.last!.fail('network');
