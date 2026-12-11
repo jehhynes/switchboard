@@ -194,7 +194,7 @@ describe('the page in use', () => {
     expect(root.querySelector('#list .row')!.getAttribute('title')).toBe('Fix it');
     page.close();
   });
-  it("draws a work item's icon tile before its title in its row and the header, and on a phone the Pinned group atop the list with the pins' badges", async () => {
+  it("draws a work item's icon tile before its title in its row and the header, and on a phone the Pinned group atop the list with the pins' badges, each pinned row there alone", async () => {
     const { page, source } = start();
     const pin = { id: 'pin', label: 'Pin', icon: 'pin', group: 'notes' as const, form: null };
     const groups = [
@@ -207,29 +207,45 @@ describe('the page in use', () => {
     await hello(source, { groups });
     const sections = [...root.querySelectorAll<HTMLElement>('#list .group')];
 
-    expect(sections.map((one) => [one.dataset['group'], one.querySelector('.group-title')?.textContent, [...one.querySelectorAll('.row-title')].map((title) => title.textContent)])).toEqual([
-      ['pinned', 'Pinned', ['Fix it', 'Ask', 'Shipped', 'Pick']],
-      ['blocked', 'Blocked on you', ['Ask', 'Side']],
-      ['review', 'Ready for review', ['Pick']],
-      ['progress', 'In progress', ['Fix it']],
-      ['done', 'Done', []],
+    // A pinned work item's row shows only in the Pinned group, and only it counts the row.
+    const listed = (): unknown[] =>
+      [...root.querySelectorAll<HTMLElement>('#list .group')].map((one) => [one.dataset['group'], one.querySelector('.group-title')?.textContent, one.querySelector('.group-count')?.textContent, [...one.querySelectorAll('.row-title')].map((title) => title.textContent)]);
+    expect(listed()).toEqual([
+      ['pinned', 'Pinned', '4', ['Fix it', 'Ask', 'Shipped', 'Pick']],
+      ['blocked', 'Blocked on you', '1', ['Side']],
+      ['review', 'Ready for review', '0', []],
+      ['progress', 'In progress', '0', []],
+      ['done', 'Done', '0', []],
     ]);
+    expect(root.querySelectorAll('#list .row[data-row="item:3"]')).toHaveLength(1);
     // Done is folded; a done row's band stays in Done.
     expect(root.querySelector('#list .group[data-group="pinned"] .band')).toBeNull();
-    // In the Pinned group, the badge its strip icon would have, there while it needs the operator; elsewhere, the pin mark.
-    const [pinned, blocked, , progress] = sections;
+    // In the Pinned group, the badge its strip icon would have, there while it needs the operator.
+    const [pinned] = sections;
 
-    expect([...pinned!.querySelectorAll('.row')].map((row) => [row.querySelector('.row-badge')?.className ?? null, row.querySelector('.row-badge')?.textContent ?? null, row.querySelector('.row-pin') !== null])).toEqual([
-      [null, null, false],
-      ['icon-strip-badge attention row-badge', '2', false],
-      [null, null, false],
-      ['icon-strip-badge attention row-badge', '1', false],
+    expect([...pinned!.querySelectorAll('.row')].map((row) => [row.querySelector('.row-badge')?.className ?? null, row.querySelector('.row-badge')?.textContent ?? null])).toEqual([
+      [null, null],
+      ['icon-strip-badge attention row-badge', '2'],
+      [null, null],
+      ['icon-strip-badge attention row-badge', '1'],
     ]);
-    expect([...blocked!.querySelectorAll('.row')].map((row) => row.querySelector('.row-pin') !== null)).toEqual([true, false]);
     // The tile takes the source logo's place in the row, and sits before the title in the header.
-    expect(progress!.querySelector('.row-source > .work-tile')?.className).toBe('work-tile tile-teal row-tile');
-    expect(progress!.querySelector('.row-source .source-logo, .row-source img')).toBeNull();
+    const fixIt = pinned!.querySelector('.row[data-row="item:1"]')!;
+    expect(fixIt.querySelector('.row-source > .work-tile')?.className).toBe('work-tile tile-teal row-tile');
+    expect(fixIt.querySelector('.row-source .source-logo, .row-source img')).toBeNull();
     expect(root.querySelector('button.picker .picker-text')!.previousElementSibling?.className).toBe('work-tile tile-teal header-tile');
+
+    // Unpinned, a work item's row goes back to its status group.
+    source.emit('list', { groups: [listGroup('blocked', [listRow(3, { title: 'Ask', questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] })], { title: 'Blocked on you' }), ...groups.slice(1)] });
+    await rendered();
+    expect(listed()).toEqual([
+      ['pinned', 'Pinned', '3', ['Fix it', 'Shipped', 'Pick']],
+      ['blocked', 'Blocked on you', '2', ['Ask', 'Side']],
+      ['review', 'Ready for review', '0', []],
+      ['progress', 'In progress', '0', []],
+      ['done', 'Done', '0', []],
+    ]);
+    const blocked = root.querySelector<HTMLElement>('#list .group[data-group="blocked"]');
 
     // A sixth pin is refused with why, in the toast.
     answers['/row-action'] = { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.' } };
@@ -255,7 +271,7 @@ describe('the page in use', () => {
     await hello(source, {
       groups: [
         listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 3, questions: 2, actions: [] })], { title: 'Blocked on you' }),
-        listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', pinnedAt: 5, actions: [customize] })], { title: 'In progress' }),
+        listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', search: 'side', pinnedAt: 5, actions: [customize] })], { title: 'In progress' }),
       ],
     });
     expect(document.documentElement.classList.contains('phone')).toBe(false);
@@ -263,19 +279,30 @@ describe('the page in use', () => {
 
     expect(sections.map((one) => [one.dataset['group'], [...one.querySelectorAll('.row-title')].map((title) => title.textContent)])).toEqual([
       ['pinned', ['Ask', 'Side']],
-      ['blocked', ['Ask']],
-      ['progress', ['Fix it', 'Side']],
+      ['blocked', []],
+      ['progress', ['Fix it']],
     ]);
-    // The Pinned group's rows have the strip's badges in place of the pin mark; in their own groups, the pin mark.
-    expect([...sections[0]!.querySelectorAll('.row')].map((row) => [row.querySelector('.row-badge')?.textContent ?? null, row.querySelector('.row-pin') !== null])).toEqual([
-      ['2', false],
-      [null, false],
-    ]);
-    expect([...sections[2]!.querySelectorAll('.row')].map((row) => row.querySelector('.row-pin') !== null)).toEqual([false, true]);
-    // The focus on a pinned row in its own group makes that copy the list's Tab stop, not its Pinned copy.
-    const side = sections[2]!.querySelectorAll<HTMLElement>('.row')[1]!;
+    // The Pinned group's rows have the strip's badges.
+    expect([...sections[0]!.querySelectorAll('.row')].map((row) => row.querySelector('.row-badge')?.textContent ?? null)).toEqual(['2', null]);
+    // A status group counts only the rows it lists.
+    expect(sections.map((one) => one.querySelector('.group-count')?.textContent)).toEqual(['2', '0', '1']);
+    // The focus on a pinned row makes it the list's Tab stop.
+    const side = sections[0]!.querySelectorAll<HTMLElement>('.row')[1]!;
     act(() => side.focus());
-    expect([sections[0]!.querySelectorAll<HTMLElement>('.row')[1]!.tabIndex, side.tabIndex]).toEqual([-1, 0]);
+    expect([...root.querySelectorAll<HTMLElement>('#list .row')].map((row) => [row.dataset['row'], row.tabIndex])).toEqual([['item:3', -1], ['item:2', 0], ['item:1', -1]]);
+    // A search that matches a pinned work item shows its row in the Pinned group alone.
+    await click('[data-action="list-search"]');
+    const search = root.querySelector<HTMLInputElement>('.search-box')!;
+    const searchFor = (text: string): void => {
+      search.value = text;
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    searchFor('Side');
+    await vi.waitFor(() => expect([...root.querySelectorAll<HTMLElement>('#list .row')].map((row) => [row.closest<HTMLElement>('.group')!.dataset['group'], row.dataset['row']])).toEqual([['pinned', 'item:2']]));
+    // In progress, whose only match is pinned, is left out.
+    expect([...root.querySelectorAll<HTMLElement>('#list .group')].map((one) => one.dataset['group'])).toEqual(['pinned']);
+    searchFor('');
+    await vi.waitFor(() => expect(root.querySelectorAll('#list .row')).toHaveLength(3));
     expect([...root.querySelectorAll<HTMLElement>('.icon-strip-pinned')].map((one) => one.dataset['pinned'])).toEqual(['3', '2']);
 
     await click('.icon-strip-pinned[data-pinned="2"]');

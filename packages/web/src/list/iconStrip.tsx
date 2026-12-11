@@ -37,10 +37,19 @@ export interface PinnedEntry {
   readonly group: PageGroup;
 }
 
+/** Whether a row is a pinned work item's, which the strip and the Pinned group show. */
+export const isPinned = (row: PageRow): boolean => row.pinnedAt !== undefined && row.workItemId !== null;
+
+/**
+ * A status group's rows that it lists and counts, in the list and on the strip: all but its pinned work items', which only the Pinned group lists
+ * and only their own icons count.
+ */
+export const unpinnedRows = (group: PageGroup): PageRow[] => group.rows.filter((row) => !isPinned(row));
+
 /** The pinned work items in `groups`, in the order pinned. */
 export function pinnedEntries(groups: readonly PageGroup[]): PinnedEntry[] {
   return groups
-    .flatMap((group) => group.rows.filter((row) => row.pinnedAt !== undefined && row.workItemId !== null).map((row) => ({ row, group })))
+    .flatMap((group) => group.rows.filter(isPinned).map((row) => ({ row, group })))
     .sort((a, b) => a.row.pinnedAt! - b.row.pinnedAt! || a.row.workItemId! - b.row.workItemId!);
 }
 
@@ -225,9 +234,10 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
         </button>
       ) : (
         orderedStripEntries(groups).map((entry) => {
-          const count = entry.group?.rows.length ?? 0;
+          const group = entry.group === undefined ? undefined : { ...entry.group, rows: unpinnedRows(entry.group) };
+          const count = group?.rows.length ?? 0;
           const label = count === 0 ? entry.title : `${entry.title} (${count})`;
-          const tone = stripBadgeTone(entry.key, entry.group);
+          const tone = stripBadgeTone(entry.key, group);
 
           return (
             <button

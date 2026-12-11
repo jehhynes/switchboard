@@ -792,6 +792,31 @@ it('cycles F8 in list order through operator-turn rows, opens a closed group, cl
   expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([2, 3, 2, 3]);
 });
 
+it('opens a closed Pinned group for F8 to a pinned row, which shows only there', async () => {
+  await start([group('blocked', [row(3, { stripe: 'warning', pinnedAt: 1 })]), group('progress', [row(4)])]);
+  el('.group-head[data-group="pinned"]').click();
+  await rendered();
+  expect(root.querySelector('.row[data-row="item:3"]')).toBeNull();
+  await key(el('.row'), 'F8');
+  await flush();
+  await rendered();
+  expect(el('.group-head[data-group="pinned"]').getAttribute('aria-expanded')).toBe('true');
+  expect(root.querySelectorAll('.row[data-row="item:3"]')).toHaveLength(1);
+  expect(document.activeElement).toBe(el('.group[data-group="pinned"] .row[data-row="item:3"]'));
+});
+
+it('cycles F8 in the order listed, the Pinned group first', async () => {
+  await start([group('review', [row(1, { stripe: 'turn' }), row(2, { stripe: 'turn', pinnedAt: 1 }), row(3, { stripe: 'turn' })])]);
+  const order: string[] = [];
+  for (let press = 0; press < 3; press++) {
+    await key(root.querySelector<HTMLElement>('.row.selected') ?? el('.row'), 'F8');
+    await flush();
+    await rendered();
+    order.push(el('.row.selected').dataset['row']!);
+  }
+  expect(order).toEqual(['item:2', 'item:1', 'item:3']);
+});
+
 it('leaves F8 alone with modifiers or no eligible rows', async () => {
   await start([group('progress', [row(1)]), group('review', [row(2, { dim: true })])]);
   await key(el('.row'), 'F8', { ctrlKey: true });

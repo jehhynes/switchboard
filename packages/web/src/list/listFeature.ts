@@ -26,7 +26,7 @@ import type { Toast } from '../shell/toast.js';
 import type { Links } from '../tabs/linksFeature.js';
 import { listDrawer } from './drawer.js';
 import type { DrawerHosts } from './drawer.js';
-import { StatusIconStrip } from './iconStrip.js';
+import { isPinned, pinnedEntries, StatusIconStrip, unpinnedRows } from './iconStrip.js';
 import { ListActionsContext, pinnedGroup, placeAtRow, renderList, renderListPane } from './list.js';
 import type { ListActions } from './list.js';
 import { listGroups } from './listGroups.js';
@@ -119,12 +119,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       }
     }
   };
-  /**
-   * The list's one Tab stop, by `row:<group>:<key>`, `group:<key>` or `band:<key>`: the row or heading the focus was last on in the list. A row
-   * names its group, since a pinned row is also in the Pinned group.
-   */
+  /** The list's one Tab stop, by `row:<key>`, `group:<key>` or `band:<key>`: the row or heading the focus was last on in the list. */
   let listStop: string | null = null;
-  const stopId = (one: Element): string => (one.matches('.row') ? `row:${one.closest<HTMLElement>('.group')?.dataset['group']}:${(one as HTMLElement).dataset['row']}` : one.matches('.group-head') ? `group:${(one as HTMLElement).dataset['group']}` : `band:${(one as HTMLElement).dataset['band']}`);
+  const stopId = (one: Element): string => (one.matches('.row') ? `row:${(one as HTMLElement).dataset['row']}` : one.matches('.group-head') ? `group:${(one as HTMLElement).dataset['group']}` : `band:${(one as HTMLElement).dataset['band']}`);
   /**
    * Makes one row or heading the list's Tab stop, so Tab passes the list in one press plus that row's links: the one the focus was last on, else the selected row, else the first. Moves no focus.
    */
@@ -231,7 +228,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   root.addEventListener('keydown', (event) => {
     if (event.key !== 'F8' || event.ctrlKey || event.metaKey || event.altKey || !connection.connected() || rowAction.dialog() !== null || settings.isOpen() || root.querySelector('.dialog-backdrop') !== null) return;
     event.preventDefault();
-    const rows = listed.get().groups.flatMap((group) => group.rows.map((row) => ({ group, row })));
+    // In the list's order: the Pinned group's rows, then each status group's others, each with the status group it is in.
+    const all = listed.get().groups;
+    const rows = [...pinnedEntries(all), ...all.flatMap((group) => unpinnedRows(group).map((row) => ({ group, row })))];
     const workItemId = session.scope()?.workItemId;
     const selected = listFocus ?? (workItemId == null ? null : `item:${workItemId}`);
     const at = rows.findIndex(({ row }) => rowKey(row) === selected);
@@ -244,8 +243,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       listFocus = key;
       const hidden = !search.filtered(listed.get().groups).groups.some((group) => group.rows.some((row) => rowKey(row) === key));
       if (hidden) search.clear();
-      // Its group and band open.
-      groups.show(entry.group.key, entry.row.band);
+      // The group and band it is listed in open: a pinned work item is listed only in the Pinned group, which has no bands.
+      if (isPinned(entry.row)) groups.show('pinned', null);
+      else groups.show(entry.group.key, entry.row.band);
       void selecting.select(entry.row.workItemId);
       // Its row, drawn with its group open and no filter, takes the focus.
       ports.focusAfterDraw(() => {
@@ -413,11 +413,14 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     if (listFocus !== null && listed.rowByKey(listFocus) === null) listFocus = null;
     useLayoutEffect(() => {
       if (focusedRow !== undefined && document.activeElement !== focused && (document.activeElement === null || document.activeElement === document.body)) {
-        const group = listed.get().groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
+        // The group the row is listed in: a pinned work item's is the Pinned group.
+        const from = listed.get().groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
+        const found = from?.rows.find((row) => rowKey(row) === focusedRow);
+        const group = found !== undefined && isPinned(found) ? 'pinned' : from?.key;
         const row = listRowElement(focusedRow);
-        const heading = group === undefined ? null : [...list.querySelectorAll<HTMLElement>('.group-head')].find((one) => one.dataset['group'] === group.key);
+        const heading = group === undefined ? null : [...list.querySelectorAll<HTMLElement>('.group-head')].find((one) => one.dataset['group'] === group);
         let target = row ?? heading;
-        if (group !== undefined && collapsed.has(group.key) && !shown.filtering) target = heading;
+        if (group !== undefined && collapsed.has(group) && !shown.filtering) target = heading;
         else if (focusLink !== undefined) target = row?.querySelector<HTMLElement>(`[data-link="${focusLink}"]`) ?? row;
         target?.focus({ preventScroll: true });
         target?.scrollIntoView?.({ block: 'nearest' });

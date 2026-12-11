@@ -274,6 +274,15 @@ describe('the status icon strip', () => {
     ]);
     // The open work item's icon is marked.
     expect(pins.map((one) => [one.classList.contains('active'), one.getAttribute('aria-current')])).toEqual([[false, null], [false, null], [true, 'true'], [false, null], [false, null], [false, null], [false, null]]);
+    // A status group's badge counts only the rows it lists, not its pinned work items', which their own icons count: Blocked on you's failed
+    // pin gives it no error tone.
+    expect([...host.querySelectorAll<HTMLElement>('.icon-strip-button[data-group]')].map((one) => [one.dataset['group'], one.title, one.querySelector('.icon-strip-badge')?.textContent ?? null])).toEqual([
+      ['blocked', 'Blocked on you', null],
+      ['review', 'Ready for review', null],
+      ['progress', 'In progress (1)', '1'],
+      ['unstarted', 'Not started', null],
+      ['snoozed', 'Snoozed', null],
+    ]);
 
     pins[0]!.click();
     expect(onOpenPinned).toHaveBeenLastCalledWith(7);

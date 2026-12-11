@@ -9,7 +9,7 @@ import { SourceLogo } from './listHeader.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { WindowRows } from './windowRows.js';
 import { WorkTile } from './workIcon.js';
-import { badgeClass, pinnedBadge, pinnedEntries } from './iconStrip.js';
+import { badgeClass, pinnedBadge, pinnedEntries, unpinnedRows } from './iconStrip.js';
 import type { StripBadgeTone } from './iconStrip.js';
 import { kept } from '../shell/island.js';
 import { handlersContext } from '../shell/handlersContext.js';
@@ -72,8 +72,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * name in tooltip), optional ticket number when item numbers are shown, secondary links (icon-only by default, with numbers when shown) and
  * Returned right-aligned at the end; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
  * provider's mark right-aligned (`providers`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
- * A work item's icon tile sits before its title, and a pinned one's pin mark before the time; in the Pinned group, its `badge` (null
- * for none) takes the pin mark's place.
+ * A work item's icon tile sits before its title; in the Pinned group, its `badge` (null for none) sits before the time.
  */
 function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, providers, badge }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; providers: readonly ProviderDescriptor[]; badge?: { count: number; tone: StripBadgeTone } | null | undefined }) {
   const actions = ListActionsContext.use();
@@ -271,7 +270,6 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                   <span class="codicon codicon-question" aria-hidden="true"></span>
                 </span>
               )}
-              {row.pinnedAt === undefined || badge !== undefined ? null : <span class="codicon codicon-pinned row-pin" role="img" title="Pinned to the side bar" aria-label="Pinned"></span>}
               {badge == null ? null : (
                 <span class={`${badgeClass(badge.tone)} row-badge`} aria-hidden="true">
                   {badge.count}
@@ -412,13 +410,19 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
   const actions = ListActionsContext.use();
   // The Pinned group's rows show the badges their icons on the strip would, from the groups they are in.
   const badges = new Map(pinnedEntries(groups.filter((group) => group.key !== 'pinned')).map((entry) => [rowKey(entry.row), pinnedBadge(entry)]));
+  const pinnedListed = groups.some((group) => group.key === 'pinned');
 
   return (
     <nav class="work-list" aria-label="Work items">
       {groups.map((group) => {
         const open = filtering || !collapsed.has(group.key);
         const isSelected = (row: PageRow): boolean => (typeof selected === 'string' ? rowKey(row) === selected : row.workItemId !== null && row.workItemId === selected);
-        const rows = open ? group.rows : group.rows.filter(isSelected);
+        // A pinned work item's row shows only in the Pinned group, and only it counts the row.
+        const listed = pinnedListed && group.key !== 'pinned' ? unpinnedRows(group) : group.rows;
+        const count = listed.length;
+        // A search leaves out a group with no rows that match, as one whose matches are all pinned.
+        if (filtering && count === 0) return null;
+        const rows = open ? listed : listed.filter(isSelected);
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
             <WindowRows rows={shown} selected={typeof selected === 'number' ? selected : null} renderRow={(row, index) => (
@@ -440,7 +444,7 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
               <span class={`codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>
               <span class="codicon group-icon" aria-hidden="true">{group.glyph}</span>
               <span class="group-title">{group.title}</span>
-              <span class={`group-count${group.rows.length === 0 ? ' zero' : ''}`} aria-label={`${group.rows.length} work items`}>{group.rows.length}</span>
+              <span class={`group-count${count === 0 ? ' zero' : ''}`} aria-label={`${count} work items`}>{count}</span>
             </button>
             {!banded
               ? rowList(rows)
@@ -466,7 +470,7 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
                     </div>
                   );
                 })}
-            {open && group.rows.length === 0 && group.empty !== null ? <p class="group-empty">{group.empty}</p> : null}
+            {open && count === 0 && group.empty !== null ? <p class="group-empty">{group.empty}</p> : null}
           </section>
         );
       })}
