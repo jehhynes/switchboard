@@ -3,8 +3,11 @@
 // speech recognition (dictation.ts) and shows the words on a line beside it; released, it sends them alone through the composer's Send path to
 // the work item shown once every word is final; slid off, it drops them. While nothing can take the words (no work item shown, a session that
 // takes no message, a view over the work item, the composer's own dictation) it stays in its corner, dimmed, and a press says why instead of
-// listening. Only this module writes the `holdToTalk` slice. One dictation at a time: a hold ends when another of the page's mics starts. A
-// hold that ends before its release, other than by sliding off, sends nothing and puts its words below its work item's draft, with why.
+// listening. Only this module writes the `holdToTalk` slice. One dictation at a time: a hold ends when another of the page's mics starts.
+// While the composer shows when the hold starts, the hold dictates into its box as the composer's mic does, and its release sends the whole box
+// as Send does; slid off, its words leave the box. The place a hold's words go is chosen as it starts and kept to its end. A hold on its own line
+// that ends before its release, other than by sliding off, sends nothing and puts its words below its work item's draft, with why; one in the
+// box leaves its words there, with why.
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
@@ -13,7 +16,7 @@ import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
 import type { ComposerFeature } from './composerFeature.js';
-import { Dictation } from './dictation.js';
+import { Dictation, HIDDEN_STOP } from './dictation.js';
 import type { RecognitionClass } from './dictation.js';
 import type { SessionSlice } from './sessionSlice.js';
 import type { MicState } from './voiceControls.js';
@@ -33,6 +36,7 @@ export const HOLD_LOST = {
   otherMic: 'another mic started',
   offline: 'the connection to Volant Code was lost',
   gone: 'the button went away',
+  moved: 'the conversation changed during the hold',
 } as const;
 /** What a hold that ended before its release says: where its words went, or with none, only why. */
 export const holdLost = (why: string, heard: boolean): string => (heard ? `Hold to talk sent nothing: ${why}. What you said is below the draft.` : `Dictation stopped: ${why}.`);
@@ -72,6 +76,8 @@ export interface HoldState {
   readonly live: string;
   /** Whether the finger is off the button, so releasing cancels. */
   readonly outside: boolean;
+  /** Whether the hold dictates into the composer's box, which shows its words, rather than on its own line. */
+  readonly box: boolean;
 }
 
 export interface HoldPorts {
@@ -87,14 +93,14 @@ export interface HoldPorts {
 export interface HoldOwners {
   readonly settings: Pick<WebSettingsSlice, 'holdToTalk'>;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'get' | 'sendWords' | 'giveBack' | 'voice'>;
+  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'get' | 'subscribe' | 'hidden' | 'sendWords' | 'giveBack' | 'voice' | 'holdDictate' | 'holdSend' | 'holdCancel' | 'holdFinish'>;
   readonly layout: Pick<PageLayoutSlice, 'listing'>;
   readonly connection: { connected(): boolean };
   /** Brings the conversation to its end for a send, as the composer's Send does. */
   readonly conversation: { toEnd(): void };
 }
 
-const IDLE = { phase: 'idle', words: '', live: '', outside: false } as const;
+const IDLE = { phase: 'idle', words: '', live: '', outside: false, box: false } as const;
 
 /** Adds the `holdToTalk` slice and gives the button the page's tree draws, with why a view covers the work item, if one does. */
 export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { settings, session, composer, layout, connection, conversation }: HoldOwners) {
@@ -112,17 +118,30 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   const reset = (): void => {
     target = null;
     said = null;
-    set(IDLE);
+    // A hold in the box showed the composer's mic state, which is not the hold's own any more.
+    set(slice.get().box ? { ...IDLE, mic: 'off' } : IDLE);
   };
-  /** Drops the hold's words and stops at once: nothing is sent. A send already on its way goes on. `cause` names why for the log. */
+  /**
+   * Drops the hold's words and stops at once: nothing is sent, and a hold in the box takes its words back out on a cancel. A send already on
+   * its way goes on. `cause` names why for the log.
+   */
   const discard = (cause: string): void => {
-    if (slice.get().phase === 'idle' || slice.get().phase === 'sending') {
+    const { phase, box } = slice.get();
+
+    if (phase === 'idle' || phase === 'sending') {
       return;
     }
 
     reset();
     running = false;
-    dictation.abort(cause);
+
+    if (!box) {
+      dictation.abort(cause);
+    } else if (cause === 'cancel') {
+      composer.holdCancel();
+    } else {
+      composer.holdFinish(cause, null);
+    }
   };
   /** Puts a hold's words below the draft of the work item it started in, with `error` above the box; with no words, only says `error`. */
   const keepWords = (to: { workItemId: number } | null, heard: string, error: string): void => {
@@ -133,14 +152,22 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     }
   };
   /**
-   * Ends a hold before its release at once: nothing is sent, and the words heard so far, those that might still change too, go below the
-   * draft of the work item the hold started in, with `error`, or with no words, `quiet` says nothing. `cause` names why for the log.
+   * Ends a hold before its release at once: nothing is sent. A hold on its own line puts the words heard so far, those that might still change
+   * too, below the draft of the work item the hold started in, with `error`, or with no words, `quiet` says nothing; a hold in the box leaves
+   * them there and says `said`. `cause` names why for the log.
    */
-  const lose = (cause: string, error: (heard: boolean) => string, quiet = false): void => {
-    const { phase, words, live } = slice.get();
+  const lose = (cause: string, said: string | null, error: (heard: boolean) => string, quiet = false): void => {
+    const { phase, words, live, box } = slice.get();
     const to = target;
 
     if (phase === 'idle' || phase === 'sending') {
+      return;
+    }
+
+    if (box) {
+      reset();
+      running = false;
+      composer.holdFinish(cause, said);
       return;
     }
 
@@ -213,8 +240,26 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       }
     },
   });
-  /** Another of the page's mics started: the hold ends, its words below the draft. */
-  const yieldMic = (): void => lose('other-mic', (heard) => holdLost(HOLD_LOST.otherMic, heard), true);
+  /** Another of the page's mics started: the hold ends, its words below the draft; one in the box ends with the composer's dictation. */
+  const yieldMic = (): void => void (!slice.get().box && lose('other-mic', null, (heard) => holdLost(HOLD_LOST.otherMic, heard), true));
+  /**
+   * How the composer's dictation for a hold in the box ended: the hold's own release or cancel changes nothing more; the browser ending it
+   * leaves the hold held, so its release sends the box; any other end, a Send pressed during the hold too, ends the hold, its words in the box
+   * or sent, so its release sends nothing.
+   */
+  const boxEnded = (cause: string): void => {
+    running = false;
+
+    if (slice.get().phase === 'idle' || slice.get().phase === 'sending' || cause === 'release' || cause === 'cancel') {
+      return;
+    }
+
+    if (cause === 'browser-end') {
+      set({ mic: 'off' });
+    } else {
+      reset();
+    }
+  };
   /** Whether the work item or session shown is no longer the one a hold started in. */
   const moved = (to: { workItemId: number; sessionId: string }): boolean => session.scope()?.workItemId !== to.workItemId || session.session()?.id !== to.sessionId;
   /** Whether the button shows: the setting on, a touch screen and speech recognition. */
@@ -223,6 +268,8 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
    * Why the button cannot take a hold now, or null when it can: it needs a work item shown with no view over it, whose current session takes
    * a message, while the composer's mic is off and its last words are in; a hold also needs its own work item and session still shown.
    */
+  /** Whether a hold dictates into the composer's box now, whose dictation is then the hold's own. */
+  const boxHold = (): boolean => slice.get().box && slice.get().phase !== 'idle';
   const reason = (): string | null => {
     const shown = session.session();
 
@@ -238,9 +285,9 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
               ? HOLD_WHY.noMessage
               : !composer.talks()
                 ? HOLD_WHY.newSession
-                : composer.dictating()
+                : composer.dictating() && !boxHold()
                   ? HOLD_WHY.composerMic
-                  : composer.get().live !== ''
+                  : composer.get().live !== '' && !boxHold()
                     ? HOLD_WHY.composerWords
                     : target !== null && moved(target)
                       ? HOLD_WHY.moved
@@ -257,15 +304,39 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       return;
     }
 
-    voice.mics.claim(yieldMic);
     target = { workItemId: scope.workItemId, sessionId: shown.id };
     said = null;
+
+    // Into the box while the composer shows; the composer's mic finishes the page's other mics.
+    if (!composer.hidden() && composer.holdDictate(boxEnded)) {
+      running = true;
+      set({ phase: 'holding', words: '', live: '', outside: false, box: true, mic: composer.get().dictation });
+      return;
+    }
+
+    voice.mics.claim(yieldMic);
     running = true;
-    set({ phase: 'holding', words: '', live: '', outside: false });
+    set({ phase: 'holding', words: '', live: '', outside: false, box: false });
     dictation.start();
   };
-  /** Released on the button: the words still being heard are finished, then sent. */
+  /** Released on the button: the words still being heard are finished, then sent; in the box, the whole box goes as Send sends it. */
   const release = (): void => {
+    // The page may not have drawn the change yet: the work item or its session changed under the hold, so nothing is sent.
+    if (slice.get().box && target !== null && moved(target)) {
+      lose('lost-target', holdLost(HOLD_LOST.moved, false), () => HOLD_KEPT);
+      return;
+    }
+
+    if (slice.get().box) {
+      set({ phase: 'sending', outside: false });
+      conversation.toEnd();
+      void composer.holdSend().finally(() => {
+        running = false;
+        if (slice.get().phase === 'sending') reset();
+      });
+      return;
+    }
+
     set({ phase: 'finishing', outside: false });
 
     if (running) {
@@ -276,10 +347,15 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   };
 
   touch?.addEventListener('change', () => set({ touch: touch.matches }), { signal });
+  // A hold in the box shows the composer's mic state.
+  signal.addEventListener(
+    'abort',
+    composer.subscribe((next) => slice.get().box && slice.get().phase === 'holding' && next.dictation !== 'off' && next.dictation !== slice.get().mic && set({ mic: next.dictation })),
+  );
   // Another mic started: a hold, held or finishing, ends at once with nothing sent.
   signal.addEventListener('abort', voice.mics.join(yieldMic));
   // A hold ends with nothing sent when the page is hidden, as when you switch apps.
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && lose('hidden', (heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && lose('hidden', HIDDEN_STOP, (heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
   signal.addEventListener('abort', () => discard('closed'));
 
   /** The pointer holding the button, so a second finger changes nothing. */
@@ -347,13 +423,13 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     onPointerCancel: (event: PointerEvent): void => {
       if (event.pointerId === pointer) {
         pointer = null;
-        lose('pointer-cancel', (heard) => holdLost(HOLD_LOST.touch, heard));
+        lose('pointer-cancel', holdLost(HOLD_LOST.touch, false), (heard) => holdLost(HOLD_LOST.touch, heard));
       }
     },
     onLostPointerCapture: (event: PointerEvent): void => {
       if (event.pointerId === pointer && slice.get().phase === 'holding') {
         pointer = null;
-        lose('pointer-lost', (heard) => holdLost(HOLD_LOST.touch, heard));
+        lose('pointer-lost', holdLost(HOLD_LOST.touch, false), (heard) => holdLost(HOLD_LOST.touch, heard));
       }
     },
     onContextMenu: (event: Event): void => event.preventDefault(),
@@ -375,11 +451,11 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     // nothing is sent, and the words go to its draft.
     useLayoutEffect(() => {
       if (!shown) {
-        lose('button-gone', (heard) => holdLost(HOLD_LOST.gone, heard), true);
+        lose('button-gone', null, (heard) => holdLost(HOLD_LOST.gone, heard), true);
       } else if (why === HOLD_WHY.offline) {
-        lose('offline', (heard) => holdLost(HOLD_LOST.offline, heard));
+        lose('offline', holdLost(HOLD_LOST.offline, false), (heard) => holdLost(HOLD_LOST.offline, heard));
       } else if (why !== null) {
-        lose('lost-target', (heard) => (heard ? HOLD_KEPT : why));
+        lose('lost-target', holdLost(HOLD_LOST.moved, false), (heard) => (heard ? HOLD_KEPT : why));
       }
     });
     // The newest words stay in view at the line's right end.
@@ -398,7 +474,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
     return (
       <>
-        {state.phase === 'holding' || (state.phase === 'finishing' && heard) ? (
+        {!state.box && (state.phase === 'holding' || (state.phase === 'finishing' && heard)) ? (
           <div class={`hold-talk-line ${look}`} ref={line}>
             {state.outside ? (
               <span class="hold-talk-note">

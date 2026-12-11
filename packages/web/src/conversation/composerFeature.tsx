@@ -173,8 +173,23 @@ export function composerFeature(
     state: () => slice.get().dictation,
     set: (mic) => mic !== slice.get().dictation && set({ dictation: mic }),
     failed: (error) => showError(error),
-    ended: (end) => voice.report('composer', end),
+    ended: (end) => {
+      const hold = holding;
+
+      // The browser ending dictation leaves the hold held, so its cancel still puts the box back.
+      if (end.cause !== 'browser-end') {
+        holding = null;
+      }
+
+      voice.report(hold === null ? 'composer' : 'hold', end);
+      hold?.ended(end.cause);
+    },
   });
+  /**
+   * A hold-to-talk dictating into the box (`holdDictate`), until the hold ends: what it is told of the end of its dictation, or of a Send that
+   * took its words, and the box before it, which its cancel puts back.
+   */
+  let holding: { ended(cause: string): void; before: { text: string; dictated: boolean } } | null = null;
   /** Ends dictation at once, its words still being heard added to the box, as when another of the page's mics starts. */
   const finishMine = (): void => dictation.finish('other-mic');
 
@@ -355,7 +370,15 @@ export function composerFeature(
 
     // Dictation stops, and the words still being heard join the box as they are, so they go with the message and stay in the box if it is not
     // sent; words heard after Send are not part of it.
+    const hold = holding;
+
     dictation.finish('send');
+
+    // A hold whose dictation the browser already ended is told the box was sent, too.
+    if (hold !== null && holding === hold) {
+      holding = null;
+      hold.ended('send');
+    }
 
     // Attached files go as mentions after the text.
     const attached = shownFiles().slice();
@@ -634,6 +657,75 @@ export function composerFeature(
     dictating: (): boolean => slice.get().dictation !== 'off',
     /** The page's mics, one listening at a time, and the log of their ends, which the other mics share. */
     voice,
+    /**
+     * Hold-to-talk dictates into the box, as the mic does: false when the box cannot take dictation now, as while a message is on its way.
+     * `ended` hears how its dictation ended.
+     */
+    holdDictate(ended: (cause: string) => void): boolean {
+      const workItemId = shown();
+
+      if (workItemId === null || slice.get().sending || slice.get().dictation !== 'off' || slice.get().live !== '' || !dictation.supported) {
+        return false;
+      }
+
+      const before = { text: text(), dictated: isDictated(workItemId) };
+
+      startDictation();
+
+      if (slice.get().dictation === 'off') {
+        return false;
+      }
+
+      holding = { ended, before };
+      return true;
+    },
+    /** The hold was released: the whole box is sent as Send sends it, the live words as they are; with nothing to send, dictation stops. */
+    async holdSend(): Promise<void> {
+      if (canSend()) {
+        await submit();
+      } else {
+        dictation.finish('release');
+      }
+
+      holding = null;
+    },
+    /** The hold was cancelled: its words go and the box is as it was before it. */
+    holdCancel(): void {
+      const hold = holding;
+      const workItemId = shown();
+
+      if (hold === null) {
+        return;
+      }
+
+      dictation.abort('cancel');
+      holding = null;
+
+      if (workItemId !== null) {
+        keepDictated(workItemId, hold.before.dictated);
+      }
+
+      editing.changed(hold.before.text);
+      set({ text: hold.before.text });
+      keep();
+    },
+    /** The hold ended before its release: dictation stops, its words kept in the box, saying why with `said`. */
+    holdFinish(cause: string, said: string | null): void {
+      if (holding === null) {
+        return;
+      }
+
+      // After the browser ended its dictation, only `said` is left to say.
+      if (slice.get().dictation === 'off') {
+        holding = null;
+
+        if (said !== null) {
+          showError(said);
+        }
+      } else {
+        dictation.finish(cause, said);
+      }
+    },
     /** Whether the session shown takes a message: Send's condition, which the hold-to-talk button shares. */
     talks,
     hidden,
