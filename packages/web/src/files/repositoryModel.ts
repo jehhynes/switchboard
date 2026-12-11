@@ -2,6 +2,12 @@
 // choices, ranges, the file view's file, and the plain functions over them. The reads themselves are the repository slice's (repository.ts).
 import type { ReadAnswer } from '../connection/call.js';
 import type { Range, FileData, ChangesList, SearchData, StackData, TreeData } from '@volant/shared/routes/changeRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+
+/** The folder the Changes and Files tabs read, as the server chooses it: the ticket's linked worktree while it exists, else the session's folder. */
+export function tabsFolder(scope: Pick<ScopeView, 'cwd' | 'worktree'>): string | null {
+  return scope.worktree ?? scope.cwd;
+}
 
 /** A range of the change routes: from `base`, `HEAD` or a commit, to `worktree`, `HEAD` or a commit. */
 export interface TreeRange {

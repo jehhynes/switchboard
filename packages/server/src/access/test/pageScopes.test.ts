@@ -48,6 +48,10 @@ describe('checkScope', () => {
 
     expect(bySession.recheck()).toBeNull();
     expect(byItem.recheck()).toBeNull();
+    // A worktree linked while git read moves what the tabs read, so the read is followed.
+    unnamed.now.scope = { ...shown, worktree: 'D:/wt' };
+    expect(byItem.recheck()).toMatchObject({ status: 409, body: { code: 'scope-changed' } });
+    expect(byItem.follow()).toMatchObject({ workItemId: 1, worktree: 'D:/wt' });
     named.now.scope = { ...shown, sessionId: 's2', scopeGen: 3 };
     unnamed.now.scope = { ...shown, cwd: 'D:/w2' };
     expect(bySession.recheck()).toMatchObject({ status: 403, body: { code: 'out-of-scope' } });

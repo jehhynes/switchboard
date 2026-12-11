@@ -362,6 +362,15 @@ describe('the Changes tree', () => {
     expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/stack'))).toHaveLength(1);
   });
 
+  it("says the linked worktree no longer exists when the server reads the session's folder instead", async () => {
+    fixture.stackAnswers.push({ ...STACK, root: '/repo', worktreeGone: '/wt/jessy-201' });
+    await fixture.start();
+    await fixture.openTab();
+
+    expect(fixture.tree().querySelector('.tree-worktree')!.textContent).toBe('repoworktree · /repo');
+    expect(fixture.tree().querySelector('.tree-names .tree-note.error')!.textContent).toBe("The linked worktree /wt/jessy-201 no longer exists, so this shows the session's folder.");
+  });
+
   it('draws provenance labels from the wire in order as text', async () => {
     fixture.stackAnswers.push({ ...STACK, links: [link({ labels: ['from Acme review', '<b>imported evidence</b>'] })] });
     await fixture.start();

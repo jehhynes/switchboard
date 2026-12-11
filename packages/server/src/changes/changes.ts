@@ -9,7 +9,7 @@ import { openFile } from '../files/openFile.js';
 import { realInside } from '../files/realPath.js';
 import { nodeGit } from '../git/command.js';
 import type { Git, GitResult } from '../git/command.js';
-import { readInScope } from '../access/pageScopes.js';
+import { goneError, readInScope, tabsFolder } from '../access/pageScopes.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 import type { FileReply, Refusal, RouteReply } from '../routes/routeHandler.js';
 import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@volant/shared/routes/changeRoutes';
@@ -917,7 +917,7 @@ const RANGE_REFUSED: Refusal = { status: 400, body: { error: RANGE_EXPECTED } };
 
 /** Why a work item gets no changes before it has a folder; null once it has one. */
 export function noFolder(scope: PageScope): Refusal | null {
-  return scope.cwd === null ? { status: 409, body: { error: 'This conversation has no folder yet.' } } : null;
+  return tabsFolder(scope) === null ? { status: 409, body: { error: 'This conversation has no folder yet.' } } : null;
 }
 
 /** The folder's real path when it is its repository's top, as `readChanges` requires; why not otherwise. */
@@ -1004,7 +1004,7 @@ async function stillHolds(read: WorktreeChanges, paths: string[], git: Git): Pro
   return status === null || paths.every((path) => read.working.get(pathKey(path)) === status.working.get(pathKey(path)));
 }
 
-/** The page's change routes, scoped by the window scope rule to the page's selected conversation's folder. */
+/** The page's change routes, scoped by the window scope rule to the folder its tabs read ({@link tabsFolder}). */
 export class PageChanges {
   constructor(private readonly deps: PageChangesDeps) {}
 
@@ -1020,7 +1020,7 @@ export class PageChanges {
 
   #keep(key: string, scope: PageScope, range: ChangeRange, read: Promise<WorktreeChanges | { error: string; stale?: true }>): void {
     this.#reads.delete(key);
-    this.#reads.set(key, { scopeGen: scope.scopeGen, cwd: scope.cwd!, workItemId: scope.workItemId, range: `${range.from} ${range.to}`, read });
+    this.#reads.set(key, { scopeGen: scope.scopeGen, cwd: tabsFolder(scope)!, workItemId: scope.workItemId, range: `${range.from} ${range.to}`, read });
 
     if (this.#reads.size > KEPT_READS) {
       this.#reads.delete(this.#reads.keys().next().value!);
@@ -1040,7 +1040,7 @@ export class PageChanges {
   ): Promise<{ read: WorktreeChanges | { error: string; stale?: true }; value: T | null }> {
     const kept = this.#reads.get(scope.key);
 
-    if (kept !== undefined && kept.scopeGen === scope.scopeGen && kept.cwd === scope.cwd && kept.workItemId === scope.workItemId && kept.range === `${range.from} ${range.to}`) {
+    if (kept !== undefined && kept.scopeGen === scope.scopeGen && kept.cwd === tabsFolder(scope) && kept.workItemId === scope.workItemId && kept.range === `${range.from} ${range.to}`) {
       const read = await kept.read;
       const value = !('error' in read) && (await stillHolds(read, rows(read), this.deps.git ?? nodeGit)) ? await use(read, true) : null;
 
@@ -1049,7 +1049,7 @@ export class PageChanges {
       }
     }
 
-    const fresh = readChanges(scope.cwd!, this.deps.git, false, range, false);
+    const fresh = readChanges(tabsFolder(scope)!, this.deps.git, false, range, false);
 
     // A list read since this request started is the page's newer one; this read only answers this request.
     if (this.#reads.get(scope.key) === kept) {
@@ -1063,7 +1063,7 @@ export class PageChanges {
 
   /** Reads the list for the page's scope and range, kept for its diff and file reads. */
   #readList(scope: PageScope, range: ChangeRange): Promise<WorktreeChanges | { error: string; stale?: true }> {
-    const reading = readChanges(scope.cwd!, this.deps.git, true, range);
+    const reading = readChanges(tabsFolder(scope)!, this.deps.git, true, range);
 
     this.#keep(scope.key, scope, range, reading);
     return reading;
@@ -1095,7 +1095,7 @@ export class PageChanges {
     const { scope, value: read } = listed;
 
     if ('error' in read) {
-      return { status: 409, body: read };
+      return { status: 409, body: { ...read, error: goneError(scope, read.error) } };
     }
 
     const ticked = scope.workItemId === null ? new Map<string, string>() : (this.deps.viewed?.list(scope.workItemId, read.tickRange) ?? new Map<string, string>());
@@ -1186,7 +1186,7 @@ export class PageChanges {
     // A file on disk is read without the change list, so reading it again while it shows costs one listing and one read.
     if (side === 'disk' && range.to === 'worktree') {
       const answered = await readInScope(scope, async (now) => {
-        const root = await topOf(now.cwd!, this.deps.git ?? nodeGit);
+        const root = await topOf(tabsFolder(now)!, this.deps.git ?? nodeGit);
 
         return { root, view: 'error' in root ? null : await readDiskFile(root.root, path, this.deps.git, await this.#folders(now)) };
       });
@@ -1255,7 +1255,7 @@ export class PageChanges {
     const git = this.deps.git ?? nodeGit;
     const answered = await readInScope(scope, async (now): Promise<{ mime: string; bytes: Buffer } | null> => {
       if (side === 'disk' && range.to === 'worktree') {
-        const root = await topOf(now.cwd!, git);
+        const root = await topOf(tabsFolder(now)!, git);
 
         return 'error' in root ? null : readRaw(root.root, { path, ref: null }, git, await this.#folders(now));
       }
@@ -1340,7 +1340,7 @@ export class PageChanges {
       return { status: 409, body: { error: 'This server keeps no viewed ticks.' } };
     }
 
-    const read = await readChanges(scope.cwd!, this.deps.git, false, range);
+    const read = await readChanges(tabsFolder(scope)!, this.deps.git, false, range);
 
     // A command, unlike a read, is refused for a scope generation that ended while git read.
     const moved = scope.recheck();

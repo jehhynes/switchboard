@@ -3,7 +3,7 @@ import { entryInside, etagOf, fields, ignoredByGit, noFolder, relativePath } fro
 import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit, startGit } from '../git/command.js';
 import type { Git, SpawnGit } from '../git/command.js';
-import { readInScope } from '../access/pageScopes.js';
+import { goneError, readInScope, tabsFolder } from '../access/pageScopes.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 import { SEARCH_EXPECTED, TREE_EXPECTED } from '@volant/shared/routes/changeRoutes';
 import { DEFAULT_EXPLORER_FOLDERS, HIDDEN_NAMES, hiddenPath, shownIgnored } from './explorer.js';
@@ -135,8 +135,8 @@ export class PageTree {
     const git = this.deps.git ?? nodeGit;
     const read = await readInScope(scope, (now) =>
       Promise.all([
-        git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], now.cwd!),
-        git(['status', '--porcelain=v1', '-z', '--ignored=matching', '--untracked-files=normal'], now.cwd!),
+        git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], tabsFolder(now)!),
+        git(['status', '--porcelain=v1', '-z', '--ignored=matching', '--untracked-files=normal'], tabsFolder(now)!),
         this.#folders(now),
       ]),
     );
@@ -149,7 +149,7 @@ export class PageTree {
     const failed = listed.code !== 0 ? listed : status.code !== 0 ? status : null;
 
     if (failed !== null) {
-      return { status: 409, body: { error: `git could not list the files: ${failed.stderr.trim() || `exit ${String(failed.code)}`}` } };
+      return { status: 409, body: { error: goneError(read.scope, `git could not list the files: ${failed.stderr.trim() || `exit ${String(failed.code)}`}`) } };
     }
 
     const all = [...new Set(listed.stdout.toString('utf8').split('\0').filter((path) => path !== '' && !hiddenPath(path)))].sort();
@@ -163,9 +163,9 @@ export class PageTree {
     const git = this.deps.git ?? nodeGit;
     const read = await readInScope(scope, async (now): Promise<{ found: boolean; entries: string[] | Error }> => {
       const folders = await this.#folders(now);
-      const real = shownIgnored(folders, `${dir}/`) ? await entryInside(now.cwd!, dir, 'folder') : null;
+      const real = shownIgnored(folders, `${dir}/`) ? await entryInside(tabsFolder(now)!, dir, 'folder') : null;
 
-      if (real === null || !(await ignoredByGit(now.cwd!, `${dir}/`, git))) {
+      if (real === null || !(await ignoredByGit(tabsFolder(now)!, `${dir}/`, git))) {
         return { found: false, entries: [] };
       }
 
@@ -342,7 +342,7 @@ export class PageTree {
 
       return result;
     };
-    const searched = await readInScope(scope, (now) => grep(now.cwd!));
+    const searched = await readInScope(scope, (now) => grep(tabsFolder(now)!));
 
     if (!('value' in searched)) {
       return searched;

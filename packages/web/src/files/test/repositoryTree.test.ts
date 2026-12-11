@@ -447,6 +447,35 @@ describe('the repository tree', () => {
     await vi.waitFor(() => expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('Only the first matches are shown. Narrow the search to see the rest.'));
   });
 
+  it("runs a text search again in the linked worktree when the session links one, so no result from the session's folder stays", async () => {
+    fixture.searchAnswers.push({ body: { scopeGen: 3, files: [{ path: 'notes/case.md', matches: [{ line: 1, text: 'pool notes' }] }], more: false } });
+    fixture.searchAnswers.push({ body: { scopeGen: 3, files: [{ path: 'src/match/pool.ts', matches: [{ line: 7, text: 'const pool = exact();' }] }], more: false } });
+
+    const { source } = await fixture.start();
+
+    await fixture.openFilesTab();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());
+    await rendered();
+    fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
+    await rendered();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const box = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+
+    box.value = 'pool';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered();
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('case.md'));
+
+    source.emit('scope', { scope: { ...scope(), worktree: '/wt-linked' } });
+    await rendered();
+    await vi.waitFor(() => expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('pool.ts'));
+    expect(fixture.tree().querySelector('.tree-scroll')!.textContent).not.toContain('case.md');
+    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/search'))).toHaveLength(2);
+  });
+
   it("keeps the Changes tab's bar and diffs when its pane resizes after the Files tab showed a file in it", async () => {
     const observers: Array<{ callback: (entries: Array<{ target: Element }>) => void; targets: Set<Element> }> = [];
 

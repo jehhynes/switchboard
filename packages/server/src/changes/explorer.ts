@@ -7,6 +7,7 @@ import type { Settings } from '@volant/domain/settings/settings';
 import { ignoredByGit } from './changes.js';
 import { nodeGit } from '../git/command.js';
 import type { Git } from '../git/command.js';
+import { tabsFolder } from '../access/pageScopes.js';
 import type { PageScope } from '../access/pageScopes.js';
 
 /**
@@ -61,11 +62,13 @@ export interface ExplorerDeps {
 
 /** The folders git ignores that Explore shows in the selected conversation's folder: the defaults, the work item's artifact folder, its source's and the learned ones. */
 export async function explorerFolders(deps: ExplorerDeps, scope: PageScope): Promise<string[]> {
-  if (scope.cwd == null) {
+  const folder = tabsFolder(scope);
+
+  if (folder === null) {
     return [...DEFAULT_EXPLORER_FOLDERS];
   }
 
-  const top = await realpath(scope.cwd).catch(() => null);
+  const top = await realpath(folder).catch(() => null);
   const item = scope.workItemId == null ? null : deps.store.workItem(scope.workItemId);
   const source = item == null ? null : (deps.store.ticket(item.ticketId)?.source ?? null);
   const artifacts = top === null || scope.workItemId == null ? null : inside(top, artifactsDir(top, scope.workItemId));

@@ -124,6 +124,10 @@ export interface ScopeView {
   readonly workItem: WorkItemEntry | null;
   readonly workItemId: number | null;
   readonly cwd: string | null;
+  /** The ticket's linked worktree, which the Changes and Files tabs read instead of `cwd`; left out when none is linked or it no longer exists. */
+  readonly worktree?: string;
+  /** The linked worktree, which no longer exists; left out otherwise. */
+  readonly worktreeGone?: string;
   readonly sessionId: string | null;
   /** The page shows `sessionId`, an earlier session of its work item, read-only; left out for the current session. */
   readonly earlier?: true;

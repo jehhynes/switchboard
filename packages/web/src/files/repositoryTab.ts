@@ -185,6 +185,23 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
       void readFile(open);
     },
 
+    /**
+     * The tabs read another folder of the same work item, as after its session linked a worktree: a text search shown runs again there, and
+     * the file shown, on disk or at a commit, is read anew, so nothing read from the folder before stays.
+     */
+    folderMoved(): void {
+      const { tree: choices, file } = get();
+
+      if (choices.search !== null || choices.searchError !== null) {
+        void search();
+      }
+
+      if (file !== null) {
+        fileNewer = false;
+        void readFile(file);
+      }
+    },
+
     /** Closes the file shown, its selection with it. */
     closeFile(): void {
       update({ file: null, selection: null });

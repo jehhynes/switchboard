@@ -8,7 +8,7 @@ import { BASE_REFS, etagOf, noFolder } from './changes.js';
 import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit } from '../git/command.js';
 import type { Git } from '../git/command.js';
-import { readInScope } from '../access/pageScopes.js';
+import { goneError, readInScope, tabsFolder } from '../access/pageScopes.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 
 /**
@@ -488,9 +488,10 @@ export class PageStack {
 
   /**
    * `GET /v1/conversation/stack?pageKey=<page key>[&refresh=1]`: the selected conversation's worktree's `StackView`. Answers from git within its own
-   * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `pending` is true and the page asks again.
+   * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `pending` is true and the page asks again. `worktreeGone` names the ticket's
+   * linked worktree when it no longer exists, so the tabs read the session's folder instead.
    */
-  async stack(scope: WorkItemScope, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number }>> {
+  async stack(scope: WorkItemScope, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number; worktreeGone?: string }>> {
     const unread = noFolder(scope);
 
     if (unread !== null) {
@@ -506,7 +507,7 @@ export class PageStack {
     const answer = read.value;
 
     if ('error' in answer) {
-      return { status: 409, body: answer };
+      return { status: 409, body: { ...answer, error: goneError(read.scope, answer.error) } };
     }
 
     // Work items are looked up at each answer, after the cache, so a newly linked one shows at once.
@@ -516,13 +517,14 @@ export class PageStack {
 
       return workItem === null ? link : { ...link, workItem };
     });
-    const body = { scopeGen: read.scope.scopeGen, ...answer.view, links };
+    const gone = read.scope.worktreeGone;
+    const body = { scopeGen: read.scope.scopeGen, ...answer.view, links, ...(gone === undefined ? {} : { worktreeGone: gone }) };
 
     return { status: 200, body, etag: etagOf(body) };
   }
 
   async #read(scope: PageScope, refresh: boolean): Promise<Answer | { error: string }> {
-    const root = scope.cwd!;
+    const root = tabsFolder(scope)!;
     const key = await stateKey(root, this.#git);
     const flightKey = `${root}\n${scope.workItemId ?? ''}\n${refresh ? 'refresh' : ''}\n${key ?? Math.random()}`;
     const flying = this.#flights.get(flightKey);
@@ -538,7 +540,7 @@ export class PageStack {
   }
 
   async #fly(scope: PageScope, key: string | null, refresh: boolean): Promise<Answer | { error: string }> {
-    const root = scope.cwd!;
+    const root = tabsFolder(scope)!;
 
     for (let attempt = 0; ; attempt++) {
       const kept = this.#kept.get(root);

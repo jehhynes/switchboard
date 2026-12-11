@@ -57,6 +57,7 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
               <span class="tree-sub">worktree · {root}</span>
             </div>
           )}
+          {stack?.worktreeGone === undefined ? null : <p class="tree-note error">{`The linked worktree ${stack.worktreeGone} no longer exists, so this shows the session's folder.`}</p>}
         </div>
         {/* The Files tab's bar holds the file shown alone, so its Refresh, which reads the tree again, is here; the Changes tab's is in its bar. */}
         {mode === 'files' ? (

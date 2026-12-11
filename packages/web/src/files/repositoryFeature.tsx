@@ -15,7 +15,7 @@ import type { Documents } from '../documents/documents.js';
 import { filesKind, filesSlice } from './files.js';
 import { shownPath } from './localLinks.js';
 import { repository } from './repository.js';
-import { ALL_CHANGES } from './repositoryModel.js';
+import { ALL_CHANGES, tabsFolder } from './repositoryModel.js';
 import type { PanePorts } from './repositoryPane.js';
 import type { PageMoments } from '../shell/moments.js';
 import type { Store } from '../shell/store.js';
@@ -164,20 +164,25 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
 
   /** The shown scope's folder and current session when the tabs last saw them; null before a scope shows. */
   let placed: string | null = null;
+  /** The folder the tabs read when they last saw the scope. */
+  let folder: string | null = null;
 
   for (const stop of [
     // The tabs follow the work item shown, by the page key and the scope.
     connection.subscribe(() => void followItem()),
-    // A turn's end, another session of the work item, or a new folder, as when its first session starts in its worktree, can have changed the
-    // worktree: an open tab reads its list again, and the Files tab its file. Another work item's tabs read anew instead.
+    // A turn's end, another session of the work item, or a new folder, as when its first session starts in its worktree or a session links one,
+    // can have changed the worktree: an open tab reads its list again, and the Files tab its file. Another work item's tabs read anew instead.
     // A new session's `scope` and `hello` events each change what the page shows, so the scope's folder and session are compared with those
     // last seen rather than with the event's before, and the tabs read once.
     session.subscribe((next, before) => {
       const turnEnded = before.session?.state === 'running' && next.session?.state !== 'running';
-      const place = next.scope === null ? null : `${next.scope.cwd ?? ''}\n${next.scope.sessionId ?? ''}`;
+      const place = next.scope === null ? null : `${tabsFolder(next.scope) ?? ''}\n${next.scope.sessionId ?? ''}`;
       const moved = place !== null && placed !== null && place !== placed;
+      const now = next.scope === null ? folder : tabsFolder(next.scope);
+      const otherFolder = moved && now !== folder;
 
       placed = place ?? placed;
+      folder = now;
 
       if (followItem() || !(turnEnded || moved)) {
         return;
@@ -195,7 +200,12 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
           void repo.readTree();
         }
 
-        files.refreshFile(false);
+        if (otherFolder) {
+          changes.folderMoved();
+          files.folderMoved();
+        } else {
+          files.refreshFile(false);
+        }
       });
     }),
   ]) {
@@ -251,8 +261,10 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
      * other says so in the toast.
      */
     openFolder: (path: string): void => {
-      const folder = (session.scope()?.cwd ?? '').replaceAll('\\', '/').replace(/\/$/, '');
-      const relative = shownPath(path, session.scope()?.cwd);
+      const scope = session.scope();
+      const shown = scope === null ? undefined : tabsFolder(scope);
+      const folder = (shown ?? '').replaceAll('\\', '/').replace(/\/$/, '');
+      const relative = shownPath(path, shown);
       const root = folder !== '' && path.replace(/\/$/, '').toLowerCase() === folder.toLowerCase();
 
       if (!root && relative === path) {

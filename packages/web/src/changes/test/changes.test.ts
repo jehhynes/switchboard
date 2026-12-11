@@ -567,6 +567,25 @@ describe('the Changes list', () => {
     expect(listGets()).toHaveLength(3);
   });
 
+  it("reads an opened Changes tab's list again when the session links a worktree while it runs in a main checkout", async () => {
+    const { source } = await start();
+    const shown = { ...scope(4), cwd: 'D:/checkout', folder: 'D:/checkout' };
+
+    source.emit('hello', { key: 'pk', groups: [], scope: shown, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    button().click();
+    await rendered();
+    await flush();
+    expect(listGets()).toHaveLength(1);
+
+    // The same session and scope generation, now with a linked worktree, which the tabs read.
+    source.emit('scope', { scope: { ...shown, worktree: 'D:/worktrees/case-fix' } });
+    source.emit('hello', { key: 'pk', groups: [], scope: { ...shown, worktree: 'D:/worktrees/case-fix' }, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    await flush();
+    expect(listGets()).toHaveLength(2);
+  });
+
   const openRow = async (index: number) => {
     await openList();
     root.querySelectorAll<HTMLElement>('.change-row')[index]!.click();

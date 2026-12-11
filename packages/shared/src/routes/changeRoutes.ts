@@ -123,6 +123,8 @@ export interface StackData {
   readonly pr?: { readonly number: number; readonly state: PullState; readonly url: string };
   readonly links: readonly StackLink[];
   readonly main: { readonly ref: string | null; readonly behind: number | null; readonly fetchedAt: number | null };
+  /** The ticket's linked worktree when it no longer exists, so `root` is the session's folder instead; left out otherwise. */
+  readonly worktreeGone?: string;
 }
 
 /** The `tree` answer: the paths git lists in the worktree, sorted, and what it ignores, a folder as `<path>/`; with `dir`, an ignored folder's entries alone. */
@@ -305,6 +307,7 @@ export const STACK: Route<{ refresh?: string }, StackData, 'GET'> = {
     pr: absentOr(pull),
     links: arrayOf(link),
     main: objectOf<StackData['main']>({ ref: nullOr(text), behind: nullOr(numberSchema), fetchedAt: nullOr(numberSchema) }),
+    worktreeGone: optionalText,
   }),
   access: page,
   timeoutMs: READ_MS,

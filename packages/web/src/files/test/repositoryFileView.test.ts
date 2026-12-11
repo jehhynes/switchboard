@@ -79,6 +79,8 @@ describe('the Changes file view', () => {
   let fileAnswers: Record<string, { status: number; body: unknown; etag?: string }>;
   let held: { path: string; release: () => void } | null;
   let heldStack: { release: () => void } | null;
+  /** The stack answer's own fields, over the fake server's, when a test gives them. */
+  let stackFields: Record<string, unknown> | null;
   let pages: Array<{ close(): void }>;
   const codes: Array<{ path: string; side: string; line: number | null }> = [];
   const updates: string[] = [];
@@ -117,6 +119,7 @@ describe('the Changes file view', () => {
     validators = [];
     held = null;
     heldStack = null;
+    stackFields = null;
     pages = [];
     codes.length = 0;
     updates.length = 0;
@@ -166,6 +169,10 @@ describe('the Changes file view', () => {
       if (url.startsWith('/v1/conversation/stack?')) {
         if (heldStack !== null) {
           await new Promise<void>((resolve) => (heldStack!.release = resolve));
+        }
+
+        if (stackFields !== null) {
+          return { status: 200, ok: true, headers: new Headers(), json: async () => ({ ...(serverAnswer(url, init) as object), ...stackFields }) } as unknown as Response;
         }
       }
 
@@ -359,6 +366,23 @@ describe('the Changes file view', () => {
 
     expect(localGets).toEqual(['/v1/conversation/local-file?pageKey=pk&path=D%3A%2Fwt-2%2Fsrc%2Fnew.ts']);
     expect(codes.at(-1)).toEqual({ path: 'D:/wt-2/src/new.ts', side: 'disk', line: 7 });
+  });
+
+  it("opens the session's folder's file in a tab when the stack says the scope's linked worktree is gone", async () => {
+    stackFields = { scopeGen: 3, root: 'D:/w', worktreeGone: 'D:/gone' };
+
+    const { source } = await start();
+
+    source.emit('scope', { scope: { ...scope(), worktree: 'D:/gone' } });
+    await rendered();
+    await openTab();
+    await openLine('src/new.ts', 'new', 7);
+    bar()!.querySelector<HTMLElement>('[data-action="file-open-tab"]')!.click();
+    await rendered();
+    await flush();
+    await flush();
+
+    expect(gets.filter((url) => url.startsWith('/v1/conversation/local-file?'))).toEqual(['/v1/conversation/local-file?pageKey=pk&path=D%3A%2Fw%2Fsrc%2Fnew.ts']);
   });
 
   it("copies the full path of the file the Changes tab shows by Copy path", async () => {
