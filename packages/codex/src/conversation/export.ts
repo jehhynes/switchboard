@@ -1,8 +1,9 @@
-// Continue on another provider…: a Codex thread's user and assistant messages, read from its rollout file, and a model's context window from
-// Codex's own model cache.
+// Continue on another provider…: a Codex thread's user and assistant messages and its tool calls, read from its rollout file, and a model's
+// context window from Codex's own model cache.
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CarriedMessage } from '@volant/domain/conversation/handoff';
+import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
+import type { CarriedEntry, CarriedTool } from '@volant/domain/conversation/handoff';
 import type { Session } from '@volant/domain/model';
 import { jsonObject } from './fileTail.js';
 
@@ -22,11 +23,72 @@ function textOf(content: unknown): string {
     .join('\n');
 }
 
+/** A command as Codex records it: the script a shell runs, `pwsh -Command <script>` or `bash -lc <script>`, else its words joined. */
+function commandText(command: unknown): string {
+  if (typeof command === 'string') {
+    return command;
+  }
+
+  const words = Array.isArray(command) ? command.map(String) : [];
+
+  return words.length >= 3 && /^[-/]/.test(words.at(-2)!) ? words.at(-1)! : words.join(' ');
+}
+
+/** A path as Codex records some, as a `file://` URL or plain. */
+const plainPath = (path: unknown): string => String(path ?? '').replace(/^file:\/\/\/?/, '');
+
 /**
- * The message of one rollout line: an `item_completed` event of a `UserMessage` or `AgentMessage` item, as Codex 0.171 to 0.174 write them;
- * null for any other line, such as a tool call, reasoning, the developer instructions or the environment it adds as user content.
+ * A tool call of a completed item, with its error when it failed: a command, a patch, an MCP tool call, a web search, an image viewed or a
+ * subagent started; null for any other item, such as a wait, a sleep or a subagent's later activity.
  */
-export function rolloutMessage(line: string): CarriedMessage | null {
+function toolCall(item: Record<string, unknown>): CarriedTool | null {
+  const failed = item['status'] === 'failed' || item['status'] === 'declined';
+
+  switch (item['type']) {
+    case 'CommandExecution': {
+      const code = item['exit_code'];
+      const call: CarriedTool = { role: 'tool', text: toolLine('Shell', commandText(item['command'])) };
+
+      return failed || (typeof code === 'number' && code !== 0) ? { ...call, error: toolError(`${typeof code === 'number' ? `Exit code ${code}: ` : ''}${String(item['aggregated_output'] ?? item['status'])}`) } : call;
+    }
+
+    case 'FileChange': {
+      const changes = Object.entries(object(item['changes'])).map(([path, change]) => `${String(object(change)['type'] ?? 'update')} ${path}`);
+      const call: CarriedTool = { role: 'tool', text: toolLine('Patch', changes.join(', ')) };
+
+      return failed ? { ...call, error: toolError(String(item['stderr'] || item['stdout'] || item['status'])) } : call;
+    }
+
+    case 'McpToolCall': {
+      const call: CarriedTool = { role: 'tool', text: toolLine(`${String(item['server'] ?? 'mcp')}.${String(item['tool'] ?? 'tool')}`, toolTarget(item['arguments'])) };
+      const result = object(item['result']);
+      const error = textOf(result['content']) || String(object(item['error'])['message'] ?? item['status']);
+
+      return failed || result['isError'] === true ? { ...call, error: toolError(error) } : call;
+    }
+
+    case 'WebSearch':
+      return { role: 'tool', text: toolLine('Web search', String(item['query'] ?? '')) };
+
+    case 'Extension':
+      return item['kind'] === 'web.search' ? { role: 'tool', text: toolLine('Web search', String(item['query'] ?? '')) } : item['kind'] === 'clock.sleep' ? null : { role: 'tool', text: toolLine(String(item['kind'] ?? 'Extension'), '') };
+
+    case 'ImageView':
+      return { role: 'tool', text: toolLine('View image', plainPath(item['path'])) };
+
+    case 'SubAgentActivity':
+      return item['kind'] === 'started' ? { role: 'tool', text: toolLine('Subagent', String(item['agent_path'] ?? '')) } : null;
+
+    default:
+      return null;
+  }
+}
+
+/**
+ * The entry of one rollout line: an `item_completed` event of a `UserMessage` or `AgentMessage` item, or of a tool call, as Codex 0.171 to
+ * 0.174 write them; null for any other line, such as reasoning, the developer instructions or the environment it adds as user content.
+ */
+export function rolloutMessage(line: string): CarriedEntry | null {
   if (!line.includes('"item_completed"')) {
     return null;
   }
@@ -35,8 +97,12 @@ export function rolloutMessage(line: string): CarriedMessage | null {
   const payload = object(raw?.['payload']);
   const item = object(payload['item']);
 
-  if (raw?.['type'] !== 'event_msg' || payload['type'] !== 'item_completed' || (item['type'] !== 'UserMessage' && item['type'] !== 'AgentMessage')) {
+  if (raw?.['type'] !== 'event_msg' || payload['type'] !== 'item_completed') {
     return null;
+  }
+
+  if (item['type'] !== 'UserMessage' && item['type'] !== 'AgentMessage') {
+    return toolCall(item);
   }
 
   const text = textOf(item['content']);
@@ -44,10 +110,10 @@ export function rolloutMessage(line: string): CarriedMessage | null {
   return text.trim() === '' ? null : { role: item['type'] === 'UserMessage' ? 'user' : 'assistant', text };
 }
 
-/** A rollout's messages in order, parsed a bounded number of lines at a time. */
-export async function rolloutMessages(text: string): Promise<CarriedMessage[]> {
+/** A rollout's messages and tool calls in order, parsed a bounded number of lines at a time. */
+export async function rolloutMessages(text: string): Promise<CarriedEntry[]> {
   const lines = text.split('\n');
-  const messages: CarriedMessage[] = [];
+  const messages: CarriedEntry[] = [];
 
   for (let start = 0; start < lines.length; start += LINES_PER_TURN) {
     for (const line of lines.slice(start, start + LINES_PER_TURN)) {
@@ -87,8 +153,8 @@ export async function findRollout(codexHome: string, threadId: string): Promise<
   return null;
 }
 
-/** A Codex session's messages from its thread's rollout; none for a session that never started a thread; why not when there is no rollout. */
-export async function exportCodex(codexHome: string, session: Pick<Session, 'nativeSessionId'>): Promise<CarriedMessage[] | { error: string }> {
+/** A Codex session's messages and tool calls from its thread's rollout; none for a session that never started a thread; why not when there is no rollout. */
+export async function exportCodex(codexHome: string, session: Pick<Session, 'nativeSessionId'>): Promise<CarriedEntry[] | { error: string }> {
   if (session.nativeSessionId === null) {
     return [];
   }

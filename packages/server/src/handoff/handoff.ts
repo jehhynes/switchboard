@@ -3,8 +3,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { artifactsDir } from '@volant/core/folders/paths';
-import { carriedCount, fitText, fits, handoffMarkdown, handoffPrompt, tokensOf } from '@volant/domain/conversation/handoff';
-import type { CarriedSession } from '@volant/domain/conversation/handoff';
+import { carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, tokensOf } from '@volant/domain/conversation/handoff';
+import type { CarriedSession, HandoffFile } from '@volant/domain/conversation/handoff';
 import type { ProviderKind } from '@volant/domain/contract/provider';
 import type { Session } from '@volant/domain/model';
 import type { Carried } from '@volant/domain/transitions/workItemCommands';
@@ -26,9 +26,9 @@ export interface HandoffDeps {
   now(): number;
 }
 
-/** What the work item carries: its file's text, its size and how many messages it holds, and the session it continues from. */
+/** What the work item carries: its sessions' entries, the size of all of them, how many messages they hold, and the session it continues from. */
 interface Conversation {
-  markdown: string;
+  carried: CarriedSession[];
   tokens: number;
   messages: number;
   latest: Session;
@@ -96,9 +96,7 @@ export class Handoffs {
       carried.push({ provider: kind?.label ?? session.provider, startedAt: session.startedAt, carried: read });
     }
 
-    const markdown = handoffMarkdown(carried);
-
-    return { markdown, tokens: tokensOf(markdown), messages: carriedCount(carried), latest, read: readKey(sessions) };
+    return { carried, tokens: tokensOf(handoffFile(carried, Infinity).markdown), messages: carriedCount(carried), latest, read: readKey(sessions) };
   }
 
   /** Each installed provider but the latest session's, with each of its models, the configured one first, and the window each model takes. */
@@ -122,14 +120,25 @@ export class Handoffs {
       return conversation;
     }
 
-    const targets = (await this.#targets(conversation.latest)).map(({ window, ...one }): HandoffTarget => ({ ...one, fits: fits(conversation.tokens, window), text: fitText(conversation.tokens, one.providerLabel, one.modelLabel, window) }));
+    // Targets whose windows take the same budget share a file.
+    const files = new Map<number, HandoffFile>();
+    const fileFor = (window: number | null) => {
+      const budget = window === null ? null : readBudget(window);
+
+      return budget === null ? null : (files.get(budget) ?? files.set(budget, handoffFile(conversation.carried, budget)).get(budget)!);
+    };
+    const targets = (await this.#targets(conversation.latest)).map(({ window, ...one }): HandoffTarget => {
+      const readTokens = fileFor(window)?.readTokens ?? conversation.tokens;
+
+      return { ...one, fits: fits(readTokens, window), text: fitText(conversation.tokens, readTokens, one.providerLabel, one.modelLabel, window) };
+    });
 
     return { messages: conversation.messages, tokens: conversation.tokens, targets, chosen: (targets.find((one) => one.fits) ?? targets[0])?.id ?? null };
   }
 
   /**
-   * Continues the work item on `provider` with `model`: reads its sessions again, refuses a target not offered or one the conversation does not
-   * fit, writes the file to its artifact folder, then stops its session and starts the new one, whose first message reads the file and adds
+   * Continues the work item on `provider` with `model`: reads its sessions again, refuses a target not offered or one the part read first
+   * does not fit, writes the file, its part read first sized for the target's window, to its artifact folder, then stops its session and starts the new one, whose first message reads the file and adds
    * `note`. The session, or why not.
    */
   async continue(workItemId: number, provider: string, model: string, note: string | null, made: (sessionId: string) => void): Promise<{ sessionId: string } | { refused: string }> {
@@ -145,8 +154,10 @@ export class Handoffs {
       return { refused: 'Choose a provider and model the dialog offers.' };
     }
 
-    if (!fits(conversation.tokens, target.window)) {
-      return { refused: fitText(conversation.tokens, target.providerLabel, target.modelLabel, target.window) };
+    const file = target.window === null ? null : handoffFile(conversation.carried, readBudget(target.window));
+
+    if (file === null || !fits(file.readTokens, target.window)) {
+      return { refused: fitText(conversation.tokens, file?.readTokens ?? conversation.tokens, target.providerLabel, target.modelLabel, target.window) };
     }
 
     const folder = artifactsDir(conversation.latest.cwd, workItemId);
@@ -156,7 +167,7 @@ export class Handoffs {
       await mkdir(folder, { recursive: true });
 
       // A file already written, by a handoff in the same minute, is kept: the session that file's prompt names reads it.
-      for (let copy = 2; !(await createdWith(path, conversation.markdown)); copy++) {
+      for (let copy = 2; !(await createdWith(path, file.markdown)); copy++) {
         path = join(folder, fileName(this.deps.now(), copy));
       }
     } catch (error) {
@@ -169,6 +180,6 @@ export class Handoffs {
       return { refused: CHANGED };
     }
 
-    return this.deps.start(workItemId, handoffPrompt(path, note), provider, model, made, { label: target.providerLabel, messages: conversation.messages, tokens: conversation.tokens });
+    return this.deps.start(workItemId, handoffPrompt(path, file.readThrough, note), provider, model, made, { label: target.providerLabel, messages: conversation.messages, tokens: conversation.tokens });
   }
 }

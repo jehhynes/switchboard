@@ -6,7 +6,7 @@ import type { ModelChoice, ProviderDescriptor } from '@volant/shared/routes/newS
 import type { TerminalColorMap } from '@volant/shared/routes/sessionInputRoutes';
 import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import type { FocusPage } from './source.js';
-import type { CarriedMessage } from '../conversation/handoff.js';
+import type { CarriedEntry } from '../conversation/handoff.js';
 
 /**
  * What a provider chooses for a new session before it starts: stored with the session and sent with its start, so a server restarted during the
@@ -229,10 +229,10 @@ export interface ProviderKind extends ProviderDeclaration {
    */
   restore(session: Session, source: 'compact' | 'resume'): Restored | null;
   /**
-   * The user and assistant messages of a session of it, oldest first, as text, read from its CLI's own transcript, for Continue on another
-   * provider…; none for a session that never started; why not when the transcript cannot be read.
+   * The user and assistant messages and the tool calls of a session of it, oldest first, as text, read from its CLI's own transcript, for
+   * Continue on another provider…; none for a session that never started; why not when the transcript cannot be read.
    */
-  exportConversation(session: Session): Promise<CarriedMessage[] | { error: string }>;
+  exportConversation(session: Session): Promise<CarriedEntry[] | { error: string }>;
   /** The context window of its model `model`, in tokens, as its CLI gives it; null when it gives none. */
   contextWindow(model: string): Promise<number | null>;
 }

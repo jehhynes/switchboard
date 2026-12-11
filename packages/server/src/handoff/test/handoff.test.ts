@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CarriedMessage } from '@volant/domain/conversation/handoff';
+import type { CarriedEntry } from '@volant/domain/conversation/handoff';
 import type { ProviderKind } from '@volant/domain/contract/provider';
 import type { Session } from '@volant/domain/model';
 import { Handoffs } from '../handoff.js';
@@ -20,11 +20,11 @@ const session = (id: string, provider: string, nativeSessionId: string | null, s
   ({ id, workItemId: 4, kind: 'task', provider, nativeSessionId, shortId: null, cwd: 'D:/git/widgets', state: 'idle', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] }) as Session;
 
 /** A provider whose exporter reads `read` by native ID and whose every model takes `window`. */
-const provider = (label: string, read: Record<string, CarriedMessage[] | { error: string }>, window: number | null): ProviderKind =>
+const provider = (label: string, read: Record<string, CarriedEntry[] | { error: string }>, window: number | null): ProviderKind =>
   ({ label, exportConversation: async (one: Session) => read[one.nativeSessionId ?? ''] ?? [], contextWindow: async () => window }) as unknown as ProviderKind;
 
 /** Handoffs over `sessions` of Acme and Beta, Beta's one model taking `window`; `extra` replaces deps. */
-function handoffs(sessions: Session[], read: Record<string, CarriedMessage[] | { error: string }>, window: number | null = 1_000, extra: Partial<ConstructorParameters<typeof Handoffs>[0]> = {}) {
+function handoffs(sessions: Session[], read: Record<string, CarriedEntry[] | { error: string }>, window: number | null = 1_000, extra: Partial<ConstructorParameters<typeof Handoffs>[0]> = {}) {
   const kinds = new Map([
     ['acme', provider('Acme', read, 1_000)],
     ['beta', provider('Beta', read, window)],
@@ -56,6 +56,29 @@ describe('Handoffs', () => {
 
     expect(await tight.preview(4)).toMatchObject({ tokens: expect.any(Number), targets: [{ id: 'beta beta-1', fits: false }], chosen: 'beta beta-1' });
     expect(await tight.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: expect.stringMatching(/^About [\d,]+ tokens of messages; Beta's 1,000 takes at most 700, keeping 30%/) });
+  });
+
+  it("continues a conversation longer than the target's window, reading first what the window takes, and tells the new session to read through that part", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'volant-handoff-'));
+    const prompts: string[] = [];
+    // 40 messages of about 4,000 tokens each, against Beta's window of 60,000, which takes 42,000 with the margin.
+    const long = Array.from({ length: 40 }, (_, i): CarriedEntry => ({ role: i % 2 === 0 ? 'user' : 'assistant', text: `Message ${i}. ${'x'.repeat(16_000)}` }));
+    const start = async (_workItemId: number, prompt: string) => (prompts.push(prompt), { sessionId: 'n1' });
+
+    cleanup.push(cwd);
+
+    const narrow = handoffs([{ ...session('s1', 'acme', 'a1'), cwd }], { a1: long }, 60_000, { start });
+    const preview = await narrow.preview(4);
+
+    expect(preview).toMatchObject({ targets: [{ fits: true, text: expect.stringMatching(/^About [\d,]+ tokens of messages; the new session reads about 4\d,\d00 first, the user's messages ahead/) }], chosen: 'beta beta-1' });
+    expect((preview as { tokens: number }).tokens).toBeGreaterThan(160_000);
+    expect(await narrow.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ sessionId: 'n1' });
+
+    const [, path, through] = /First read (.+?\.md) through line (\d+):/.exec(prompts[0]!)!;
+    const lines = readFileSync(path!, 'utf8').split('\n');
+
+    expect(lines.slice(Number(through), Number(through) + 2)).toEqual(['', '## Left out above']);
+    expect(Math.ceil(lines.slice(0, Number(through)).join('\n').length / 4)).toBeLessThanOrEqual(42_000);
   });
 
   it('writes each handoff in the same minute to its own file, and refuses when a session started or a copy was made while it read them', async () => {

@@ -25,12 +25,17 @@ function rollout(folder: string): string {
 }
 
 describe('exportCodex', () => {
-  it("reads the user's messages and the agent's, commentary and final answer, and none of the instructions, environment, reasoning or commands", async () => {
+  it("reads the user's messages and the agent's, commentary and final answer, and its tool calls with the error of one that failed, and none of the instructions, environment, reasoning, sleeps or waits", async () => {
     rollout('sessions');
 
     expect(await exportCodex(home, { nativeSessionId: THREAD })).toEqual([
       { role: 'user', text: 'Why does the upload fail on large files?' },
       { role: 'assistant', text: 'I will read the upload handler.' },
+      { role: 'tool', text: 'Shell: cat upload.ts' },
+      { role: 'tool', text: 'Shell: npm test -- upload', error: 'Exit code 1: FAIL upload.test.ts 2 tests failed' },
+      { role: 'tool', text: 'Patch: update C:\\Users\\operator\\widgets\\upload.ts, add C:\\Users\\operator\\widgets\\stream.ts' },
+      { role: 'tool', text: 'docs.search: streaming upload', error: 'The docs server is not running.' },
+      { role: 'tool', text: 'Web search: node stream upload' },
       { role: 'assistant', text: 'It reads the whole file into memory.\nStreaming it fixes the failure.' },
     ]);
   });

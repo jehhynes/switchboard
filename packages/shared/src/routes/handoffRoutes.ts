@@ -12,7 +12,7 @@ export interface HandoffTarget {
   readonly providerLabel: string;
   readonly model: string;
   readonly modelLabel: string;
-  /** Whether the conversation fits the model's context window with the margin kept for the new session's work. */
+  /** Whether the part of the conversation the new session reads first fits the model's context window with the margin kept for its work. */
   readonly fits: boolean;
   /** The size against the window, as the dialog shows it. */
   readonly text: string;
@@ -53,9 +53,9 @@ export type Handoff = {
 };
 
 /**
- * Continue on another provider… on the work item the page shows: writes its conversation's messages to a file in its artifact folder, stops its
+ * Continue on another provider… on the work item the page shows: writes its conversation's messages and tool calls to a file in its artifact folder, stops its
  * session as Stop does, and starts a session on `provider` with `model` whose first message reads the file, then shows it. 409 for a
- * stale `scopeGen`, a provider or model not offered, a conversation that does not fit, and with the server's refusal. A repeated `opId` of the
+ * stale `scopeGen`, a provider or model not offered, a conversation whose part read first does not fit, and with the server's refusal. A repeated `opId` of the
  * same sign-in answers the first session; the page sends it again while the server waits for the stop.
  */
 export const HANDOFF: Route<Handoff, { workItemId: number; sessionId: string }> = {

@@ -23,12 +23,14 @@ afterEach(() => rmSync(projects, { recursive: true, force: true }));
 const transcript = (fixture: string, id: string) => copyFileSync(join(FIXTURES, fixture), join(projects, projectSlug(CWD), `${id}.jsonl`));
 
 describe('exportClaude', () => {
-  it("reads the operator's messages and the model's replies, each reply's blocks joined, and none of its thinking or what Claude Code or a tool added", async () => {
+  it("reads the operator's messages, the model's replies, each reply's blocks joined, and its tool calls with the error of one that failed, and none of its thinking, a subagent's calls or what Claude Code or a tool added", async () => {
     transcript('handoff.jsonl', CURRENT);
 
     expect(await exportClaude(projects, { nativeSessionId: CURRENT, retiredIds: [], cwd: CWD })).toEqual([
       { role: 'user', text: 'Add a retry to the upload.' },
       { role: 'assistant', text: 'I will look at the upload code first.' },
+      { role: 'tool', text: 'Read: D:\\git\\widgets\\upload.ts' },
+      { role: 'tool', text: 'Bash: npm test -- upload', error: 'Exit code 1 FAIL upload.test.ts 2 tests failed' },
       { role: 'assistant', text: 'The upload has no retry.\n\nI am adding one with three tries.' },
       // Sent while Claude was busy: where Claude received it, once, not its queue copy too.
       { role: 'user', text: 'Also log each try.' },

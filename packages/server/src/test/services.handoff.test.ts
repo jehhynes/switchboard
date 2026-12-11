@@ -123,6 +123,7 @@ describe('Continue on another provider…', () => {
     expect(starts[0]!.prompt).toContain(`First read ${path}:`);
     expect(starts[0]!.prompt.endsWith('\n\nFinish the tests.')).toBe(true);
     expect(text).toContain('## Claude session, started 2026-10-03 12:00 UTC\n\n### User\n\nAdd a retry to the upload.\n\n### Assistant\n\nI will look at the upload code first.');
+    expect(text).toContain('### Tool calls\n\n- Read: D:\\git\\widgets\\upload.ts\n- Bash: npm test -- upload (failed: Exit code 1 FAIL upload.test.ts 2 tests failed)');
     expect(text).not.toContain('export async function upload');
 
     const events = h.store.ticketHistory(1)!.events.filter((event) => event.type !== 'wake').map((event) => `${event.type}: ${event.fact?.type ?? '-'}`);
