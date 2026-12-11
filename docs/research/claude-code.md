@@ -34,7 +34,7 @@ Claude Code CLI lifecycle, Code Mode, hooks, roster, auth, usage, rate limits, a
 - [M82. Memory of idle held Code Mode sessions over an hour](#m82-memory-of-idle-held-code-mode-sessions-over-an-hour)
 - [M87. A prompt-less Code Mode start, 2026-11-19](#m87-a-prompt-less-code-mode-start-2026-11-19)
 - [M100. Usage and rate limits in Claude and Codex sessions, 2026-11-20](#m100-usage-and-rate-limits-in-claude-and-codex-sessions-2026-11-20)
-- [M105. Context size and auto-compact threshold in Claude Code and Codex, 2026-11-21](#m105-context-size-and-auto-compact-threshold-in-claude-code-and-codex-2026-11-21)
+- [M105. Context size in Claude Code and Codex, 2026-11-21](#m105-context-size-in-claude-code-and-codex-2026-11-21)
 - [M115. Linux Claude gateway and interrupted-start recovery, 2026-11-20](#m115-linux-claude-gateway-and-interrupted-start-recovery-2026-11-20)
 - [M117. How a transcript records Code Mode, the permission mode and the model, 2026-11-22](#m117-how-a-transcript-records-code-mode-the-permission-mode-and-the-model-2026-11-22)
 - [M119. Resuming a session that ran without Code Mode with Code Mode on, 2026-11-22](#m119-resuming-a-session-that-ran-without-code-mode-with-code-mode-on-2026-11-22)
@@ -475,16 +475,16 @@ Checked 2026-11-18 on Windows 11 with Codex CLI 0.167.0.
 - **Not verified:** a Code Mode or background session's own screen at the limit; whether a `claude --bg` background session waits, since the release stops it at the failed turn; the CLI's wait when its server-side gate is off; a Codex limit live, and whether a failed thread accepts `turn/start` right after the reset.
 - **Current use:** reading limits and continuing sessions after the reset (architecture.md § Rate limits, PRD R111).
 
-## M105. Context size and auto-compact threshold in Claude Code and Codex, 2026-11-21
+## M105. Context size in Claude Code and Codex, 2026-11-21
 
 Source inspection of the Claude Code VS Code extension 2.1.328 (`extension.js`, `webview/index.js`), the operator's Claude Code transcripts, and `codex app-server generate-json-schema --experimental` of Codex CLI 0.171.0.
 
-- Claude Code's panel counts a request's size as `input_tokens + cache_creation_input_tokens + cache_read_input_tokens + output_tokens` of its latest assistant message, and its context indicator puts the auto-compact threshold at `contextWindow - min(maxOutputTokens, 20000) - 13000`, with `contextWindow` and `maxOutputTokens` from the result's `modelUsage`. The indicator shows only once less than half remains, as a 20 px pie, with "N% of context remaining until auto-compact." and "Click to compact now." on hover; a click compacts.
-- Claude Code's model table gives each model's `context.window` and `max_output_tokens.default`: 200,000 for the Claude 3.x, Haiku 4.5, Sonnet 4.x and Opus 4.0 to 4.6 models, 1,000,000 natively for Opus 4.7 and later, Sonnet 5 and later, Haiku 5.5, Fable and Mythos, with 32,000 to 128,000 output. Sonnet 3.7 and 4.x and Opus 4.6 reach 1,000,000 with the `[1m]` suffix or the 1M beta.
-- Transcripts record the API model ID without the `[1m]` suffix: an `opus` session at 515,000 tokens wrote `claude-opus-5-5`. `compact_boundary` lines carry `compactMetadata.trigger`, `preTokens` and, in newer versions, `postTokens`. Two automatic compactions of `claude-opus-5-5` sessions happened at 966,902 and 969,719 tokens, at the formula's 967,000; others happened between 207,000 and 470,000, which settings such as `autoCompactWindow` (per model, or `auto` for "the window tuned for the model") and `CLAUDE_CODE_AUTO_COMPACT_WINDOW` move, so the formula is an upper bound.
-- Codex's app-server sends `thread/tokenUsage/updated {threadId, turnId, tokenUsage: {total, last, modelContextWindow}}`, each breakdown `{inputTokens, cachedInputTokens, outputTokens, reasoningOutputTokens, totalTokens}`; rollouts record `model_context_window` (258,400 for the operator's model). It reports no auto-compact threshold.
+- Claude Code's panel counts a request's size as `input_tokens + cache_creation_input_tokens + cache_read_input_tokens + output_tokens` of its latest assistant message.
+- Claude Code's model table gives each model's `context.window`: 200,000 for the Claude 3.x, Haiku 4.5, Sonnet 4.x and Opus 4.0 to 4.6 models, 1,000,000 natively for Opus 4.7 and later, Sonnet 5 and later, Haiku 5.5, Fable and Mythos. Sonnet 3.7 and 4.x and Opus 4.6 reach 1,000,000 with the `[1m]` suffix or the 1M beta.
+- Transcripts record the API model ID without the `[1m]` suffix: an `opus` session at 515,000 tokens wrote `claude-opus-5-5`. `compact_boundary` lines carry, in newer versions, `compactMetadata.postTokens`, the size after the compaction.
+- Codex's app-server sends `thread/tokenUsage/updated {threadId, turnId, tokenUsage: {total, last, modelContextWindow}}`, each breakdown `{inputTokens, cachedInputTokens, outputTokens, reasoningOutputTokens, totalTokens}`; rollouts record `model_context_window` (258,400 for the operator's model).
 
-Current use: [architecture.md](../architecture.md) § Context meter.
+Current use: the composer's context meter shows the request size against the model's context window (`packages/claude/src/transcript/context.ts`, `packages/codex/src/conversation/adapter.ts`).
 
 ## M115. Linux Claude gateway and interrupted-start recovery, 2026-11-20
 

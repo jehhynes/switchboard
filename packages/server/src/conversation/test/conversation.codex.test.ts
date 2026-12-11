@@ -311,7 +311,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(p.frames[0]).toMatchObject({type:'hello',sessions:[{id:'s1',context:null}]});
     p.emit({method:'thread/tokenUsage/updated',params:{threadId:'thread-1',turnId:'t1',tokenUsage:{total:{inputTokens:900_000,cachedInputTokens:0,outputTokens:1,reasoningOutputTokens:0,totalTokens:900_001},last:{inputTokens:60_000,cachedInputTokens:50_000,outputTokens:2_000,reasoningOutputTokens:500,totalTokens:62_000},modelContextWindow:258_400}}});
     await p.service.poll();
-    expect(p.frames.filter(f=>f['type']==='session').at(-1)).toMatchObject({session:{id:'s1',context:{used:62_000,window:258_400,compactAt:null}}});
+    expect(p.frames.filter(f=>f['type']==='session').at(-1)).toMatchObject({session:{id:'s1',context:{used:62_000,window:258_400}}});
     expect(p.others.some(f=>f['type']==='session'&&(f['session'] as Json)['id']==='s1')).toBe(false);
     // An event of an unknown thread changes nothing.
     const sent=p.frames.length;
@@ -322,32 +322,26 @@ describe('Codex conversation adapter and shared service',()=>{
 });
 
 describe('Codex context details',()=>{
-  it('answers the model and effort of the latest settings, else the start, the last request by kind, the last compaction, the usage windows and the limit',async()=>{
+  it('answers the model and effort of the latest settings, else the start, the last request by kind, the usage windows and the limit',async()=>{
     const p=setup();await p.service.poll();
     const body={pageKey:p.key,scopeGen:p.body.scopeGen,opId:'o1',sessionId:'s1'};
-    // Nothing read yet: the start's model, no tokens, no compaction and no windows.
+    // Nothing read yet: the start's model, no tokens and no windows.
     p.start({model:'gpt-a',effort:'medium',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
-    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{provider:'codex',model:'gpt-a',effort:'medium',parts:null,compacted:null,windows:[],usageNote:expect.any(String) as string,limit:null}}});
+    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{provider:'codex',model:'gpt-a',effort:'medium',parts:null,windows:[],usageNote:expect.any(String) as string,limit:null}}});
 
     p.emit({method:'thread/tokenUsage/updated',params:{threadId:'thread-1',turnId:'t1',tokenUsage:{total:{},last:{inputTokens:60_000,cachedInputTokens:50_000,outputTokens:2_000,reasoningOutputTokens:500,totalTokens:62_000},modelContextWindow:258_400}}});
     p.emit({method:'thread/settings/updated',params:{threadId:'thread-1',threadSettings:{model:'gpt-b',effort:'high',approvalPolicy:'never',approvalsReviewer:'user',sandboxPolicy:{type:'dangerFullAccess'},collaborationMode:{mode:'default'}}}});
-    p.emit({method:'item/completed',params:{threadId:'thread-1',item:{id:'c1',type:'contextCompaction',completedAtMs:5_000}}});
     p.windows([{minutes:300,limit:null,usedPercent:40,resetsAt:7_200_000}]);
     p.store.sessions.updateSession('s1',{rateLimit:{kind:'throttle',window:null,resetsAt:null,exact:false,cli:false,message:null,since:1_000,at:1_000,launchId:null,attempts:0,nextAt:2_000}});
     expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{
       provider:'codex',model:'gpt-b',effort:'high',
       // The cached input is part of Codex's input, and the reasoning part of its output.
       parts:{cacheRead:50_000,cacheWrite:null,input:10_000,output:2_000,reasoning:500},
-      compacted:{at:5_000,trigger:null},
       windows:[{minutes:300,limit:null,usedPercent:40,resetsAt:7_200_000}],
       usageNote:expect.any(String) as string,
       limit:{kind:'throttle',resetsAt:null},
     }}});
     expect(await contextDetailsVia(p.service, {...body,pageKey:p.other})).toMatchObject({status:403});
-    // A compaction in history with no time of its own keeps the one known; it is never dated now.
-    p.turns([{id:'t0',items:[{id:'c0',type:'contextCompaction'}]}]);
-    p.advance();await p.service.poll();
-    expect(await contextDetailsVia(p.service, body)).toMatchObject({body:{details:{compacted:{at:5_000}}}});
   });
 });
 

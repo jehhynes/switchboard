@@ -177,12 +177,11 @@ describe("Codex's conversation adapter", () => {
 
     expect(c.adapter.context(thread())).toBeNull();
     c.emit({ method: 'thread/tokenUsage/updated', params: { threadId: 'thread-1', tokenUsage: { modelContextWindow: 258_400, last: { totalTokens: 62_000, inputTokens: 60_000, cachedInputTokens: 50_000, outputTokens: 2_000, reasoningOutputTokens: 500 } } } });
-    c.emit({ method: 'item/completed', params: { threadId: 'thread-1', item: { id: 'c1', type: 'contextCompaction', completedAtMs: 5_000 } } });
     c.emit(settings('gpt-b'));
     c.emit(settings('gpt-a'));
 
-    expect(c.adapter.context(thread())).toEqual({ used: 62_000, window: 258_400, compactAt: null, model: null });
-    expect(c.adapter.details(thread())).toEqual({ provider: 'codex', model: 'gpt-a', effort: 'high', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, compacted: { at: 5_000, trigger: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: expect.any(String) as string });
+    expect(c.adapter.context(thread())).toEqual({ used: 62_000, window: 258_400, model: null });
+    expect(c.adapter.details(thread())).toEqual({ provider: 'codex', model: 'gpt-a', effort: 'high', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: expect.any(String) as string });
     expect(c.written).toEqual([
       's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses them, messages sent from here included.',
       's1 note The session\'s Codex settings are back to those Volant Code started it with.',
@@ -239,10 +238,10 @@ describe("Codex's conversation adapter", () => {
 });
 
 describe("a Codex thread's context", () => {
-  it('measures the latest request against the window Codex reports, an unknown or empty window as none, and names no compact threshold', () => {
-    expect(codexContext(62_000, 258_400)).toEqual({ used: 62_000, window: 258_400, compactAt: null, model: null });
+  it('measures the latest request against the window Codex reports, and an unknown or empty window as none', () => {
+    expect(codexContext(62_000, 258_400)).toEqual({ used: 62_000, window: 258_400, model: null });
     expect(codexContext(62_000, 0).window).toBeNull();
-    expect(codexContext(62_000, null, 'gpt-b')).toEqual({ used: 62_000, window: null, compactAt: null, model: 'gpt-b' });
+    expect(codexContext(62_000, null, 'gpt-b')).toEqual({ used: 62_000, window: null, model: 'gpt-b' });
   });
 
   it('takes the cached input out of the input and keeps the reasoning as part of the output, reading a missing or negative count as 0', () => {

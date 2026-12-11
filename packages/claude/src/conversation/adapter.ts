@@ -161,7 +161,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return context.read(this.#transcript(session));
   }
   /**
-   * The context meter's details: the model, effort, tokens and last compaction from the end of the session's
+   * The context meter's details: the model, effort and tokens from the end of the session's
    * transcript, and the plan usage Claude Code reports when asked once; a failed usage read fails the details with its reason.
    */
   async details(session: Session): Promise<ProviderContextDetails> {

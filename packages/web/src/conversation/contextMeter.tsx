@@ -1,32 +1,17 @@
 /**
- * The composer's context meter, drawn by the web page: a small ring that
- * fills with the share of the session's context in use, toward its auto-compact threshold, with the numbers in its tooltip and a Compact action
- * in its menu.
+ * The composer's context meter, drawn by the web page: a small ring that fills with the share of the model's context window the session uses,
+ * with the numbers in its tooltip and a Compact action in its menu.
  */
 
-import { timeAgo, timeAt } from '@volant/shared/time';
+import { timeAt } from '@volant/shared/time';
 import type { ContextDetails, ContextView, UsageWindow } from '@volant/shared/routes/sessionRoutes';
 
 /** The details' state in the menu: not asked for, being read, shown, or failed with the reason. */
 export type ContextDetailsState = { readonly state: 'none' } | { readonly state: 'loading' } | { readonly state: 'shown'; readonly details: ContextDetails } | { readonly state: 'failed'; readonly error: string };
 
-/** The share of the window, or of the auto-compact threshold, from which the ring turns to the warning colour and the menu advises compacting. */
-export const CONTEXT_WARN = 0.8;
-/** The share from which the ring turns to the error colour. */
-export const CONTEXT_FULL = 0.95;
-
-/** How full the context is, 0 to 1, toward the auto-compact threshold where known, else the window; null with neither. */
-export function contextFill(view: ContextView): number | null {
-  const limit = view.compactAt ?? view.window;
-
-  return limit === null || limit <= 0 ? null : Math.min(1, Math.max(0, view.used / limit));
-}
-
-/** `warn` from `CONTEXT_WARN` and `full` from `CONTEXT_FULL` of the fill; `unknown` without a reading or a window. */
-export function contextLevel(view: ContextView | null | undefined): 'unknown' | 'ok' | 'warn' | 'full' {
-  const fill = view == null ? null : contextFill(view);
-
-  return fill === null ? 'unknown' : fill >= CONTEXT_FULL ? 'full' : fill >= CONTEXT_WARN ? 'warn' : 'ok';
+/** How full the context window is, 0 to 1; null without a reading or a window. */
+export function contextFill(view: ContextView | null | undefined): number | null {
+  return view == null || view.window === null || view.window <= 0 ? null : Math.min(1, Math.max(0, view.used / view.window));
 }
 
 /** A token count as the meter shows it: 950, 12k, 124k, 1.2M, 1M. */
@@ -42,32 +27,17 @@ export function tokens(count: number): string {
   return `${Number((count / 1_000_000).toFixed(1))}M`;
 }
 
-/**
- * The meter's details, one line each: the size against the window, how much is left until auto-compact, and the advice to compact once the
- * context is `warn` full or more; for a size it cannot read, why.
- */
+/** The meter's details, one line each: the size against the window; for a size or window it cannot read, why. */
 export function contextLines(view: ContextView | null | undefined): string[] {
   if (view == null) {
     return ['Context size unknown: it shows after the session\'s next reply.'];
   }
 
   if (view.window === null) {
-    return [`Context: ${tokens(view.used)} tokens; the context window of ${view.model ?? 'this model'} is unknown.`];
+    return [`${tokens(view.used)} tokens of context; the context window of ${view.model ?? 'this model'} is unknown.`];
   }
 
-  const lines = [`Context: ${Math.round((view.used / view.window) * 100)}% · ${tokens(view.used)} / ${tokens(view.window)} tokens`];
-
-  if (view.compactAt !== null) {
-    const left = Math.max(0, Math.round((1 - view.used / view.compactAt) * 100));
-
-    lines.push(`${left}% left until auto-compact at about ${tokens(view.compactAt)}.`);
-  }
-
-  if (contextLevel(view) === 'warn' || contextLevel(view) === 'full') {
-    lines.push('Context is nearly full. Run /compact soon.');
-  }
-
-  return lines;
+  return [`${tokens(view.used)} of ${tokens(view.window)} tokens of context`];
 }
 
 
@@ -99,8 +69,6 @@ export function clockTime(at: number, now: number): string {
   return timeAt(at, now);
 }
 
-export { timeAgo };
-
 /** What the meter's controls do, given by the composer that draws it. */
 export interface ContextMeterActions {
   /** The ring: opens or closes the menu. */
@@ -127,8 +95,6 @@ function Row({ name, value, sub = false }: { name: string; value: string; sub?: 
 /** The details' rows: each row left out when its data is missing. */
 function DetailsRows({ details, now }: { details: ContextDetails; now: number }) {
   const parts = details.parts;
-  const compacted = details.compacted;
-  const how = compacted?.trigger === 'auto' ? 'by itself, ' : compacted?.trigger === 'manual' ? 'on request, ' : '';
   const limit = details.limit;
   // The reset time has a row of its own, since a dated one beside the window's name and share does not fit the menu on one line.
   const windows = (details.windows ?? []).flatMap((window) => [
@@ -150,7 +116,6 @@ function DetailsRows({ details, now }: { details: ContextDetails; now: number })
       )}
       {details.model === null ? null : <Row name="Model" value={details.model} />}
       {details.effort === null ? null : <Row name="Effort" value={details.effort} />}
-      {compacted === null ? null : <Row name="Last compacted" value={`${how}${timeAgo(compacted.at, now)}`} />}
       <div class="context-heading">Usage limit</div>
       {limit === null ? null : (
         <div class="context-line">
@@ -164,15 +129,14 @@ function DetailsRows({ details, now }: { details: ContextDetails; now: number })
 }
 
 /**
- * The context meter: an icon button with a ring that fills toward the auto-compact threshold, in the
- * description colour, the warning colour from `CONTEXT_WARN` and the error colour from `CONTEXT_FULL`, dashed while the size is unknown; its
+ * The context meter: an icon button with a ring that fills with the share of the context window in use, in the description colour, dashed while
+ * the size or the window is unknown; its
  * details are its tooltip and accessible name. A click opens its menu: the details, Show details, which asks the server for `ContextDetails`
  * once, and, for a session the composer can talk to (`compact`), Compact, which asks to confirm before `/compact` is sent. Each control names
  * itself in `data-context`, so the composer can give it the focus.
  */
 export function ContextMeter({ view, menu = 'closed', compact = false, details = { state: 'none' }, now = Date.now(), actions }: { view: ContextView | null | undefined; menu?: ContextMenuState; compact?: boolean; details?: ContextDetailsState; now?: number; actions: ContextMeterActions }) {
-  const level = contextLevel(view);
-  const fill = view == null ? null : contextFill(view);
+  const fill = contextFill(view);
   const lines = contextLines(view);
   const escape = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && menu !== 'closed') {
@@ -181,7 +145,7 @@ export function ContextMeter({ view, menu = 'closed', compact = false, details =
     }
   };
   const button = (
-    <button class={`composer-tool context-ring ${level}`} type="button" data-context="toggle" title={lines.join('\n')} aria-label={lines.join(' ')} aria-haspopup="dialog" aria-expanded={menu !== 'closed' ? 'true' : 'false'} onClick={actions.toggle} onKeyDown={escape}>
+    <button class={`composer-tool context-ring${fill === null ? ' unknown' : ''}`} type="button" data-context="toggle" title={lines.join('\n')} aria-label={lines.join(' ')} aria-haspopup="dialog" aria-expanded={menu !== 'closed' ? 'true' : 'false'} onClick={actions.toggle} onKeyDown={escape}>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
         <circle class="context-track" cx="8" cy="8" r="6" fill="none" stroke-width="2" />
         {fill === null ? null : <circle class="context-arc" cx="8" cy="8" r="6" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray={`${(RING * fill).toFixed(2)} ${RING.toFixed(2)}`} transform="rotate(-90 8 8)" />}

@@ -690,7 +690,7 @@ describe('the page in use', () => {
     expect(root.querySelector<HTMLElement>('.composer-menu')!.hidden).toBe(false);
     await blur();
     expect(root.querySelector<HTMLElement>('.composer-menu')!.hidden).toBe(true);
-    source.emit('session', { session: session({ context: { used: 20_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' } }) });
+    source.emit('session', { session: session({ context: { used: 20_000, window: 200_000, model: 'claude-sonnet-4-6' } }) });
     await rendered();
     await click('button.context-ring');
     expect(root.querySelector('.context-menu')).not.toBeNull();

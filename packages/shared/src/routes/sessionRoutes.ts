@@ -110,7 +110,6 @@ const details: Schema<ContextDetails> = viewOf<ContextDetails>({
   model: nullOr(stringSchema),
   effort: nullOr(stringSchema),
   parts: nullOr(objectOf<ContextParts>({ cacheRead: numberSchema, cacheWrite: nullOr(numberSchema), input: numberSchema, output: numberSchema, reasoning: nullOr(numberSchema) })),
-  compacted: nullOr(objectOf<NonNullable<ContextDetails['compacted']>>({ at: numberSchema, trigger: nullOr(oneOf('auto', 'manual')) })),
   windows: nullOr(arrayOf(objectOf<UsageWindow>({ minutes: nullOr(numberSchema), limit: nullOr(stringSchema), usedPercent: numberSchema, resetsAt: nullOr(numberSchema) }))),
   usageNote: stringSchema,
   limit: nullOr(objectOf<NonNullable<ContextDetails['limit']>>({ kind: oneOf('usage', 'throttle'), resetsAt: nullOr(numberSchema) })),
@@ -167,14 +166,12 @@ export interface BackgroundCounts {
 }
 
 /**
- * A session's context size as the server reads it: `used` tokens in its latest request; `window` the model's
- * context window and `compactAt` the size at which it compacts by itself, each null when not known; `model` the model that answered, null when
- * not known.
+ * A session's context size as the server reads it: `used` tokens in its latest request; `window` the model's context window, null when not
+ * known; `model` the model that answered, null when not known.
  */
 export interface ContextView {
   readonly used: number;
   readonly window: number | null;
-  readonly compactAt: number | null;
   readonly model: string | null;
 }
 
@@ -198,7 +195,7 @@ export interface UsageWindow {
 
 /**
  * The context meter's details as a provider reads them: the model and effort, the latest request's tokens by
- * kind, the last compaction the server knows of and the plan usage windows. `windows` is null when Volant Code does not read plan usage and empty
+ * kind and the plan usage windows. `windows` is null when Volant Code does not read plan usage and empty
  * when no usage windows have been reported; `usageNote` is what the details say under Usage limit while neither a window nor the limit shows, in
  * the provider's terms.
  */
@@ -207,7 +204,6 @@ export interface ProviderContextDetails {
   readonly model: string | null;
   readonly effort: string | null;
   readonly parts: ContextParts | null;
-  readonly compacted: { readonly at: number; readonly trigger: 'auto' | 'manual' | null } | null;
   readonly windows: readonly Readonly<UsageWindow>[] | null;
   readonly usageNote: string;
 }

@@ -244,8 +244,8 @@ describe('the composer', () => {
     type('fix the bug now');
     box.setSelectionRange(4, 7, 'backward');
     // Stream events change what the composer draws around the box: the session's context, then its state.
-    page.show({ session: session({ context: { used: 50_000, window: 200_000, compactAt: null, model: 'm' } }) });
-    page.show({ session: session({ state: 'running', context: { used: 60_000, window: 200_000, compactAt: null, model: 'm' } }) });
+    page.show({ session: session({ context: { used: 50_000, window: 200_000, model: 'm' } }) });
+    page.show({ session: session({ state: 'running', context: { used: 60_000, window: 200_000, model: 'm' } }) });
 
     expect(host.querySelector('textarea')).toBe(box);
     expect(document.activeElement).toBe(box);
@@ -1376,23 +1376,22 @@ describe('attaching files from the composer', () => {
 
 describe("the context meter's menu", () => {
   it('shows the context meter as one ring in the composer, its numbers in the tooltip, and sends /compact from its menu only after Compact is confirmed', async () => {
-    const context = { used: 150_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' };
+    const context = { used: 150_000, window: 200_000, model: 'claude-sonnet-4-6' };
     const { host, box: input, sends, page, composer, close } = start({ session: session({ context }) }, { hold: null });
     const slot = host.querySelector<HTMLElement>('.composer-controls .context-meter')!;
     const ring = () => slot.querySelector<HTMLButtonElement>('button.context-ring')!;
 
     expect(ring().textContent).toBe('');
-    expect(ring().classList.contains('warn')).toBe(true);
-    expect(ring().title).toContain('Context: 75% · 150k / 200k tokens');
+    expect(ring().title).toBe('150k of 200k tokens of context');
     expect(slot.querySelector('.context-menu')).toBeNull();
     page.show({ session: session({ context: { ...context, used: 20_000 } }) });
-    expect(ring().classList.contains('ok')).toBe(true);
+    expect(ring().title).toBe('20k of 200k tokens of context');
 
     input.value = 'my draft';
     input.dispatchEvent(new Event('input'));
     ring().click();
     expect(ring().getAttribute('aria-expanded')).toBe('true');
-    expect(slot.querySelector('.context-menu')!.textContent).toContain('Context: 10% · 20k / 200k tokens');
+    expect(slot.querySelector('.context-menu')!.textContent).toContain('20k of 200k tokens of context');
     slot.querySelector<HTMLButtonElement>('[data-context="compact"]')!.click();
     expect(sends()).toEqual([]);
     expect(document.activeElement).toBe(slot.querySelector('[data-context="compact-confirm"]'));
@@ -1416,11 +1415,11 @@ describe("the context meter's menu", () => {
   });
 
   it('reads the context details once on Show details, shows them while loading, a refusal with Try again, and drops them when the menu closes', async () => {
-    const context = { used: 20_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' };
+    const context = { used: 20_000, window: 200_000, model: 'claude-sonnet-4-6' };
     const { host, calls, pending, page, composer, close } = start({ session: session({ context }) }, { hold: /context-details/ });
     const slot = host.querySelector<HTMLElement>('.context-meter')!;
     const menu = () => slot.querySelector<HTMLElement>('.context-menu');
-    const details = { details: { provider: 'claude', model: 'claude-sonnet-4-6', effort: null, parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, compacted: null, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: 'none', limit: null } };
+    const details = { details: { provider: 'claude', model: 'claude-sonnet-4-6', effort: null, parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: 'none', limit: null } };
 
     slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
     // Opening the menu reads nothing.

@@ -1,10 +1,9 @@
 import type { ContextParts, ContextView } from '@volant/shared/routes/sessionRoutes';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from './file.js';
 
-/** A Claude model's context window and the output it reserves, as Claude Code's model table gives them. */
+/** A Claude model's context window, as Claude Code's model table gives it. */
 interface ClaudeModel {
   window: number;
-  maxOutput: number;
   /** The window with the `[1m]` suffix or the 1M beta, where larger than `window`. */
   long: number;
 }
@@ -12,36 +11,32 @@ interface ClaudeModel {
 const K200 = 200_000;
 const M1 = 1_000_000;
 const CLAUDE_MODELS: Record<string, ClaudeModel> = {
-  'claude-3-5-haiku': { window: K200, maxOutput: 32_000, long: K200 },
-  'claude-3-7-sonnet': { window: K200, maxOutput: 32_000, long: M1 },
-  'claude-haiku-4-5': { window: K200, maxOutput: 32_000, long: K200 },
-  'claude-sonnet-4': { window: K200, maxOutput: 32_000, long: M1 },
-  'claude-sonnet-4-0': { window: K200, maxOutput: 32_000, long: M1 },
-  'claude-sonnet-4-5': { window: K200, maxOutput: 32_000, long: M1 },
-  'claude-sonnet-4-6': { window: K200, maxOutput: 32_000, long: M1 },
-  'claude-opus-4': { window: K200, maxOutput: 32_000, long: K200 },
-  'claude-opus-4-0': { window: K200, maxOutput: 32_000, long: K200 },
-  'claude-opus-4-1': { window: K200, maxOutput: 32_000, long: K200 },
-  'claude-opus-4-5': { window: K200, maxOutput: 32_000, long: K200 },
-  'claude-opus-4-6': { window: K200, maxOutput: 64_000, long: M1 },
-  'claude-opus-4-7': { window: M1, maxOutput: 64_000, long: M1 },
-  'claude-opus-4-8': { window: M1, maxOutput: 64_000, long: M1 },
-  'claude-opus-5': { window: M1, maxOutput: 64_000, long: M1 },
-  'claude-opus-5-5': { window: M1, maxOutput: 128_000, long: M1 },
-  'claude-sonnet-5': { window: M1, maxOutput: 64_000, long: M1 },
-  'claude-sonnet-5-5': { window: M1, maxOutput: 128_000, long: M1 },
-  'claude-haiku-5-5': { window: M1, maxOutput: 128_000, long: M1 },
-  'claude-fable-5': { window: M1, maxOutput: 64_000, long: M1 },
-  'claude-fable-5-1': { window: M1, maxOutput: 64_000, long: M1 },
-  'claude-fable-5-2': { window: M1, maxOutput: 128_000, long: M1 },
-  'claude-mythos-5': { window: M1, maxOutput: 64_000, long: M1 },
-  'claude-mythos-5-1': { window: M1, maxOutput: 64_000, long: M1 },
-  'claude-mythos-5-2': { window: M1, maxOutput: 128_000, long: M1 },
+  'claude-3-5-haiku': { window: K200, long: K200 },
+  'claude-3-7-sonnet': { window: K200, long: M1 },
+  'claude-haiku-4-5': { window: K200, long: K200 },
+  'claude-sonnet-4': { window: K200, long: M1 },
+  'claude-sonnet-4-0': { window: K200, long: M1 },
+  'claude-sonnet-4-5': { window: K200, long: M1 },
+  'claude-sonnet-4-6': { window: K200, long: M1 },
+  'claude-opus-4': { window: K200, long: K200 },
+  'claude-opus-4-0': { window: K200, long: K200 },
+  'claude-opus-4-1': { window: K200, long: K200 },
+  'claude-opus-4-5': { window: K200, long: K200 },
+  'claude-opus-4-6': { window: K200, long: M1 },
+  'claude-opus-4-7': { window: M1, long: M1 },
+  'claude-opus-4-8': { window: M1, long: M1 },
+  'claude-opus-5': { window: M1, long: M1 },
+  'claude-opus-5-5': { window: M1, long: M1 },
+  'claude-sonnet-5': { window: M1, long: M1 },
+  'claude-sonnet-5-5': { window: M1, long: M1 },
+  'claude-haiku-5-5': { window: M1, long: M1 },
+  'claude-fable-5': { window: M1, long: M1 },
+  'claude-fable-5-1': { window: M1, long: M1 },
+  'claude-fable-5-2': { window: M1, long: M1 },
+  'claude-mythos-5': { window: M1, long: M1 },
+  'claude-mythos-5-1': { window: M1, long: M1 },
+  'claude-mythos-5-2': { window: M1, long: M1 },
 };
-
-/** Claude Code compacts by itself this far below the window: the output it reserves, at most 20,000 tokens, and a 13,000-token margin. */
-const RESERVED_OUTPUT = 20_000;
-const COMPACT_MARGIN = 13_000;
 
 /**
  * A Claude model's entry: its ID without a provider prefix (`anthropic.`, `us.anthropic.`), a date suffix or a `[1m]` suffix; with the suffix,
@@ -61,21 +56,16 @@ export function claudeModel(model: string | null | undefined): ClaudeModel | nul
 
 /**
  * A Claude session's context: `used` tokens of its latest request against its model's window, which a size past the standard window shows is the
- * long one, and its auto-compact threshold: `autoAt`, the size the session last compacted at by itself, where its transcript has one, since
- * settings Volant Code does not read can move it, else the one Claude Code's own panel uses, the window less the reserved output and the margin.
+ * long one.
  */
-export function claudeContext(used: number, model: string | null, autoAt: number | null = null): ContextView {
+export function claudeContext(used: number, model: string | null): ContextView {
   const known = claudeModel(model);
 
   if (known === null) {
-    return { used, window: null, compactAt: autoAt, model };
+    return { used, window: null, model };
   }
 
-  const window = used > known.window ? Math.max(known.window, known.long) : known.window;
-
-  const standard = window - Math.min(known.maxOutput, RESERVED_OUTPUT) - COMPACT_MARGIN;
-
-  return { used, window, compactAt: autoAt !== null && autoAt < standard ? autoAt : standard, model };
+  return { used, window: used > known.window ? Math.max(known.window, known.long) : known.window, model };
 }
 
 /** How much of a transcript's end the first read looks through for the latest request's usage. */
@@ -89,17 +79,10 @@ const count = (value: unknown): number => (typeof value === 'number' && Number.i
 /**
  * What a transcript line says about the context: the size of the request a main-chain assistant line answered,
  * its input with the cache read and written plus its output, as Claude Code's own panel counts it, and its model; for a compaction's boundary
- * line, the size after it, null when it gives none, and for an automatic one, `autoAt`, the size it compacted at; null for any other line. A
- * request also gives its tokens by kind and its effort where the line has one (undocumented); a boundary, when it was written and its trigger.
+ * line, the size after it, null when it gives none; null for any other line. A request also gives its tokens by kind and its effort where the
+ * line has one (undocumented).
  */
-export function contextOfLine(line: TranscriptLine): {
-  used: number | null;
-  model?: string | null;
-  autoAt?: number;
-  parts?: ContextParts;
-  effort?: string | null;
-  compacted?: { at: number; trigger: 'auto' | 'manual' | null };
-} | null {
+export function contextOfLine(line: TranscriptLine): { used: number | null; model?: string | null; parts?: ContextParts; effort?: string | null } | null {
   if (!line.text.includes('"usage"') && !line.text.includes('compact_boundary')) {
     return null;
   }
@@ -113,16 +96,8 @@ export function contextOfLine(line: TranscriptLine): {
   if (raw['type'] === 'system' && raw['subtype'] === 'compact_boundary') {
     const meta = isObject(raw['compactMetadata']) ? raw['compactMetadata'] : {};
     const after = meta['postTokens'];
-    const before = meta['preTokens'];
 
-    const at = typeof raw['timestamp'] === 'string' ? Date.parse(raw['timestamp']) : NaN;
-    const trigger = meta['trigger'] === 'auto' || meta['trigger'] === 'manual' ? meta['trigger'] : null;
-
-    return {
-      used: typeof after === 'number' && after > 0 ? after : null,
-      ...(trigger === 'auto' && typeof before === 'number' && before > 0 ? { autoAt: before } : {}),
-      ...(Number.isNaN(at) ? {} : { compacted: { at, trigger } }),
-    };
+    return { used: typeof after === 'number' && after > 0 ? after : null };
   }
 
   const message = isObject(raw['message']) ? raw['message'] : null;
@@ -139,12 +114,11 @@ export function contextOfLine(line: TranscriptLine): {
 }
 
 /**
- * The context meter's details from a Claude transcript, read when the page asks for them: the latest
- * main-chain request's model, effort and tokens by kind, and the latest compaction, each from the last `CONTEXT_TAIL_BYTES` of the file only,
- * null when not there.
+ * The context meter's details from a Claude transcript, read when the page asks for them: the latest main-chain request's model, effort and
+ * tokens by kind, each from the last `CONTEXT_TAIL_BYTES` of the file only, null when not there.
  */
-export function transcriptDetails(file: TranscriptFile | null): { model: string | null; effort: string | null; parts: ContextParts | null; compacted: { at: number; trigger: 'auto' | 'manual' | null } | null } {
-  const details = { model: null as string | null, effort: null as string | null, parts: null as ContextParts | null, compacted: null as { at: number; trigger: 'auto' | 'manual' | null } | null };
+export function transcriptDetails(file: TranscriptFile | null): { model: string | null; effort: string | null; parts: ContextParts | null } {
+  const details = { model: null as string | null, effort: null as string | null, parts: null as ContextParts | null };
 
   for (const line of file?.tail(CONTEXT_TAIL_BYTES) ?? []) {
     const found = contextOfLine(line);
@@ -153,8 +127,6 @@ export function transcriptDetails(file: TranscriptFile | null): { model: string 
       details.model = found.model ?? details.model;
       details.effort = found.effort ?? null;
       details.parts = found.parts;
-    } else if (found?.compacted !== undefined) {
-      details.compacted = found.compacted;
     }
   }
 
@@ -163,16 +135,14 @@ export function transcriptDetails(file: TranscriptFile | null): { model: string 
 
 /**
  * A Claude session's context size, read from its transcript: the latest main-chain request's size, the first
- * time from the last `CONTEXT_TAIL_BYTES` of the file and then from what was appended, so a server restart reads it again without a turn, and the
- * size its latest automatic compaction happened at, the session's own threshold. A new transcript file, after `/clear` or a resume, starts
- * unknown, and so does a replaced one, read again from its tail.
+ * time from the last `CONTEXT_TAIL_BYTES` of the file and then from what was appended, so a server restart reads it again without a turn. A new
+ * transcript file, after `/clear` or a resume, starts unknown, and so does a replaced one, read again from its tail.
  */
 export class TranscriptContext {
   #file: TranscriptFile | null = null;
   #cursor: TranscriptCursor | null = null;
   #used: number | null = null;
   #model: string | null = null;
-  #autoAt: number | null = null;
 
   /** The context as read so far, after one more bounded batch of the transcript. */
   read(file: TranscriptFile | null): ContextView | null {
@@ -186,7 +156,7 @@ export class TranscriptContext {
       file!.readBatch(this.#cursor);
     }
 
-    return this.#used === null ? null : claudeContext(this.#used, this.#model, this.#autoAt);
+    return this.#used === null ? null : claudeContext(this.#used, this.#model);
   }
 
   close(): void {
@@ -195,14 +165,12 @@ export class TranscriptContext {
     this.#file = null;
     this.#used = null;
     this.#model = null;
-    this.#autoAt = null;
   }
 
   #read(lines: readonly TranscriptLine[], restarted: boolean): void {
     if (restarted) {
       this.#used = null;
       this.#model = null;
-      this.#autoAt = null;
     }
 
     for (const line of lines) {
@@ -211,7 +179,6 @@ export class TranscriptContext {
       if (found !== null) {
         this.#used = found.used;
         this.#model = found.model ?? this.#model;
-        this.#autoAt = found.autoAt ?? this.#autoAt;
       }
     }
   }

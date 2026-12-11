@@ -26,14 +26,11 @@
 .composer-tool .codicon, .composer .send .codicon { font-size: var(--vc-icon-large); }
 
 /* The context meter: a ring in the footer's controls, drawn as Claude Code's context indicator is, its track the
-   text colour at 15% and its arc the secondary text colour, the warning colour from 80% of the auto-compact threshold and the error colour from
-   95%; an unknown size shows a dashed track. Its menu opens above it on the glass. */
+   text colour at 15% and its arc the secondary text colour; an unknown size shows a dashed track. Its menu opens above it on the glass. */
 .context-meter { position: relative; display: flex; flex: none; }
 .context-ring svg { display: block; width: var(--vc-icon-large); height: var(--vc-icon-large); }
 .context-ring .context-track { stroke: currentColor; stroke-opacity: 0.15; }
 .context-ring .context-arc { stroke: var(--vc-muted); }
-.context-ring.warn .context-arc { stroke: var(--vc-warning); }
-.context-ring.full .context-arc { stroke: var(--vc-error); }
 .context-ring.unknown .context-track { stroke-opacity: 0.35; stroke-dasharray: 2 2; }
 .context-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: var(--vc-z-menu); display: flex; flex-direction: column; gap: var(--vc-space); width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); border-radius: var(--vc-radius-container); white-space: normal; }
 .context-line:first-child { color: var(--vc-foreground); }

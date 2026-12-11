@@ -50,8 +50,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #parts = new Map<string, ContextParts>();
   /** The model and effort of each thread's latest `thread/settings/updated`, by session. */
   #current = new Map<string, ThreadSettings>();
-  /** When each thread last compacted, from its history and live items, by session. */
-  #compacted = new Map<string, number>();
   /** The first model seen in a thread's `thread/settings/updated`, and the differences last noted, by session. */
   #settings = new Map<string, { model: string | null; noted: string }>();
   readonly #unlisten: () => void;
@@ -69,17 +67,15 @@ export class CodexConversationAdapter implements ConversationAdapter {
   context(session: Session): ContextView | null { return this.supports(session) ? (this.#contexts.get(session.id) ?? null) : null; }
   /**
    * The context meter's details: the model and effort of the thread's latest settings, else of its start, the
-   * latest request's tokens, its last compaction and the plan usage windows; the server adds the session's limit.
+   * latest request's tokens and the plan usage windows; the server adds the session's limit.
    */
   details(session: Session): ProviderContextDetails {
     const settings = this.#current.get(session.id) ?? this.deps.runner.startSettings(session);
-    const compacted = this.#compacted.get(session.id);
     return {
       provider: 'codex',
       model: settings?.model ?? null,
       effort: settings?.effort ?? null,
       parts: this.#parts.get(session.id) ?? null,
-      compacted: compacted === undefined ? null : { at: compacted, trigger: null },
       windows: this.deps.runner.usageWindows(),
       usageNote: 'Codex sends its plan usage during a turn; none has come since Volant Code started.',
     };
@@ -204,9 +200,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #item(session: Session, item: Json, at: number): void {
     if (typeof item['id'] !== 'string') return;
     const time = typeof item['completedAtMs'] === 'number' ? item['completedAtMs'] : at || this.deps.now();
-    // A compaction's time is only one Codex recorded, or the server's clock for one that arrived live; never made up for history.
-    const recorded = typeof item['completedAtMs'] === 'number' ? item['completedAtMs'] : at;
-    if (item['type'] === 'contextCompaction' && recorded > (this.#compacted.get(session.id) ?? 0)) this.#compacted.set(session.id, recorded);
     if (item['type'] === 'userMessage') {
       const content = Array.isArray(item['content']) ? item['content'].map(object) : [];
       const text = content.filter(c => c['type'] === 'text').map(c => String(c['text'] ?? '')).join('\n');
@@ -345,9 +338,9 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 }
 
-/** A Codex thread's context: the tokens of its latest request against the window Codex reports; Codex does not say when it compacts. */
+/** A Codex thread's context: the tokens of its latest request against the window Codex reports. */
 export function codexContext(used: number, window: number | null, model: string | null = null): ContextView {
-  return { used, window: window !== null && window > 0 ? window : null, compactAt: null, model };
+  return { used, window: window !== null && window > 0 ? window : null, model };
 }
 
 /** A token-usage breakdown by kind: Codex counts the cached input inside `inputTokens` and the reasoning inside `outputTokens`. */

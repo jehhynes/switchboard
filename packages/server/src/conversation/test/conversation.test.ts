@@ -520,7 +520,6 @@ describe('ConversationService', () => {
             model: 'claude-opus-5-5',
             effort: 'high',
             parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null },
-            compacted: { at: Date.parse('2026-11-26T20:00:00.000Z'), trigger: 'auto' },
             windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: 1_800_000_000_000 }],
             usageNote: expect.any(String) as string,
             limit: null,
@@ -622,7 +621,7 @@ it("sends a window its session's context size from the transcript, again only wh
     transcript('D:/w12', 'n2', lines);
     const { frames, key } = open(2);
 
-    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', context: { used: 101_100, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' } }] });
+    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', context: { used: 101_100, window: 200_000, model: 'claude-sonnet-4-6' } }] });
     // The first poll may send the session the hello already carried; a poll that reads nothing new sends nothing.
     await service.poll();
     const sent = frames.filter((frame) => frame.type === 'session').length;
@@ -638,7 +637,7 @@ it("sends a window its session's context size from the transcript, again only wh
     transcript('D:/w12', 'n2', lines);
     await service.poll();
     await service.poll();
-    expect(frames.filter((frame) => frame.type === 'session').slice(sent)).toMatchObject([{ session: { id: 's2', context: { used: 151_100, window: 200_000, compactAt: 167_000 } } }]);
+    expect(frames.filter((frame) => frame.type === 'session').slice(sent)).toMatchObject([{ session: { id: 's2', context: { used: 151_100, window: 200_000 } } }]);
 
     // A request that builds the session's view without sending it does not count as the window having the new size.
     lines.push(usage('a4', 160_000));

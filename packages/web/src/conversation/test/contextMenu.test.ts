@@ -5,7 +5,7 @@ import { Store } from '../../shell/store.js';
 import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { contextMenu } from '../contextMenu.js';
 
-const details = { provider: 'claude', model: 'opus', effort: null, parts: null, compacted: null, windows: null, usageNote: '', limit: null };
+const details = { provider: 'claude', model: 'opus', effort: null, parts: null, windows: null, usageNote: '', limit: null };
 let closing = new AbortController();
 
 afterEach(() => {
