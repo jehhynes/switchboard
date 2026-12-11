@@ -56,7 +56,7 @@ import type { Launcher } from './launch.js';
 import { MinuteTimer } from './lifecycle/minuteTimer.js';
 import { RunState } from './lifecycle/runState.js';
 import type { ServerApp } from './lifecycle/serve.js';
-import { closeWhenQuiet } from './lifecycle/shutdown.js';
+import { closeEach, closeWhenQuiet } from './lifecycle/shutdown.js';
 import { recoverOnStartup } from './lifecycle/startup.js';
 import { listHeaderRoutes } from './list-header/listHeaderRoutes.js';
 import { dictationLogRoute } from './log/dictationLogRoute.js';
@@ -88,7 +88,7 @@ import { HookInstalls } from './sessions/hookInstalls.js';
 import { SessionLanes } from './sessions/lanes.js';
 import type { OperationKind } from './sessions/lanes.js';
 import { LimitContinue } from './sessions/limitContinue.js';
-import { providerModesRefusal, providerPorts, registerProviders } from './sessions/providerPorts.js';
+import { providerDefects, providerModesRefusal, providerPorts, registerProviders } from './sessions/providerPorts.js';
 import type { Providers } from './sessions/providerPorts.js';
 import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
@@ -429,14 +429,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   const { flow, held, sources } = services;
   const registered = services.providers;
-  // A provider whose view does not match its declared modes is warned of once per session and reason, whichever read finds it.
-  const defects = new Set<string>();
-  const defect = (reason: string): void => {
-    if (!defects.has(reason)) {
-      defects.add(reason);
-      log(reason, 'warn');
-    }
-  };
+  const defect = providerDefects(log);
   const providerView = (session: Session) => sessionViewOf(registered.all(), session, defect);
   const launch = options.launch ?? launcher();
   const address = new PageAddress(() => settings().web.port);
@@ -568,15 +561,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const refused = providerModesRefusal(registered.all(), (provider) => conversation.adapterOf(provider));
 
   if (refused !== null) {
-    // Each part closes even when one before it fails, and the refusal stays the error the server reports.
-    for (const close of [() => conversation.stop(), () => services.close(), () => builder.close(), () => store.close()]) {
-      try {
-        await close();
-      } catch (error) {
-        log(`server: could not close after the refusal: ${String(error)}`, 'warn');
-      }
-    }
-
+    // The refusal stays the error the server reports.
+    await closeEach([() => conversation.stop(), () => services.close(), () => builder.close(), () => store.close()], (error) => log(`server: could not close after the refusal: ${String(error)}`, 'warn'));
     throw new Error(refused);
   }
 

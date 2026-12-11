@@ -52,6 +52,7 @@ import { backgroundAddress, backgroundValues } from '../settings/pages/backgroun
 import { BACKGROUND_REMOVE, BACKGROUND_UPLOAD } from '@volant/shared/routes/backgroundRoutes';
 import { pageBackground } from './pageBackground.js';
 import { linksFeature } from '../tabs/linksFeature.js';
+import { closeTabShortcut } from '../tabs/closeTabShortcut.js';
 import { tabCommands } from '../tabs/tabCommands.js';
 import { fitting, opened as openedSlice } from '../tabs/tabs.js';
 import type { TabKind } from '../tabs/tabs.js';
@@ -131,19 +132,6 @@ export interface FeatureBase {
 
 /** The frame's hosts the features draw into and listen on: all but the list header's, the icon strip's, the note's and the connection's, which the page's tree and the connection's draw fill. */
 export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'toast' | 'settings' | 'pageBackground'>;
-
-/** Platforms whose browsers use Cmd, not Ctrl, for their shortcuts. */
-const MAC = /^(Mac|iPhone|iPad|iPod)/;
-
-/**
- * Ctrl+W, or Cmd+W on macOS, with no other modifier: the key that closes a browser tab. The browser reads the W key of a layout without Latin
- * letters, as Cyrillic's, as W too.
- */
-export function closeTabKey(event: KeyboardEvent, mac: boolean): boolean {
-  if (!(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) || event.altKey || event.shiftKey) return false;
-
-  return event.key.toLowerCase() === 'w' || (event.code === 'KeyW' && /^\p{L}$/u.test(event.key) && !/^[a-z]$/i.test(event.key));
-}
 
 /** Builds the page's features into `shell`'s hosts. */
 export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageDeps, { store, focus, signal }: FeatureBase, hooks: FeatureHooks) {
@@ -488,18 +476,15 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   panel.addEventListener('scroll', cards.showWaiting);
   window.addEventListener('resize', cards.showWaiting, { signal });
   window.addEventListener('pagehide', () => workTabs.remember(), { signal });
-  // The installed app's window gets Ctrl+W (Cmd+W on macOS) before the browser, which closes the window unless the page takes it; a browser tab
-  // never gets it. The page takes it before any part, so no part that stops it, as the console typing, lets the window close; the parts never read
-  // it as taken. Once no part has stopped it, it closes the selected tab with a close mark, unless a dialog, Settings or Task Manager covers it.
-  const mac = MAC.test(navigator.platform);
-
-  window.addEventListener('keydown', (event) => {
-    if (closeTabKey(event, mac) && standalone()) event.preventDefault();
-  }, { capture: true, signal });
-  window.addEventListener('keydown', (event) => {
-    if (!closeTabKey(event, mac) || !standalone() || settingsPane.isOpen() || held.isOpen() || root.querySelector('[aria-modal="true"]') !== null) return;
-    tabs.closeShown();
-  }, { signal });
+  // Ctrl+W in the installed app closes the selected tab (closeTabShortcut.ts).
+  closeTabShortcut({
+    events: window,
+    platform: navigator.platform,
+    standalone,
+    covered: () => settingsPane.isOpen() || held.isOpen() || layers.modal(),
+    closeShown: () => tabs.closeShown(),
+    signal,
+  });
 
   /** The opening to draw: one whose work item is not the one the page shows yet. */
   // Until the work item's own hello clears it: a `scope` event alone brings none of its conversation.

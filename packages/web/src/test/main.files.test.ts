@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { PAGE_ASSETS } from '@volant/web';
 import { loadMermaid, startPage } from '../main.js';
-import { closeTabKey } from '../shell/pageFeatures.js';
+import { closeTabKey } from '../tabs/closeTabShortcut.js';
 import { rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';

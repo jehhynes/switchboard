@@ -165,3 +165,18 @@ export function providerModesRefusal(providers: readonly (readonly [string, Prov
 
   return null;
 }
+
+/**
+ * Hears why a provider's view of a session does not match its declared modes (`sessionViewOf`'s `defect`), and logs each reason once,
+ * whichever read finds it.
+ */
+export function providerDefects(log: (line: string, level: 'warn') => void): (reason: string) => void {
+  const logged = new Set<string>();
+
+  return (reason) => {
+    if (!logged.has(reason)) {
+      logged.add(reason);
+      log(reason, 'warn');
+    }
+  };
+}

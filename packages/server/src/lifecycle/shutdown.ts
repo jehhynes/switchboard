@@ -31,3 +31,14 @@ export async function closeWhenQuiet({ quiet, release, closeStore, busy, log }: 
 
   closeStore();
 }
+
+/** Runs each close in order, each even when one before it fails; `failed` hears each failure. */
+export async function closeEach(closes: ReadonlyArray<() => void | Promise<void>>, failed: (error: unknown) => void): Promise<void> {
+  for (const close of closes) {
+    try {
+      await close();
+    } catch (error) {
+      failed(error);
+    }
+  }
+}
