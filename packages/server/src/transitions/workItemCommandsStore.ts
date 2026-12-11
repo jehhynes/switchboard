@@ -209,9 +209,12 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     store.work.updateWorkItem(event.workItemId, reopened.patch);
   }
 
-  // The start's status change clears the approval's state, so the approval the new run holds is set after it.
+  // The start's status change clears the approval's state, so the approval the new run holds is set after it. A start that failed at once
+  // returns the work item to that approval with the cause, as a start that fails later does (startFailed).
   if (sessionId !== null && approval !== null) {
     store.work.setApprovalState(event.workItemId, approval);
+  } else if (approval !== null) {
+    restoreApproval(store, context.now, event.workItemId, store.work.workItem(event.workItemId)!.error);
   }
 
   const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', provider: event.carried.label, model: model ?? '', messages: event.carried.messages, tokens: event.carried.tokens } as const);

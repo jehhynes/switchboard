@@ -81,8 +81,9 @@ export function startUnconfirmed(session: Session, item: WorkItem | null, messag
 
 /**
  * The start failed. One that failed before its provider confirmed it, under a launch its provider chose, has no session to resume, so the IDs
- * chosen for it go; Retry starts a new session. `item` is the session's latest work item. A start that held the work item's approval, as
- * Continue on another provider… does, returns it to that approval with the cause, as a run that ends without a report does.
+ * chosen for it go; Retry starts a new session. `item` is the session's latest work item. A start that held the work item's approval, as New
+ * session in this work item… and Continue on another provider… do, returns it to that approval with the cause, as a run that ends without a
+ * report does.
  */
 export function startFailed(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state'> | null, cause: string, now: number): SessionStep[] {
   const unused = session.shortId === null && session.launchId != null ? { nativeSessionId: null, launchId: null } : {};

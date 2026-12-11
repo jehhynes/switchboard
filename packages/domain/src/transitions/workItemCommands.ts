@@ -246,20 +246,15 @@ export interface ItemSessionChanges {
   stop: Pick<Session, 'id' | 'workItemId'>[];
 }
 
-/** The statuses in which a new session would cut across work the server runs or a decision the operator owes: triage, the queue, setup and an approval. */
-export const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup', 'awaiting-approval']);
-
-export const ITEM_SESSION_STATUS = 'A new session cannot start while the work item is triaging, queued, setting up a worktree or awaiting approval.';
-
 /**
- * The statuses in which Continue on another provider… would cut across work the server runs: triage, the queue and setup. An approval does not
- * refuse it: the new session holds the approval while it runs, as a session the operator resumes does.
+ * The statuses in which New session in this work item… and Continue on another provider… would cut across work the server runs: triage, the
+ * queue and setup. An approval does not refuse them: the new session holds the approval while it runs, as a session the operator resumes does.
  */
-export const NO_CARRIED_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup']);
+export const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup']);
+
+export const ITEM_SESSION_STATUS = 'A new session cannot start while the work item is triaging, queued or setting up a worktree.';
 
 export const CARRIED_SESSION_STATUS = 'The work item cannot continue on another provider while it is triaging, queued or setting up a worktree.';
-
-export const HOLDS_APPROVAL = 'The session in a turn holds the approval the work item waits on, and a stop returns it to that approval, so no new session started.';
 
 export const IN_TURN_AGAIN = 'A session of this ticket is in a turn again since it was stopped, so no new session started.';
 
@@ -270,9 +265,9 @@ export const RUNS_AGAIN = 'A session of this work item runs again since it was s
  * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, and a reply in one makes it current again. A session of the ticket in a
  * turn is stopped first, as Stop does, so none is left running where the page cannot answer it; the new session starts once it ended. A work item not started starts with it, as Start would, but at once and without its playbook's prompt; a done one returns to In
  * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another session claims the ticket's assignment.
- * Continue on another provider… (`carried`) is the same, but also starts while the work item awaits approval, and stops the work item's own sessions
- * that have not ended. Its session holds the approval the work item awaits, or the one the stopped run held: the approval stays pending, and a
- * run that ends without a new report returns the work item to it, with Approve offered again, as after the operator resumes a session.
+ * The new session holds the approval the work item awaits, or the one the stopped run held: the approval stays pending, and a run that ends
+ * without a new report returns the work item to it, with Approve offered again, as after the operator resumes a session.
+ * Continue on another provider… (`carried`) is the same, but also stops the work item's own sessions that have not ended.
  */
 export function itemSession({ item, ticketItems, ticket, approval, provider, ticketSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
   if (item === null || ticket === null) {
@@ -285,12 +280,8 @@ export function itemSession({ item, ticketItems, ticket, approval, provider, tic
     return { refused: 'Write the first message of the new conversation.' };
   }
 
-  if (event.carried === undefined && NO_ITEM_SESSION.has(item.status)) {
-    return { refused: ITEM_SESSION_STATUS };
-  }
-
-  if (NO_CARRIED_SESSION.has(item.status)) {
-    return { refused: CARRIED_SESSION_STATUS };
+  if (NO_ITEM_SESSION.has(item.status)) {
+    return { refused: event.carried === undefined ? ITEM_SESSION_STATUS : CARRIED_SESSION_STATUS };
   }
 
   if (item.status === 'done') {
@@ -311,14 +302,9 @@ export function itemSession({ item, ticketItems, ticket, approval, provider, tic
     return { refused: ticketSessions.some((one) => TURN_IN_PROGRESS.includes(one.state)) ? IN_TURN_AGAIN : RUNS_AGAIN };
   }
 
-  // Stop returns a run that holds the approval to it, which refuses New session in this work item…, so the run is not stopped for nothing.
-  // Continue on another provider… starts in the approval the stop returns to.
-  if (stop.length > 0 && item.status !== 'done' && approval?.state === 'pending' && event.carried === undefined) {
-    return { refused: HOLDS_APPROVAL };
-  }
-
+  // A stopped run that held the approval returns the work item to it, and the new session holds it again.
   const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED } } : null;
-  const held = item.status === 'done' ? approval?.state === 'kept' : event.carried !== undefined && returnsToApproval(item, approval);
+  const held = item.status === 'done' ? approval?.state === 'kept' : returnsToApproval(item, approval);
 
   return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model), reopened, approval: held ? 'pending' : null, stop } };
 }
@@ -366,7 +352,7 @@ export function pickSession({ item, sessions, approval, refusesMessages }: PickS
     return { changes: null };
   }
 
-  if (NO_CARRIED_SESSION.has(item.status)) {
+  if (NO_ITEM_SESSION.has(item.status)) {
     return { refused: PICK_SESSION_STATUS };
   }
 

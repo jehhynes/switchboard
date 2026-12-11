@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../../settings/playbook.js';
-import { CARRIED_SESSION_STATUS, editedPrompt, HOLDS_APPROVAL, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, PICK_SESSION_STATUS, pickSession, reopen, retry, RUNS_AGAIN, SETUP_ONLY, SETUP_READ_ONLY, start } from '../workItemCommands.js';
+import { CARRIED_SESSION_STATUS, editedPrompt, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, PICK_SESSION_STATUS, pickSession, reopen, retry, RUNS_AGAIN, SETUP_ONLY, SETUP_READ_ONLY, start } from '../workItemCommands.js';
 import type { PickSessionRecords } from '../workItemCommands.js';
 import { commandLine } from '../commandHistory.js';
 import type { ReopenRecords } from '../workItemCommands.js';
@@ -159,9 +159,6 @@ describe('New session in this work item…', () => {
     expect(itemSession(records({ ticketSessions }), ASK)).toMatchObject({ changes: { stop: [{ id: 'old', workItemId: 2 }, { id: 'asks', workItemId: 4 }, { id: 'new', workItemId: 4 }] } });
     expect(itemSession(records({ ticketSessions }), { ...ASK, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
     expect(itemSession(records(), { ...ASK, afterStop: true })).toMatchObject({ changes: { stop: [] } });
-    // A run that holds the approval would return to it when stopped, which refuses the new session, so it is not stopped.
-    expect(itemSession(records({ ticketSessions, item: { id: 4, status: 'running' }, approval: { state: 'pending' } }), ASK)).toEqual({ refused: HOLDS_APPROVAL });
-    expect(itemSession(records({ item: { id: 4, status: 'running' }, approval: { state: 'pending' } }), ASK)).toMatchObject({ changes: { stop: [] } });
   });
 
   it("Continue on another provider… also stops the work item's own sessions that have not ended, in any state, and refuses when one runs again", () => {
@@ -195,6 +192,18 @@ describe('New session in this work item…', () => {
     }
   });
 
+  it('starts while the work item awaits approval, and its session holds the approval, as Continue on another provider… does', () => {
+    const awaiting = { id: 4, status: 'awaiting-approval' as const };
+
+    expect(itemSession(records({ item: awaiting, approval: { state: 'none' } }), ASK)).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });
+    // A run that holds the approval is stopped, which returns the work item to the approval the new session then holds.
+    const run = [{ id: 'run', workItemId: 4, state: 'running' as const }];
+
+    expect(itemSession(records({ item: { id: 4, status: 'running' }, approval: { state: 'pending' }, ticketSessions: run }), ASK)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
+    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, ticketSessions: [{ id: 'run', workItemId: 4, state: 'ended' }] }), { ...ASK, afterStop: true })).toMatchObject({ changes: { approval: 'pending', stop: [] } });
+    expect(itemSession(records({ item: { id: 4, status: 'running' } }), ASK)).toMatchObject({ changes: { approval: null } });
+  });
+
   it('returns a done work item to In progress, clearing what Reopen clears, and holds an approval it kept during the run', () => {
     const done = { id: 4, status: 'done' as const };
     const cleared = { doneAt: null, doneReason: null, arrivedAt: null, warning: null, unassignedAt: null };
@@ -203,10 +212,10 @@ describe('New session in this work item…', () => {
     expect(itemSession(records({ item: done, ticketItems: [done], approval: { state: 'kept' } }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared }, approval: 'pending' } });
   });
 
-  it('refuses a blank message, work the server runs or an approval waits on, a done work item Reopen refuses, a claimed one not started, and an unknown one', () => {
+  it('refuses a blank message, work the server runs, a done work item Reopen refuses, a claimed one not started, and an unknown one', () => {
     expect(itemSession(records(), { ...ASK, prompt: ' ' })).toEqual({ refused: 'Write the first message of the new conversation.' });
 
-    for (const status of ['triaging', 'queued', 'setup', 'awaiting-approval'] as const) {
+    for (const status of ['triaging', 'queued', 'setup'] as const) {
       expect(itemSession(records({ item: { id: 4, status } }), ASK)).toEqual({ refused: ITEM_SESSION_STATUS });
     }
 

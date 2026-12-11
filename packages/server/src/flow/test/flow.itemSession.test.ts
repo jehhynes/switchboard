@@ -232,6 +232,87 @@ describe("New session in this work item… in a work item", () => {
     expect(h.item(1).status).toBe('awaiting-approval');
   });
 
+  /** A dev:question work item whose session reported an approval and ended its turn, so it awaits approval. */
+  function awaiting(h: Harness): string {
+    const [triage] = h.poll(issue('7'));
+
+    h.triaged(triage, 'dev:question');
+
+    const first = h.started(startOf(h.act({ type: 'start', workItemId: 1 })));
+
+    h.report(first, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
+    expect(h.item(1).status).toBe('awaiting-approval');
+
+    return first;
+  }
+
+  it('starts while the work item awaits approval, holding the approval until a new report replaces it or the turn ends without one', () => {
+    const h = new Harness();
+
+    awaiting(h);
+
+    const again = h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Shorten it' })), 'again123');
+
+    expect(h.item(1).status).toBe('running');
+    expect(h.approval(1)).toMatchObject({ state: 'pending', summary: 'Post the answer' });
+
+    h.act({ type: 'state-observed', sessionId: again, state: 'idle', detail: null });
+    expect(h.item(1).status).toBe('awaiting-approval');
+    expect(h.approval(1)).toMatchObject({ summary: 'Post the answer' });
+
+    const third = h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Shorter still' })), 'third123');
+
+    h.report(third, { kind: 'approval', prompt: '/publish 7', summary: 'Post the short answer', report: null });
+    h.act({ type: 'state-observed', sessionId: third, state: 'idle', detail: null });
+    expect(h.item(1).status).toBe('awaiting-approval');
+    expect(h.approval(1)).toMatchObject({ summary: 'Post the short answer' });
+  });
+
+  it('stops a run that holds the approval, and starts once it ended, holding the approval the stop returned to', () => {
+    const h = new Harness();
+    const first = awaiting(h);
+
+    h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null });
+    expect(h.item(1).status).toBe('running');
+    expect(h.approval(1)).toMatchObject({ state: 'pending' });
+
+    const asked = h.send({ type: 'item-session', workItemId: 1, prompt: 'Shorten it' });
+
+    expect(asked).toMatchObject({ refused: null, made: { workItemId: 1, stopping: [first] } });
+    expect(asked.actions).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: first, reason: 'operator' })]);
+
+    h.act({ type: 'stop-succeeded', sessionId: first, reason: 'operator', shortId: h.store.sessions.session(first)!.shortId });
+    expect(h.item(1).status).toBe('awaiting-approval');
+
+    h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Shorten it', afterStop: true })), 'again123');
+    expect(h.item(1).status).toBe('running');
+    expect(h.approval(1)).toMatchObject({ state: 'pending', summary: 'Post the answer' });
+  });
+
+  it('returns the work item to the approval it awaited when the new session\'s start fails', () => {
+    const h = new Harness();
+
+    awaiting(h);
+
+    const start = startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Shorten it' }));
+
+    h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'claude exited with code 1' });
+    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: 'claude exited with code 1' });
+    expect(h.approval(1)).toMatchObject({ summary: 'Post the answer' });
+  });
+
+  it('keeps the work item awaiting its approval when the new session fails before it starts, as with a playbook no longer loaded', () => {
+    const h = new Harness();
+
+    awaiting(h);
+    h.playbooks.delete('dev:question');
+
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Shorten it' })).toMatchObject({ actions: [], refused: null });
+    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: 'Playbook dev:question is not loaded.' });
+    expect(h.approval(1)).toMatchObject({ summary: 'Post the answer', approved: false });
+  });
+
   it('refuses an empty message, a queued work item and Claude without hooks, starting nothing', () => {
     const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
 
