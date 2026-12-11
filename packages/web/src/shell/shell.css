@@ -228,12 +228,20 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 }
 html.page-background {
   & :is(body, #root) { background: transparent; }
-  & :is(.icon-strip, .list-header, .header) { background: var(--vc-bar-translucent); }
+  & .icon-strip { background: var(--vc-bar-translucent); }
   & #root > .bottom-bar { background: var(--vc-bar-translucent); }
   & #root > .side { background: var(--vc-content-translucent); }
   & #root > .main { --vc-tab-surface: var(--vc-chat-translucent); background: var(--vc-chat-translucent); }
   & #root.wide > .detail { --vc-tab-surface: var(--vc-content-translucent); background: var(--vc-content-translucent); }
   & :is(.settings-main, .settings-nav, #panel.task-manager-pane) { background: transparent; }
+  /* The pane is the one translucent layer: bars, the pinned tree and tables inside it paint nothing or a thin tint, not a second fill. */
+  & :is(.header, .list-header, .settings-head, .artifact-head, .tm-table-wrap) { background: transparent; }
+  & .diff-view.tree-pinned > .changes-tree { background: transparent; }
+  & .diff-view.tree-pinned .tree-item.branch { background: var(--vc-hover); }
+  & .body.md-doc th { background: var(--vc-hover); }
+  & { --vc-selection-inactive: var(--vc-selection-inactive-translucent); }
+  /* A hovered row's metadata takes the selected row's lighter grey, readable over the image. */
+  & .row:hover { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); }
   /* Opaque over the image: menus and popovers, which drop their glass, our messages' bubble, tinted over the conversation's colour, and History's sticky toolbar. */
   & :is(.glass, .question-waiting, .qc-menu, .folder-menu) { background: var(--glass-fill); }
   & { --vc-message-bubble: color-mix(in srgb, var(--vc-message-blue) calc(var(--vc-tint) * 15 / 14), var(--vc-chat-background)); }

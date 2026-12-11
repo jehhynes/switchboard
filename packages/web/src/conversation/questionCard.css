@@ -1,6 +1,6 @@
 /* The question card (questionCard.ts). The card never scrolls or takes touch gestures of its own, so a
    vertical pan over it scrolls the conversation. */
-.question-card.qc { position: relative; --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-selected); display: flex; flex-direction: column; gap: var(--vc-gap-stack); box-sizing: border-box; max-width: 760px; margin: calc(var(--vc-space) * 2) 0 var(--vc-space); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-card); background: color-mix(in srgb, var(--vc-raised) 85%, var(--vc-foreground) 4%); color: var(--vc-foreground); overflow: visible; touch-action: auto;
+.question-card.qc { position: relative; --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-selected); display: flex; flex-direction: column; gap: var(--vc-gap-stack); box-sizing: border-box; max-width: 760px; margin: calc(var(--vc-space) * 2) 0 var(--vc-space); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-card); background: color-mix(in srgb, var(--vc-raised) 96%, var(--vc-foreground) 4%); color: var(--vc-foreground); overflow: visible; touch-action: auto;
   &.qc-collapsed { gap: 0; }
   &:focus { outline: none; }
   @media (prefers-reduced-motion: reduce) {

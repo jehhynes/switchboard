@@ -136,8 +136,14 @@ describe('the theme copy', () => {
 
   it('keeps muted text readable on each translucent pane over a bright or a dark background image at the default Dim, in both schemes', () => {
     const dim = BACKGROUND_FIELDS.find((field) => field.key === 'dim')!.default as number;
-    // A typical image's light and dark areas once blurred: a bright sky and a night scene.
-    const images = { bright: '#c8c8c8', dark: '#282828' };
+    // A typical image's light and dark areas once blurred, a bright sky and a night scene, and the extremes, a white and a black image.
+    const images = { bright: '#c8c8c8', dark: '#282828', white: '#ffffff', black: '#000000' };
+    const hover = /html\.page-background \.row:hover \{ --vc-row-muted: color-mix\(in srgb, var\(--vc-muted\) (\d+)%, var\(--vc-foreground\)\); \}/.exec(stylesheet(PAGE_ASSETS['page.css']!.body));
+    /** Two #rrggbb colours mixed in sRGB, `share` of the first. */
+    const mix = (first: string, second: string, share: number): string =>
+      `#${[1, 3, 5].map((at) => Math.round(parseInt(first.slice(at, at + 2), 16) * share + parseInt(second.slice(at, at + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+
+    expect(hover).not.toBeNull();
     /** A `color-mix(in srgb, #rrggbb N%, transparent)` as #rrggbbaa. */
     const translucent = (value: string): string => {
       const mix = /^color-mix\(in srgb, (#[0-9A-Fa-f]{6}) (\d+)%, transparent\)$/.exec(value);
@@ -159,6 +165,11 @@ describe('the theme copy', () => {
             expect(contrast(colours.get(text)!, translucent(colours.get(pane)!), dimmed), `${text} on ${pane} over a ${image} image in ${scheme}`).toBeGreaterThanOrEqual(4.5);
           }
         }
+
+        // A hovered work row: the list's hover fill over its pane, under the row's metadata grey. Only the list's rows are covered.
+        const rowMuted = mix(colours.get('--vc-muted')!, colours.get('--vc-foreground')!, Number(hover![1]) / 100);
+
+        expect(contrast(rowMuted, colours.get('--vc-hover')!, over(translucent(colours.get('--vc-content-translucent')!), dimmed)), `hovered row's muted text over a ${image} image in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
@@ -172,17 +183,27 @@ describe('the theme copy', () => {
     expect(opaque).toEqual(glass);
   });
 
-  it("makes the bars and the list more opaque than the conversation over the background image, and a dark scheme's panes more than a light one's", () => {
+  it('paints each pane once over the background image: its bars, pinned tree and tables are clear, and only while an image is set', () => {
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body).replace(/\/\*[\s\S]*?\*\//g, '');
+    const clear = /\nhtml\.page-background :is\(([^)]*\.header[^)]*)\) \{ background: transparent; \}/.exec(css)![1]!.split(',').map((one) => one.trim());
+
+    expect(clear).toEqual(expect.arrayContaining(['.header', '.list-header', '.settings-head', '.tm-table-wrap']));
+    expect(css).toContain('html.page-background .diff-view.tree-pinned > .changes-tree { background: transparent; }');
+    // The flyout tree lies over the diffs, and Task Manager's sticky header over its rows, so both keep their fills.
+    expect(css).not.toMatch(/page-background[^{]*tree-open/);
+    expect(css).toMatch(/\.tm-table thead th \{[^}]*background: var\(--vc-bar-background\)/);
+    // The hovered row's lighter grey is for the image only; without one the hover is unchanged.
+    expect([...css.matchAll(/\n([^{}\n]*\.row:hover[^{}\n]*)\{[^}]*--vc-row-muted/g)].map((rule) => rule[1]!.trim())).toEqual(['html.page-background .row:hover']);
+  });
+
+  it("makes light's bars and list more opaque than its conversation over the background image, and a dark scheme's panes more than a light one's", () => {
     const alpha = (value: string) => Number(/ (\d+)%, transparent\)$/.exec(value)![1]);
-
-    for (const [scheme, colours] of Object.entries(blocks())) {
-      const [bar, content, chat] = ['--vc-bar-translucent', '--vc-content-translucent', '--vc-chat-translucent'].map((name) => alpha(colours.get(name)!));
-
-      expect(bar, scheme).toBeGreaterThan(chat!);
-      expect(content, scheme).toBeGreaterThan(chat!);
-    }
-
     const { dark, light } = blocks();
+    const [bar, content, chat] = ['--vc-bar-translucent', '--vc-content-translucent', '--vc-chat-translucent'].map((name) => alpha(light.get(name)!));
+
+    // Dark's conversation is as opaque as its bars, since its grey text needs 88% for 4.5:1 over a white image.
+    expect(bar).toBeGreaterThan(chat!);
+    expect(content).toBeGreaterThan(chat!);
 
     for (const name of ['--vc-bar-translucent', '--vc-content-translucent', '--vc-chat-translucent']) {
       expect(alpha(dark.get(name)!), name).toBeGreaterThan(alpha(light.get(name)!));
