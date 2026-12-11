@@ -204,7 +204,10 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
     <>
       {/* The app's mark and name, not a control: no hover, no press, a rule below it. */}
       <div class="icon-strip-brand">
-        <img src="icons/icon-32.png" srcset="icons/icon-48.png 1.5x, icons/icon-72.png 2.25x, icons/icon-96.png 3x" alt="" width="32" height="32" draggable={false} />
+        {/* The flat mark in the strip's muted colour, so it does not compete with the pinned work items' tiles below it. */}
+        <svg class="icon-strip-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M32 51 C27 34 17 21 3 13 C15 15 25 21 32 33 C39 21 49 15 61 13 C47 21 37 34 32 51 Z" />
+        </svg>
         <span class="icon-strip-brand-name">
           Volant
           <br />

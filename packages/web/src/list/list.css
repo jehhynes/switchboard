@@ -263,7 +263,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* The app's mark at the strip's top: its icon and name, then a short rule and extra space before the first button, so it reads as a title, not a
    button. */
 .icon-strip-brand { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); margin-bottom: calc(var(--vc-space) * 1.5); padding-top: calc(var(--vc-space) * 0.5); cursor: default; user-select: none;
-  & > img { display: block; width: 32px; height: 32px; }
+  & > .icon-strip-mark { display: block; width: 24px; height: 24px; fill: var(--vc-muted); }
   &::after { content: ""; display: block; width: 24px; height: 1px; margin-top: calc(var(--vc-space) * 1.5); background: color-mix(in srgb, var(--vc-muted) 35%, transparent); }
 }
 .icon-strip-brand-name { font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: 1.15; text-align: center; color: var(--vc-muted); }
