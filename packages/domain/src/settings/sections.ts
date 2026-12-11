@@ -23,6 +23,13 @@ export type SchedulePeriod = (typeof SCHEDULE_PERIODS)[number];
 export const SESSIONS_FIELDS: readonly Field[] = [
   { key: 'provider', label: 'Default agent', type: 'select', help: 'The agent playbook and ad-hoc sessions run in.' },
   { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', default: 2, min: 1, max: 10 },
+  {
+    key: 'autoStart',
+    label: 'Auto-start',
+    type: 'boolean',
+    help: 'Work from triage or a schedule starts by itself when its playbook says so. When off, it waits in Not started for Start; the switch in the list header sets this too.',
+    default: true,
+  },
   { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },
   { key: 'installHooks', label: 'Install hooks', type: 'boolean', help: 'Add Volant Code’s hooks to each agent’s settings, so the list shows when a session waits for you.', default: true },
 ];

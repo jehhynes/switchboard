@@ -18,6 +18,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -90,6 +91,7 @@
             "model": "gpt-6"
           },
           "installHooks": false,
+          "autoStart": true,
           "codeMode": true
         },
         "triage": {
@@ -145,6 +147,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -203,6 +206,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -273,6 +277,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -343,6 +348,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -400,6 +406,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -459,6 +466,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -517,6 +525,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -575,6 +584,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -635,6 +645,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -695,6 +706,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -808,6 +820,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -985,6 +998,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {
@@ -1094,6 +1108,7 @@
             "model": ""
           },
           "installHooks": true,
+          "autoStart": true,
           "codeMode": false
         },
         "triage": {

@@ -18,7 +18,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -70,7 +71,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -125,7 +127,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -186,7 +189,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -252,7 +256,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -347,7 +352,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -434,7 +440,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -529,7 +536,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -597,7 +605,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -672,7 +681,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -779,7 +789,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -856,7 +867,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -919,7 +931,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "C:/tools/node.exe",
-          "installHooks": false
+          "installHooks": false,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -975,7 +988,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -1035,7 +1049,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -1113,7 +1128,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -1190,7 +1206,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -1270,7 +1287,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -1383,7 +1401,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -1479,7 +1498,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -1581,7 +1601,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -1674,7 +1695,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -1888,7 +1910,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -2005,7 +2028,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -2095,7 +2119,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -2208,7 +2233,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -2285,7 +2311,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -2374,7 +2401,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -2458,7 +2486,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -2530,7 +2559,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -2668,7 +2698,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -2850,7 +2881,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -3016,7 +3048,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -3261,7 +3294,8 @@
             "permissionMode": "bypassPermissions"
           },
           "nodePath": "node",
-          "installHooks": false
+          "installHooks": false,
+          "autoStart": true
         },
         "triage": {
           "model": "haiku",
@@ -3586,7 +3620,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",
@@ -3857,7 +3892,8 @@
             "permissionMode": "auto"
           },
           "nodePath": "node",
-          "installHooks": true
+          "installHooks": true,
+          "autoStart": true
         },
         "triage": {
           "model": "",

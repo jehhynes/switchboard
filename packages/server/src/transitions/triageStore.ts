@@ -106,7 +106,7 @@ function triagedItem(store: TriageStore, attempt: Attempt): TriagedItem | null {
  * Loads the attempt the event names and its work item, runs the transition, and writes what it returns in order: the fact, the triage, its
  * links, the work item's playbook, then its status, so the status write reads the stored result. A dropped attempt writes nothing.
  */
-export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'playbooks' | 'sources'>, event: TriageEvent, now: number): void {
+export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'playbooks' | 'sources'> & { autoStart: boolean }, event: TriageEvent, now: number): void {
   const records = { attempt: attempt(store, event.triageId) };
   // An ended or deleted attempt is dropped, so its work item is not read.
   const item = records.attempt?.endedAt === null ? triagedItem(store, records.attempt) : null;
@@ -116,7 +116,7 @@ export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'p
       const ticket = records.attempt === null ? null : triageTicket(store, records.attempt);
       const playbook = taskPlaybook(config.playbooks, event.playbook);
 
-      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', defaultRepository: ticket === null ? '' : defaultRepository(config.sources[ticket.source]) }, event, now), now);
+      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', defaultRepository: ticket === null ? '' : defaultRepository(config.sources[ticket.source]), autoStart: config.autoStart }, event, now), now);
     }
     case 'triage-failed':
       return write(store, triageFailed({ ...records, item }, event, now), now);

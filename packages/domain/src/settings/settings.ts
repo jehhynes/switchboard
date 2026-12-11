@@ -15,6 +15,8 @@ export interface SessionSettings extends Readonly<Record<string, unknown>> {
   /** The Node.js that Volant Code's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
   nodePath: string;
   installHooks: boolean;
+  /** Work that would queue without the operator's action, from triage or a schedule, queues; off, it waits in Not started. */
+  autoStart: boolean;
 }
 
 export interface TriageSettings {
@@ -573,6 +575,7 @@ function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclar
     ...byProviders,
     nodePath: read.nodePath(sessionsIn, 'nodePath', 'sessions', fieldDefault(declared(SESSIONS_FIELDS, 'nodePath')) as string),
     installHooks: fieldValue(read, sessionsIn, 'installHooks', 'sessions', declared(SESSIONS_FIELDS, 'installHooks')),
+    autoStart: fieldValue(read, sessionsIn, 'autoStart', 'sessions', declared(SESSIONS_FIELDS, 'autoStart')),
   } as SessionSettings;
 }
 

@@ -25,6 +25,7 @@ import type { Reply } from '../routes/routeHandler.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
+import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
@@ -196,6 +197,38 @@ describe('createServerApp', () => {
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
     expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false } });
+  });
+
+  it('writes the list header auto-start switch to sessions.autoStart in settings.json, keeping its other keys, and puts it in force', async () => {
+    writeSettings({ sessions: { installHooks: false }, triage: { concurrency: 1 } });
+    const app = await start();
+    const autoStart = () => (app.services.snapshot() as Snapshot).autoStart;
+    const file = () => JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'));
+
+    expect(autoStart()).toBe(true);
+    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 200, body: { done: true } });
+    expect(file()).toEqual({ sessions: { installHooks: false, autoStart: false }, triage: { concurrency: 1 } });
+    await until(() => (autoStart() === false ? true : null));
+
+    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: true })).toEqual({ status: 200, body: { done: true } });
+    await until(() => (autoStart() ? true : null));
+  });
+
+  it('refuses the auto-start switch while settings.json cannot be saved, and leaves the file as it was', async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const app = await start();
+    const text = '{ "sessions": { "installHooks": false, "concurrency": 99 } }';
+
+    writeSettings(text);
+    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'sessions.concurrency must be a whole number from 1 to 10.' } });
+    writeSettings('{ "sessions": ');
+    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: expect.stringMatching(/^settings\.json is not valid JSON: /) } });
+    writeSettings('[]');
+    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'settings.json must contain an object.' } });
+    expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe('[]');
+    writeSettings({ sessions: 'off' });
+    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'sessions must be an object in settings.json.' } });
+    expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe('{"sessions":"off"}');
   });
 
   it('lists the URLs of tickets snoozed now, leaving out woken, unsnoozed and URL-less tickets', async () => {

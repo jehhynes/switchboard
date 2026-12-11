@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkSchedule, latestDue, removedSchedules, runNow, scheduleTicket } from '../schedule.js';
 import type { ScheduleCheckRecords } from '../schedule.js';
+import { AUTO_START_OFF } from '../triage.js';
 import type { ScheduleSettings } from '../../settings/settings.js';
 
 // Local times, because a schedule runs at its time where the operator is.
@@ -95,7 +96,7 @@ describe('Run now', () => {
 describe("a tick's schedule check", () => {
   const known = { id: 4, title: 'Remove finished worktrees', repoRoot: 'D:/git/app' };
   const checked = (checkedAt: number, definition = 'every week on fri at 12:00') => ({ name: 'cleanup', definition, checkedAt });
-  const check = (records: Partial<ScheduleCheckRecords>, now: number) => checkSchedule({ ticket: known, state: checked(at(9, 16, 11, 59)), open: false, playbook: CLEANUP, ...records }, 'cleanup', FRIDAY_NOON, 'D:/git/app', now);
+  const check = (records: Partial<ScheduleCheckRecords>, now: number) => checkSchedule({ ticket: known, state: checked(at(9, 16, 11, 59)), open: false, playbook: CLEANUP, autoStart: true, ...records }, 'cleanup', FRIDAY_NOON, 'D:/git/app', now);
 
   it('makes a run, unstarted unless its playbook starts automatically, for a time that came due since the last check', () => {
     expect(check({}, at(9, 16, 12))).toEqual({
@@ -105,6 +106,12 @@ describe("a tick's schedule check", () => {
       due: { fact: { type: 'schedule-due', dueAt: at(9, 16, 12), skipped: false }, run: { arrivedAt: at(9, 16, 12), item: expect.objectContaining({ status: 'unstarted', queuedAt: null, runStartedAt: null }) } },
     });
     expect(check({ playbook: { ...CLEANUP, autoStart: true } }, at(9, 16, 12)).due?.run?.item.status).toBe('queued');
+  });
+
+  it('makes a due run of a playbook that starts automatically unstarted, with the reason, while auto-start is off', () => {
+    expect(check({ playbook: { ...CLEANUP, autoStart: true }, autoStart: false }, at(9, 16, 12)).due?.run?.item).toMatchObject({ status: 'unstarted', error: AUTO_START_OFF, queuedAt: null, runStartedAt: null });
+    expect(check({ autoStart: false }, at(9, 16, 12)).due?.run?.item).toMatchObject({ status: 'unstarted', error: null });
+    expect(check({ playbook: null, autoStart: false }, at(9, 16, 12)).due?.run?.item).toMatchObject({ status: 'failed', error: 'Playbook ops:cleanup is not loaded.' });
   });
 
   it('runs a time that passed while the server was stopped once, and none at a check after it', () => {

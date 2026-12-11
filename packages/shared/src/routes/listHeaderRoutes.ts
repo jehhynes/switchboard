@@ -1,5 +1,5 @@
 // The page's list and its header: the rows and groups, the header's sources, notices and choices,
-// and the header's routes: the source toggles, Check sources now, the bell's dismissals, the search further back and the list read whole.
+// and the header's routes: the source toggles, the auto-start switch, Check sources now, the bell's dismissals, the search further back and the list read whole.
 import type { IconTone, Mark } from '../list/marks.js';
 import type { ProviderDescriptor } from './newSessionRoutes.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
@@ -131,6 +131,8 @@ export interface PageHeader {
   readonly repos: ReadonlyArray<{ readonly name: string; readonly folder: string }>;
   /** The schedules the New session form can run now. */
   readonly schedules: Array<{ name: string; playbook: string }>;
+  /** `sessions.autoStart`: whether work from triage or a schedule starts by itself, which the header's switch shows and sets. */
+  readonly autoStart: boolean;
   /** The registered providers in display order. */
   readonly providers: readonly ProviderDescriptor[];
 }
@@ -158,6 +160,7 @@ export const pageHeaderSchema = viewOf<PageHeader>({
   sources: arrayOf(viewOf<SourceGroup>({ kind: stringSchema, enabled: booleanSchema })),
   repos: arrayOf(viewOf<PageHeader['repos'][number]>({ name: stringSchema, folder: stringSchema })),
   schedules: arrayOf(viewOf<PageHeader['schedules'][number]>({ name: stringSchema, playbook: stringSchema })),
+  autoStart: booleanSchema,
 });
 
 /** A command's answer once the server did it. */
@@ -172,6 +175,18 @@ export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true 
       isObject(value) && typeof value['name'] === 'string' && value['name'] !== '' && typeof value['enabled'] === 'boolean'
         ? { value: { name: value['name'], enabled: value['enabled'] } }
         : { error: 'Expected {pageKey, name, enabled}.' },
+  },
+  response: done,
+  access: { localOnly: false, scope: 'page' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** Turns `sessions.autoStart` on or off in settings.json; 409 with the server's refusal, such as a settings.json that cannot be saved. */
+export const AUTO_START_SET: Route<{ enabled: boolean }, { done: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-auto-start`,
+  input: {
+    parse: (value) => (isObject(value) && typeof value['enabled'] === 'boolean' ? { value: { enabled: value['enabled'] } } : { error: 'Expected {pageKey, enabled}.' }),
   },
   response: done,
   access: { localOnly: false, scope: 'page' },

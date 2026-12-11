@@ -92,7 +92,7 @@ import { Roster } from './sessions/roster.js';
 import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
 import { followsTurns, providerRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
 import { ConfigService } from './settings/configService.js';
-import { settingsRoutes } from './settings/settingsRoutes.js';
+import { autoStartSetter, settingsRoutes } from './settings/settingsRoutes.js';
 import { PluginRegistry } from './sources/plugins.js';
 import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
@@ -560,7 +560,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
   const routes: RouteHandler[] = [
     ...settingsRoutes({ configDir, providers, plugins, config: () => config.current(), enabled: () => sources.enabled(), recorded, snapshot: () => services.snapshot() }),
-    ...listHeaderRoutes({ sources, notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
+    ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, providers, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     providerListRoute(registered, () => config.current()),
     ...newSessionRoutes({
       providers: () => registered.all().map(([id, { label }]) => ({ id, label })),

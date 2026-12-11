@@ -106,7 +106,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
     expect(host.querySelector('.settings-lede')?.textContent).toBe('How playbook and ad-hoc sessions run. A playbook can set its own agent, model and permission mode.');
     expect(headings()).toEqual(['All agents', 'Claude', 'Codex']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Default agent', 'Session concurrency', 'Model', 'Permission mode', 'Model', 'Permission mode']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Default agent', 'Session concurrency', 'Auto-start', 'Model', 'Permission mode', 'Model', 'Permission mode']);
     // A clean file has nothing to say, so the bar and its Save and Discard do not show.
     expect(host.querySelector('.settings-bar')).toBeNull();
     expect(button('Save')).toBeUndefined();

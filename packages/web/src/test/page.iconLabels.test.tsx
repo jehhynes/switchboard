@@ -92,7 +92,7 @@ describe('the tab strips', () => {
     ];
 
     // GitHub and Zoho declare a logo; the plug kind declares none.
-    const declared: Shown = { ...state, header: { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }, { kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repos: [], schedules: [], providers: [] } };
+    const declared: Shown = { ...state, header: { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }, { kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repos: [], schedules: [], autoStart: true, providers: [] } };
 
     for (const strip of [
       draw(drawTabs('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, now: 0, changes }, true)),

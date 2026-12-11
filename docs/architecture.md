@@ -95,7 +95,7 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 | Source enabled/disabled toggles | `sourceStates` table (kept out of `settings.json`) |
 | Sign-ins, paired devices, page keys, and scope generations | Server page-access layer |
 | Per-work-item UI state (viewed ticks, closed artifacts, shared tab) | Feature tables owned by the work item (`ON DELETE CASCADE`) |
-| Settings and playbooks | `settings.json` in the config folder (read/written only by the server) |
+| Settings and playbooks, including the list header's auto-start switch (`sessions.autoStart`) | `settings.json` in the config folder (read/written only by the server) |
 | Drafts, local tab sets, scroll positions, layout, seen artifact versions | Browser device storage |
 
 ## Server lifecycle and security boundaries

@@ -80,6 +80,7 @@ function snapshot(items: WorkItemView[]): Snapshot {
     playbooks: [],
     repos: [],
     schedules: [],
+    autoStart: true,
     providers: PROVIDERS,
     sources: ['github'],
     sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }],

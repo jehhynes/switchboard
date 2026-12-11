@@ -58,7 +58,7 @@ function at(now: number) {
 }
 
 describe('applyTriageStart and applyTriageEnd', () => {
-  const config: TriageConfig = { playbooks: playbooks(), sources: settings().sources, triage: settings().triage };
+  const config: TriageConfig & { autoStart: boolean } = { playbooks: playbooks(), sources: settings().sources, triage: settings().triage, autoStart: true };
 
   /** A triaging work item on ticket 1 with its triage started. */
   function triaging() {

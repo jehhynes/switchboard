@@ -114,6 +114,37 @@ export function settingsRoutes({ configDir, providers, plugins, config, enabled,
   ];
 }
 
+/**
+ * Sets `sessions.autoStart` in settings.json, keeping every other key, with the checks of a save from Settings; returns why it could not, or null.
+ * The reload that the write causes puts it in force and shows it in every page's list header.
+ */
+export function autoStartSetter({ configDir, providers, plugins, enabled, recorded }: Pick<SettingsRoutesDeps, 'configDir' | 'providers' | 'plugins' | 'enabled' | 'recorded'>): (on: boolean) => Promise<string | null> {
+  return async (on) => {
+    const file = readSettingsFile(configDir);
+
+    if (file.error !== null) {
+      return file.error;
+    }
+
+    // A missing file reads as {}; any other value that is not an object is refused, so the switch never replaces it.
+    if (!isPlainObject(file.value)) {
+      return 'settings.json must contain an object.';
+    }
+
+    const value = file.value;
+    const sessions = value['sessions'] ?? {};
+
+    if (!isPlainObject(sessions)) {
+      return 'sessions must be an object in settings.json.';
+    }
+
+    const draft = await plugins.resolve(pluginPaths(value, providers) ?? []);
+    const result = saveSettings(configDir, { ...value, sessions: { ...sessions, autoStart: on } }, file.version, providers, enabled(), recorded(), draft);
+
+    return result.version === null ? result.errors.join(' ') : null;
+  };
+}
+
 /** Recursive allowlist for settings keys visible and editable on linked/paired devices (`true` allows the whole subtree). */
 type AllowTree = true | { [key: string]: AllowTree };
 
@@ -126,6 +157,7 @@ function buildRemoteAllowTree(providers: ProviderDeclarations): { [key: string]:
   const sessions: { [key: string]: AllowTree } = {
     provider: true,
     concurrency: true,
+    autoStart: true,
   };
 
   for (const [, decl] of providers) {

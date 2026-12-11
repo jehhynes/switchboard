@@ -1223,6 +1223,7 @@
         "playbook": "ops:performance-review"
       }
     ],
+    "autoStart": true,
     "providers": [
       {
         "id": "claude",

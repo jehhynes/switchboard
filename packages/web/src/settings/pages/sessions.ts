@@ -17,6 +17,7 @@ function sessionsFields(state: EditorState): Section[] {
       fields: [
         { ...declaredAt(SESSIONS_FIELDS, 'sessions', 'provider'), ...(fallback === undefined ? {} : { placeholder: fallback }), options: providers },
         declaredAt(SESSIONS_FIELDS, 'sessions', 'concurrency'),
+        declaredAt(SESSIONS_FIELDS, 'sessions', 'autoStart'),
       ],
     },
     ...state.config.providers.map((provider) => ({ heading: providerName(state, provider), fields: providerFields(state, 'card', provider) })),

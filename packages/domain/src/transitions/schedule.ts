@@ -6,6 +6,7 @@ import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
 import { WEEKDAYS } from '../settings/sections.js';
 import type { ScheduleSettings } from '../settings/settings.js';
 import { scheduleIdentity } from '../sources/builtInSources.js';
+import { AUTO_START_OFF } from './triage.js';
 
 /**
  * Schedules: one ticket per schedule, keyed by its name, and a work item for each run, from its time or Run now. Each transition
@@ -95,10 +96,16 @@ export interface RunChanges {
   item: Omit<NewWorkItem, 'ticketId'>;
 }
 
-/** A run: queued when its playbook starts automatically or the operator asked for it, else unstarted, and failed without a task playbook. */
-function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: boolean, now: number): RunChanges {
-  const error = playbook === null ? `Playbook ${schedule.playbook} is not loaded.` : playbook.kind !== 'task' ? `${schedule.playbook} is not a task playbook.` : null;
-  const status: WorkItemStatus = error !== null ? 'failed' : start || (playbook?.kind === 'task' && playbook.autoStart) ? 'queued' : 'unstarted';
+/**
+ * A run: queued when the operator asked for it (`start` true), or when its playbook starts automatically and `sessions.autoStart` is on (`start`
+ * holds it), else unstarted, with the reason when only `sessions.autoStart` held it; failed without a task playbook.
+ */
+function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: true | { autoStart: boolean }, now: number): RunChanges {
+  const failed = playbook === null ? `Playbook ${schedule.playbook} is not loaded.` : playbook.kind !== 'task' ? `${schedule.playbook} is not a task playbook.` : null;
+  const automatic = playbook?.kind === 'task' && playbook.autoStart;
+  const held = start !== true && automatic && !start.autoStart;
+  const status: WorkItemStatus = failed !== null ? 'failed' : start === true || (automatic && !held) ? 'queued' : 'unstarted';
+  const error = failed ?? (held ? AUTO_START_OFF : null);
 
   return {
     // The in-queue time counts from the run's start, not the schedule's first one.
@@ -156,6 +163,8 @@ export interface ScheduleCheckRecords {
   /** The schedule's ticket has an open work item. */
   open: boolean;
   playbook: SchedulePlaybook;
+  /** `sessions.autoStart`: off, a due run waits for Start even when its playbook starts by itself. */
+  autoStart: boolean;
 }
 
 /** One schedule's check at a tick, which records two events: the check itself and, when a time came due, the due run. */
@@ -173,13 +182,13 @@ export interface ScheduleCheck {
  * holds when it was last checked and its `scheduleText` then, so a time that passed while the server was stopped runs once at the next tick, and
  * a schedule changed or added again starts from now instead of catching up.
  */
-export function checkSchedule({ ticket, state, open, playbook }: ScheduleCheckRecords, name: string, schedule: ScheduleSettings, folder: string, now: number): ScheduleCheck {
+export function checkSchedule({ ticket, state, open, playbook, autoStart }: ScheduleCheckRecords, name: string, schedule: ScheduleSettings, folder: string, now: number): ScheduleCheck {
   const runs = scheduleText(schedule);
   // A new ticket's first sighting says the schedule began; History says when a known one's definition changed or it came back.
   const changed = ticket !== null && state?.definition !== runs ? ({ type: 'schedule-changed', runs } as const) : null;
   const dueAt = latestDue(schedule, now);
   const checkedAt = state?.definition === runs ? state.checkedAt : null;
-  const due = dueAt === null || checkedAt === null || dueAt <= checkedAt ? null : { fact: { type: 'schedule-due', dueAt, skipped: open } as const, run: open ? null : run(playbook, schedule, false, now) };
+  const due = dueAt === null || checkedAt === null || dueAt <= checkedAt ? null : { fact: { type: 'schedule-due', dueAt, skipped: open } as const, run: open ? null : run(playbook, schedule, { autoStart }, now) };
 
   return { changed, ticket: scheduleTicket(ticket, playbook, name, schedule, folder, now), state: { name, definition: runs, checkedAt: now }, due };
 }

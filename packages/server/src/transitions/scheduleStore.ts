@@ -26,6 +26,11 @@ export interface ScheduleContext {
   playbooks: ReadonlyMap<string, NonNullable<SchedulePlaybook>>;
 }
 
+/** What the tick's due runs also read: `sessions.autoStart`. */
+export interface ScheduleTickContext extends ScheduleContext {
+  autoStart: boolean;
+}
+
 function playbookOf(context: ScheduleContext, schedule: ScheduleSettings): SchedulePlaybook {
   return context.playbooks.get(schedule.playbook) ?? null;
 }
@@ -88,7 +93,7 @@ function scheduleEvent(now: number, ticketId: number | null): EventRecord {
  * The server's tick over the schedules: forgets each removed schedule, then checks each configured one, each step an event of its own
  * with its fact, as the check's records stood before it.
  */
-export function applySchedules(store: ScheduleStore, context: ScheduleContext, now: number): void {
+export function applySchedules(store: ScheduleStore, context: ScheduleTickContext, now: number): void {
   for (const name of removedSchedules(store.schedules.states(), context.schedules)) {
     store.beginEvent(scheduleEvent(now, store.work.scheduleTicket(name)?.id ?? null), { logWithoutChanges: true });
     store.recordFact({ type: 'schedule-removed' });
@@ -97,7 +102,7 @@ export function applySchedules(store: ScheduleStore, context: ScheduleContext, n
 
   for (const [name, schedule] of Object.entries(context.schedules)) {
     const ticket: Ticket | null = store.work.scheduleTicket(name);
-    const check = checkSchedule({ ticket, state: store.schedules.state(name), open: ticket !== null && hasOpenWorkItem(store, ticket.id), playbook: playbookOf(context, schedule) }, name, schedule, folderOf(context, schedule), now);
+    const check = checkSchedule({ ticket, state: store.schedules.state(name), open: ticket !== null && hasOpenWorkItem(store, ticket.id), playbook: playbookOf(context, schedule), autoStart: context.autoStart }, name, schedule, folderOf(context, schedule), now);
 
     store.beginEvent(scheduleEvent(now, ticket?.id ?? null), { logWithoutChanges: check.changed !== null });
 

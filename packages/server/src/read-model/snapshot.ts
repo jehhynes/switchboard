@@ -123,6 +123,8 @@ export interface Snapshot {
   repos: RepoEntry[];
   /** The schedules Run now offers, in settings order. */
   schedules: { name: string; playbook: string }[];
+  /** `sessions.autoStart`: whether work from triage or a schedule queues by itself. */
+  autoStart: boolean;
   /** Sources being polled. */
   sources: string[];
   /** The registered providers, in display order. */
@@ -286,6 +288,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
     playbooks: [...playbooks.values()].filter((playbook) => playbook.kind === 'task').map(({ name, description }) => ({ name, description })),
     repos: settings.repos.map(({ name, folder }) => ({ name, folder })),
     schedules: Object.entries(settings.schedules).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),
+    autoStart: settings.sessions.autoStart,
     sources: [...sources],
     providers: inputs.providers,
     sourceStates: Object.entries(settings.sources).map(([name, source]) => ({ name, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name) })),

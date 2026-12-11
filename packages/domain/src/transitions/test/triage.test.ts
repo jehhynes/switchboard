@@ -3,7 +3,7 @@ import type { Ticket } from '../../model.js';
 import { parsePlaybooks } from '../../settings/playbook.js';
 import type { TaskPlaybook, TriagePlaybook } from '../../settings/playbook.js';
 import { STUB_PROVIDERS } from '../../providers/test/providers.js';
-import { lastActedOn, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
+import { AUTO_START_OFF, lastActedOn, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
 import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, TriageFact, TriageSucceededEvent } from '../triage.js';
 
 // The transitions run on records built here without a store.
@@ -67,7 +67,7 @@ function triaging(change: Partial<TriagedItem> = {}): TriagedItem {
 }
 
 function result(change: Partial<ResultRecords> = {}): ResultRecords {
-  return { attempt: running(), item: triaging(), playbook: CASE, repo: 'acme/app', defaultRepository: 'acme/app', ...change };
+  return { attempt: running(), item: triaging(), playbook: CASE, repo: 'acme/app', defaultRepository: 'acme/app', autoStart: true, ...change };
 }
 
 function succeeded(change: Partial<TriageSucceededEvent> = {}): TriageSucceededEvent {
@@ -221,6 +221,19 @@ describe('result', () => {
     expect(triageSucceeded(result(), succeeded({ stale: true }), NOW)).toMatchObject({ fact: { ...TRIAGED, stale: true } });
     expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the default repository acme/app, so it waits for Start.' });
     expect(status({ repo: 'acme/tools', defaultRepository: '' })).toEqual({ status: 'queued' });
+    expect(status({ playbook: REPLY }, { playbook: 'support:reply' })).toEqual({ status: 'unstarted', error: null });
+  });
+
+  it('keeps the work item of a playbook that starts by itself waiting for Start, with the reason, while auto-start is off', () => {
+    const status = (records: Partial<ResultRecords>, event: Partial<TriageSucceededEvent> = {}) => {
+      const changes = triageSucceeded(result({ autoStart: false, ...records }), succeeded(event), NOW);
+      return 'item' in changes && changes.item !== null && 'status' in changes.item ? changes.item.status : changes;
+    };
+
+    expect(status({})).toEqual({ status: 'unstarted', error: AUTO_START_OFF });
+    // A reason that holds whatever the switch keeps its own wording, and a playbook that waits gives none.
+    expect(status({}, { stale: true })).toEqual({ status: 'unstarted', error: NOTHING_NEW });
+    expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the default repository acme/app, so it waits for Start.' });
     expect(status({ playbook: REPLY }, { playbook: 'support:reply' })).toEqual({ status: 'unstarted', error: null });
   });
 

@@ -125,7 +125,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
 
     // The server ticks every minute, so a schedule's run starts within a minute of its time.
     if (event.type === 'tick') {
-      applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks }, context.now);
+      applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, autoStart: context.settings.sessions.autoStart }, context.now);
     }
 
     const record = eventRecord(store, event, context.now);
@@ -212,7 +212,7 @@ class Flow {
       case 'triage-succeeded':
       case 'triage-failed':
       case 'triage-cancelled':
-        return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources }, event, now);
+        return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources, autoStart: context.settings.sessions.autoStart }, event, now);
       case 'session-started':
       case 'session-start-pending':
       case 'session-start-unconfirmed':

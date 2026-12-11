@@ -31,7 +31,7 @@ export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageR
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 export const github: SourceGroup = { kind: 'github', icon: GITHUB_ICON, enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] };
 export const zoho: SourceGroup = { kind: 'zoho', label: 'Zoho Desk', icon: ZOHO_ICON, enabled: true, title: 'desk: on\nhelp: off\nClick to choose', sources: [{ name: 'desk', enabled: true }, { name: 'help', enabled: false }] };
-export const header = (patch: Partial<PageHeader> = {}): PageHeader => ({ notices: [], sources: [github, zoho], repos: [{ name: 'w1', folder: 'D:/w1' }], schedules: [], providers: PROVIDERS, ...patch });
+export const header = (patch: Partial<PageHeader> = {}): PageHeader => ({ notices: [], sources: [github, zoho], repos: [{ name: 'w1', folder: 'D:/w1' }], schedules: [], autoStart: true, providers: PROVIDERS, ...patch });
 export const notice = (id: string, patch: Partial<PageNotice> = {}): PageNotice => ({ id, class: 'action', text: `Notice ${id}`, at: 10_000 - 8 * 60_000, dismissible: false, ...patch });
 export const orphans = notice('orphans:1', { text: '1 open session without a work item.', dismissible: true, action: { kind: 'held', label: 'Review' } });
 
@@ -42,7 +42,7 @@ export const orphans = notice('orphans:1', { text: '1 open session without a wor
   beforeEach(() => {
     posts = [];
     // The server's answers to the list header's commands once done.
-    answers = Object.fromEntries(['/page-source', '/page-poll', '/page-notice-dismiss'].map((name) => [name, { status: 200, body: { done: true } }]));
+    answers = Object.fromEntries(['/page-source', '/page-auto-start', '/page-poll', '/page-notice-dismiss'].map((name) => [name, { status: 200, body: { done: true } }]));
     root = document.createElement('div');
     document.body.replaceChildren(root);
     localStorage.clear();

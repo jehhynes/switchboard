@@ -6,7 +6,7 @@ import type { PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderR
 import { stateStale } from '@volant/domain/conversation/conversation';
 import { markOf, turnOf } from '@volant/domain/list/group';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
-import { NOTHING_NEW } from '@volant/domain/transitions/triage';
+import { AUTO_START_OFF, NOTHING_NEW } from '@volant/domain/transitions/triage';
 import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
 import type { IconTone, Mark } from '@volant/shared/list/marks';
 import { wakeText } from '@volant/shared/list/snooze';
@@ -163,6 +163,8 @@ export interface PageHeader {
   repos: Array<{ name: string; folder: string }>;
   /** The schedules the New session form can run now. */
   schedules: { name: string; playbook: string }[];
+  /** `sessions.autoStart`, which the header's switch shows and sets. */
+  autoStart: boolean;
   /** The registered providers, in display order, whose marks the conversation picker draws. */
   providers: ProviderDescriptor[];
 }
@@ -204,6 +206,7 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
     sources: sourceGroups(snapshot.sourceStates),
     repos: snapshot.repos,
     schedules: snapshot.schedules,
+    autoStart: snapshot.autoStart,
     providers: snapshot.providers,
     ...(snapshot.held === undefined ? {} : { held: snapshot.held.map((one) => heldRow(snapshot, one, now)) }),
     cards: boardTicketsOf(snapshot),
@@ -219,7 +222,7 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
 
 /** The page's list header, from the read model, so the header and the list agree; the New session form asks `page-folders` for its folders. */
 export function pageHeader(model: Omit<PageHeader, 'notices'>, notices: PageNotice[]): PageHeader {
-  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, providers: model.providers };
+  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, autoStart: model.autoStart, providers: model.providers };
 }
 
 /** The row listed for `target`, or null when no group lists it. */
@@ -317,7 +320,7 @@ type RowLines = Pick<PageRow, 'time' | 'mark' | 'details' | 'issue' | 'dim'>;
 const WARNING_GLYPH = '\u{ea6c}';
 
 /** Routine stop reasons that pause a work item calmly rather than alerting with a warning icon. */
-const ROUTINE_STOPS: ReadonlySet<string> = new Set([TURN_ENDED_MESSAGE, SESSION_ENDED_MESSAGE, STOPPED, NOTHING_NEW]);
+const ROUTINE_STOPS: ReadonlySet<string> = new Set([TURN_ENDED_MESSAGE, SESSION_ENDED_MESSAGE, STOPPED, NOTHING_NEW, AUTO_START_OFF]);
 
 /** The work item's active error or warning and its severity tier, or null when it has neither. */
 function itemIssue(item: WorkItemView): PageRowIssue | null {

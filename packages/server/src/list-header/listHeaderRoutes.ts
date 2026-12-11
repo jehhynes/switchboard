@@ -1,4 +1,4 @@
-import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
+import { AUTO_START_SET, DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import type { PageListGroup } from '../read-model/readModel.js';
 import type { Store } from '../db/store.js';
 import type { DoneSearch } from '../read-model/doneSearch.js';
@@ -11,6 +11,8 @@ import type { SourcesService } from '../sources/service.js';
 
 export interface ListHeaderRoutesDeps {
   sources: Pick<SourcesService, 'setEnabled' | 'pollNow'>;
+  /** Sets `sessions.autoStart` in settings.json; returns why it could not, or null. */
+  setAutoStart(enabled: boolean): Promise<string | null>;
   notices: Pick<Notices, 'dismiss'>;
   doneSearch: DoneSearch;
   store: Store;
@@ -27,7 +29,7 @@ export interface ListHeaderRoutesDeps {
   noticesChanged(): void;
 }
 
-/** The list header's commands: a source turned on or off, a poll now, a notice dismissed, the search further back and the list read whole. */
+/** The list header's commands: a source turned on or off, auto-start turned on or off, a poll now, a notice dismissed, the search further back and the list read whole. */
 export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
   return [
     handleRoute(SOURCE_SET, async ({ name, enabled }) => {
@@ -39,6 +41,8 @@ export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
 
       return doneOr(why);
     }),
+    // settings.json's reload puts the change in force and sends every page's list header.
+    handleRoute(AUTO_START_SET, async ({ enabled }) => doneOr(await deps.setAutoStart(enabled))),
     handleRoute(SOURCES_POLL, async () => doneOr(deps.sources.pollNow())),
     handleRoute(NOTICE_DISMISS, async (input) => {
       const why = deps.notices.dismiss(deps.views().model.notices, 'id' in input ? input.id : null);

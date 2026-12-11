@@ -108,6 +108,7 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
       { name: 'support', folder: 'D:/git/support' },
     ],
     schedules: [{ name: 'self-review', playbook: 'ops:performance-review' }],
+    autoStart: true,
     sources: ['github'],
     sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }],
     namespaces: { github: 'dev', zoho: 'support', adhoc: '' },

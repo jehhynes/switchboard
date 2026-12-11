@@ -31,7 +31,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 
 - **Skills and CLIs do the work; Volant Code is the control plane.** The provider CLI is the harness and skills drive the work. When a capability requires writing to a source or repository, a session runs a skill rather than Volant Code writing directly.
 - **Least authority.** Unattended sessions get the least permission level under which they can finish.
-- **Auto-start local work, wait for external writes.** Playbooks that only read, draft, or commit locally can auto-start. Playbooks that push, post, assign, or act on unclear requests wait for operator Start or stop at an approval gate.
+- **Auto-start local work, wait for external writes.** Playbooks that only read, draft, or commit locally can auto-start. Playbooks that push, post, assign, or act on unclear requests wait for operator Start or stop at an approval gate. The list header's auto-start switch (`sessions.autoStart`) turns all automatic starts off at once; it holds no work the operator starts.
 - **Work item first, sessions second.** The operator manages work items; sessions are how work runs.
 - **Observed state only.** Show what sources, providers, and session reports actually state. A failed or incomplete source poll changes nothing.
 - **Visible failure, no silent retries.** Every failure appears on its work item with its cause.
@@ -59,7 +59,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 ## How it works
 
 - **Sources and pools:** Enabled sources poll on an interval. Tickets entering the assigned state create work items; pool tickets are triaged and wait to be picked. Ad-hoc prompts and calendar schedules create work items without an external ticket.
-- **Triage and playbooks:** A one-shot classifier reads the ticket context and chooses a playbook. Playbooks either auto-start or wait in Not started, subject to concurrency limits and open blockers.
+- **Triage and playbooks:** A one-shot classifier reads the ticket context and chooses a playbook. Playbooks either auto-start or wait in Not started, subject to concurrency limits and open blockers. While the auto-start switch is off, work from triage or a schedule waits in Not started with that reason; work already queued stays queued.
 - **Sessions and providers:** Each playbook picks an agent provider and model. If a playbook requires a worktree and none is linked, a worktree setup session runs first. Sessions report progress, artifacts, links, questions, and approval requests back to Volant Code.
 - **One page, any device:** The web UI groups work items by what needs attention (Ready for review, Blocked on you, In progress, Not started, Snoozed, Done) and shows the conversation, question cards, artifacts, git changes, files, history, and live console side by side. It adapts for desktop, tablet, and phone, and supports browser dictation and optional Open in VS Code.
 - **Browser extension:** An optional extension marks GitHub project boards with Volant Code status, hides snoozed cards, manages a Volant Code tab group, and hosts embedded link tabs alongside conversations.
