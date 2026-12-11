@@ -154,8 +154,9 @@
   --vc-artifact-background: #fff;
   --vc-dot-foreground: #fff;
   --vc-message-blue: light-dark(var(--vc-accent), var(--vc-accent-message-dark));
-  --vc-attention-badge: color-mix(in srgb, var(--vc-status-warning) 50%, var(--vc-bar-background));
-  --vc-attention-badge-foreground: #fff;
+  /* Light: a bright amber, which white text can't be read on; dark: the warning yellow half on the bar, under white text. */
+  --vc-attention-badge: light-dark(#F5B400, color-mix(in srgb, var(--vc-status-warning) 50%, var(--vc-bar-background)));
+  --vc-attention-badge-foreground: light-dark(#2B2000, #fff);
 }
 /*
  * Shadows, whole box-shadow values in the widget shadow's colour: a popover's (menus, the @ and / lists), a dropdown's (the folder list), a
