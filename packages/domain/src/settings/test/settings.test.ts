@@ -47,7 +47,7 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         alerts: { surface: 'auto', needsYouSound: true },
-        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false },
+        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, background: { dim: 60, blur: 24 } },
       },
       warnings: [],
     });
@@ -74,7 +74,7 @@ describe('parseSettings', () => {
           github: { pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, background: { dim: 30, blur: 0 } },
       }), PROVIDERS
     );
 
@@ -97,7 +97,7 @@ describe('parseSettings', () => {
         },
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, background: { dim: 30, blur: 0 } },
       },
       warnings: [],
     });
@@ -120,6 +120,18 @@ describe('parseSettings', () => {
     expect(parseSettings('{"web":{"port":1.5}}', PROVIDERS)).toEqual({ errors: ['web.port must be a whole number from 0 to 65535.'] });
     expect(parseSettings('{"web":{"iframeBrowser":"yes"}}', PROVIDERS)).toEqual({ errors: ['web.iframeBrowser must be true or false.'] });
     expect(parseSettings('{"web":{"messageTimes":1}}', PROVIDERS)).toEqual({ errors: ['web.messageTimes must be true or false.'] });
+  });
+
+  it("refuses a background that is not an object, Dim or Blur outside their ranges, and other background keys", () => {
+    const errors = (web: unknown) => {
+      const result = parseSettings(JSON.stringify({ web }), PROVIDERS);
+
+      return 'errors' in result ? result.errors : [];
+    };
+
+    expect(errors({ background: 'dusk.png' })).toEqual(['web.background must be an object.']);
+    expect(errors({ background: { dim: 91, blur: -1, fit: 'cover' } })).toEqual(['web.background.fit is not a setting.', expect.stringMatching(/^web\.background\.dim must be a whole number from 0 to 90\./), expect.stringMatching(/^web\.background\.blur must be a whole number from 0 to 48\./)]);
+    expect(errors({ background: { dim: 90, blur: 48 } })).toEqual([]);
   });
 
   it('refuses a remote host with a port, a scheme, an IP address or one label, a login with spaces, and a tailscale that is not true or false', () => {

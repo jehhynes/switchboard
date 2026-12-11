@@ -3,7 +3,7 @@ import type { Issue } from '@volant/shared/settings/issue';
 import type { ProviderDeclarations } from '../contract/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { samePath } from '../git/repo.js';
-import { ALERTS_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
+import { ALERTS_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
 import type { Provider } from '../model.js';
 import type { SourceIdentity } from '../contract/source.js';
@@ -71,6 +71,14 @@ export interface ViewSettings {
   messageTimes: boolean;
   /** Hold to talk (`web.holdToTalk`). */
   holdToTalk: boolean;
+  /** The background image's Dim and Blur (`web.background`), and its version, or null with none. */
+  background: BackgroundSettings & { image: string | null };
+}
+
+/** How the background image shows: `dim` the percentage it fades towards the page's colour, `blur` its blur radius in pixels. */
+export interface BackgroundSettings {
+  dim: number;
+  blur: number;
 }
 
 /** The web page. */
@@ -97,6 +105,8 @@ export interface WebSettings {
   foldReplyDetails: boolean;
   /** The experimental hold-to-talk mic button on a touch screen; off by default. */
   holdToTalk: boolean;
+  /** How the background image, when one is set, shows behind the page on every device. */
+  background: BackgroundSettings;
 }
 
 /** A DNS name with at least two labels, lowercase, that is not an IP address: the form a remote host takes. */
@@ -651,9 +661,9 @@ function parseWeb(read: Reader, webIn: Json): WebSettings {
     }
   }
 
-  const web = currentWebKeys(webIn);
-
-  return readFields(
+  const all = currentWebKeys(webIn);
+  const { background: _background, ...web } = all;
+  const fields = readFields(
     read,
     web,
     'web',
@@ -662,7 +672,9 @@ function parseWeb(read: Reader, webIn: Json): WebSettings {
       allowedHosts: () => read.names(web, 'allowedHosts', 'web', REMOTE_HOST, 'host names such as pc.tailnet.ts.net, without a port'),
       allowedLogins: () => read.names(web, 'allowedLogins', 'web', /^[^\s,;]+$/, 'logins without spaces'),
     },
-  ) as unknown as WebSettings;
+  );
+
+  return { ...fields, background: readFields(read, read.section(all, 'background', 'web.background'), 'web.background', BACKGROUND_FIELDS) } as unknown as WebSettings;
 }
 
 /** A source's `explorerFolders`: distinct plain relative folder paths; a trailing slash is dropped. */

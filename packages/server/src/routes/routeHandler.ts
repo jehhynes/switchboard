@@ -56,8 +56,8 @@ export function doneOr(why: Why): RouteReply<{ done: true }> {
   return why === null ? { status: 200, body: { done: true } } : { status: 409, body: typeof why === 'string' ? { error: why } : why };
 }
 
-/** A file route handler's answer: the file under its media type, or a refusal. */
-export type FileReply = { status: 200; body: null; file: ServedFile } | Refusal;
+/** A file route handler's answer: the file under its media type, with an `ETag` when a request that sends it back may get 304, or a refusal. */
+export type FileReply = { status: 200; body: null; file: ServedFile; etag?: string } | Refusal;
 
 export type DownloadReply = { status: 200; body: null; download: Buffer } | Refusal;
 
@@ -252,6 +252,34 @@ export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, 
       const scope = scopeOf(route, 'session', input.value, context);
 
       return 'recheck' in scope ? handle(input.value, bytes, scope as SessionScope, context) : scope;
+    },
+  };
+}
+
+/** Joins a `page` upload route's declaration to the server's handler, which runs only on a query the declaration parsed, once the file's bytes are read. */
+export function handlePageUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, bytes: Buffer, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
+  declares(route, 'page');
+
+  return {
+    route,
+    answer: async (query, context, bytes = Buffer.alloc(0)) => {
+      const input = route.input.parse(query);
+
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, bytes, context);
+    },
+  };
+}
+
+/** Joins a file route that names no page key, which the page's sign-in alone allows, to the server's handler. */
+export function handlePageFile<I>(route: FileRoute<I>, handle: (input: I, context: RouteContext) => Promise<FileReply>): RouteHandler {
+  declares(route, 'none');
+
+  return {
+    route,
+    answer: async (query, context) => {
+      const input = route.input.parse(query);
+
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
     },
   };
 }

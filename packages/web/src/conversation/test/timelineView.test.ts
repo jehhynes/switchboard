@@ -22,7 +22,7 @@ describe('the timeline view (timelineView.ts)', () => {
       {
         session: { get: () => NO_SESSION },
         connection: { connected: () => true, key: () => 'k' },
-        settings: { get: () => ({ foldReplyDetails: true, messageTimes: false, iframeBrowser: false, holdToTalk: false }) },
+        settings: { get: () => ({ foldReplyDetails: true, messageTimes: false, iframeBrowser: false, holdToTalk: false, background: null }) },
         list: { get: () => ({ groups: [], header: null }) },
         asked: { get: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() },
         composer: { giveBack: vi.fn(), newDraft: { drafting: () => false } },

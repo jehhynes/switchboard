@@ -2,9 +2,9 @@ import type { ViewSettings, WebSettings } from '@volant/domain/settings/settings
 import { SETTINGS, SETTINGS_RELOADED } from '@volant/shared/routes/pageEvents';
 import type { PageEvents } from '../page/pageEvents.js';
 
-/** The settings the page's views read, from `web`. */
-function viewSettings(web: WebSettings): ViewSettings {
-  return { foldReplyDetails: web.foldReplyDetails, messageTimes: web.messageTimes, iframeBrowser: web.iframeBrowser, holdToTalk: web.holdToTalk };
+/** The settings the page's views read, from `web` and the background image's version, null with none. */
+function viewSettings(web: WebSettings, image: string | null): ViewSettings {
+  return { foldReplyDetails: web.foldReplyDetails, messageTimes: web.messageTimes, iframeBrowser: web.iframeBrowser, holdToTalk: web.holdToTalk, background: { ...web.background, image } };
 }
 
 /**
@@ -15,17 +15,23 @@ export class PageSettings {
   constructor(
     private readonly pageEvents: Pick<PageEvents, 'register' | 'pages' | 'notify'>,
     private readonly web: () => WebSettings,
+    /** The background image's version, null with none. */
+    private readonly background: () => string | null,
   ) {
-    pageEvents.register({ hello: () => ({ settings: viewSettings(this.web()) }) });
+    pageEvents.register({ hello: () => ({ settings: viewSettings(this.web(), this.background()) }) });
   }
 
   /** settings.json reloaded: every page's views read the settings again, and its Settings the file. */
   reloaded(): void {
-    for (const key of this.pageEvents.pages()) {
-      this.pageEvents.notify(key, SETTINGS, { settings: viewSettings(this.web()) });
-    }
-
+    this.viewsChanged();
     this.fileChanged();
+  }
+
+  /** The background image was set or removed: every page's views read the settings again. */
+  viewsChanged(): void {
+    for (const key of this.pageEvents.pages()) {
+      this.pageEvents.notify(key, SETTINGS, { settings: viewSettings(this.web(), this.background()) });
+    }
   }
 
   /** settings.json or a source's state changed: every page's Settings reads the file again. */

@@ -41,7 +41,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -94,7 +98,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "settings.json is not valid JSON: Unexpected end of JSON input",
@@ -150,7 +158,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "settings.json must contain an object.",
@@ -212,7 +224,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "settings.extra is not a setting.",
@@ -279,7 +295,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "playbooks must be an object. sessions must be an object. triage must be an object. sources must be an object. schedules must be an object. alerts must be an object. web must be an object.",
@@ -375,7 +395,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "triage.speed is not a setting. triage.model must be a string. triage.concurrency must be a whole number of at least 1. triage.timeoutSeconds must be a whole number of at least 1.",
@@ -463,7 +487,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "web.other is not a setting. web.port must be a whole number from 0 to 65535. web.iframeBrowser must be true or false. web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port. web.allowedLogins must be a list of logins without spaces. web.tailscale must be true or false. web.messageTimes must be true or false.",
@@ -559,7 +587,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "alerts.needsYouSound must be true or false. web.foldReplyDetails must be true or false.",
@@ -628,7 +660,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "alerts.extra is not a setting. alerts.surface must be one of auto, web, system.",
@@ -704,7 +740,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.codex must be an object. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.model must be a string. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.claudePath must be a path. sessions.codeMode must be true or false. sessions.nodePath must be a path to node or node.exe with no spaces or shell characters. sessions.installHooks must be true or false.",
@@ -812,7 +852,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.codex.sandbox is not a setting. sessions.codexPath must be a path. sessions.codex.model must be a string. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
@@ -890,7 +934,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
@@ -954,7 +1002,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -1011,7 +1063,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "plugins must list module paths, each absolute or starting with ~.",
@@ -1072,7 +1128,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "plugins must list module paths, each absolute or starting with ~.",
@@ -1151,7 +1211,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sources.Bad_Name: a source's name must be lowercase letters, digits and hyphens. sources.schedule: schedules are set under schedules. sources.adhoc: list its folder in Settings › Repositories. sources.gh2.enabled is not a setting; turn a source on and off in the list's header.",
@@ -1229,7 +1293,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sources.github must be an object.",
@@ -1310,7 +1378,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sources.github.repository must be a string. sources.github.kind must be a string. sources.github.pollIntervalSeconds must be a whole number of at least 10. sources.github.triagePlaybook must be a string. sources.github.setupPrompt must be a string. sources.github.namespace must be a string. sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
@@ -1424,7 +1496,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sources.zoho.repository names web, which is not in Settings › Repositories. sources.github.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
@@ -1521,7 +1597,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "repos[0].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app. repos[1].folder must be an absolute path. repos[3].folder: d:\\b is already listed as app. repos[4] must be an object with a name and a folder. repos[5].extra is not a setting. repos[6].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app. repos[7].name: app is listed twice.",
@@ -1624,7 +1704,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sources.github.explorerFolders must be a list of folders relative to the worktree, such as out/reports, with forward slashes and no .., .git or node_modules.",
@@ -1822,7 +1906,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -1968,7 +2056,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -2066,7 +2158,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -2174,7 +2270,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -2256,7 +2356,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
@@ -2334,7 +2438,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sources.zoho: zoho is a source kind, so a source of kind github needs another name.",
@@ -2424,7 +2532,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sources.github.labels.acme/web: github names a source. sources.gh-two.labels.acme/other: api already labels acme/api. sources.gh-two.project: sources.github already reads project acme/1.",
@@ -2509,7 +2621,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sources.github.repo cannot change from acme/old while the source has tickets; add another source for acme/app.",
@@ -2614,7 +2730,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -2721,7 +2841,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens. schedules.nightly.extra is not a setting. schedules.nightly.playbook must name a task playbook. schedules.nightly.repo must name a repository in Settings › Repositories. schedules.weekly.repo names missing, which is not in Settings › Repositories. schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun. schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.monthly.day must be a whole number from 1 to 31. schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.hand.day applies only to a weekly or monthly schedule. schedules.hand.at applies only with every. schedules.often.every must be one of day, week, month. schedules.often.at must be a time from 00:00 to 23:59, such as 09:00. schedules.entry must be an object. schedules.entry.playbook must name a task playbook. schedules.entry.repo must name a repository in Settings › Repositories. schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
@@ -2938,7 +3062,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -3071,7 +3199,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -3438,7 +3570,11 @@
           "tailscale": true,
           "messageTimes": true,
           "foldReplyDetails": true,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -3643,7 +3779,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -3915,7 +4055,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,

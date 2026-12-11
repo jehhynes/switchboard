@@ -4,6 +4,7 @@ import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { h } from 'preact';
 import { connectionSlice } from '../connection/connectionSlice.js';
+import { upload } from '../connection/call.js';
 import { pageCommands } from '../connection/pageCommands.js';
 import { FAILURE_TEXT, READ_MS, timedFetch } from '../connection/request.js';
 import { consoleFeature } from '../console/consoleFeature.js';
@@ -47,6 +48,9 @@ import { installInvite } from '../pwa/installInvite.js';
 import type { InviteBrowser } from '../pwa/installInvite.js';
 import { settings } from '../settings/settings.js';
 import { webSettings } from '../settings/webSettings.js';
+import { backgroundAddress, backgroundValues } from '../settings/pages/background.js';
+import { BACKGROUND_REMOVE, BACKGROUND_UPLOAD } from '@volant/shared/routes/backgroundRoutes';
+import { pageBackground } from './pageBackground.js';
 import { linksFeature } from '../tabs/linksFeature.js';
 import { tabCommands } from '../tabs/tabCommands.js';
 import { fitting, opened as openedSlice } from '../tabs/tabs.js';
@@ -126,7 +130,7 @@ export interface FeatureBase {
 }
 
 /** The frame's hosts the features draw into and listen on: all but the list header's, the icon strip's, the note's and the connection's, which the page's tree and the connection's draw fill. */
-export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'toast' | 'settings'>;
+export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'toast' | 'settings' | 'pageBackground'>;
 
 /** Builds the page's features into `shell`'s hosts. */
 export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageDeps, { store, focus, signal }: FeatureBase, hooks: FeatureHooks) {
@@ -326,6 +330,29 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         listView.drawer.close();
         held.close();
       },
+      background: {
+        image: () => settingsShown.background()?.image ?? null,
+        set: async (file) => {
+          const key = link.key();
+
+          if (key === null) {
+            return 'The page is not connected to Volant Code.';
+          }
+
+          try {
+            const answer = await upload(timers, BACKGROUND_UPLOAD, key, { name: file.name }, file, signal);
+
+            return 'value' in answer ? null : String(answer.failed.body['error'] ?? `${file.name} was not set as the background (status ${answer.failed.status}).`);
+          } catch (failure) {
+            return `${file.name} was not set as the background: the server did not answer (${String(failure)}).`;
+          }
+        },
+        remove: async () => {
+          const answer = await callRoute(BACKGROUND_REMOVE, {});
+
+          return 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The background image was not removed.');
+        },
+      },
       closed: () => {
         focus.after(() => {
           if (!isPhone()) {
@@ -339,6 +366,25 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     },
     layers,
     store,
+  );
+
+  // The background image behind the page (pageBackground.tsx), with Settings' Dim and Blur while Settings is open, before they are saved.
+  pageBackground(
+    shell.pageBackground,
+    () => {
+      const shown = settingsShown.background();
+
+      if (shown === null || shown.image === null) {
+        return null;
+      }
+
+      const draft = settingsPane.isOpen() ? (settingsPane.state()?.value ?? null) : null;
+      const { dim, blur } = draft === null ? shown : backgroundValues(draft);
+
+      return { src: backgroundAddress(shown.image), dim, blur };
+    },
+    [settingsShown.subscribe, settingsPane.subscribe],
+    signal,
   );
 
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.

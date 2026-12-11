@@ -1,7 +1,7 @@
 // The web settings slice: the settings the server sends the page in its `hello` and each `settings` event,
 // Fold reply details (`web.foldReplyDetails`), Show message times and notes (`web.messageTimes`), embedded link tabs (`web.iframeBrowser`) and
-// Hold to talk (`web.holdToTalk`). Only this module writes it.
-import type { PageEvent } from '@volant/shared/routes/pageEvents';
+// Hold to talk (`web.holdToTalk`) and the background image (`web.background` and the image's version). Only this module writes it.
+import type { PageBackground, PageEvent } from '@volant/shared/routes/pageEvents';
 import type { Store } from '../shell/store.js';
 
 export interface WebSettings {
@@ -9,11 +9,13 @@ export interface WebSettings {
   readonly messageTimes: boolean;
   readonly iframeBrowser: boolean;
   readonly holdToTalk: boolean;
+  /** The background image's Dim, Blur and version; null until the server names them. */
+  readonly background: Readonly<PageBackground> | null;
 }
 
 /** Adds the web settings slice to the store and gives its selectors and the page's writes from its stream. */
 export function webSettings(store: Store) {
-  const slice = store.own<'webSettings', WebSettings>('webSettings', { foldReplyDetails: false, messageTimes: false, iframeBrowser: false, holdToTalk: false });
+  const slice = store.own<'webSettings', WebSettings>('webSettings', { foldReplyDetails: false, messageTimes: false, iframeBrowser: false, holdToTalk: false, background: null });
 
   return {
     // ---- Selectors ----
@@ -24,6 +26,8 @@ export function webSettings(store: Store) {
     iframeBrowser: (): boolean => slice.get().iframeBrowser,
     /** Whether the hold-to-talk button is on. */
     holdToTalk: (): boolean => slice.get().holdToTalk,
+    /** The background image's Dim, Blur and version, or null before the server named them. */
+    background: (): Readonly<PageBackground> | null => slice.get().background,
 
     // ---- Writes ----
     /** Takes one event of the stream: a `hello` keeps a setting it leaves out, but embedded link tabs and hold to talk only while it names them. */
@@ -36,9 +40,16 @@ export function webSettings(store: Store) {
           messageTimes: event.settings?.messageTimes ?? now.messageTimes,
           iframeBrowser: event.settings?.iframeBrowser === true,
           holdToTalk: event.settings?.holdToTalk === true,
+          background: event.settings?.background ?? now.background,
         });
       } else if (event.type === 'settings') {
-        slice.set({ foldReplyDetails: event.settings?.foldReplyDetails === true, messageTimes: event.settings?.messageTimes === true, iframeBrowser: event.settings?.iframeBrowser === true, holdToTalk: event.settings?.holdToTalk === true });
+        slice.set({
+          foldReplyDetails: event.settings?.foldReplyDetails === true,
+          messageTimes: event.settings?.messageTimes === true,
+          iframeBrowser: event.settings?.iframeBrowser === true,
+          holdToTalk: event.settings?.holdToTalk === true,
+          background: event.settings?.background ?? null,
+        });
       }
     },
   };

@@ -87,7 +87,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     const { configDir, read, save } = setup({
       plugins: ['/local/approved-plugin.mjs'],
       sessions: { installHooks: false, nodePath: '/opt/node', concurrency: 2 },
-      web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: false },
+      web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: false, background: { dim: 70 } },
     });
 
     const remoteRead = await read.answer({}, { key: 'p2', remote: true });
@@ -95,16 +95,17 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
 
     expect(value).toEqual({
       sessions: { concurrency: 2 },
-      web: { iframeBrowser: false },
+      web: { iframeBrowser: false, background: { dim: 70 } },
     });
 
-    const saved = await save.answer({ value: { sessions: { concurrency: 5 }, web: { iframeBrowser: true } }, version }, { key: 'p2', remote: true });
+    // A paired device sets the background's Dim and Blur as this computer does.
+    const saved = await save.answer({ value: { sessions: { concurrency: 5 }, web: { iframeBrowser: true, background: { dim: 40, blur: 12 } } }, version }, { key: 'p2', remote: true });
 
     expect(saved).toMatchObject({ status: 200, body: { saved: true } });
     expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({
       plugins: ['/local/approved-plugin.mjs'],
       sessions: { installHooks: false, nodePath: '/opt/node', concurrency: 5 },
-      web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: true },
+      web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: true, background: { dim: 40, blur: 12 } },
     });
   });
 

@@ -193,6 +193,7 @@ function buildRemoteAllowTree(providers: ProviderDeclarations): { [key: string]:
       foldReplyDetails: true,
       iframeBrowser: true,
       holdToTalk: true,
+      background: true,
     },
   };
 }

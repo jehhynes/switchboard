@@ -214,3 +214,37 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 .file-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
   &::before { font-family: seti; font-size: 150%; font-style: normal; font-weight: normal; line-height: 1; -webkit-font-smoothing: antialiased; }
 }
+/*
+ * The background image (pageBackground.tsx): one fixed layer under the whole page, the image covering it, blurred, its blurred edges kept off
+ * the screen, and faded towards the overlay colour by Dim. One blurred layer, not a backdrop-filter on each pane, which is slow on phones.
+ * While it shows (html.page-background) the panes take their surfaces' translucent copies (theme.css) and #root, which fills the gaps between
+ * them, none. Stay opaque: every box over other content (inputs, menus, dialogs, cards, code blocks, bubbles, the list's drawer and the
+ * maximized column), every heading and bar stuck over scrolling content, the console, artifact frames, and on a phone the top bars, from which
+ * iOS colours its status bar (above), and a conversation swiped back over the list.
+ */
+#page-background { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--vc-page-background-overlay);
+  & > img { position: absolute; inset: calc(var(--vc-page-background-blur) * -2); width: calc(100% + var(--vc-page-background-blur) * 4); height: calc(100% + var(--vc-page-background-blur) * 4); object-fit: cover; filter: blur(var(--vc-page-background-blur)); }
+  &::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--vc-page-background-overlay) var(--vc-page-background-dim), transparent); }
+}
+html.page-background {
+  & :is(body, #root) { background: transparent; }
+  & :is(.icon-strip, .list-header, .header) { background: var(--vc-bar-translucent); }
+  & #root > .bottom-bar { background: var(--vc-bar-translucent); }
+  & #root > .side { background: var(--vc-content-translucent); }
+  & #root > .main { --vc-tab-surface: var(--vc-chat-translucent); background: var(--vc-chat-translucent); }
+  & #root.wide > .detail { --vc-tab-surface: var(--vc-content-translucent); background: var(--vc-content-translucent); }
+  & :is(.settings-main, .settings-nav, #panel.task-manager-pane) { background: transparent; }
+  /* Opaque over the image: menus and popovers, which drop their glass, our messages' bubble, tinted over the conversation's colour, and History's sticky toolbar. */
+  & :is(.glass, .question-waiting, .qc-menu, .folder-menu) { background: var(--glass-fill); }
+  & { --vc-message-bubble: color-mix(in srgb, var(--vc-message-blue) calc(var(--vc-tint) * 15 / 14), var(--vc-chat-background)); }
+  & #root > .main .hist-toolbar { background: var(--vc-chat-background); }
+  & #root > .detail .hist-toolbar { background: var(--vc-content); }
+}
+:where(html:not(.phone)).page-background {
+  & #root.drawers:not(.listing) > .side, & #root.wide.maximized > :is(.side, .detail) { background: var(--vc-content); }
+  & #root.wide.maximized > .detail { --vc-tab-surface: var(--vc-content); }
+}
+:where(html.phone).page-background {
+  & #root :is(.header, .list-header, .settings-head) { background: var(--vc-bar-background); }
+  & #root.swiping > .main { background: var(--vc-chat-background); }
+}

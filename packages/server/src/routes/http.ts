@@ -429,14 +429,21 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
         if (answer instanceof Promise) {
           answer.then((reply) => {
+            // A file opened for an answer that is refused instead.
+            const unsent = (): void => {
+              if (reply.file !== undefined && 'handle' in reply.file) void reply.file.handle.close();
+            };
+
             // A read that names no page key has no page stream that a revoke or a change of remote access ends, so its access is checked again
             // once it is answered.
             if (declared.route.access.scope === 'none' && !stillAllowed()) {
+              unsent();
               json(response, 403, DEVICE_GONE);
             } else if (route.access.scope === 'none' && !page.access.allows(request.headers.cookie, origin)) {
+              unsent();
               json(response, 401, { error: 'unauthorized', code: REFUSAL.signedOut });
             } else if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
-              sendFile(response, declared.route, reply.file);
+              sendFile(response, declared.route, reply.file, reply.etag === undefined ? undefined : { etag: reply.etag, asked: request.headers['if-none-match'] });
             } else {
               jsonCompressed(request, response, reply);
             }

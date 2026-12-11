@@ -4,6 +4,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { FieldRow, NameFields } from './fieldRows.js';
 import { type Field, type SectionView } from './fields.js';
 import { FileBlock } from './pages/advanced.js';
+import { BackgroundBlock, type BackgroundView } from './pages/background.js';
 import { BrowserBlock } from './pages/browser.js';
 import { DevicesBlock, type RemoteView } from './pages/devices.js';
 import { ReposBlock } from './pages/repos.js';
@@ -35,6 +36,8 @@ export interface View {
   ask: Ask | null;
   /** Devices' paired devices and Pair a device. */
   remote: RemoteView;
+  /** Appearance's background image. */
+  background: BackgroundView;
 }
 
 export interface Handlers {
@@ -59,6 +62,9 @@ export interface Handlers {
   signOut(id: string): void;
   /** Copies the pairing address. */
   copyAddress(): void;
+  /** Makes a file the background image, or removes it. */
+  setBackground(file: File): void;
+  removeBackground(): void;
 }
 
 const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, providers: [], providerLabels: {}, providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
@@ -405,6 +411,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}
+          {section.block === 'background' ? <BackgroundBlock state={state} background={view.background} on={on} /> : null}
         </div>
       </section>
     );

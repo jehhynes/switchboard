@@ -49,16 +49,19 @@ export interface Frame {
   readonly settings: HTMLElement;
   /** The hold-to-talk button's place, the screen's bottom right corner in every layout; on a phone just above the bottom navigation bar. */
   readonly holdTalk: HTMLElement;
+  /** The background image's layer, under everything (pageBackground.tsx). */
+  readonly pageBackground: HTMLElement;
 }
 
 /**
- * The frame: the left icon strip; the list's column with its header, banner, list, the install invitation and the drawer's sash; the list's sash and the open
+ * The frame: the background image's layer; the left icon strip; the list's column with its header, banner, list, the install invitation and the drawer's sash; the list's sash and the open
  * drawer's backdrop; the conversation's header, banner, pane, note and composer; the conversation's sash; the History and Artifacts column; the phone's bottom
  * bar; the hold-to-talk button; the list header's dialog, the page's dialog, History's States dialog, the connection screen, the live region, the toast and Settings.
  */
 export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
   return (
     <>
+      <div id="page-background" hidden></div>
       <nav class="icon-strip" aria-label="Navigation"></nav>
       <aside class="side">
         <div class="side-head"></div>
@@ -135,5 +138,6 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     toast: host('#toast'),
     settings: host('#settings'),
     holdTalk: host('#hold-talk'),
+    pageBackground: host('#page-background'),
   };
 }

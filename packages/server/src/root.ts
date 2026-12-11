@@ -105,6 +105,7 @@ import { NOTICE, VIEWED } from '@volant/shared/routes/pageEvents';
 import { PageEvents } from './page/pageEvents.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
+import { BackgroundImage, backgroundRoutes } from './settings/background.js';
 import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
 import { ticketHistoryRoute } from './read-model/ticketHistory.js';
@@ -545,7 +546,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   });
   pageEvents.register(questions);
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
-  const pageSettings = new PageSettings(pageEvents, () => settings().web);
+  // The background image in the Volant Code folder, which every page shows; each change reaches every page with its view settings.
+  const background = new BackgroundImage(volantFolder, () => pageSettings.viewsChanged());
+  const pageSettings = new PageSettings(pageEvents, () => settings().web, () => background.version());
 
   config.onReload((next) => {
     remote.read(next.settings.web);
@@ -604,6 +607,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       ...pageShows,
     }),
     ...conversationRoutes(conversation),
+    ...backgroundRoutes(background),
     ...questionRoutes(questions),
     pageUploadRoute({ session: (id) => store.sessions.session(id), refusesMessages: (session) => conversation.refusesMessages(session), now }),
     pageResumeRoute({ session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),

@@ -196,3 +196,17 @@
    is #CBCCD1, 1.42:1 on the conversation's strip, more than dark's 1.31:1. */
 :root { --vc-tab-divider: light-dark(#CBCCD1, var(--vc-border)); }
 
+
+/*
+ * The background image (Settings' Appearance, pageBackground.tsx), under the page while one is set: faded towards the overlay, the scheme's
+ * deepest colour, by Dim. The panes then take these translucent copies of their surfaces: the darker a surface, the more opaque, and the
+ * conversation least, so the page's structure stays readable while the image shows most where the page is lightest; dark's are more opaque,
+ * since a bright image shows through a dark pane the most. With Dim and Blur at their defaults, muted text keeps 4.5:1 on each over a light or
+ * a dark photo (theme.test.ts).
+ */
+:root {
+  --vc-page-background-overlay: var(--vc-content);
+  --vc-bar-translucent: light-dark(color-mix(in srgb, var(--vc-chrome) 80%, transparent), color-mix(in srgb, var(--vc-chrome) 88%, transparent));
+  --vc-content-translucent: light-dark(color-mix(in srgb, var(--vc-content) 75%, transparent), color-mix(in srgb, var(--vc-content) 86%, transparent));
+  --vc-chat-translucent: light-dark(color-mix(in srgb, var(--vc-chrome) 70%, transparent), color-mix(in srgb, var(--vc-chrome) 84%, transparent));
+}

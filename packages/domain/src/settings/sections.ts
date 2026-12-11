@@ -99,6 +99,15 @@ export const WEB_FIELDS: readonly Field[] = [
   },
 ];
 
+/**
+ * `web.background`: how the background image shows behind the page on every device. The defaults keep muted text readable over a light or a
+ * dark picture (theme.test.ts); lower values show more of it.
+ */
+export const BACKGROUND_FIELDS: readonly Field[] = [
+  { key: 'dim', label: 'Dim', type: 'integer', help: "Fades the image towards the page's colour.", default: 60, min: 0, max: 90, unit: '%' },
+  { key: 'blur', label: 'Blur', type: 'integer', help: "Softens the image's detail, so it does not compete with text.", default: 24, min: 0, max: 48, unit: 'px' },
+];
+
 /** A `repos` entry's keys: how work names the repository, and its main checkout. */
 export const REPO_FIELDS: readonly Field[] = [
   { key: 'name', label: 'Name', type: 'text', help: 'owner/name as the source names the repository, such as acme/app; any short name for one no source names.', hint: 'e.g. acme/app' },

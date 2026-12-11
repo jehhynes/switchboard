@@ -133,7 +133,7 @@ describe('Settings on the web page', () => {
     await settle();
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
-    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Embedded browser'], labels: ['Show alerts in', 'Alert sound', 'Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Embedded browser tabs'] });
+    expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Appearance', 'Embedded browser'], labels: ['Show alerts in', 'Alert sound', 'Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Dim', 'Blur', 'Embedded browser tabs'] });
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
@@ -932,5 +932,62 @@ describe('Settings on the web page', () => {
     await settle();
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
     remote.end();
+  });
+  it("shows the background image with Choose image… and Remove, which act at once, and Dim and Blur, which Save writes, warning below their defaults", async () => {
+    let image: string | null = null;
+    const set = vi.fn(async (file: File) => (file.name === 'big.png' ? 'big.png is larger than 10 MB.' : ((image = 'v7'), null)));
+    const remove = vi.fn(async () => ((image = null), null));
+    const ended = new AbortController();
+
+    onTestFinished(() => ended.abort());
+
+    const pane = settings(host, { signal: ended.signal, post: async (name: string, body: Record<string, unknown>) => (posts.push({ name, body }), (answers[name] as Answer) ?? { status: 404, body: { error: 'not found' } }), closed: () => {}, local: () => true, background: { image: () => image, set, remove } });
+
+    pane.open();
+    await settle();
+    await go('display');
+
+    const block = host.querySelector('[data-key="settings-background"]')!;
+    const choose = (name: string) => {
+      const input = block.querySelector<HTMLInputElement>('input[type=file]')!;
+
+      Object.defineProperty(input, 'files', { configurable: true, value: [new File(['png'], name, { type: 'image/png' })] });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const slider = (path: string) => field<HTMLInputElement>(path);
+
+    expect(block.querySelector('.background-thumb')?.textContent).toBe('No image');
+    expect(buttonIn('[data-key="settings-background"]', 'Remove').disabled).toBe(true);
+    expect(block.querySelector<HTMLInputElement>('input[type=file]')!.accept).toBe('image/png,image/jpeg,image/webp');
+    expect([slider('web.background.dim').value, slider('web.background.dim').min, slider('web.background.dim').max]).toEqual(['60', '0', '90']);
+    expect([slider('web.background.blur').value, slider('web.background.blur').min, slider('web.background.blur').max]).toEqual(['24', '0', '48']);
+    expect(texts('[data-key="settings-background"] .settings-range-value')).toEqual(['60%', '24 px']);
+    expect(block.querySelector('.background-low')).toBeNull();
+
+    // A refused file says why and keeps no image; a taken one shows at its version's address.
+    choose('big.png');
+    await settle();
+    expect(texts('[data-key="settings-background"] .settings-field-error')).toEqual(['big.png is larger than 10 MB.']);
+    choose('dusk.png');
+    await settle();
+    expect(set.mock.calls.map(([file]) => file.name)).toEqual(['big.png', 'dusk.png']);
+    expect(host.querySelector<HTMLImageElement>('[data-key="settings-background"] img.background-thumb')?.getAttribute('src')).toBe('/v1/conversation/background?v=v7');
+    expect(host.querySelector('[data-key="settings-background"] .settings-field-error')).toBeNull();
+    buttonIn('[data-key="settings-background"]', 'Remove').click();
+    await settle();
+    expect(remove).toHaveBeenCalledOnce();
+    expect(host.querySelector('[data-key="settings-background"] .background-thumb')?.textContent).toBe('No image');
+    // Neither touches settings.json, so the bar stays away.
+    expect(host.querySelector('.settings-bar')).toBeNull();
+
+    slider('web.background.dim').value = '30';
+    slider('web.background.dim').dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(texts('[data-key="settings-background"] .settings-range-value')).toEqual(['30%', '24 px']);
+    expect(host.querySelector('.background-low')?.textContent).toBe('Below the defaults (60% and 24 px), text can be hard to read over a bright image.');
+    answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
+    button('Save').click();
+    await settle();
+    expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { installHooks: false }, web: { background: { dim: 30 } } }]);
   });
 });

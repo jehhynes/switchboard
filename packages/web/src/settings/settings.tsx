@@ -7,6 +7,7 @@ import type { Layers } from '../shell/layers.js';
 import { isPhone } from '../shell/layout.js';
 import type { Store } from '../shell/store.js';
 import { type Field, getAt, isObject, readField, setAt } from './fields.js';
+import { NO_BACKGROUND } from './pages/background.js';
 import { copyAddress, NO_REMOTE } from './pages/devices.js';
 import { applyPlaybookField, setPlaybook, withPlaybook } from './pages/playbooks.js';
 import { SESSIONS_PAGE } from './pages/sessions.js';
@@ -37,6 +38,12 @@ export interface SettingsDeps {
   root?: HTMLElement;
   /** Whether the page is this computer's (shows Devices and Advanced when true); defaults to true. */
   local?(): boolean;
+  /** The background image: its version, null with none, and its upload and removal, each giving why it failed, or null. */
+  background?: {
+    image(): string | null;
+    set(file: File): Promise<string | null>;
+    remove(): Promise<string | null>;
+  };
   /** Ends the window listeners with the page. */
   signal: AbortSignal;
 }
@@ -86,7 +93,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE() };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), background: NO_BACKGROUND() };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -160,7 +167,25 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
+  /** Sets or removes the background image, then shows the outcome. */
+  const changeBackground = async (change: () => Promise<string | null>): Promise<void> => {
+    const shown = view.background;
+
+    if (shown.busy) {
+      return;
+    }
+
+    shown.busy = true;
+    shown.error = null;
+    draw();
+    shown.error = await change();
+    shown.busy = false;
+    draw();
+  };
+
   const draw = (): void => {
+    view.background.image = deps.background?.image() ?? null;
+
     if (!view.open) {
       mount(host, null);
       slice?.set({ open: false, drill: view.drill, depth: view.navPath.length, rev: ++rev });
@@ -763,6 +788,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     discard: closeNow,
     editCell,
     editRepo,
+    setBackground: (file) => void changeBackground(() => deps.background?.set(file) ?? Promise.resolve(null)),
+    removeBackground: () => void changeBackground(() => deps.background?.remove() ?? Promise.resolve(null)),
     pair: () => void devices({ pair: true }),
     signOut: (id) => void devices({ revoke: id }),
     copyAddress: () => {
@@ -906,6 +933,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     SideHead: () => renderSettingsSideHead(view, handlers),
     SideNav: () => renderSettingsSideNav(state, view, handlers, isPhone() && view.drill === 'nav'),
     MainHead: () => renderSettingsMainHead(state, view, handlers),
-    MainBody: () => renderSettingsMainBody(state, view, handlers, !isPhone() || view.drill === 'page'),
+    MainBody: () => {
+      // The image changes with the page's settings, which redraw the panes without Settings' own draw.
+      view.background.image = deps.background?.image() ?? null;
+      return renderSettingsMainBody(state, view, handlers, !isPhone() || view.drill === 'page');
+    },
   };
 }

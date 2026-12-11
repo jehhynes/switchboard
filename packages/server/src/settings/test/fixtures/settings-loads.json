@@ -41,7 +41,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -114,7 +118,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -170,7 +178,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -229,7 +241,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -300,7 +316,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.codex.sandbox is not a setting. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.model must be a string. sessions.claudePath must be a path. sessions.codexPath must be a path. sessions.nodePath must be a path. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. sessions.codex.model must be a string. sessions.installHooks must be true or false. sessions.codeMode must be true or false.",
@@ -371,7 +391,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.provider must be one of claude, codex.",
@@ -429,7 +453,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.codex must be an object.",
@@ -489,7 +517,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
@@ -548,7 +580,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.claudePath must be a path. sessions.codexPath must be a path.",
@@ -607,7 +643,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.codeMode must be true or false.",
@@ -668,7 +708,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.model must be a string. sessions.codex.model must be a string.",
@@ -729,7 +773,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.codex.sandbox is not a setting.",
@@ -843,7 +891,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -1021,7 +1073,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": null,
@@ -1131,7 +1187,11 @@
           "tailscale": false,
           "messageTimes": false,
           "foldReplyDetails": false,
-          "holdToTalk": false
+          "holdToTalk": false,
+          "background": {
+            "dim": 60,
+            "blur": 24
+          }
         }
       },
       "settingsError": "sessions.provider must be one of claude, codex.",

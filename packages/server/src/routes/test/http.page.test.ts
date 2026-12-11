@@ -49,6 +49,7 @@ import { ARTIFACT, LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/file
 import { item, session } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
+import { BackgroundImage, backgroundRoutes } from '../../settings/background.js';
 
 let dir: string;
 
@@ -182,6 +183,11 @@ describe('the web page routes', () => {
     const installed: boolean[] = [];
     let keys = 0;
     const folder = join(dir, 'w1');
+    // The background image, in a Volant Code folder of the test's own; each change counted.
+    const backgroundChanges: number[] = [];
+
+    mkdirSync(join(dir, 'volant'), { recursive: true });
+    const background = new BackgroundImage(join(dir, 'volant'), () => backgroundChanges.push(backgroundChanges.length + 1));
 
     mkdirSync(join(folder, 'chat', 'page'), { recursive: true });
     writeFileSync(join(folder, 'chat', 'page.html'), '<script>1</script>');
@@ -295,13 +301,14 @@ describe('the web page routes', () => {
         handleRoute(HELD_STOP, async (input, context) => { posted.push(input); contexts.push(callerOf(context)); return { status: 200, body: { stopped: input.id } }; }),
         handleRoute(HOLDER_RESTART, async (input, context) => { posted.push(input); contexts.push(callerOf(context)); return { status: 200, body: { started: true } }; }),
         dictationLogRoute(() => {}, () => 0),
+        ...backgroundRoutes(background),
       ],
     });
 
     const link = await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` });
     const url = new URL(JSON.parse(link.body).url as string);
 
-    return { posted, contexts, reads, uploaded, uploadLogs, closed, consoles, url, folder, installed, iframe, access: page.access, open: () => page.opened() };
+    return { posted, contexts, reads, uploaded, uploadLogs, closed, consoles, url, folder, installed, iframe, access: page.access, open: () => page.opened(), backgroundChanges };
   }
 
   it('serves a read-only server log tail only to a signed-in page with a valid line count', async () => {
@@ -1228,6 +1235,51 @@ describe('the web page routes', () => {
 
     stream.destroy();
     await until(() => (closed.includes('page-1') ? true : null));
+  });
+
+  it('sets the background image from an open page, serves it to the signed-in page under its version as ETag, and removes it', async () => {
+    const { url, backgroundChanges } = await serve();
+    const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
+
+    stream.on('error', () => {});
+    stream.end();
+    await until(() => (http.clients() === 1 ? true : null));
+
+    const origin = `http://127.0.0.1:${http.port}`;
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('dusk')]);
+    const version = createHash('sha256').update(png).digest('hex').slice(0, 16);
+    const upload = (bytes: Buffer, headers: Record<string, string> = { Cookie: cookie, Origin: origin }, key = 'page-1') => sendBytes(http.port, `/v1/conversation/background-upload?pageKey=${key}&name=dusk.png`, { 'Content-Type': 'image/png', ...headers }, bytes);
+    const image = (headers: Record<string, string>) => send(http.port, 'GET', `/v1/conversation/background?v=${version}`, headers);
+
+    // No image yet; a page key of no open page, another origin and a GIF are refused, and none changes the background.
+    expect((await image({ Cookie: cookie })).status).toBe(404);
+    expect((await upload(png, { Cookie: cookie, Origin: origin }, 'page-9')).status).toBe(403);
+    expect((await upload(png, { Cookie: cookie, Origin: 'http://evil.test' })).status).toBe(403);
+    const gif = await upload(Buffer.from('GIF89a....'));
+
+    expect([gif.status, JSON.parse(gif.body)]).toEqual([400, { error: 'dusk.png is not a PNG, JPEG or WebP image.' }]);
+    expect(backgroundChanges).toEqual([]);
+
+    const taken = await upload(png);
+
+    expect([taken.status, JSON.parse(taken.body)]).toEqual([200, { version }]);
+    expect(backgroundChanges).toEqual([1]);
+
+    // Served by the cookie alone, under its media type and version, asked again each time and unchanged while the version holds.
+    const served = await image({ Cookie: cookie });
+
+    expect([served.status, served.headers['content-type'], served.headers['etag'], served.headers['cache-control'], served.body]).toEqual([200, 'image/png', `"${version}"`, 'private, no-cache', png.toString('utf8')]);
+    expect((await image({ Cookie: cookie, 'If-None-Match': `"${version}"` })).status).toBe(304);
+    expect((await image({ Cookie: cookie, 'If-None-Match': '"older"' })).status).toBe(200);
+    expect((await image({})).status).toBe(401);
+
+    const removed = await send(http.port, 'POST', '/v1/conversation/background-remove', { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, { pageKey: 'page-1' });
+
+    expect([removed.status, JSON.parse(removed.body)]).toEqual([200, { removed: true }]);
+    expect(backgroundChanges).toEqual([1, 2]);
+    expect((await image({ Cookie: cookie })).status).toBe(404);
+    stream.destroy();
   });
 
   it("takes a file the composer attaches only with the cookie, from its own origin, for a page key of the sign-in's own page, with or without its length and at most 10 MB", async () => {

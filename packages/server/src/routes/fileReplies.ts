@@ -35,14 +35,37 @@ function openedSize(opened: OpenedFd | null): { fd: number; size: number } | nul
 }
 
 /**
- * A file route's answer, under its media type, inline, never cached, and under the artifacts' sandbox when its route sandboxes every file or it
+ * A file route's answer, under its media type, inline, and under the artifacts' sandbox when its route sandboxes every file or it
  * is an SVG, so an SVG's scripts run with an opaque origin. A file opened for it is read from that handle, no further than its checked size.
+ * Never cached, but for one with an `ETag`: the browser keeps it and asks again each time, and gets 304 while `asked`, the request's
+ * `If-None-Match`, names that `ETag`.
  */
-export function sendFile(response: ServerResponse, route: FileRoute<unknown>, file: ServedFile): void {
+export function sendFile(response: ServerResponse, route: FileRoute<unknown>, file: ServedFile, cache?: { etag: string; asked: string | undefined }): void {
   const size = 'bytes' in file ? file.bytes.length : file.size;
   const sandboxed = route.sandbox === 'every file' || file.mime === 'image/svg+xml';
+  const cached = cache === undefined ? { 'Cache-Control': 'no-store' } : { 'Cache-Control': 'private, no-cache', ETag: cache.etag };
 
-  response.writeHead(200, { 'Content-Type': file.mime, 'Content-Length': size, 'Cache-Control': 'no-store', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', ...(sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
+  // A client gone while the file opened: piping into its closed response would throw and leave the handle open.
+  if (response.destroyed) {
+    if ('handle' in file) {
+      void file.handle.close();
+    }
+
+    return;
+  }
+
+  if (cache !== undefined && cache.asked === cache.etag) {
+    response.writeHead(304, cached);
+    response.end();
+
+    if ('handle' in file) {
+      void file.handle.close();
+    }
+
+    return;
+  }
+
+  response.writeHead(200, { 'Content-Type': file.mime, 'Content-Length': size, ...cached, 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', ...(sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
 
   if ('bytes' in file) {
     response.end(file.bytes);

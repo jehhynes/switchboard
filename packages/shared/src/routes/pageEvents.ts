@@ -21,12 +21,23 @@ import type { SessionView } from './sessionRoutes.js';
 import { pageTabsSchema } from './tabRoutes.js';
 import type { PageTabs } from './tabRoutes.js';
 
+/**
+ * The background image behind the page: Dim as a percentage and Blur in pixels (`web.background`), and the image's version, which its address
+ * carries (backgroundRoutes.ts), or null with no image.
+ */
+export interface PageBackground {
+  dim: number;
+  blur: number;
+  image: string | null;
+}
+
 /** The settings the page reads from its stream. */
 export interface PageSettings {
   foldReplyDetails?: boolean;
   messageTimes?: boolean;
   iframeBrowser?: boolean;
   holdToTalk?: boolean;
+  background?: PageBackground;
 }
 
 const settings = objectOf<PageSettings>({
@@ -34,6 +45,7 @@ const settings = objectOf<PageSettings>({
   messageTimes: absentOr(booleanSchema),
   iframeBrowser: absentOr(booleanSchema),
   holdToTalk: absentOr(booleanSchema),
+  background: absentOr(objectOf<PageBackground>({ dim: numberSchema, blur: numberSchema, image: nullOr(stringSchema) })),
 });
 
 /** The server's whole state for the stream's window: on each new stream, and again when its scope changes. */

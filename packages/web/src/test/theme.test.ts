@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
 import { schemeColours, schemeVariables } from './schemes.js';
 import { stylesheet } from './css.js';
+import { BACKGROUND_FIELDS } from '@volant/domain/settings/sections';
 
 /** The theme copy's variables as 2026 Dark and 2026 Light compute them. */
 const blocks = (): { dark: Map<string, string>; light: Map<string, string> } => schemeColours(PAGE_ASSETS['theme.css']!.body);
@@ -130,6 +131,61 @@ describe('the theme copy', () => {
       // 2026's selections are translucent, so each is read over what it lies on: the list over the editor's colour, a menu over its own.
       expect(contrast(colours.get('--vc-selection-foreground')!, colours.get('--vc-selection')!, colours.get('--vc-content')), `selected row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colours.get('--vc-foreground')!, colours.get('--vc-menu-selection')!, colours.get('--vc-raised')), `menu row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps muted text readable on each translucent pane over a bright or a dark background image at the default Dim, in both schemes', () => {
+    const dim = BACKGROUND_FIELDS.find((field) => field.key === 'dim')!.default as number;
+    // A typical image's light and dark areas once blurred: a bright sky and a night scene.
+    const images = { bright: '#c8c8c8', dark: '#282828' };
+    /** A `color-mix(in srgb, #rrggbb N%, transparent)` as #rrggbbaa. */
+    const translucent = (value: string): string => {
+      const mix = /^color-mix\(in srgb, (#[0-9A-Fa-f]{6}) (\d+)%, transparent\)$/.exec(value);
+
+      expect(mix, value).not.toBeNull();
+      return `${mix![1]}${Math.round((Number(mix![2]) / 100) * 255).toString(16).padStart(2, '0')}`;
+    };
+
+    for (const [scheme, colours] of Object.entries(blocks())) {
+      const overlay = colours.get('--vc-page-background-overlay')!;
+
+      expect(overlay, scheme).toBe(colours.get('--vc-content'));
+
+      for (const [image, sample] of Object.entries(images)) {
+        const dimmed = over(translucent(`color-mix(in srgb, ${overlay} ${dim}%, transparent)`), sample);
+
+        for (const pane of ['--vc-bar-translucent', '--vc-content-translucent', '--vc-chat-translucent']) {
+          for (const text of ['--vc-foreground', '--vc-muted']) {
+            expect(contrast(colours.get(text)!, translucent(colours.get(pane)!), dimmed), `${text} on ${pane} over a ${image} image in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
+    }
+  });
+
+  it('makes every glass menu opaque over the background image', () => {
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body).replace(/\/\*[\s\S]*?\*\//g, '');
+    const glass = /\n([^{}\n]+)\{ --glass-fill: var\(--vc-raised\);/.exec(css)![1]!.split(',').map((one) => one.trim());
+    const opaque = /html\.page-background :is\(([^)]*)\) \{ background: var\(--glass-fill\); \}/.exec(css)![1]!.split(',').map((one) => one.trim());
+
+    expect(glass).toContain('.glass');
+    expect(opaque).toEqual(glass);
+  });
+
+  it("makes the bars and the list more opaque than the conversation over the background image, and a dark scheme's panes more than a light one's", () => {
+    const alpha = (value: string) => Number(/ (\d+)%, transparent\)$/.exec(value)![1]);
+
+    for (const [scheme, colours] of Object.entries(blocks())) {
+      const [bar, content, chat] = ['--vc-bar-translucent', '--vc-content-translucent', '--vc-chat-translucent'].map((name) => alpha(colours.get(name)!));
+
+      expect(bar, scheme).toBeGreaterThan(chat!);
+      expect(content, scheme).toBeGreaterThan(chat!);
+    }
+
+    const { dark, light } = blocks();
+
+    for (const name of ['--vc-bar-translucent', '--vc-content-translucent', '--vc-chat-translucent']) {
+      expect(alpha(dark.get(name)!), name).toBeGreaterThan(alpha(light.get(name)!));
     }
   });
 
