@@ -3,7 +3,7 @@
  * the browser's speech recognition, which puts what you say into the box, and the words still being heard show dimmed after its text.
  */
 import type { RefObject } from 'preact';
-import { useLayoutEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 
 /** The mic's state: off, starting until the browser listens, or listening. */
 export type MicState = 'off' | 'starting' | 'listening';
@@ -102,11 +102,35 @@ export function fitLive(box: HTMLTextAreaElement, mirror: HTMLElement, live: boo
   mirror.scrollTop = box.scrollTop;
 }
 
-/** Fits a box and its live words at every draw (`fitLive`), and scrolls new live words into view at its end. */
+/**
+ * Fits a box and its live words at every draw (`fitLive`) and whenever the box's width changes, as on a turned phone or a resized column, which
+ * wraps the text and the copy anew; and scrolls new live words into view at its end.
+ */
 export function useLiveWords(box: RefObject<HTMLTextAreaElement | null>, mirror: RefObject<HTMLDivElement | null>, live: string, size: (box: HTMLTextAreaElement) => void): void {
-  useLayoutEffect(() => {
+  const fit = useRef(() => {});
+
+  fit.current = () => {
     if (box.current !== null && mirror.current !== null) fitLive(box.current, mirror.current, live !== '', size);
-  });
+  };
+  useLayoutEffect(() => fit.current());
+  useEffect(() => {
+    const element = box.current;
+
+    if (element === null || typeof ResizeObserver !== 'function') {
+      return undefined;
+    }
+
+    let width = element.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.offsetWidth !== width) {
+        width = element.offsetWidth;
+        fit.current();
+      }
+    });
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [box.current]);
   useLayoutEffect(() => {
     if (live !== '' && box.current !== null && mirror.current !== null) {
       box.current.scrollTop = box.current.scrollHeight;
