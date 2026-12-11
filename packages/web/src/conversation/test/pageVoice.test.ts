@@ -61,6 +61,13 @@ describe("the page's dictation log", () => {
     ]);
   });
 
+  it('adds the hold-to-talk press that ended a dictation, in whole milliseconds and pixels', () => {
+    const { voice, sent } = start();
+
+    voice.report('hold', { cause: 'cancel', ms: 900, sinceResultMs: null, results: 0, ...NO_EVENTS }, { ms: 940.6, movedPx: 111.7, offPx: 63.6 });
+    expect(sent.map((one) => [one.line.pressMs, one.line.movedPx, one.line.offPx])).toEqual([[941, 112, 64]]);
+  });
+
   it('keeps the lines it cannot send while offline, the newest few, and sends them in order once the page is back, saying how late', async () => {
     const { voice, sent, clock, connect } = start();
 

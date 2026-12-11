@@ -204,26 +204,38 @@
    Chat tab, whose composer has its own mic (holdToTalk.tsx). Its host is the
    page's own, fixed to the screen and no taller than 0, over the panes, the sashes and the install invitation, under the bars' menus, the
    drawer and dialogs (shell.css); its band starts right of the icon strip, so its line never covers the strip. See-through while idle, so what
-   is behind shows; dimmed and grey while it cannot take a hold; held, solid in the button colour, the mic pulsing as the composer's does while
-   it listens; off the button, the cancel look: a close mark in the error colour. Its line ends beside the button and grows to the left, one
-   line whose newest words stay at its right end, the words that may still change in italics as in the composer. */
-:root { --hold-talk-size: calc(var(--vc-space) * 14); --hold-talk-gap: calc(var(--vc-space) * 4); }
+   is behind shows; dimmed and grey while it cannot take a hold; held, from the press's first frame, solid in the button colour, a little
+   larger, with a ring around it, the mic pulsing as the composer's does while it listens; slid away, the cancel look: a close mark in the error
+   colour. Its line ends beside the button and grows to the left, one line whose newest words stay at its right end, the words that may still
+   change in italics as in the composer. The press takes an invisible zone (the button element, .hold-talk) around the round button
+   (.hold-talk-disc): a square of twice the button's size in the corner, from the screen's right edge and the host's bottom; beside a composer,
+   only the room the composer leaves it (below), so the zone never covers the composer or its controls, and never the console's keys bar,
+   which the host stays above. On a touch screen the button is 18 spaces (72px) across. */
+:root { --hold-talk-size: calc(var(--vc-space) * 14); --hold-talk-gap: calc(var(--vc-space) * 4); --hold-talk-zone: calc(var(--hold-talk-size) * 2); }
+@media (hover: none), (pointer: coarse) {
+  :root { --hold-talk-size: calc(var(--vc-space) * 18); }
+}
 #hold-talk { position: fixed; right: env(safe-area-inset-right); bottom: var(--vc-console-keys-top, env(safe-area-inset-bottom)); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); height: 0; pointer-events: none; }
 :where(html:not(.phone)) #hold-talk { left: calc(48px + env(safe-area-inset-left)); }
-/* While it shows, how far its top lies above the screen's bottom, which Update ready keeps above (connection.css). */
-#root.hold-talk-on { --vc-hold-talk-top: calc(var(--vc-console-keys-top, env(safe-area-inset-bottom)) + var(--hold-talk-gap) + var(--hold-talk-size)); }
+/* While it shows, how far its zone's top lies above the screen's bottom, which Update ready keeps above (connection.css), so it never takes a
+   press in the zone. */
+#root.hold-talk-on { --vc-hold-talk-top: calc(var(--vc-console-keys-top, env(safe-area-inset-bottom)) + var(--hold-talk-zone)); }
 /* Maximized, the History and Artifacts column covers the page beside the icon strip, so the button lies over it. */
 :where(html:not(.phone)) #root.wide.maximized > #hold-talk { z-index: var(--vc-z-hold-talk-maximized); }
 /* While a menu is open, the button drops under every layer, so no menu that reaches the corner loses a press to it: the Changes tab's menus
    stack inside its bar and tree, and the maximized column's inside the column; the selector outweighs the maximized rule above. */
 body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk { z-index: auto; }
-.hold-talk { position: absolute; right: var(--hold-talk-gap); bottom: var(--hold-talk-gap); display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--hold-talk-size); height: var(--hold-talk-size); padding: 0; border: 2px solid transparent; border-radius: 50%; color: var(--vc-button-foreground); background: var(--vc-button); box-shadow: var(--vc-shadow-popover); opacity: 0.5; cursor: pointer; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+.hold-talk { position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: var(--hold-talk-zone); height: var(--hold-talk-zone); padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  &.unavailable { cursor: default; }
+}
+.hold-talk-disc { position: absolute; right: var(--hold-talk-gap); bottom: var(--hold-talk-gap); display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--hold-talk-size); height: var(--hold-talk-size); border: 2px solid transparent; border-radius: 50%; color: var(--vc-button-foreground); background: var(--vc-button); box-shadow: var(--vc-shadow-popover); opacity: 0.5;
   & .codicon { font-size: calc(var(--vc-icon-large) * 1.5); }
-  &.held, &.cancel { opacity: 1; }
-  &.unavailable { opacity: 0.3; filter: grayscale(1); cursor: default; }
-  &.held.listening .codicon-mic-filled { animation: mic-pulse 2s ease-in-out infinite; }
-  &.held.starting .codicon-mic-filled { opacity: 0.6; }
-  &.cancel { border-color: var(--vc-error); color: var(--vc-error); background: var(--vc-raised); }
+  :is(.held, .cancel) > & { opacity: 1; }
+  .held > & { box-shadow: 0 0 0 calc(var(--vc-space) * 1.5) color-mix(in srgb, var(--vc-button) 35%, transparent), var(--vc-shadow-popover); transform: scale(1.08); }
+  .unavailable > & { opacity: 0.3; filter: grayscale(1); }
+  .held.listening > & .codicon-mic-filled { animation: mic-pulse 2s ease-in-out infinite; }
+  .held.starting > & .codicon-mic-filled { opacity: 0.6; }
+  .cancel > & { border-color: var(--vc-error); color: var(--vc-error); background: var(--vc-raised); }
   @media (prefers-reduced-motion: reduce) { & .codicon { animation: none; } }
 }
 .hold-talk-line { position: absolute; right: calc(var(--hold-talk-gap) * 1.5 + var(--hold-talk-size)); bottom: calc(var(--hold-talk-gap) + var(--hold-talk-size) / 2); transform: translateY(50%); box-sizing: border-box; max-width: calc(100% - var(--hold-talk-gap) * 2.5 - var(--hold-talk-size)); overflow: hidden; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-pill); color: var(--vc-foreground); background: var(--vc-raised); box-shadow: var(--vc-shadow-popover); white-space: nowrap; pointer-events: none; user-select: none; -webkit-user-select: none;
@@ -237,3 +249,7 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
    screen's right edge, as without the History and Artifacts column beside it and on a phone: its right padding grows to the button and its
    gaps, less the room the centred composer already leaves at its right (--hold-talk-room). */
 :where(#root.hold-talk-on:not(.wide)) #composer { --hold-talk-room: max(0px, (100% - var(--chat-width, 940px)) / 2); padding-right: max(var(--vc-composer-pad), calc(var(--hold-talk-size) + var(--hold-talk-gap) * 1.5 - var(--hold-talk-room))); }
+/* Beside a composer that shows there, the zone keeps to the room the composer leaves at the screen's right edge, less a right safe area; while
+   the maximized column shows the composer under it for its dictation, the composer leaves no room, so the zone is only the button's corner. */
+:where(#root.hold-talk-on:not(.wide):not(.off-conversation)):has(> .main > #composer:not([hidden])) > #hold-talk > .hold-talk { width: calc(var(--hold-talk-size) + var(--hold-talk-gap) * 1.5 - env(safe-area-inset-right)); }
+:where(#root.wide.maximized.dictating) > #hold-talk > .hold-talk { width: calc(var(--hold-talk-size) + var(--hold-talk-gap)); height: calc(var(--hold-talk-size) + var(--hold-talk-gap)); }

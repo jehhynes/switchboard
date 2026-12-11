@@ -9,8 +9,10 @@ import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
-import { speechRecognition, STOP_WAIT_MS } from '../dictation.js';
-import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_LOST, HOLD_NAME, HOLD_WHY, holdLost, holdToTalk } from '../holdToTalk.js';
+import { MicGroup, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import type { DictationEnd } from '../dictation.js';
+import { HOLD_BELOW, HOLD_CANCEL, HOLD_CANCEL_PX, HOLD_KEPT, HOLD_LISTENING, HOLD_LOST, HOLD_NAME, HOLD_WHY, holdLost, holdToTalk } from '../holdToTalk.js';
+import type { PressEnd } from '../pageVoice.js';
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) {
@@ -59,6 +61,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   const setting = store.own<'setting', { on: boolean }>('setting', { on });
   const toastBox = toast(toastHost);
   const sends: Array<Record<string, unknown>> = [];
+  const reports: Array<{ mic: string; cause: string; press: PressEnd | undefined }> = [];
   const held: Array<() => void> = [];
   let ops = 0;
   let ends = 0;
@@ -97,6 +100,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
+      voice: { mics: new MicGroup(), report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }) },
     },
     {
       session: session_,
@@ -125,12 +129,20 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
 
   const box = composerHost.querySelector('textarea')!;
   const button = (): HTMLButtonElement | null => holdHost.querySelector<HTMLButtonElement>('button.hold-talk');
-  /** A pointer event on the button at (x, y); the button's box is jsdom's empty one at (0, 0), so a point more than 12 px away is off it. */
-  const pointer = (type: string, x = 0, y = 0, pointerId = 1): boolean => {
+  /**
+   * A pointer event on the button at (x, y) at `at` ms; the round button's box is jsdom's empty one at (0, 0) unless the test places it, so a
+   * point more than `HOLD_CANCEL_PX` from both it and the press is clearly away.
+   */
+  const pointer = (type: string, x = 0, y = 0, pointerId = 1, at?: number): boolean => {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
 
     Object.defineProperty(event, 'pointerId', { value: pointerId });
+    if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
     return button()!.dispatchEvent(event);
+  };
+  /** Places the round button as a circle of `size` px centred at (x, y). */
+  const placeDisc = (x: number, y: number, size: number): void => {
+    vi.spyOn(button()!.querySelector('.hold-talk-disc')!, 'getBoundingClientRect').mockReturnValue({ left: x - size / 2, right: x + size / 2, top: y - size / 2, bottom: y + size / 2, width: size, height: size, x: x - size / 2, y: y - size / 2, toJSON: () => ({}) });
   };
 
   return {
@@ -142,6 +154,9 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     answer: (): void => held.shift()!(),
     button,
     pointer,
+    placeDisc,
+    /** Each dictation end logged: its mic, its cause and the press that ended it. */
+    reports,
     /** The line beside the button, or null. */
     line: (): HTMLElement | null => holdHost.querySelector<HTMLElement>('.hold-talk-line'),
     /** The italic words that may still change on the line, or null. */
@@ -414,6 +429,73 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(sends).toEqual([]);
     expect(line()).toBeNull();
+    close();
+  });
+
+  it('keeps holding while the finger rolls or drifts up to about a button width, and sends on its release there', async () => {
+    const { pointer, button, line, sends, reports, close } = start();
+    const drift = HOLD_CANCEL_PX - 5;
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['open the logs', true]);
+    pointer('pointermove', drift, 0);
+    pointer('pointermove', 0, drift);
+    await flush();
+    expect([button()!.className, line()!.textContent]).toEqual(['hold-talk held listening', 'open the logs']);
+    pointer('pointerup', 0, drift);
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
+    // A release that sends carries no press in the log.
+    expect(reports).toEqual([{ mic: 'hold', cause: 'stop', press: undefined }]);
+    close();
+  });
+
+  it("takes a press anywhere in its zone, cancels only once the finger is clearly away from both the press and the button's middle, and logs the press", async () => {
+    const { pointer, placeDisc, button, line, sends, reports, close } = start();
+
+    // A 72 px button whose middle is at (500, 500), pressed 50 px right of its middle, off the circle but in the zone.
+    placeDisc(500, 500, 72);
+    pointer('pointerdown', 550, 500, 1, 1_000);
+    FakeRecognition.last!.hear(['never mind', true]);
+    // Over the button's middle, but 86 px from the press: still held.
+    pointer('pointermove', 500, 430);
+    await flush();
+    expect(line()!.textContent).toBe('never mind');
+    // 100 px from the middle, 112 px from the press: clearly away.
+    pointer('pointermove', 500, 400);
+    await flush();
+    expect([button()!.className, line()!.textContent]).toEqual(['hold-talk cancel listening', HOLD_CANCEL]);
+    pointer('pointerup', 500, 400, 1, 1_940);
+    await flush();
+    expect(sends).toEqual([]);
+    // The press lasted 940 ms, the finger moved 112 px and was 64 px off the circle's edge.
+    expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 940, movedPx: Math.hypot(50, 100), offPx: 64 } }]);
+    close();
+  });
+
+  it('shows that the hold started before the next frame: held, listening, with its line', async () => {
+    const { pointer, button, line, close } = start();
+
+    pointer('pointerdown');
+    // Only microtasks run: no timer or frame.
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect([button()!.className, button()!.getAttribute('aria-pressed'), line()!.textContent]).toEqual(['hold-talk held starting', 'true', HOLD_LISTENING]);
+    close();
+  });
+
+  it("keeps the press from the browser's own touch handling and press-and-hold menu, and logs where the finger was when the browser took the touch", async () => {
+    const { pointer, placeDisc, reports, close } = start();
+
+    placeDisc(0, 0, 72);
+    // The press's default (focus, selection, scrolling) is prevented, and so is Windows' press-and-hold right click.
+    expect(pointer('pointerdown', 10, 0, 1, 100)).toBe(false);
+    expect(pointer('contextmenu', 10, 0)).toBe(false);
+    pointer('pointermove', 30, 40);
+    // A cancelled pointer's own point says nothing: the log takes the last one seen.
+    pointer('pointercancel', 0, 0, 1, 700);
+    await flush();
+    expect(reports).toEqual([{ mic: 'hold', cause: 'pointer-cancel', press: { ms: 600, movedPx: Math.hypot(20, 40), offPx: 50 - 36 } }]);
     close();
   });
 

@@ -50,6 +50,19 @@ describe('the page-dictation-end route', () => {
     expect(await post({ ...line, audioStartMs: -1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
   });
 
+  it("says how long a hold-to-talk press lasted, how far the finger moved and how far it was off the button, where the page sent them", async () => {
+    const { logged, post } = start();
+
+    expect(await post({ ...line, mic: 'hold', cause: 'cancel', results: 0, sinceResultMs: null, pressMs: 940, movedPx: 112, offPx: 64 })).toEqual({ status: 200, body: { logged: true } });
+    expect(logged).toEqual([
+      'Dictation ended: mic=hold cause=cancel ran=61.3s sinceResult=none results=0 pressed=0.9s moved=112px offButton=64px browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
+    ]);
+
+    for (const body of [{ ...line, movedPx: -1 }, { ...line, offPx: 1.5 }, { ...line, pressMs: null }]) {
+      expect(await post(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    }
+  });
+
   it('refuses a line it does not read, an oversize browser name, a long or odd cause, or a negative or huge time', async () => {
     const { logged, post } = start();
 

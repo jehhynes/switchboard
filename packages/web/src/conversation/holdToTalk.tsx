@@ -1,8 +1,9 @@
 // The experimental hold-to-talk button (`web.holdToTalk`): on a touch screen with speech recognition, a round mic in the screen's bottom right
 // corner, where a right thumb rests on a tablet held in both hands, while a work item is in view: not on the phone's list, Task Manager,
-// Settings or a pool ticket, nor over the phone's Chat tab, whose composer has its own mic. Held, it takes dictation with the browser's
-// speech recognition (dictation.ts) and shows the words on a line beside it; released, it sends them alone through the composer's Send path to
-// the work item shown once every word is final; slid off, it drops them. While the work item cannot take the words (a session that takes no
+// Settings or a pool ticket, nor over the phone's Chat tab, whose composer has its own mic. A press anywhere in the invisible zone around it
+// (composer.css) holds it. Held, it takes dictation with the browser's speech recognition (dictation.ts) and shows the words on a line beside
+// it; released, it sends them alone through the composer's Send path to the work item shown once every word is final; slid clearly away
+// (`HOLD_CANCEL_PX`), it drops them. While the work item cannot take the words (a session that takes no
 // message, another work item opening, the composer's own dictation) it stays in its corner, dimmed, and a press says why instead of
 // listening. Only this module writes the `holdToTalk` slice. One dictation at a time: a hold ends when another of the page's mics starts.
 // While the composer shows when the hold starts, the hold dictates into its box as the composer's mic does, and its release sends the whole box
@@ -20,6 +21,7 @@ import type { ComposerFeature } from './composerFeature.js';
 import { Dictation, HIDDEN_STOP } from './dictation.js';
 import type { RecognitionClass } from './dictation.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
+import type { PressEnd } from './pageVoice.js';
 import type { SessionSlice } from './sessionSlice.js';
 import type { MicState } from './voiceControls.js';
 
@@ -55,8 +57,11 @@ export const HOLD_WHY = {
   composerWords: "Wait for the composer's dictation to finish.",
   moved: 'The work item or session changed.',
 } as const;
-/** How far past the button's edge a finger still holds it, so a finger that rolls a little does not cancel. */
-export const HOLD_SLACK_PX = 12;
+/**
+ * How far a finger may go from where it pressed or from the button's middle, whichever is nearer, before its release cancels: about one
+ * button's width, so a finger that rolls or drifts on a large touch screen still holds it, and only a slide clearly away cancels.
+ */
+export const HOLD_CANCEL_PX = 80;
 /** A touch screen, as tokens.css sets its touch targets for. */
 export const TOUCH_QUERY = '(hover: none), (pointer: coarse)';
 
@@ -116,6 +121,8 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   let said: string | null = null;
   /** Why another work item opening keeps the button from a hold, as the page's tree last drew it; null with none. */
   let cover: string | null = null;
+  /** The press that is ending the hold, for the log line of the dictation end it causes; null otherwise. */
+  let pressEnd: PressEnd | null = null;
 
   const reset = (): void => {
     target = null;
@@ -140,9 +147,9 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     if (!box) {
       dictation.abort(cause);
     } else if (cause === 'cancel') {
-      composer.holdCancel();
+      composer.holdCancel(pressEnd ?? undefined);
     } else {
-      composer.holdFinish(cause, null);
+      composer.holdFinish(cause, null, pressEnd ?? undefined);
     }
   };
   /** Puts a hold's words below the draft of the work item it started in, with `error` above the box; with no words, only says `error`. */
@@ -169,7 +176,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     if (box) {
       reset();
       running = false;
-      composer.holdFinish(cause, said);
+      composer.holdFinish(cause, said, pressEnd ?? undefined);
       return;
     }
 
@@ -225,7 +232,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
       running = false;
       said = null;
-      voice.report('hold', end);
+      voice.report('hold', end, pressEnd ?? undefined);
 
       if (phase === 'idle' || phase === 'sending') {
         return;
@@ -365,11 +372,32 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
   /** The pointer holding the button, so a second finger changes nothing. */
   let pointer: number | null = null;
-  /** Whether a point is on the button, or within `HOLD_SLACK_PX` of it. */
-  const over = (button: Element, x: number, y: number): boolean => {
-    const box = button.getBoundingClientRect();
+  /** Where and when the held pointer pressed, and where it was last. */
+  let press = { x: 0, y: 0, at: 0, lastX: 0, lastY: 0 };
+  /** How far a point is from where the finger pressed, and from the round button's edge, 0 on it. */
+  const distances = (zone: Element, x: number, y: number): { moved: number; middle: number; off: number } => {
+    const disc = (zone.querySelector('.hold-talk-disc') ?? zone).getBoundingClientRect();
+    const middle = Math.hypot(x - (disc.left + disc.right) / 2, y - (disc.top + disc.bottom) / 2);
 
-    return x >= box.left - HOLD_SLACK_PX && x <= box.right + HOLD_SLACK_PX && y >= box.top - HOLD_SLACK_PX && y <= box.bottom + HOLD_SLACK_PX;
+    return { moved: Math.hypot(x - press.x, y - press.y), middle, off: Math.max(0, middle - disc.width / 2) };
+  };
+  /** Whether a point is clearly away: farther than `HOLD_CANCEL_PX` from both where the finger pressed and the button's middle. */
+  const slidOff = (zone: Element, x: number, y: number): boolean => {
+    const { moved, middle } = distances(zone, x, y);
+
+    return Math.min(moved, middle) > HOLD_CANCEL_PX;
+  };
+  /** Ends the hold with `end` as the press at (x, y) at `at`, which the log line of the dictation end it causes carries. */
+  const endPress = (zone: Element, x: number, y: number, at: number, end: () => void): void => {
+    const { moved, off } = distances(zone, x, y);
+
+    pressEnd = { ms: Math.max(0, at - press.at), movedPx: moved, offPx: off };
+
+    try {
+      end();
+    } finally {
+      pressEnd = null;
+    }
   };
   const handlers = {
     onPointerDown: (event: PointerEvent): void => {
@@ -389,6 +417,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       // No focus, text selection, scrolling or long-press menu: the press is the hold's alone.
       event.preventDefault();
       pointer = event.pointerId;
+      press = { x: event.clientX, y: event.clientY, at: event.timeStamp, lastX: event.clientX, lastY: event.clientY };
 
       // The button keeps the pointer's moves and its release wherever the finger goes; a pointer the browser no longer has throws.
       try {
@@ -401,7 +430,9 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     },
     onPointerMove: (event: PointerEvent): void => {
       if (event.pointerId === pointer && slice.get().phase === 'holding') {
-        const outside = !over(event.currentTarget as Element, event.clientX, event.clientY);
+        const outside = slidOff(event.currentTarget as Element, event.clientX, event.clientY);
+
+        press = { ...press, lastX: event.clientX, lastY: event.clientY };
 
         if (outside !== slice.get().outside) {
           set({ outside });
@@ -416,8 +447,10 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       pointer = null;
 
       if (slice.get().phase === 'holding') {
-        if (slice.get().outside || !over(event.currentTarget as Element, event.clientX, event.clientY)) {
-          discard('cancel');
+        const zone = event.currentTarget as Element;
+
+        if (slice.get().outside || slidOff(zone, event.clientX, event.clientY)) {
+          endPress(zone, event.clientX, event.clientY, event.timeStamp, () => discard('cancel'));
         } else {
           release();
         }
@@ -428,15 +461,21 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     onPointerCancel: (event: PointerEvent): void => {
       if (event.pointerId === pointer) {
         pointer = null;
-        lose('pointer-cancel', holdLost(HOLD_LOST.touch, false), (heard) => holdLost(HOLD_LOST.touch, heard));
+        // A cancelled pointer's own point may be 0, 0, so the log says where it last was.
+        endPress(event.currentTarget as Element, press.lastX, press.lastY, event.timeStamp, () =>
+          lose('pointer-cancel', holdLost(HOLD_LOST.touch, false), (heard) => holdLost(HOLD_LOST.touch, heard)),
+        );
       }
     },
     onLostPointerCapture: (event: PointerEvent): void => {
       if (event.pointerId === pointer && slice.get().phase === 'holding') {
         pointer = null;
-        lose('pointer-lost', holdLost(HOLD_LOST.touch, false), (heard) => holdLost(HOLD_LOST.touch, heard));
+        endPress(event.currentTarget as Element, press.lastX, press.lastY, event.timeStamp, () =>
+          lose('pointer-lost', holdLost(HOLD_LOST.touch, false), (heard) => holdLost(HOLD_LOST.touch, heard)),
+        );
       }
     },
+    // Windows' press and hold, which a browser takes for a right click, opens no menu.
     onContextMenu: (event: Event): void => event.preventDefault(),
   };
 
@@ -510,9 +549,11 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
           tabIndex={-1}
           {...handlers}
         >
-          <span class="mic-glyph">
-            <span class={`codicon codicon-${state.outside ? 'close' : state.phase === 'idle' ? 'mic' : 'mic-filled'}`} aria-hidden="true"></span>
-            {state.mic === 'starting' && !state.outside ? <span class="mic-ring" aria-hidden="true"></span> : null}
+          <span class="hold-talk-disc">
+            <span class="mic-glyph">
+              <span class={`codicon codicon-${state.outside ? 'close' : state.phase === 'idle' ? 'mic' : 'mic-filled'}`} aria-hidden="true"></span>
+              {state.mic === 'starting' && !state.outside ? <span class="mic-ring" aria-hidden="true"></span> : null}
+            </span>
           </span>
         </button>
       </>

@@ -15,6 +15,8 @@ export const DICTATION_LOG_WAITING = 20;
 
 /** The longest wait the log line can say. */
 const MAX_LATE_MS = 86_400_000;
+/** The longest distance the log line can say. */
+const MAX_PX = 100_000;
 
 /** The part of `navigator` the line reads. */
 export interface VoiceBrowser {
@@ -49,11 +51,18 @@ const codeOf = (cause: string): string => {
   return /^[A-Za-z]/.test(code) ? code : `x${code.slice(0, 39)}`;
 };
 
+/** How a hold-to-talk press that ended its dictation went: how long the finger was down, how far it moved, and how far off the button's edge it was. */
+export interface PressEnd {
+  readonly ms: number;
+  readonly movedPx: number;
+  readonly offPx: number;
+}
+
 /** The mics' group and the log of their ends. */
 export interface PageVoice {
   readonly mics: MicGroup;
-  /** Logs a mic's dictation end. */
-  report(mic: MicName, end: DictationEnd): void;
+  /** Logs a mic's dictation end, with the hold-to-talk press that ended it, if one did. */
+  report(mic: MicName, end: DictationEnd, press?: PressEnd): void;
 }
 
 /** A group with no log, for a composer built alone. */
@@ -89,8 +98,9 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
 
   return {
     mics: new MicGroup(),
-    report(mic, end) {
+    report(mic, end, press) {
       const clamp = (ms: number): number => Math.min(Math.max(0, Math.round(ms)), MAX_LATE_MS);
+      const pixels = (px: number): number => Math.min(Math.max(0, Math.round(px)), MAX_PX);
 
       waiting.push({
         line: {
@@ -103,6 +113,7 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
           audioStartMs: end.audioStartMs === null ? null : clamp(end.audioStartMs),
           soundStartMs: end.soundStartMs === null ? null : clamp(end.soundStartMs),
           noResultMs: end.noResultMs === null ? null : clamp(end.noResultMs),
+          ...(press === undefined ? {} : { pressMs: clamp(press.ms), movedPx: pixels(press.movedPx), offPx: pixels(press.offPx) }),
           browser: browserName(browser),
           online: browser.onLine,
           visible: document.visibilityState !== 'hidden',

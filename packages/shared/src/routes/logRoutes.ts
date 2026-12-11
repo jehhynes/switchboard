@@ -76,6 +76,13 @@ export type DictationEndLine = {
   audioStartMs?: number | null;
   soundStartMs?: number | null;
   noResultMs?: number | null;
+  /**
+   * For a hold-to-talk press that ended its dictation without a release that sends (a slide-off cancel, or the browser taking the touch): how
+   * long the finger was down, how far it moved from where it pressed and how far it was from the button's edge, 0 on the button, in pixels.
+   */
+  pressMs?: number;
+  movedPx?: number;
+  offPx?: number;
   /** The browser's brand and version, as `Chrome 131`, or its user agent. */
   browser: string;
   /** At the end: `navigator.onLine`, whether the page was visible and focused, whether it ran as the installed app, and the connection's state. */
@@ -90,6 +97,8 @@ export type DictationEndLine = {
 
 /** A whole number of milliseconds, from 0 to a day. */
 const msSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 86_400_000 ? { value: value as number } : { error: 'Expected milliseconds.' }) };
+/** A whole number of pixels, from 0 to 100,000. */
+const pxSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 100_000 ? { value: value as number } : { error: 'Expected pixels.' }) };
 /** A short word or code, as a cause or a connection state. */
 const codeSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[A-Za-z][A-Za-z0-9:-]{0,39}$/.test(value) ? { value } : { error: 'Expected a short code.' }) };
 
@@ -109,6 +118,9 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
       audioStartMs: absentOr(nullOr(msSchema)),
       soundStartMs: absentOr(nullOr(msSchema)),
       noResultMs: absentOr(nullOr(msSchema)),
+      pressMs: absentOr(msSchema),
+      movedPx: absentOr(pxSchema),
+      offPx: absentOr(pxSchema),
       browser: textUpTo(DICTATION_BROWSER_CHARS),
       online: booleanSchema,
       visible: booleanSchema,
