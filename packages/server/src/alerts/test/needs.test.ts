@@ -69,6 +69,7 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     worktree: null,
     links: [],
     returned: 0,
+    repository: null,
     ...patch,
   };
 }
@@ -88,6 +89,8 @@ function snapshot(items: WorkItemView[]): Snapshot {
     configDir: 'C:\\Users\\me\\.volant',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
     repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: {}, prefixes: {} },
+    primaryRepo: '',
+    repoNames: {},
   };
 }
 

@@ -238,11 +238,8 @@ it('shows screen readers and the Tab order only the numbered links or their icon
 
   window.dispatchEvent(new Event('resize'));
   await rendered();
-  // The row's ticket has no URL, so its number is no link.
   expect(shown()).toEqual([
-    ['numbered', true, -1],
     ['numbered', true, 0],
-    ['copy', false, -1],
     ['copy', false, -1],
   ]);
 
@@ -251,8 +248,6 @@ it('shows screen readers and the Tab order only the numbered links or their icon
   await rendered();
   expect(shown()).toEqual([
     ['numbered', false, -1],
-    ['numbered', false, -1],
-    ['copy', true, -1],
     ['copy', true, 0],
   ]);
 });
@@ -479,16 +474,16 @@ it('focuses a row without selecting it and leaves its link pills focusable', asy
   expect(opened).toEqual(['https://example.test/1']);
   expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
 
-  // With Show item numbers enabled, keyboard focus moves to the visible line-2 ticket link without duplicating the Tab stop on line 1.
-  el('.more-actions').click();
+  // With a reference on line 2, keyboard focus moves to it, with numbers shown or not, without duplicating the Tab stop on line 1.
+  await start([group('progress', [row(1, { url: 'https://example.test/1', ref: '#1' }), row(2)])]);
+  el('.row').focus();
   await rendered();
-  el('.more-menu [data-action="list-item-numbers"]').click();
-  await rendered();
-  // The numbered ticket link and its icon-only copy, shown when the numbers do not fit; line 1's logo is no link.
-  expect(root.querySelectorAll('.row[data-row="item:1"] [data-link="ticket"]')).toHaveLength(2);
-  const line2Ticket = el('.row[data-row="item:1"] .row-links-full > .row-link.ticket[data-link="ticket"]');
+  expect(root.querySelectorAll('.row[data-row="item:1"] [data-link="ticket"]')).toHaveLength(1);
+  const line2Ticket = el('.row[data-row="item:1"] .row-line > .row-link.ref[data-link="ticket"]');
   expect(line2Ticket.tabIndex).toBe(0);
   expect(el('.row[data-row="item:1"] .row-source').hasAttribute('tabindex')).toBe(false);
+  // Line 1's logo still opens the ticket on a click.
+  expect(el('.row[data-row="item:1"] .row-source').classList.contains('clickable')).toBe(true);
   line2Ticket.focus();
   await rendered();
   await key(line2Ticket, 'Enter');

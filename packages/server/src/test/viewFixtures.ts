@@ -90,6 +90,7 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     providerLabels: PROVIDER_LABELS,
     latestProvider: patch.sessions?.at(-1)?.provider ?? 'claude',
     limitContinues: patch.sessions?.at(-1)?.view.limitContinues ?? null,
+    repository: null,
     ...patch,
   };
 }
@@ -115,6 +116,8 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
     repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: {} },
     providers: PROVIDERS,
+    primaryRepo: '',
+    repoNames: {},
     ...patch,
   };
 }
@@ -131,5 +134,5 @@ export function triage(patch: Partial<Triage> = {}): Triage {
 export function pool(id: number, patch: Partial<PoolView> = {}): PoolView {
   const ticket = { ...item(id).ticket, assigned: false, pool: true };
 
-  return { ticket, triage: triage({ ticketId: id, workItemId: null }), focus: ticket.url, links: [], returned: 0, playbookChoices: [], ...patch };
+  return { ticket, triage: triage({ ticketId: id, workItemId: null }), focus: ticket.url, links: [], returned: 0, playbookChoices: [], repository: null, ...patch };
 }

@@ -16,10 +16,13 @@
             "title": "Ready since 2026-11-19 14:00 UTC"
           },
           "ticket": "gh 108",
-          "ticketNumber": "108",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/108",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#108",
           "playbook": "dev:fix",
           "links": [],
           "returned": 0,
@@ -173,10 +176,13 @@
             "title": "Ready since 2026-11-19 15:00 UTC"
           },
           "ticket": "gh 107",
-          "ticketNumber": "107",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/107",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#107",
           "playbook": "dev:fix",
           "links": [],
           "returned": 0,
@@ -338,10 +344,13 @@
             "title": "Blocked since 2026-11-19 15:00 UTC"
           },
           "ticket": "gh 104",
-          "ticketNumber": "104",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/104",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#104",
           "playbook": "dev:fix",
           "links": [],
           "returned": 0,
@@ -501,10 +510,13 @@
             "title": "Waiting since 2026-11-19 16:50 UTC"
           },
           "ticket": "gh 105",
-          "ticketNumber": "105",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/105",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#105",
           "playbook": "dev:fix",
           "links": [],
           "returned": 0,
@@ -717,10 +729,13 @@
             "title": "Started working 2026-11-19 16:00 UTC"
           },
           "ticket": "gh 101",
-          "ticketNumber": "101",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/101",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#101",
           "playbook": "dev:fix",
           "links": [
             {
@@ -947,10 +962,13 @@
             "title": "Started working 2026-11-19 16:00 UTC"
           },
           "ticket": "gh 103",
-          "ticketNumber": "103",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/103",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#103",
           "playbook": "dev:release",
           "links": [],
           "returned": 0,
@@ -1160,11 +1178,15 @@
             "title": "In the pool since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 121",
-          "ticketNumber": "121",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/121",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#121",
           "playbook": "dev:triage",
+          "standIn": true,
           "links": [],
           "returned": 0,
           "comment": null,
@@ -1227,7 +1249,12 @@
           "ticket": "scratch 1",
           "sourceKind": "adhoc",
           "url": "",
+          "repo": {
+            "text": "scratch",
+            "title": "scratch"
+          },
           "playbook": "ad-hoc",
+          "standIn": true,
           "links": [],
           "returned": 0,
           "comment": null,
@@ -1398,10 +1425,13 @@
             "title": "In your queue since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 110",
-          "ticketNumber": "110",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/110",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#110",
           "playbook": "",
           "links": [],
           "returned": 0,
@@ -1566,10 +1596,13 @@
             "title": "In your queue since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 106",
-          "ticketNumber": "106",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/106",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#106",
           "playbook": "dev:fix",
           "links": [],
           "returned": 0,
@@ -1723,10 +1756,13 @@
             "title": "In your queue since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 102",
-          "ticketNumber": "102",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/102",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#102",
           "playbook": "dev:fix",
           "links": [],
           "returned": 2,
@@ -1909,10 +1945,13 @@
             "title": "In the pool since 2026-11-16 17:00 UTC"
           },
           "ticket": "gh 120",
-          "ticketNumber": "120",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/120",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#120",
           "playbook": "dev:fix",
           "links": [
             {
@@ -2021,10 +2060,13 @@
             "title": "In your queue since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 109",
-          "ticketNumber": "109",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/109",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#109",
           "playbook": "dev:fix",
           "links": [],
           "returned": 0,
@@ -2185,10 +2227,13 @@
             "title": "In the pool since 2026-11-17 17:00 UTC"
           },
           "ticket": "gh 122",
-          "ticketNumber": "122",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/122",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#122",
           "playbook": "",
           "links": [],
           "returned": 0,
@@ -2261,10 +2306,13 @@
             "title": "Done 2026-11-19 15:00 UTC; in your queue from 2026-11-18 17:00 UTC"
           },
           "ticket": "gh 102",
-          "ticketNumber": "102",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/acme/app/issues/102",
+          "repo": {
+            "text": "acme/app",
+            "title": "acme/app"
+          },
+          "ref": "#102",
           "playbook": "dev:fix",
           "links": [],
           "returned": 1,
@@ -2418,6 +2466,7 @@
         "folder": "D:/scratch"
       }
     ],
+    "primaryRepo": "",
     "schedules": [],
     "autoStart": true,
     "providers": [
@@ -2644,10 +2693,13 @@
           "title": "Done 2026-10-30 17:00 UTC; in your queue from 2026-11-18 17:00 UTC"
         },
         "ticket": "gh 102",
-        "ticketNumber": "102",
-        "ticketGlyph": "",
         "sourceKind": "github",
         "url": "https://github.com/acme/app/issues/102",
+        "repo": {
+          "text": "acme/app",
+          "title": "acme/app"
+        },
+        "ref": "#102",
         "playbook": "dev:old",
         "links": [],
         "returned": 0,
@@ -2782,10 +2834,13 @@
           "title": "Done 2026-10-10 17:00 UTC; in your queue from 2026-11-18 17:00 UTC"
         },
         "ticket": "gh 130",
-        "ticketNumber": "130",
-        "ticketGlyph": "",
         "sourceKind": "github",
         "url": "https://github.com/acme/app/issues/130",
+        "repo": {
+          "text": "acme/app",
+          "title": "acme/app"
+        },
+        "ref": "#130",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,

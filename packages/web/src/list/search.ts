@@ -96,7 +96,7 @@ export const NO_SEARCH: Search = { open: false, query: '', filter: '', range: 0,
  * Adds the search slice to the store; `list` gives the rows whose keys the box takes at once, read as it is typed in; `post` asks the server for
  * older Done rows, and `signal` ends the search's timer with the page.
  */
-export function listSearch(store: Store, list: Pick<ListSlice, 'get'>, post: Post, now: () => number, signal: AbortSignal) {
+export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscribe'>, post: Post, now: () => number, signal: AbortSignal) {
   const slice = store.own<'search', Search>('search', NO_SEARCH);
   const update = (change: Partial<Search>): void => slice.set({ ...slice.get(), ...change });
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -110,6 +110,32 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get'>, post: Pos
   };
 
   signal.addEventListener('abort', cancelTimer);
+
+  // The rows found further back name repositories as the settings did when found, so a change of `repos` or `primaryRepo` asks again, and the
+  // answer to an earlier ask is dropped.
+  const repoSettings = (): string => {
+    const header = list.get().header;
+
+    return header === null ? '' : JSON.stringify([header.repos, header.primaryRepo]);
+  };
+  let named = repoSettings();
+  const unsubscribe = list.subscribe(() => {
+    const current = repoSettings();
+
+    if (current === named) {
+      return;
+    }
+
+    const before = named;
+
+    named = current;
+
+    if (before !== '' && slice.get().older.length > 0) {
+      void searchOlder();
+    }
+  });
+
+  signal.addEventListener('abort', unsubscribe);
 
   /** Asks the server for the Done rows before the Done list, when the range reaches past it. */
   const searchOlder = async (): Promise<void> => {

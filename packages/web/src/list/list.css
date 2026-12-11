@@ -185,9 +185,18 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-line { display: flex; align-items: center; gap: var(--vc-gap-inline); height: calc(var(--vc-font-size) * 18 / 13); min-width: 0; overflow: hidden;
   & .mark, & .comment { flex: none; }
   & .comment { color: var(--vc-row-muted); }
-  /* The playbook shows without its namespace prefix, muted so line 1 stays the visual anchor; its tooltip names it whole. */
-  & .playbook { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--vc-row-muted); }
-  /* Ticket numbers (when enabled) and secondary links: borderless inline links, 18 px tall with a 14 px icon and 12 px muted text in tabular
+  /* The repository: codicon repo and its name, muted, as small as the links. It gives way first, down to its icon and about three letters (a
+     shorter name keeps its own width; a browser without calc-size() lets it go to the icon), with its whole name in the tooltip. Flex shrinks
+     items together in proportion to shrink factor times width, so its factor, a million times the playbook's, leaves the playbook whole (to
+     well under a pixel) until the repository is at its least. */
+  & .row-repo { flex: 0 1000000 auto; display: inline-flex; align-items: center; gap: var(--vc-space); min-width: 0; min-width: calc-size(max-content, min(size, var(--vc-font-size) * 14 / 13 + var(--vc-space) + 3.2em)); height: 18px; overflow: hidden; white-space: nowrap; font-size: var(--vc-text-secondary); color: var(--vc-row-muted);
+    & > .codicon { flex: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
+    & > .row-repo-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  }
+  /* The playbook shows without its namespace prefix, muted so line 1 stays the visual anchor; its tooltip names it whole. It gives way after the
+     repository, keeping a few letters. */
+  & .playbook { flex: 0 1 auto; min-width: 0; min-width: calc-size(max-content, min(size, 2.6em)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--vc-row-muted); }
+  /* The ticket's reference (.ref, never cut) and secondary links: borderless inline links, 18 px tall with a 14 px icon and 12 px muted text in tabular
      figures. A link's state colours its icon alone, so numbers stay quiet beside the playbook. */
   & .row-link { flex: none; display: inline-flex; position: relative; align-items: center; gap: calc(var(--vc-space) * 0.5); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: none; border-radius: var(--vc-radius-mark); padding: 0 calc(var(--vc-space) * 0.5); font-size: var(--vc-text-secondary); font-variant-numeric: tabular-nums; line-height: calc(var(--vc-font-size) * 18 / 13); background: transparent; color: var(--vc-row-muted);
     & .codicon { flex: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
@@ -216,8 +225,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .row-links-full { position: relative; display: flex; gap: var(--vc-space); height: 18px; }
   /* The copy is as wide as the box, and an icon that does not fit drops out whole onto its clipped second line. */
   & .row-links-compact { position: absolute; left: 0; top: -18px; display: flex; flex-wrap: wrap; column-gap: var(--vc-space); width: calc(100cqw - var(--vc-space)); height: 18px; overflow: hidden; }
-  /* Returned indicator: right-aligned at the end of line 2, warning-coloured icon (and count when > 1), no pill box. */
-  & .returned { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 0.5); height: 18px; font-size: var(--vc-text-secondary); line-height: calc(var(--vc-font-size) * 16 / 13); color: var(--vc-warning);
+  /* The comment and Returned: right-aligned at the end of line 2, never cut. */
+  & .row-line-end { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: var(--vc-gap-inline); }
+  /* Returned indicator: warning-coloured icon (and count when > 1), no pill box. */
+  & .returned { flex: none; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 0.5); height: 18px; font-size: var(--vc-text-secondary); line-height: calc(var(--vc-font-size) * 16 / 13); color: var(--vc-warning);
     & .codicon { flex: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
   }
 }

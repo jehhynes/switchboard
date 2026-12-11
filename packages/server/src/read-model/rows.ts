@@ -281,6 +281,50 @@ export function playbookText(entry: WorkItemView | PoolView, namespaces: Record<
   return entry.triage !== null && entry.triage.endedAt === null ? triageLabel(entry.ticket.source, namespaces) : (entry.triage?.playbook ?? '');
 }
 
+/** The playbook triage chose or the work item runs: none while triage runs, before triage, or for an ad-hoc work item without one. */
+export function realPlaybook(entry: WorkItemView | PoolView): string | null {
+  if ('status' in entry) {
+    return entry.status === 'triaging' ? null : entry.playbook;
+  }
+
+  return entry.triage === null || entry.triage.endedAt === null ? null : entry.triage.playbook;
+}
+
+/**
+ * Line 2's repository: its shown name (`Snapshot.repoNames`), or a folder's last segment where no listed repository holds the folder, with its
+ * whole name or folder as the tooltip; null when not known or the primary repository, which rows never name.
+ */
+export function rowRepo(entry: WorkItemView | PoolView, snapshot: Pick<Snapshot, 'primaryRepo' | 'repoNames'>): { text: string; title: string } | null {
+  const repository = entry.repository;
+
+  if (repository === null) {
+    return null;
+  }
+
+  if ('folder' in repository) {
+    // Only Windows reads a backslash as a separator; a POSIX folder name may hold one.
+    const separators = process.platform === 'win32' ? /[\\/]+/ : /\/+/;
+
+    return { text: repository.folder.split(separators).filter((one) => one !== '').at(-1) ?? repository.folder, title: repository.folder };
+  }
+
+  const { name } = repository;
+
+  return name === snapshot.primaryRepo ? null : { text: snapshot.repoNames[name] ?? name.slice(name.lastIndexOf('/') + 1), title: name };
+}
+
+/**
+ * Line 2's reference to the ticket in its source, such as `#18941`, with the repository it names left out, since line 2 names that apart; null
+ * for a built-in source's ticket, whose `ref` is Volant Code's own number or a schedule's name, and for a ticket without one.
+ */
+export function externalRef(ticket: { source: string; ref: string }): string | null {
+  if (builtInSource(ticket.source) !== null || ticket.ref === '') {
+    return null;
+  }
+
+  return /^[\w.-]+\/[\w.-]+(#\d+)$/.exec(ticket.ref)?.[1] ?? ticket.ref;
+}
+
 /**
  * What starts a source's ticket keys in place of its name, by source name: the declared `keyLabel` of the kind a source is named after, such as
  * `gh` for `github` (`keyLabelsOf`).
@@ -345,25 +389,6 @@ export function shownKey(ticket: { source: string; sourceKey: string; repoRoot?:
   const qualified = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(ticket.sourceKey);
 
   return qualified === null || !('prefixes' in keys) ? ticketKey(ticket, keys.labels) : issueKey(ticket.source, qualified[1]!, qualified[2]!, keys);
-}
-
-/**
- * The key {@link shownKey} gives without its source's label, such as `18941` for `gh 18941`, which the page shows after the source's logo;
- * null where the key starts otherwise: another repository's prefix or an ad hoc ticket's folder.
- */
-export function shownNumber(ticket: { source: string; sourceKey: string; repoRoot?: string }, keys: RepoKeys | undefined): string | null {
-  if (builtInSource(ticket.source)?.folderKeys === true) {
-    return null;
-  }
-
-  // As shownKey: the source's label shows only for a plain key or an issue in the source's default repository, whatever another repository's prefix is.
-  const qualified = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(ticket.sourceKey);
-
-  if (qualified === null || keys === undefined) {
-    return ticket.sourceKey;
-  }
-
-  return qualified[1] === (keys.defaultRepositories[ticket.source] ?? '') ? qualified[2]! : null;
 }
 
 /** The prompt a session waits on in its terminal before it starts, or a held session's permission prompt there, for line 3. */

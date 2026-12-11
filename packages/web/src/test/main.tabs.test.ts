@@ -1027,32 +1027,30 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("gives every row its primary source logo on line 1 and borderless links on line 2, with item numbers when enabled", () => {
+  it("gives every row its primary source logo on line 1 and borderless links on line 2, its reference without a logo", () => {
     const root = document.createElement('div');
     const links = Array.from({ length: 18 }, (_, i) => ({ label: `L${i}`, url: `https://x/${i}`, kind: 'url' as const, badge: `L${i}`, glyph: '\u{eb15}', color: null, mentioned: false }));
 
     const wiki = { viewBox: '0 0 20 16', path: 'M0 0h20v16H0z', color: '#d33', width: 20 };
 
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ticketNumber: '1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ticketNumber: '4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ticketNumber: '7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ticketNumber: '311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki }, undefined, true));
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ref: '#1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ref: '#4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ref: '#7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ref: 'T311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki }, undefined, true));
 
     expect([...root.querySelectorAll('[data-work-item="1"] .row-links-full > .row-link.link .codicon')].map((icon) => icon.textContent)).toEqual(Array(18).fill('\u{eb15}'));
-    // Primary source logo sits in .row-head before .row-title; when item numbers are enabled, line 2 shows the ticket number with its label hidden from view.
+    // Primary source logo sits in .row-head before .row-title; line 2's reference is its text alone, with the key in its tooltip.
     const source = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-head > .row-source`)!;
-    const key = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-link.ticket`)!;
-    const shown = (id: number) => [source(id).firstElementChild!.getAttribute('class'), key(id).querySelector('.key-label')?.textContent ?? null, key(id).querySelector('.row-link-text')!.textContent, key(id).getAttribute('title')];
+    const ref = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-link.ref`);
+    const shown = (id: number) => [source(id).firstElementChild!.getAttribute('class'), ref(id)?.textContent ?? null, ref(id)?.getAttribute('title') ?? null, ref(id)?.querySelector('svg, .codicon, .key-label') ?? null];
 
-    expect(shown(1)).toEqual(['source-logo source-color', 'gh ', 'gh 1', 'gh 1']);
-    expect(shown(3)).toEqual(['source-logo source-color', 'zoho ', 'zoho 7', 'zoho 7']);
+    expect(shown(1)).toEqual(['source-logo source-color', '#1', 'gh 1', null]);
+    expect(shown(3)).toEqual(['source-logo source-color', '#7', 'zoho 7', null]);
     expect(source(3).querySelector('svg path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
     // Each kind's declared logo, in its colour and width, for a source such as Wiki.
-    expect(shown(4)).toEqual(['source-logo source-color wide', 'wiki ', 'wiki 311', 'wiki 311']);
+    expect(shown(4)).toEqual(['source-logo source-color wide', 'T311', 'wiki 311', null]);
     expect(source(4).querySelector('svg path')!.getAttribute('d')).toBe('M0 0h20v16H0z');
-    // A source with no logo shows the plug and its whole key, and a key another repository's prefix starts, which the server sends no number for, shows whole.
-    expect(shown(2)).toEqual(['codicon codicon-plug source-logo', null, 'forum 4', 'forum 4']);
-    expect(shown(5)).toEqual(['source-logo source-color', null, 'dash 63', 'dash 63']);
-    // A ticket number is muted whatever its kind declares, with its source's logo before it.
-    expect([1, 2, 3, 4].map((id) => key(id).className)).toEqual(['row-link ticket', 'row-link ticket', 'row-link ticket', 'row-link ticket']);
-    expect(key(3).querySelector('svg path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
+    // A source with no logo shows the plug on line 1; a row without a reference shows none.
+    expect(shown(2)).toEqual(['codicon codicon-plug source-logo', '#4', 'forum 4', null]);
+    expect(shown(5)).toEqual(['source-logo source-color', null, null, null]);
+    expect([1, 2, 3, 4].map((id) => ref(id)!.className)).toEqual(Array(4).fill('row-link ticket ref'));
     // No unseen fit boxes: the list's width alone decides what shows.
     expect(root.querySelector('.row-links-box, .row-links-shown, .row-links-fit, .row-links-fit-text')).toBeNull();
   });
@@ -1061,9 +1059,9 @@ describe('the page in use', () => {
     const icon = { viewBox: '0 0 16 16', path: 'M0 0h16v16H0z' };
 
     expect(sourceIcons(null)).toEqual({});
-    expect(sourceIcons({ notices: [], sources: [{ kind: 'github', enabled: true, title: '', sources: [] }, { kind: 'wiki', icon, enabled: false, title: '', sources: [] }], repos: [], schedules: [], autoStart: true, providers: [] })).toEqual({ wiki: icon });
+    expect(sourceIcons({ notices: [], sources: [{ kind: 'github', enabled: true, title: '', sources: [] }, { kind: 'wiki', icon, enabled: false, title: '', sources: [] }], repos: [], primaryRepo: '', schedules: [], autoStart: true, providers: [] })).toEqual({ wiki: icon });
     // The same header gives the same object, so the list's rows, which take it, are not drawn again; another header is read anew.
-    const header = { notices: [], sources: [{ kind: 'wiki', icon, enabled: true, title: '', sources: [] }], repos: [], schedules: [], autoStart: true, providers: [] };
+    const header = { notices: [], sources: [{ kind: 'wiki', icon, enabled: true, title: '', sources: [] }], repos: [], primaryRepo: '', schedules: [], autoStart: true, providers: [] };
     expect(sourceIcons(header)).toBe(sourceIcons(header));
     expect(sourceIcons({ ...header, sources: [] })).toEqual({});
   });
@@ -1081,7 +1079,7 @@ describe('the page in use', () => {
     const groups = [listGroup('progress', [listRow(1, { links: [{ kind: 'pr', badge: '21510', label: 'PR #21510', url: 'https://x/21510', glyph: '\u{ea64}', color: null, mentioned: false }, { kind: 'url', badge: 'Design notes', label: 'Design notes', url: 'https://x/notes', glyph: '\u{eb15}', color: null, mentioned: false }], returned: 2 })])];
 
     // The key in its kind's declared colour, as the header the server sends with each list gives it.
-    const header = { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }], repos: [], schedules: [], autoStart: true, providers: [] };
+    const header = { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }], repos: [], primaryRepo: '', schedules: [], autoStart: true, providers: [] };
 
     await hello(source, { groups, header });
     await flush();
@@ -1104,12 +1102,12 @@ describe('the page in use', () => {
 
     expect(changes).toEqual([]);
     expect(line()).toBe(first);
-    // By default (item numbers OFF), links are icon-only with accessible labels and Returned sits right-aligned on line 2.
+    // By default (item numbers OFF), links are icon-only with accessible labels and Returned sits right-aligned at line 2's end.
     expect([...root.querySelectorAll('[data-work-item="1"] .row-links > .row-link')].map((link) => [link.className, link.getAttribute('aria-label')])).toEqual([
       ['row-link link pr', 'PR #21510'],
       ['row-link link url', 'Design notes'],
     ]);
-    expect(root.querySelector('[data-work-item="1"] .row-line > .returned .returned-count')!.textContent).toBe('2');
+    expect(root.querySelector('[data-work-item="1"] .row-line > .row-line-end > .returned .returned-count')!.textContent).toBe('2');
     // The page reads no width of line 2: its CSS alone decides what shows.
     expect(widths.mock.calls.filter(([element]) => element.closest('.row-line') !== null)).toEqual([]);
     page.close();

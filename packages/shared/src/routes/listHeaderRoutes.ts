@@ -33,17 +33,20 @@ export interface PageRow {
   priority: string | null;
   time: { text: string; title: string } | null;
   ticket: string;
-  /** The key without its source's label, such as `18941` for `gh 18941`, shown after the source's logo; left out where the key starts otherwise. */
-  ticketNumber?: string;
   sourceKind: string;
   /** The ticket's URL, for its pill's tooltip; empty for an ad-hoc ticket. */
   url: string;
+  /** Line 2's repository: its shown name, and its whole name or folder for the tooltip; absent when not known or the primary repository. */
+  repo?: { text: string; title: string };
+  /** Line 2's reference to the ticket in its source, such as `#18941`, which opens the ticket; absent where it has none. */
+  ref?: string;
+  /** The playbook, or what stands in for one, such as `ad-hoc` or `dev:triage`, which search and History show. */
   playbook: string;
-  /** Line 2's ticket number's codicon glyph, when its link kind has one, such as a GitHub issue's; else the source's logo stands for it. */
-  ticketGlyph?: string;
+  /** `playbook` stands in for a playbook, so line 2 leaves it out; absent for a real playbook. */
+  standIn?: true;
   /**
    * Line 2: the ticket's links, each with its codicon glyph or SVG icon, its colour in each theme or none, and its state on its host when read;
-   * the Returned count, and the comment icon.
+   * then at the line's end the comment icon and the Returned count.
    */
   links: Array<{ label: string; url: string; kind: 'pr' | 'issue' | 'url'; badge: string; glyph: string; icon?: SourceIcon; color: { dark: string; light: string } | null; state?: LinkState; mentioned: boolean }>;
   returned: number;
@@ -139,6 +142,8 @@ export interface PageHeader {
   readonly sources: readonly SourceGroup[];
   /** The repositories in settings, in the order New session offers them. */
   readonly repos: ReadonlyArray<{ readonly name: string; readonly folder: string }>;
+  /** `primaryRepo`, which rows never name; a search further back asks again when it or `repos` changes. */
+  readonly primaryRepo: string;
   /** The schedules the New session form can run now. */
   readonly schedules: Array<{ name: string; playbook: string }>;
   /** `sessions.autoStart`: whether work from triage or a schedule starts by itself, which the header's switch shows and sets. */

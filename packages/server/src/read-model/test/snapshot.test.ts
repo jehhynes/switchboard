@@ -11,7 +11,7 @@ import { pageList, readModel } from '../readModel.js';
 import { historyView, sessionOpen } from '../history.js';
 import { limitTexts, startPromptText } from '../rows.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
-import { buildSnapshot } from '../snapshot.js';
+import { buildSnapshot, repoNamesOf } from '../snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
@@ -137,3 +137,114 @@ describe('session views', () => {
     }
   });
 });
+
+describe("rows' line 2", () => {
+  /** The rows of a store holding one work item per ticket of `tickets`, with GitHub's default repository acme/widgets and the given primary repository. */
+  function rows(primaryRepo: string, tickets: Array<{ source: string; key: string; ref?: string; repo?: string; repoRoot?: string; playbook: string | null; status?: WorkItemStatus; prompt?: string; interactive?: boolean }>) {
+    const store = migrated.open();
+    const base = inputs();
+    const settings = {
+      ...base.settings,
+      repos: [
+        { name: 'acme/app', folder: 'D:/git/app' },
+        { name: 'contoso-labs/app', folder: 'D:/git/contoso-app' },
+        { name: 'acme/widgets', folder: 'D:/git/widgets' },
+        { name: 'fabrikam/portal', folder: 'D:/git/portal' },
+      ],
+      primaryRepo,
+      sources: {
+        github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: 'dev', options: {}, identity: { defaultRepository: { repository: 'acme/widgets', setting: 'repo' }, labels: [], claims: [] } },
+        zoho: { kind: 'zoho', pollIntervalSeconds: 300, repository: 'fabrikam/portal', triagePlaybook: '', setupPrompt: '', namespace: 'support', options: {} },
+      },
+    };
+
+    for (const one of tickets) {
+      const ticket = store.work.insertTicket({ source: one.source, sourceKey: one.key, ref: one.ref ?? '', repo: one.repo ?? '', sourceId: null, title: one.key, url: one.source === 'adhoc' ? '' : `https://example.test/${one.key}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: one.repoRoot ?? '' } as never);
+
+      store.work.insertWorkItem({ ticketId: ticket.id, playbook: one.playbook, status: one.status ?? 'unstarted', taskPrompt: one.prompt ?? null, interactive: one.interactive ?? false, createdAt: T0 } as never);
+    }
+
+    const snapshot = buildSnapshot(store, { ...base, settings }, BUILT_IN_PROVIDERS);
+
+    return new Map(readModel(snapshot, T0, 'C:/w', LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).map((row) => [row.title, row]));
+  }
+
+  const TICKETS = [
+    { source: 'github', key: '18941', ref: '#18941', repo: 'acme/widgets', playbook: 'dev:review-pr' },
+    { source: 'github', key: 'contoso-labs/app#7', ref: 'contoso-labs/app#7', repo: 'contoso-labs/app', playbook: 'dev:fix-bug' },
+    { source: 'zoho', key: '104233', ref: '#104233', playbook: null, status: 'triaging' as const },
+    { source: 'adhoc', key: '12', ref: '#12', repoRoot: 'd:\\git\\app\\packages\\poller', playbook: null, prompt: 'Fix the poller' },
+    { source: 'adhoc', key: '13', ref: '#13', repoRoot: 'D:/scratch/notes', playbook: null, interactive: true },
+  ];
+
+  it('names each repository but the primary one, qualifying a name two known repositories share, and a folder no repository holds by its name', () => {
+    // Windows, where folders compare without case and either separator.
+    onPlatform('win32', () => {
+      const shown = rows('acme/widgets', TICKETS);
+
+      // The primary repository, here GitHub's default, is never named.
+      expect(shown.get('18941')).not.toHaveProperty('repo');
+      expect(shown.get('contoso-labs/app#7')!.repo).toEqual({ text: 'contoso-labs/app', title: 'contoso-labs/app' });
+      // A Zoho ticket is in its source's repository; its name is unique, so it shows alone.
+      expect(shown.get('104233')!.repo).toEqual({ text: 'portal', title: 'fabrikam/portal' });
+      // An ad-hoc folder inside a listed repository's folder is that repository, compared case and separator blind.
+      expect(shown.get('12')!.repo).toEqual({ text: 'acme/app', title: 'acme/app' });
+      expect(shown.get('13')!.repo).toEqual({ text: 'notes', title: 'D:/scratch/notes' });
+      // The same ad-hoc folder's repository is hidden once it is the primary one.
+      expect(rows('acme/app', TICKETS).get('12')).not.toHaveProperty('repo');
+    });
+  });
+
+  it("gives a source's reference without its repository, and an ad-hoc row none", () => {
+    const shown = rows('', TICKETS);
+
+    expect(['18941', 'contoso-labs/app#7', '104233', '12', '13'].map((title) => shown.get(title)!.ref)).toEqual(['#18941', '#7', '#104233', undefined, undefined]);
+  });
+
+  it('marks a stand-in playbook, which search still matches, and a real one not', () => {
+    const shown = rows('', TICKETS);
+
+    expect(shown.get('18941')).toMatchObject({ playbook: 'dev:review-pr' });
+    expect(shown.get('18941')).not.toHaveProperty('standIn');
+    expect(['104233', '12', '13'].map((title) => [shown.get(title)!.playbook, shown.get(title)!.standIn])).toEqual([
+      ['support:triage', true],
+      ['ad-hoc', true],
+      ['session', true],
+    ]);
+    expect(shown.get('12')!.search).toContain('ad-hoc');
+    expect(shown.get('104233')!.search).toContain('support:triage');
+  });
+});
+
+describe('repoNamesOf', () => {
+  it("names each known repository without its owner unless another shares its name, counting listed, stored, default and labelled repositories", () => {
+    const base = inputs().settings;
+    const settings = {
+      ...base,
+      repos: [{ name: 'acme/app', folder: 'D:/git/app' }, { name: 'notes', folder: 'D:/notes' }],
+      sources: {
+        github: { kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {}, identity: { defaultRepository: { repository: 'acme/widgets', setting: 'repo' }, labels: [{ repository: 'beta/app', setting: 'labels.beta/app', label: 'dash' }], claims: [] } },
+      },
+    };
+
+    expect(repoNamesOf(settings, { github: ['fabrikam/portal', 'acme/widgets'] })).toEqual({
+      'acme/app': 'acme/app',
+      'beta/app': 'beta/app',
+      notes: 'notes',
+      'fabrikam/portal': 'portal',
+      'acme/widgets': 'widgets',
+    });
+  });
+});
+
+/** Runs `run` as if on `platform`, which decides how folders compare. */
+function onPlatform(platform: NodeJS.Platform, run: () => void): void {
+  const own = Object.getOwnPropertyDescriptor(process, 'platform')!;
+
+  try {
+    Object.defineProperty(process, 'platform', { value: platform });
+    run();
+  } finally {
+    Object.defineProperty(process, 'platform', own);
+  }
+}

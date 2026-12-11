@@ -18,7 +18,9 @@ import {
   startPromptText,
   stripeOf,
   shownKey,
-  shownNumber,
+  externalRef,
+  realPlaybook,
+  rowRepo,
   waitTexts,
   limitTexts,
   limitTime,
@@ -38,23 +40,45 @@ describe('ad hoc key', () => {
   });
 });
 
-describe('shownNumber', () => {
-  it("drops only the source's own label from the shown key, never another repository's prefix or an ad hoc folder", () => {
-    const keys = { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: { 'acme/dash': 'dash' } };
+describe("line 2's repository, reference and playbook", () => {
+  const known = { primaryRepo: 'acme/app', repoNames: { 'acme/app': 'acme/app', 'contoso-labs/app': 'contoso-labs/app', 'acme/widgets': 'widgets' } };
 
-    expect(shownNumber({ source: 'github', sourceKey: '18941' }, keys)).toBe('18941');
-    expect(shownNumber({ source: 'github', sourceKey: 'o/r#5' }, keys)).toBe('5');
-    expect(shownNumber({ source: 'zoho', sourceKey: '7' }, keys)).toBe('7');
-    expect(shownNumber({ source: 'wiki', sourceKey: '311' }, undefined)).toBe('311');
-    expect(shownNumber({ source: 'github', sourceKey: 'acme/dash#63' }, keys)).toBeNull();
-    expect(shownNumber({ source: 'github', sourceKey: 'acme/other#63' }, keys)).toBeNull();
-    expect(shownNumber({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/widgets-app/' }, undefined)).toBeNull();
-    // Another repository whose prefix is the source's label keeps its key whole.
-    const clash = { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: { 'acme/x': 'gh' } };
+  it('names a known repository by its shown name, with its whole name as the tooltip, and never the primary one', () => {
+    expect(rowRepo(item(1, { repository: { name: 'acme/widgets' } }), known)).toEqual({ text: 'widgets', title: 'acme/widgets' });
+    expect(rowRepo(item(1, { repository: { name: 'contoso-labs/app' } }), known)).toEqual({ text: 'contoso-labs/app', title: 'contoso-labs/app' });
+    expect(rowRepo(item(1, { repository: { name: 'acme/app' } }), known)).toBeNull();
+    expect(rowRepo(item(1, { repository: null }), known)).toBeNull();
+    // A repository the snapshot does not list, such as an older Done row's, shows by its name.
+    expect(rowRepo(item(1, { repository: { name: 'fabrikam/portal' } }), known)).toEqual({ text: 'portal', title: 'fabrikam/portal' });
+    expect(rowRepo(pool(2, { repository: { name: 'acme/widgets' } }), known)).toEqual({ text: 'widgets', title: 'acme/widgets' });
+  });
 
-    expect(shownKey({ source: 'github', sourceKey: 'acme/x#63' }, clash)).toBe('gh 63');
-    expect(shownNumber({ source: 'github', sourceKey: 'acme/x#63' }, clash)).toBeNull();
-    expect(shownNumber({ source: 'github', sourceKey: 'o/r#64' }, clash)).toBe('64');
+  it("names a folder no listed repository holds by its last segment, with the folder as the tooltip", () => {
+    onPlatform('win32', () => expect(rowRepo(item(1, { repository: { folder: 'D:\\scratch\\notes\\' } }), known)).toEqual({ text: 'notes', title: 'D:\\scratch\\notes\\' }));
+    onPlatform('linux', () => {
+      expect(rowRepo(item(1, { repository: { folder: '/home/me/tools/' } }), { ...known, primaryRepo: '' })).toEqual({ text: 'tools', title: '/home/me/tools/' });
+      // A POSIX folder name may hold a backslash.
+      expect(rowRepo(item(1, { repository: { folder: '/home/me/a\\b' } }), known)).toEqual({ text: 'a\\b', title: '/home/me/a\\b' });
+    });
+  });
+
+  it("gives a configured source's reference without the repository it names, and none for an ad-hoc or schedule ticket", () => {
+    expect(externalRef({ source: 'github', ref: '#18941' })).toBe('#18941');
+    expect(externalRef({ source: 'github', ref: 'fabrikam/fleet-telemetry-api#18941' })).toBe('#18941');
+    expect(externalRef({ source: 'zoho', ref: '#104233' })).toBe('#104233');
+    expect(externalRef({ source: 'wiki', ref: 'T456' })).toBe('T456');
+    expect(externalRef({ source: 'github', ref: '' })).toBeNull();
+    expect(externalRef({ source: 'adhoc', ref: '#12' })).toBeNull();
+    expect(externalRef({ source: 'schedule', ref: 'nightly' })).toBeNull();
+  });
+
+  it('takes the chosen playbook as real, and none while triage runs or for an ad-hoc work item', () => {
+    expect(realPlaybook(item(1, { playbook: 'dev:fix-bug' }))).toBe('dev:fix-bug');
+    expect(realPlaybook(item(1, { status: 'triaging', playbook: 'dev:fix-bug' }))).toBeNull();
+    expect(realPlaybook(item(1, { playbook: null, taskPrompt: 'Fix it' }))).toBeNull();
+    expect(realPlaybook(pool(2))).toBe('dev:develop');
+    expect(realPlaybook(pool(2, { triage: triage({ ticketId: 2, workItemId: null, endedAt: null }) }))).toBeNull();
+    expect(realPlaybook(pool(2, { triage: null }))).toBeNull();
   });
 });
 
@@ -612,3 +636,15 @@ const sessionEvent = { type: 'session-started', sessionId: 's1', nativeSessionId
 // @ts-expect-error An action cannot send a session event.
 const invalidEvent: RowOperatorEvent = sessionEvent;
 void invalidEvent;
+
+/** Runs `run` as if on `platform`, which decides how folders compare and split. */
+function onPlatform(platform: NodeJS.Platform, run: () => void): void {
+  const own = Object.getOwnPropertyDescriptor(process, 'platform')!;
+
+  try {
+    Object.defineProperty(process, 'platform', { value: platform });
+    run();
+  } finally {
+    Object.defineProperty(process, 'platform', own);
+  }
+}

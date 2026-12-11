@@ -270,8 +270,9 @@ describe('the theme copy', () => {
       expect(page).toContain(`.row.stripe-${tone}::before { background: var(--vc-status-${tone}); }`);
     }
 
-    // Returned is a right-aligned warning-coloured icon (and count when > 1), with no pill box; warning text keeps the readable editorWarning colour.
-    expect(page).toContain('.row-line .returned { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 2px; height: 18px; font-size: 12px; line-height: 16px; color: var(--vc-warning); }');
+    // Returned is a warning-coloured icon (and count when > 1) at the line's right end, with no pill box; warning text keeps the readable editorWarning colour.
+    expect(page).toContain('.row-line .row-line-end { flex: none; margin-left: auto;');
+    expect(page).toContain('.row-line .returned { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 18px; font-size: 12px; line-height: 16px; color: var(--vc-warning); }');
     expect(page).toContain('.row-details .row-detail.warning { color: var(--vc-warning); }');
 
     // A row's waiting questions: "?" in the needs-you badge the pinned work items' dots share, kept out of a dimmed row's opacity.

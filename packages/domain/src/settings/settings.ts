@@ -139,6 +139,8 @@ export interface Settings {
   triage: TriageSettings;
   /** The repositories work runs in, in the order New session offers them. */
   repos: RepoEntry[];
+  /** The `repos` entry rows never name, because most work is in it; empty for none. */
+  primaryRepo: string;
   /** The configured sources, without the built-in ones. */
   sources: Record<string, SourceSettings>;
   schedules: Record<string, ScheduleSettings>;
@@ -409,7 +411,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   }
 
   const read = new Reader();
-  read.unknown(root, ['plugins', 'sessions', 'triage', 'repos', 'sources', 'schedules', 'alerts', 'web', 'playbooks'], ROOT);
+  read.unknown(root, ['plugins', 'sessions', 'triage', 'repos', 'primaryRepo', 'sources', 'schedules', 'alerts', 'web', 'playbooks'], ROOT);
   const plugins = parsePlugins(read, root['plugins']);
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
   read.section(root, 'playbooks', 'playbooks');
@@ -418,12 +420,13 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   const triage = readFields(read, read.section(root, 'triage', 'triage'), 'triage', TRIAGE_FIELDS) as unknown as TriageSettings;
   const repos = parseRepos(read, root['repos']);
   const names = new Set(repos.map((entry) => entry.name));
+  const primaryRepo = parsePrimaryRepo(read, root['primaryRepo'], names);
   const sources = parseSources(read, read.section(root, 'sources', 'sources'), names);
   const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'), names);
   const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, repos, sources, schedules, alerts, web }, warnings: read.warnings };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, repos, primaryRepo, sources, schedules, alerts, web }, warnings: read.warnings };
 }
 
 /** `repos`: entries with a valid, distinct name and a distinct absolute folder. */
@@ -476,6 +479,26 @@ function parseRepos(read: Reader, value: unknown): RepoEntry[] {
   });
 
   return repos;
+}
+
+/** `primaryRepo`: a `repos` entry's name, empty or absent for none. */
+function parsePrimaryRepo(read: Reader, value: unknown, names: ReadonlySet<string>): string {
+  if (value === undefined) {
+    return '';
+  }
+
+  if (typeof value !== 'string') {
+    read.fail('primaryRepo', 'primaryRepo must be the name of a repository in Settings › Repositories.');
+    return '';
+  }
+
+  const error = repoNameError('primaryRepo', value, names);
+
+  if (error !== null) {
+    read.fail('primaryRepo', error);
+  }
+
+  return value;
 }
 
 /** Why a `repos` name a source or schedule gives is refused: none named, or one the list lacks. */

@@ -512,7 +512,8 @@ describe('readModel', () => {
       { label: 'gh 20087', url: 'https://github.com/o/r/issues/20087', kind: 'issue', badge: '20087', glyph: '\u{eb0c}', color: null, mentioned: true },
     ]);
     expect(shown.returned).toBe(3);
-    expect(shown.ticketGlyph).toBe('\u{eb0c}');
+    // The ticket itself is line 2's reference, not one of its links.
+    expect(shown.ref).toBe('#107');
   });
 
   it('draws each pull request and issue link by its state as last read, by its canonical key', () => {

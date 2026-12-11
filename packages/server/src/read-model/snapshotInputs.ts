@@ -2,6 +2,7 @@ import { providerDescriptor } from '@volant/domain/providers/provider';
 import type { ProviderKind } from '@volant/domain/contract/provider';
 import type { Registry } from '@volant/shared/registry';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import { canonicalFolder } from '../new-session/folders.js';
 import type { Config } from '../settings/config.js';
 import type { HeldSessions } from '../sessions/heldSessions.js';
 import type { HookInstalls } from '../sessions/hookInstalls.js';
@@ -28,6 +29,20 @@ export interface SnapshotInputsDeps {
 
 /** What the snapshot shows beyond the store, read as one structured-cloneable message for the snapshot worker. */
 export function snapshotInputsOf(deps: SnapshotInputsDeps): () => SnapshotInputs {
+  // The listed folders' real paths, read again only when the list changes.
+  let folders: { repos: unknown; real: Record<string, string> } = { repos: undefined, real: {} };
+  const realFolders = (repos: readonly { name: string; folder: string }[]): Record<string, string> => {
+    if (folders.repos !== repos) {
+      folders = { repos, real: Object.fromEntries(repos.flatMap(({ name, folder }) => {
+        const real = canonicalFolder(folder);
+
+        return real === null ? [] : [[name, real]];
+      })) };
+    }
+
+    return folders.real;
+  };
+
   return () => {
     const { settings, playbooks, settingsError, playbookErrors, repoMove } = deps.config();
 
@@ -50,6 +65,7 @@ export function snapshotInputsOf(deps: SnapshotInputsDeps): () => SnapshotInputs
       providers: deps.providers.all().map(providerDescriptor),
       now: deps.now(),
       configDir: deps.configDir,
+      repoFolders: realFolders(settings.repos),
     };
   };
 }

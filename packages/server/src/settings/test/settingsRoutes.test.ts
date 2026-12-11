@@ -137,6 +137,16 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(await save.answer({ value: { repos: [] }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
   });
 
+  it('lets a paired device read and change the primary repository, keeping the repositories the file lists', async () => {
+    const repos = [{ name: 'acme/app', folder: 'D:/git/app' }, { name: 'notes', folder: 'D:/notes' }];
+    const { configDir, read, save } = setup({ repos, primaryRepo: 'acme/app' });
+    const { value, version } = ((await read.answer({}, { key: 'p2', remote: true })).body as { settings: { value: unknown; version: string } }).settings;
+
+    expect(value).toEqual({ primaryRepo: 'acme/app' });
+    expect(await save.answer({ value: { primaryRepo: 'notes' }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 200, body: { saved: true } });
+    expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({ repos, primaryRepo: 'notes' });
+  });
+
   it('hides web.remoteLogins from a remote read and writes it as web.allowedLogins on a remote save', async () => {
     const { configDir, read, save } = setup({ web: { remoteLogins: ['a@example.com'], iframeBrowser: false } });
     const remoteRead = await read.answer({}, { key: 'p2', remote: true });

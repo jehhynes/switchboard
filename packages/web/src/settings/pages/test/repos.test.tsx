@@ -72,7 +72,8 @@ describe('Settings › Repositories', () => {
   };
   const texts = (selector: string) => [...host.querySelectorAll(selector)].map((node) => node.textContent);
   const inputs = () => [...host.querySelectorAll<HTMLInputElement>('.settings-row.repo input')];
-  const checked = () => posts.filter((one) => one.name === 'page-settings-check').at(-1)!.body['settings'] as { repos?: unknown };
+  const checked = () => posts.filter((one) => one.name === 'page-settings-check').at(-1)!.body['settings'] as { repos?: unknown; primaryRepo?: unknown };
+  const primary = () => host.querySelector<HTMLSelectElement>('[data-path="primaryRepo"] select');
   const press = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent?.trim() === label)!.click();
   const type = (box: HTMLInputElement, text: string) => {
     box.value = text;
@@ -134,6 +135,40 @@ describe('Settings › Repositories', () => {
     expect(texts('.settings-row.repo:not(.heading) > span')).toEqual(['acme/app', 'D:/git/app', 'notes', 'D:/notes']);
     expect(texts('.settings-note')).toEqual(['Change repositories on the computer that runs Volant Code.']);
     expect(texts('.settings-buttons button')).toEqual([]);
+  });
+
+  it('offers the listed repositories as the primary repository, and checks the one chosen', async () => {
+    await open();
+
+    expect([...primary()!.options].map((one) => [one.value, one.textContent, one.title])).toEqual([['', 'None', ''], ['acme/app', 'acme/app', 'D:/git/app'], ['notes', 'notes', 'D:/notes']]);
+    expect(primary()!.value).toBe('');
+
+    primary()!.value = 'acme/app';
+    primary()!.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().primaryRepo).toBe('acme/app');
+    expect(host.querySelector('.settings-nav-entry[data-page="repos"] .settings-dirty')).not.toBeNull();
+
+    primary()!.value = '';
+    primary()!.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked()).not.toHaveProperty('primaryRepo');
+  });
+
+  it('keeps a primary repository the list lacks, marked missing, with its error on the field', async () => {
+    await open({ value: { ...file, primaryRepo: 'acme/gone' }, errors: () => [{ path: 'primaryRepo', message: 'primaryRepo names acme/gone, which is not in Settings › Repositories.', scope: 'file' }] });
+    type(inputs()[0]!, 'acme/app2');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+
+    expect(primary()!.selectedOptions[0]?.textContent).toBe('acme/gone (missing)');
+    expect(texts('[data-path="primaryRepo"] .settings-field-error')).toEqual(['primaryRepo names acme/gone, which is not in Settings › Repositories.']);
+  });
+
+  it('lets a paired device choose the primary repository from the repositories the server lists', async () => {
+    await open({ local: false, value: { primaryRepo: 'notes' } });
+
+    expect(primary()!.value).toBe('notes');
+    expect([...primary()!.options].map((one) => one.value)).toEqual(['', 'acme/app', 'notes']);
   });
 
   it("offers the listed repositories as a schedule's required Repository", async () => {

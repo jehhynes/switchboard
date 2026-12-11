@@ -585,7 +585,7 @@ describe('drawing', () => {
     expect(html(renderHeader({ scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session() }), 'button.picker')).not.toContain('unread-dot');
   });
 
-  it("draws a row's three lines: source icon with priority dot, title and time; comment, playbook, links and right-aligned Returned; mark and details", () => {
+  it("draws a row's three lines: source icon with priority dot, title and time; playbook, links, and the comment and Returned right-aligned; mark and details", () => {
     const root = document.createElement('div');
     const links: PageRow['links'] = [
       { label: 'PR #19002', url: 'https://github.com/o/r/pull/19002', kind: 'pr', badge: '19002', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
@@ -614,8 +614,9 @@ describe('drawing', () => {
     expect(head!.querySelector('.row-title')!.textContent).toBe('Item 1');
     expect(head!.querySelector('.row-time')!.textContent).toBe('2h');
     expect(head!.querySelector('.row-time')!.getAttribute('title')).toBe('In queue since 11:40');
-    // Line 2 in order: comment, playbook, secondary links, and Returned right-aligned at the end (no ticket number when OFF).
-    expect([...line2!.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'row-links', 'returned']);
+    // Line 2 in order: playbook, secondary links, and the comment and Returned right-aligned at the end; this row has no reference, so line 1's logo links the ticket.
+    expect([...line2!.children].map((child) => child.className)).toEqual(['playbook', 'row-links', 'row-line-end']);
+    expect([...line2!.querySelector('.row-line-end')!.children].map((child) => child.className)).toEqual(['codicon comment', 'returned']);
     expect([...line2!.querySelectorAll('.row-links > .row-link')].map((child) => child.className)).toEqual(['row-link link pr link-color', 'row-link link issue mentioned']);
     // Secondary links are icon-only when showItemNumbers is OFF, keeping aria-label and full title; GitHub issue uses the solid SVG icon, not the outline glyph.
     expect([...line2!.querySelectorAll('.row-links > .row-link')].map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('title')])).toEqual([
@@ -632,23 +633,18 @@ describe('drawing', () => {
     expect(once.getAttribute('aria-label')).toBe('Rework: 1 earlier work item');
     expect(once.getAttribute('title')).toContain('Rework: 1 earlier work item for this ticket');
 
-    // With showItemNumbers = true: ticket number and link numbers appear on line 2.
+    // With showItemNumbers = true: link numbers appear on line 2.
     root.innerHTML = html(renderList([listGroup('progress', [full])], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }, undefined, true));
     const shownLine2 = root.querySelector<HTMLElement>('[data-work-item="1"] .row-line:not(.row-details)')!;
-    expect([...shownLine2.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'row-links numbered', 'returned']);
-    // The numbered links, the ticket's first, and their icon-only copy, which shows when they do not fit, each named for screen readers.
-
-    expect(shownLine2.querySelector<HTMLElement>('.row-links')!.style.getPropertyValue('--icons')).toBe('3');
-    expect([...shownLine2.querySelectorAll('.row-links-full > .row-link')].map((link) => link.className)).toEqual(['row-link ticket', 'row-link link pr link-color', 'row-link link issue mentioned']);
+    expect([...shownLine2.children].map((child) => child.className)).toEqual(['playbook', 'row-links numbered', 'row-line-end']);
+    // The numbered links and their icon-only copy, which shows when they do not fit, each named for screen readers.
+    expect(shownLine2.querySelector<HTMLElement>('.row-links')!.style.getPropertyValue('--icons')).toBe('2');
+    expect([...shownLine2.querySelectorAll('.row-links-full > .row-link')].map((link) => link.className)).toEqual(['row-link link pr link-color', 'row-link link issue mentioned']);
     const copy = shownLine2.querySelector('.row-links-full > .row-links-compact')!;
     expect([...copy.children].map((link) => [link.className, link.querySelector('.row-link-text'), link.getAttribute('aria-label'), link.getAttribute('data-link')])).toEqual([
-      ['row-link ticket', null, 'gh 1', 'ticket'],
       ['row-link link pr link-color', null, 'PR #19002', '0'],
       ['row-link link issue mentioned', null, 'gh 18800', '1'],
     ]);
-    expect(shownLine2.querySelector('.row-link.ticket')!.textContent).toBe('gh 1');
-    // Without a glyph from its link kind, the ticket number takes its source's logo.
-    expect(shownLine2.querySelector('.row-link.ticket svg.source-logo path')!.getAttribute('d')).toBe(GITHUB_ICON.path);
     // A link's colour comes with it as its theme's variables, which colour its icon alone (list.css).
     expect(shownLine2.querySelector<HTMLElement>('.row-links-full > .pr')!.style.getPropertyValue('--link-dark')).toBe('#a371f7');
     expect([...shownLine2.querySelectorAll('.row-links-full > .link')].map((link) => [link.querySelector('.key-label')?.textContent ?? null, link.querySelector('.row-link-text')!.textContent])).toEqual([
@@ -690,33 +686,56 @@ describe('drawing', () => {
     expect(line3(3).querySelector('.row-provider')!.textContent).toBe('other');
   });
 
-  it("shows each source logo on line 1, ticket numbers on line 2 when enabled, and hides the playbook namespace while preserving it in title", () => {
+  it("shows each source logo on line 1, and hides the playbook namespace while preserving it in title, and a stand-in playbook", () => {
     const root = document.createElement('div');
     const icons = { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki: { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' } };
     const rows = [
-      listRow(1, { ticket: 'gh 21517', ticketNumber: '21517', ticketGlyph: '\u{eb0c}', playbook: 'dev:review-with-a-long-name' }),
-      listRow(2, { ticket: 'zd 7', ticketNumber: '7', sourceKind: 'zoho', playbook: 'triage' }),
-      listRow(3, { ticket: 'wiki 7', ticketNumber: '7', sourceKind: 'wiki' }),
+      listRow(1, { ticket: 'gh 21517', ref: '#21517', playbook: 'dev:review-with-a-long-name' }),
+      listRow(2, { ticket: 'zd 7', ref: '#7', sourceKind: 'zoho', playbook: 'support:triage', standIn: true }),
+      listRow(3, { ticket: 'wiki 7', ref: '#7', sourceKind: 'wiki' }),
     ];
 
     root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, undefined, new Map(), false, icons, undefined, true));
 
     const logos = [icons.github.path, icons.zoho.path, icons.wiki.path];
 
-    expect([...root.querySelectorAll('.row-head > .row-source')].map((source, index) => source.querySelector('path')?.getAttribute('d') === logos[index])).toEqual([true, true, true]);
-    expect([...root.querySelectorAll('.row-links-full > .row-link.ticket')].map((link) => [link.querySelector('.key-label')?.textContent, link.querySelector('.row-link-text')!.textContent])).toEqual([
-      ['gh ', 'gh 21517'],
-      ['zd ', 'zd 7'],
-      ['wiki ', 'wiki 7'],
-    ]);
-    // A GitHub issue's number takes its link kind's issue glyph; another source's its logo.
-    expect([...root.querySelectorAll('.row-links-full > .row-link.ticket')].map((link) => link.querySelector('.codicon')?.textContent ?? link.querySelector('svg.source-logo path')?.getAttribute('d'))).toEqual(['\u{eb0c}', icons.zoho.path, icons.wiki.path]);
-    // Playbook hides its namespace prefix in visible text while preserving the full name in its tooltip.
+    expect([...root.querySelectorAll('.row-head > .row-source')].map((source) => source.querySelector('path')?.getAttribute('d'))).toEqual(logos);
+    // Playbook hides its namespace prefix in visible text while preserving the full name in its tooltip; a stand-in is left off.
     expect([...root.querySelectorAll('.row-line .playbook')].map((name) => [name.textContent, name.getAttribute('title')])).toEqual([
       ['review-with-a-long-name', 'dev:review-with-a-long-name'],
-      ['triage', 'triage'],
       ['build', 'dev:build'],
     ]);
+  });
+
+  it("draws line 2 as the repository, the reference, the real playbook and the links, then the comment and Returned at its end, and leaves out an empty line 2", () => {
+    const root = document.createElement('div');
+    const links: PageRow['links'] = [{ label: 'PR #42', url: 'https://github.com/o/r/pull/42', kind: 'pr', badge: '42', glyph: '\u{ea64}', color: null, mentioned: false }];
+    const rows = [
+      listRow(1, { repo: { text: 'fleet-telemetry-api', title: 'fabrikam/fleet-telemetry-api' }, ref: '#18941', url: 'https://github.com/fabrikam/fleet-telemetry-api/issues/18941', playbook: 'dev:review-pr', links, comment: { glyph: '\u{ea6b}', title: 'Check it' }, returned: 2 }),
+      // An ad-hoc row: its folder's repository, no reference, and its stand-in left off.
+      listRow(2, { ticket: 'app 12', repo: { text: 'acme/app', title: 'acme/app' }, playbook: 'ad-hoc', standIn: true }),
+      // The primary repository's ad-hoc work: nothing left for line 2.
+      listRow(3, { ticket: 'app 13', playbook: 'session', standIn: true }),
+    ];
+
+    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }));
+
+    const line2 = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-line:not(.row-details)`);
+
+    expect([...line2(1)!.children].map((child) => child.className)).toEqual(['row-repo', 'row-link ticket ref', 'playbook', 'row-links', 'row-line-end']);
+    expect(line2(1)!.querySelector('.row-repo')!.getAttribute('title')).toBe('fabrikam/fleet-telemetry-api');
+    expect([...line2(1)!.querySelector('.row-repo')!.children].map((child) => [child.className, child.textContent])).toEqual([
+      ['codicon codicon-repo', ''],
+      ['row-repo-name', 'fleet-telemetry-api'],
+    ]);
+    // The reference opens the ticket, with no source logo.
+    expect(line2(1)!.querySelector('.ref')!.getAttribute('data-link')).toBe('ticket');
+    expect(line2(1)!.querySelector('.ref svg, .ref .codicon')).toBeNull();
+    // Its name starts with what it shows and names the source by the ticket's key, so two sources' `#7` differ.
+    expect(line2(1)!.querySelector('.ref')!.getAttribute('aria-label')).toBe('#18941, gh 1');
+    expect([...line2(1)!.querySelector('.row-line-end')!.children].map((child) => child.className)).toEqual(['codicon comment', 'returned']);
+    expect([...line2(2)!.children].map((child) => [child.className, child.textContent])).toEqual([['row-repo', 'acme/app']]);
+    expect(line2(3)).toBeNull();
   });
 
   it('collapses Done and Snoozed by default, still showing the selected row of a collapsed group, and says when there is nothing', () => {
@@ -791,7 +810,7 @@ describe('drawing', () => {
     // The provider's mark after the state codicon on the button and every row, the current session's and the earlier ones', each named as its CLI
     // names it; the button shows the work item's title over the session's name, both in its tooltip.
     const workItem = { ...scope.workItem!, provider: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, provider: 'claude' }, { sessionId: 'e0', title: 'Worktree setup session', state: 'ended' as const, startedAt: 0 }] };
-    root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }), 'button.picker');
+    root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], primaryRepo: '', schedules: [], autoStart: true, providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }), 'button.picker');
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]).slice(0, 3), row.querySelector('.provider')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
       [['codicon', 'provider', 'title'], 'Codex', 'Review PR 21576'],
       [['codicon', 'provider', 'title'], 'Claude', 'Fix the badge'],

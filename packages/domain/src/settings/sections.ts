@@ -114,6 +114,15 @@ export const REPO_FIELDS: readonly Field[] = [
   { key: 'folder', label: 'Folder', type: 'text', help: "The repository's main checkout, as an absolute path.", hint: 'e.g. D:\\git\\app' },
 ];
 
+/** `primaryRepo`: the `repos` entry rows never name, which Settings offers as choices. */
+export const PRIMARY_REPO_FIELD: Field = {
+  key: 'primaryRepo',
+  label: 'Primary repository',
+  type: 'text',
+  help: 'The repository most of your work is in. Rows name every other repository and leave this one out.',
+  default: '',
+};
+
 /**
  * The keys every source has, in the order they are checked; each source kind declares the rest. `kind` names a loaded source kind, `triagePlaybook` a triage playbook,
  * `namespace` a playbook namespace and `repository` a `repos` entry, which Settings offers as choices.

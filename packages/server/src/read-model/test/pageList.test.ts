@@ -35,7 +35,7 @@ describe('pageList', () => {
     expect(list.map((group) => group.glyph)).toEqual(projection.groups.map((group) => group.glyph));
     const shown = list.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
 
-    expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', title: 'Started working 2026-10-03 12:00 UTC' }, ticket: 'gh 101', ticketNumber: '101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, main: null, opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
+    expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', title: 'Started working 2026-10-03 12:00 UTC' }, ticket: 'gh 101', ref: '#101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, main: null, opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
     expect(shown.actions.map((one) => one.label)).toEqual(['Stop session', 'Continue on another provider…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     // Each work item's row carries its waiting questions as counted.
     const counted = pageList(projection, view, (one) => (one.id === 4 ? { count: 3, session: 'background' } : { count: 0, session: null })).flatMap((group) => group.rows);
@@ -56,13 +56,13 @@ describe('pageList', () => {
 });
 
 describe('pageHeader', () => {
-  it("carries the notices it is given and the read model's sources, repo roots, schedules, auto-start and providers", () => {
+  it("carries the notices it is given and the read model's sources, repo roots, primary repository, schedules, auto-start and providers", () => {
     const notices = [{ id: 'settings', class: 'action' as const, text: 'Settings: settings.json is not valid JSON.', at: 5, dismissible: false }];
-    const view = snapshot([], { autoStart: false });
+    const view = snapshot([], { autoStart: false, primaryRepo: 'acme/app' });
     const broken = { ...view, errors: { ...view.errors, settings: 'settings.json is not valid JSON.' } };
     const projection = readModel(broken, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS);
 
-    expect(pageHeader(projection, notices)).toEqual({ notices, sources: projection.sources, repos: projection.repos, schedules: projection.schedules, autoStart: false, providers: projection.providers });
+    expect(pageHeader(projection, notices)).toEqual({ notices, sources: projection.sources, repos: projection.repos, primaryRepo: 'acme/app', schedules: projection.schedules, autoStart: false, providers: projection.providers });
     // The read model's own notices reach the page only through `Notices`, which stamps and filters them.
     expect(projection.notices.map((one) => one.id)).toContain('settings');
     expect(pageHeader(projection, [])).toMatchObject({ notices: [] });
@@ -72,7 +72,7 @@ describe('pageHeader', () => {
 describe('pageList pool rows', () => {
   it("lists a pool ticket's row in its group, by its ticket, with Start or Triage again and its menu's other controls", () => {
     const ticket = { ...item(9).ticket, id: 9, pool: true, assigned: false, url: 'https://github.com/o/r/issues/9' };
-    const picked = { ticket, triage: triage({ ticketId: 9, workItemId: null, playbook: 'dev:build' }), focus: null, links: [], returned: 0, playbookChoices: ['dev:build', 'dev:fix'] };
+    const picked = { ticket, triage: triage({ ticketId: 9, workItemId: null, playbook: 'dev:build' }), focus: null, links: [], returned: 0, playbookChoices: ['dev:build', 'dev:fix'], repository: null };
     const failed = { ...picked, ticket: { ...ticket, id: 10 }, triage: triage({ ticketId: 10, workItemId: null, playbook: null, error: 'Triage failed' } as never) };
     const view = snapshot([], { pool: [picked, failed] } as never);
     const projection = readModel(view, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS);

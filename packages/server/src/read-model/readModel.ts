@@ -14,7 +14,7 @@ import { AUTO_START_OFF, NOTHING_NEW } from '@volant/domain/transitions/triage';
 import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
 import type { IconTone, Mark } from '@volant/shared/list/marks';
 import { wakeText } from '@volant/shared/list/snooze';
-import { issueGlyph, linkKey, linkView, type LinkKinds } from '@volant/domain/links/linkKinds';
+import { linkKey, linkView, type LinkKinds } from '@volant/domain/links/linkKinds';
 import { heldTexts } from '../sessions/held.js';
 import { offersOn } from '../work-item-actions/workActions.js';
 import type { ActionRow, WorkActions } from '../work-item-actions/workActions.js';
@@ -28,7 +28,7 @@ import { noticesOf } from './notices.js';
 import type { InfoNotice, Notice, PageNotice } from './notices.js';
 import { windowOf } from '../access/workspaces.js';
 import type { RowTarget } from './rowTarget.js';
-import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, playbookText, priorityTitle, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, shownNumber, waitTexts, limitTexts, blockerTexts } from './rows.js';
+import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, externalRef, playbookText, priorityTitle, realPlaybook, rowRepo, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, waitTexts, limitTexts, blockerTexts } from './rows.js';
 import type { KeyLabels, RepoKeys, RowGroup } from './rows.js';
 import { SESSION_ENDED_MESSAGE, TURN_ENDED_MESSAGE } from '../transitions/statusStore.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
@@ -94,20 +94,20 @@ export interface PageRow {
   time: { text: string; title: string } | null;
   /** The ticket's key, such as `gh 18941`, and its source's plugin, which colours its pill; `url` is the ticket's, empty for an ad-hoc one. */
   ticket: string;
-  /**
-   * The key without its source's label, such as `18941` for `gh 18941`, shown after the source's logo; left out where the key starts otherwise,
-   * as another repository's prefix or an ad hoc ticket's folder does.
-   */
-  ticketNumber?: string;
-  /** The codicon glyph line 2 shows before the ticket's number when its link kind gives one, such as a GitHub issue's; else the source's logo. */
-  ticketGlyph?: string;
   /** The source's plugin, such as `github`, which picks its icon; the source's name when it is no longer configured. */
   sourceKind: string;
   url: string;
+  /** Line 2's repository (`rowRepo`): its shown name and its whole name or folder; left out when not known or the primary repository. */
+  repo?: { text: string; title: string };
+  /** Line 2's reference to the ticket in its source, such as `#18941` (`externalRef`), a link to the ticket; left out where it has none. */
+  ref?: string;
+  /** The playbook, or what stands in for one (`playbookText`), which search and History show. */
   playbook: string;
+  /** `playbook` stands in for a playbook: an ad-hoc work item's origin or a running triage (`realPlaybook`); line 2 leaves it out. */
+  standIn?: true;
   /**
-   * Line 2 after the ticket's key: the ticket's links, a link to the ticket itself left out, mentioned ones last; the Returned
-   * count; and the comment icon with the comments, oldest first, as its tooltip.
+   * Line 2 after the playbook: the ticket's links, a link to the ticket itself left out, mentioned ones last; then at its end the comment icon
+   * with the comments, oldest first, as its tooltip, and the Returned count.
    */
   links: RowLink[];
   returned: number;
@@ -174,6 +174,8 @@ export interface PageHeader {
   sources: SourceGroup[];
   /** The repositories in settings, in the order New session offers them. */
   repos: Array<{ name: string; folder: string }>;
+  /** `primaryRepo`, which rows never name; a search further back asks again when it or `repos` changes. */
+  primaryRepo: string;
   /** The schedules the New session form can run now. */
   schedules: { name: string; playbook: string }[];
   /** `sessions.autoStart`, which the header's switch shows and sets. */
@@ -218,6 +220,7 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
     groups: keys.map((key) => ({ key, title: GROUP_TITLES[key], glyph: GROUP_GLYPHS[key], empty: GROUP_EMPTY[key] ?? null, rows: groups[key].map(row(key)) })),
     sources: sourceGroups(snapshot.sourceStates),
     repos: snapshot.repos,
+    primaryRepo: snapshot.primaryRepo,
     schedules: snapshot.schedules,
     autoStart: snapshot.autoStart,
     providers: snapshot.providers,
@@ -249,7 +252,7 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
 
 /** The page's list header, from the read model, so the header and the list agree; the New session form asks `page-folders` for its folders. */
 export function pageHeader(model: Omit<PageHeader, 'notices'>, notices: PageNotice[]): PageHeader {
-  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, autoStart: model.autoStart, providers: model.providers };
+  return { notices, sources: model.sources, repos: model.repos, primaryRepo: model.primaryRepo, schedules: model.schedules, autoStart: model.autoStart, providers: model.providers };
 }
 
 /** The row listed for `target`, or null when no group lists it. */
@@ -290,11 +293,12 @@ function lookOf(item: Pick<WorkItemView, 'icon' | 'color' | 'pinnedAt'>): Pick<P
 export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, band: string | null, linkKinds: LinkKinds, actions: WorkActions): PageRow {
   const kind = snapshot.sourceStates.find((source) => source.name === entry.ticket.source)?.kind;
   const ticket = shownKey(entry.ticket, snapshot.repoKeys);
-  const ticketNumber = shownNumber(entry.ticket, snapshot.repoKeys);
   const offered = pageActions(offersOn(actions, 'status' in entry ? { item: entry, ticket, labels: snapshot.repoKeys.labels } : { pool: entry, ticket }));
   const lines = 'status' in entry ? itemLines(entry, now, group === 'review', snapshot.repoKeys) : poolLines(entry, now);
   const report = 'status' in entry && entry.status === 'awaiting-approval' ? (entry.approval?.draft ?? null) : null;
-  const ticketGlyph = entry.ticket.url === '' ? null : issueGlyph(linkKinds, entry.ticket.url);
+  const playbook = playbookText(entry, snapshot.namespaces);
+  const repo = rowRepo(entry, snapshot);
+  const ref = externalRef(entry.ticket);
   const latest = 'status' in entry ? entry.sessions.at(-1) : undefined;
 
   return {
@@ -306,11 +310,12 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     priority: priorityTitle(entry.triage),
     time: lines.time,
     ticket,
-    ...(ticketNumber === null ? {} : { ticketNumber }),
-    ...(ticketGlyph === null ? {} : { ticketGlyph }),
     sourceKind: kind ?? entry.ticket.source,
     url: entry.ticket.url,
-    playbook: playbookText(entry, snapshot.namespaces),
+    ...(repo === null ? {} : { repo }),
+    ...(ref === null ? {} : { ref }),
+    playbook,
+    ...(playbook !== '' && realPlaybook(entry) === null ? { standIn: true as const } : {}),
     links: linksOf(entry, linkKinds, snapshot.repoKeys, snapshot.linkStates ?? {}),
     returned: entry.returned,
     comment: 'status' in entry ? commentOf(entry) : null,

@@ -11,9 +11,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -237,9 +241,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -463,9 +471,13 @@
           "title": "Waiting since 2026-11-19 12:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -689,9 +701,13 @@
           "title": "Waiting since 2026-11-19 12:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -915,9 +931,13 @@
           "title": "Waiting since 2026-11-19 12:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -1141,9 +1161,13 @@
           "title": "Waiting since 2026-11-19 12:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -1367,9 +1391,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -1593,9 +1621,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -1819,9 +1851,13 @@
           "title": "Blocked since 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -2032,9 +2068,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -2258,9 +2298,13 @@
           "title": "Blocked since 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -2471,9 +2515,13 @@
           "title": "Blocked since 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -2684,9 +2732,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -2910,9 +2962,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -3136,9 +3192,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -3335,9 +3395,13 @@
           "title": "Waiting since 2026-11-19 12:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -3561,9 +3625,13 @@
           "title": "Waiting since 2026-11-19 12:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -3787,9 +3855,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -4013,9 +4085,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -4239,9 +4315,13 @@
           "title": "Blocked since 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -4452,9 +4532,13 @@
           "title": "Blocked since 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -4638,9 +4722,13 @@
           "title": "Started working 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,
@@ -4864,9 +4952,13 @@
           "title": "Blocked since 1970-01-01 00:00 UTC"
         },
         "ticket": "gh 7",
-        "ticketNumber": "7",
         "sourceKind": "github",
         "url": "https://example.com/acme/app/issues/7",
+        "repo": {
+          "text": "app",
+          "title": "D:/git/app"
+        },
+        "ref": "#7",
         "playbook": "dev:fix",
         "links": [],
         "returned": 0,

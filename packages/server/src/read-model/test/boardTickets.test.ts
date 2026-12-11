@@ -19,7 +19,7 @@ function item(id: number, owner: Ticket, status: WorkItemView['status'], playboo
   return {
     id, ticketId: owner.id, playbook, status, taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
     createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'awaiting-approval' || status === 'finished' ? 0 : null, arrivedAt: null, doneAt: null, doneReason: null,
-    ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktree: null, links: [], comments: [], returned: 0, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], providerLabels: PROVIDER_LABELS, latestProvider: 'claude', limitContinues: null,
+    ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktree: null, links: [], comments: [], returned: 0, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], providerLabels: PROVIDER_LABELS, latestProvider: 'claude', limitContinues: null, repository: null,
   };
 }
 
@@ -28,7 +28,7 @@ function triage(playbook: string | null, endedAt: number | null, error: string |
 }
 
 function snapshot(workItems: WorkItemView[], pool: PoolView[], sources: string[]): Snapshot {
-  return { workItems, pool, playbooks: [], repos: [], schedules: [], autoStart: true, sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} }, providers: PROVIDERS, repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: {}, prefixes: {} } };
+  return { workItems, pool, playbooks: [], repos: [], schedules: [], autoStart: true, sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} }, providers: PROVIDERS, repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: {}, prefixes: {} }, primaryRepo: '', repoNames: {} };
 }
 
 const issue = (n: number) => `https://github.com/o/r/issues/${n}`;
@@ -105,11 +105,11 @@ describe('boardTicketsOf', () => {
       snapshot(
         [item(1, picked, 'done', 'support:defect')],
         [
-          { ticket: picked, focus: null, triage: triage('support:case', 10), links: [], returned: 1, playbookChoices: [] },
-          { ticket: ticket(2, 'zoho', 'https://desk.example.test/2'), focus: null, triage: triage(null, null), links: [], returned: 0, playbookChoices: [] },
-          { ticket: ticket(3, 'zoho', 'https://desk.example.test/3'), focus: null, triage: triage(null, 10, 'Model refused'), links: [], returned: 0, playbookChoices: [] },
-          { ticket: ticket(4, 'zoho', 'https://desk.example.test/4', true), focus: null, triage: null, links: [], returned: 0, playbookChoices: [] },
-          { ticket: ticket(5, 'zoho', ''), focus: null, triage: triage('support:case', 10), links: [], returned: 0, playbookChoices: [] },
+          { ticket: picked, focus: null, triage: triage('support:case', 10), links: [], returned: 1, playbookChoices: [], repository: null },
+          { ticket: ticket(2, 'zoho', 'https://desk.example.test/2'), focus: null, triage: triage(null, null), links: [], returned: 0, playbookChoices: [], repository: null },
+          { ticket: ticket(3, 'zoho', 'https://desk.example.test/3'), focus: null, triage: triage(null, 10, 'Model refused'), links: [], returned: 0, playbookChoices: [], repository: null },
+          { ticket: ticket(4, 'zoho', 'https://desk.example.test/4', true), focus: null, triage: null, links: [], returned: 0, playbookChoices: [], repository: null },
+          { ticket: ticket(5, 'zoho', ''), focus: null, triage: triage('support:case', 10), links: [], returned: 0, playbookChoices: [], repository: null },
         ],
         ['zoho'],
       ),
@@ -131,7 +131,7 @@ describe('boardTicketsOf', () => {
     const cards = boardTicketsOf(
       snapshot(
         [withLinks(item(1, linked, 'running', 'dev:develop'), ['https://github.com/o/r/pull/7', 'https://example.test/doc']), withLinks(item(2, pooled, 'done', 'support:defect'), ['https://github.com/o/r/issues/8'])],
-        [{ ticket: pooled, focus: null, triage: triage('support:case', 10), returned: 1, playbookChoices: [], links: [link('https://github.com/o/r/issues/9')] }],
+        [{ ticket: pooled, focus: null, triage: triage('support:case', 10), returned: 1, playbookChoices: [], repository: null, links: [link('https://github.com/o/r/issues/9')] }],
         ['github', 'zoho'],
       ),
     );

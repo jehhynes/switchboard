@@ -16,10 +16,9 @@
             "title": "Ready since 2026-10-03 07:00 UTC"
           },
           "ticket": "gh 113",
-          "ticketNumber": "113",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/113",
+          "ref": "#113",
           "playbook": "dev:develop",
           "links": [],
           "returned": 0,
@@ -224,10 +223,9 @@
             "title": "Ready since 2026-10-03 09:00 UTC"
           },
           "ticket": "gh 107",
-          "ticketNumber": "107",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/107",
+          "ref": "#107",
           "playbook": "dev:develop",
           "links": [
             {
@@ -436,10 +434,9 @@
             "title": "Ready since 2026-10-03 12:00 UTC"
           },
           "ticket": "gh 110",
-          "ticketNumber": "110",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/110",
+          "ref": "#110",
           "playbook": "dev:develop",
           "links": [],
           "returned": 0,
@@ -649,10 +646,9 @@
             "title": "Failed since 2026-10-03 11:50 UTC"
           },
           "ticket": "gh 114",
-          "ticketNumber": "114",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/114",
+          "ref": "#114",
           "playbook": "dev:develop",
           "links": [],
           "returned": 0,
@@ -817,10 +813,9 @@
             "title": "Waiting since 2026-10-03 12:00 UTC"
           },
           "ticket": "gh 108",
-          "ticketNumber": "108",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/108",
+          "ref": "#108",
           "playbook": "dev:develop",
           "links": [],
           "returned": 0,
@@ -1025,10 +1020,9 @@
             "title": "Waiting since 2026-10-03 12:00 UTC"
           },
           "ticket": "gh 115",
-          "ticketNumber": "115",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/115",
+          "ref": "#115",
           "playbook": "dev:develop",
           "links": [],
           "returned": 0,
@@ -1248,10 +1242,9 @@
             "title": "In your queue since 2026-10-03 12:00 UTC"
           },
           "ticket": "gh 109",
-          "ticketNumber": "109",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/109",
+          "ref": "#109",
           "playbook": "dev:develop",
           "links": [],
           "returned": 0,
@@ -1430,10 +1423,9 @@
           "priority": null,
           "time": null,
           "ticket": "gh 104",
-          "ticketNumber": "104",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/104",
+          "ref": "#104",
           "playbook": "dev:develop",
           "links": [],
           "returned": 0,
@@ -1521,10 +1513,9 @@
             "title": "Done 2026-10-03 11:59 UTC; in your queue from 2026-10-03 12:00 UTC"
           },
           "ticket": "gh 111",
-          "ticketNumber": "111",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/111",
+          "ref": "#111",
           "playbook": "dev:develop",
           "links": [],
           "returned": 0,
@@ -1657,10 +1648,9 @@
             "title": "Done 2026-09-03 12:00 UTC; in your queue from 2026-10-03 12:00 UTC"
           },
           "ticket": "gh 112",
-          "ticketNumber": "112",
-          "ticketGlyph": "",
           "sourceKind": "github",
           "url": "https://github.com/o/r/issues/112",
+          "ref": "#112",
           "playbook": "dev:develop",
           "links": [],
           "returned": 0,
@@ -1824,6 +1814,7 @@
         "folder": "D:/git/support"
       }
     ],
+    "primaryRepo": "",
     "schedules": [
       {
         "name": "self-review",

@@ -185,6 +185,8 @@ function buildRemoteAllowTree(providers: ProviderDeclarations): { [key: string]:
     sessions,
     triage: true,
     sources: true,
+    // Chosen from the repositories the page is given, as a source's repository is.
+    primaryRepo: true,
     playbooks: true,
     schedules: true,
     alerts: true,

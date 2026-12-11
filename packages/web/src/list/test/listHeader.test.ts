@@ -501,16 +501,17 @@ describe('the list header', () => {
     page.close();
   });
 
-  it('toggles Show item numbers in More actions, showing or hiding ticket and link numbers and persisting to device storage', async () => {
+  it("toggles Show item numbers in More actions, showing or hiding link numbers and persisting to device storage, with the ticket's reference shown either way", async () => {
     const links: PageRow['links'] = [
       { label: 'PR #42', url: 'https://github.com/o/r/pull/42', kind: 'pr', badge: '42', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
     ];
-    const groups = [listGroup('progress', [listRow(1, { ticket: 'gh 1', ticketNumber: '1', url: 'https://github.com/o/r/issues/1', links })])];
+    const groups = [listGroup('progress', [listRow(1, { ticket: 'gh 1', ref: '#1', url: 'https://github.com/o/r/issues/1', links })])];
+    const ref = () => root.querySelector('[data-work-item="1"] .row-line > .row-link.ref .row-link-text')!.textContent;
     const first = start();
 
     await hello(first.source, { groups });
-    // Default OFF: no ticket number on line 2, secondary link is icon-only with accessible name.
-    expect(root.querySelector('[data-work-item="1"] .row-link.ticket')).toBeNull();
+    // Default OFF: the reference shows; the secondary link is icon-only with an accessible name.
+    expect(ref()).toBe('#1');
     expect(root.querySelector('[data-work-item="1"] .row-links .row-link.pr .row-link-text')).toBeNull();
     expect(root.querySelector('[data-work-item="1"] .row-links .row-link.pr')!.getAttribute('aria-label')).toBe('PR #42');
 
@@ -521,20 +522,21 @@ describe('the list header', () => {
     await click('.more-menu [data-action="list-item-numbers"]');
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     expect(localStorage.getItem('volant.showItemNumbers')).toBe('1');
-    expect(root.querySelector('[data-work-item="1"] .row-link.ticket .row-link-text')!.textContent).toBe('gh 1');
+    expect(ref()).toBe('#1');
     expect(root.querySelector('[data-work-item="1"] .row-links .row-link.pr .row-link-text')!.textContent).toBe('42');
     first.page.close();
 
     // Persists across reload.
     const second = start();
     await hello(second.source, { groups });
-    expect(root.querySelector('[data-work-item="1"] .row-link.ticket .row-link-text')!.textContent).toBe('gh 1');
+    expect(root.querySelector('[data-work-item="1"] .row-links .row-link.pr .row-link-text')!.textContent).toBe('42');
     await click('.more-actions');
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     await click('.more-menu [data-action="list-item-numbers"]');
     expect(toggle().getAttribute('aria-checked')).toBe('false');
     expect(localStorage.getItem('volant.showItemNumbers')).toBeNull();
-    expect(root.querySelector('[data-work-item="1"] .row-link.ticket')).toBeNull();
+    expect(root.querySelector('[data-work-item="1"] .row-links .row-link.pr .row-link-text')).toBeNull();
+    expect(ref()).toBe('#1');
     second.page.close();
   });
 

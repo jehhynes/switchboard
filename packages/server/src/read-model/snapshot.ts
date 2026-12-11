@@ -12,7 +12,8 @@ import type { LinkState, SourceIcon } from '@volant/shared/routes/listHeaderRout
  */
 import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { effectiveFocus } from '@volant/domain/transitions/focus';
-import { defaultRepository } from '@volant/domain/git/repo';
+import { defaultRepository, ticketRepository } from '@volant/domain/git/repo';
+import type { TicketRepository } from '@volant/domain/git/repo';
 import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
 import { playbookChoices, taskPlaybook } from '@volant/domain/settings/playbook';
 import { queueRecords } from '../transitions/startsStore.js';
@@ -45,6 +46,8 @@ export interface SnapshotInputs {
   nodeError: string | null;
   hookErrors: Record<string, string | null>;
   sourceErrors: Record<string, string>;
+  /** Each `repos` entry's real folder by name, for the entries whose folder exists (`ticketRepository`). */
+  repoFolders?: Record<string, string>;
   /** Each source kind's plugin label. */
   kinds: Record<string, { label: string; icon?: SourceIcon }>;
   /** The registered source kinds' key labels (`keyLabelsOf`). */
@@ -97,6 +100,8 @@ export interface WorkItemView extends WorkItem {
   leftovers?: number[];
   /** The server is resuming the latest session, an ended one, which Stop ends; absent otherwise. */
   resuming?: true;
+  /** The repository its work is in (`ticketRepository`), which line 2 names; null when not known. */
+  repository: TicketRepository | null;
 }
 
 /** A pool ticket the operator may pick, with its pool triage. */
@@ -111,6 +116,8 @@ export interface PoolView {
   returned: number;
   /** The playbooks Start with guidance… offers, the triage's among them. */
   playbookChoices: string[];
+  /** The repository its work would be in (`ticketRepository`), which line 2 names; null when not known. */
+  repository: TicketRepository | null;
 }
 
 /** Everything a window and the read model show, sent whole on each change. */
@@ -138,6 +145,10 @@ export interface Snapshot {
   errors: { settings: string | null; playbooks: string[]; hooks: string | null; sources: Record<string, string> };
   /** How rows shorten other repositories' keys. */
   repoKeys: RepoKeys;
+  /** `primaryRepo`: the repository rows never name; empty for none. */
+  primaryRepo: string;
+  /** Each repository Volant Code knows, `owner/name`, by the name rows show for it (`repoNamesOf`). */
+  repoNames: Record<string, string>;
   /** The terminal holder's sessions joined with the store, orphans first; absent when it holds none. */
   held?: HeldSession[];
   /** The terminal holder's build against the installed one, and its last restart; absent with no holder connected and no restart. */
@@ -170,6 +181,23 @@ export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, r
   return { labels: keyLabels, defaultRepositories: Object.fromEntries(Object.entries(settings.sources).map(([name, source]) => [name, defaultRepository(source)])), prefixes };
 }
 
+
+/**
+ * Each repository Volant Code knows, by the name rows show for it: its name without its owner, or `owner/name` where another known repository
+ * has the same name. It knows the `repos` entries, the stored tickets' repositories, and each source's default and labelled repositories.
+ */
+export function repoNamesOf(settings: Pick<Settings, 'repos' | 'sources'>, stored: Readonly<Record<string, readonly string[]>>): Record<string, string> {
+  const declared = Object.values(settings.sources).flatMap((source) => [defaultRepository(source), ...(source.identity?.labels ?? []).map((label) => label.repository)]);
+  const repos = [...new Set([...settings.repos.map((entry) => entry.name), ...Object.values(stored).flat(), ...declared])].filter((repo) => repo !== '');
+  const nameOf = (repo: string) => repo.slice(repo.lastIndexOf('/') + 1);
+  const count = new Map<string, number>();
+
+  for (const repo of repos) {
+    count.set(nameOf(repo), (count.get(nameOf(repo)) ?? 0) + 1);
+  }
+
+  return Object.fromEntries(repos.map((repo) => [repo, count.get(nameOf(repo))! > 1 ? repo : nameOf(repo)]));
+}
 
 /** A session as the page gets it: without its last process tree or its provider's record, which only the server and its provider read. */
 function shown({ lastTree: _lastTree, providerRecord: _record, ...session }: Session): Omit<Session, 'lastTree' | 'providerRecord'> {
@@ -246,6 +274,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       providerLabels,
       latestProvider: provider,
       limitContinues: sessionViews.at(-1)?.view.limitContinues ?? null,
+      repository: ticketRepository(settings, ticket, inputs.repoFolders),
     };
   };
 
@@ -255,7 +284,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       const triagesOf = poolTriages.get(ticket.id) ?? [];
       const triage = triagesOf.at(-1) ?? null;
 
-      return { ticket, triage, focus: effectiveFocus(triagesOf, ticket.url), links: links.get(ticket.id) ?? [], returned: returned(ticketItems.get(ticket.id) ?? [], triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, playbooks) };
+      return { ticket, triage, focus: effectiveFocus(triagesOf, ticket.url), links: links.get(ticket.id) ?? [], returned: returned(ticketItems.get(ticket.id) ?? [], triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, playbooks), repository: ticketRepository(settings, ticket, inputs.repoFolders) };
     }),
   };
 }
@@ -285,6 +314,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
   // A disabled source's pool is not read, so its tickets are not shown.
   const views = workItemViews(store, inputs, providers, items, store.work.poolTickets().filter((ticket) => sources.has(ticket.source) && !open.has(ticket.id)), defect);
   const held = inputs.held;
+  const stored = store.work.reposBySource();
 
   return {
     workItems: views.views,
@@ -304,7 +334,9 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
       hooks: [inputs.nodeError, ...inputs.providers.map(({ id }) => inputs.hookErrors[id] ?? null)].filter((error) => error !== null).join(' ') || null,
       sources: { ...inputs.sourceErrors },
     },
-    repoKeys: repoKeysOf(settings, store.work.reposBySource(), inputs.keyLabels),
+    repoKeys: repoKeysOf(settings, stored, inputs.keyLabels),
+    primaryRepo: settings.primaryRepo,
+    repoNames: repoNamesOf(settings, stored),
     ...(held.length > 0 ? { held } : {}),
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),
     ...(inputs.linkStates === undefined || inputs.linkStates.length === 0 ? {} : { linkStates: Object.fromEntries(inputs.linkStates) }),
