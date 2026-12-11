@@ -263,7 +263,11 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         return local === null ? undefined : setDraft(key, local, true, target);
       }),
     );
+  /** What runs before a card's answers are read for Send (`beforeSend`). */
+  const beforeSends = new Set<(key: string) => void>();
   const sendCard = async (key: string): Promise<void> => {
+    for (const before of beforeSends) before(key);
+
     const card = cardNow(key);
     const current = session.session();
     const given = card === null ? [] : draftAnswers(card, cardDraftOf(key));
@@ -405,6 +409,40 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
     void readPrompt();
   };
+  /**
+   * Typing in a card's Comment field: the server hears it once the typing pauses. With `keepStep`, as for dictated words, the card stays on
+   * the step it shows rather than going to the question commented.
+   */
+  const commentCard = (key: string, slug: string, text: string, keepStep: boolean): void => {
+    const card = cardNow(key);
+
+    if (card === null) {
+      return;
+    }
+
+    const before = cardDraftOf(key);
+    const commented = setComment(card, before, slug, text);
+    const draft = keepStep && before !== undefined ? { ...commented, step: before.step } : commented;
+    const target = cardTarget();
+
+    // Held as this page's until a card-draft carries it, whatever `questions` events come meanwhile.
+    postsOf(key).unsent = true;
+    // Next and Send follow the comment, since a comment alone answers the question: the card draws again only when that changes, as the
+    // field already shows what was typed.
+    setCard(key, { local: draft }, picked(before?.picks[slug]) === picked(draft.picks[slug]));
+
+    if (target === null) {
+      return;
+    }
+
+    keepOnDevice(target.sessionId, key, draft);
+
+    // Each card waits for its own pause and sends its newest text to the conversation it was typed in.
+    const id = `${target.sessionId} ${key}`;
+
+    clearTimeout(commentTimers.get(id)?.timer);
+    commentTimers.set(id, { target, key, timer: setTimeout(() => setDraft(key, shownCard(key).local ?? draft, true, target), COMMENT_SETTLE_MS) });
+  };
   let flushing: Promise<unknown> | null = null;
 
   // The server's drafts hold what this page changed once they carry the draft it sent last; the prompt is read again for each session shown.
@@ -458,35 +496,9 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         }
       },
       /** Typing in a card's Comment field: the server hears it once the typing pauses. */
-      comment: (key: string, slug: string, text: string): void => {
-        const card = cardNow(key);
-
-        if (card === null) {
-          return;
-        }
-
-        const before = cardDraftOf(key);
-        const draft = setComment(card, before, slug, text);
-        const target = cardTarget();
-
-        // Held as this page's until a card-draft carries it, whatever `questions` events come meanwhile.
-        postsOf(key).unsent = true;
-        // Next and Send follow the comment, since a comment alone answers the question: the card draws again only when that changes, as the
-        // field already shows what was typed.
-        setCard(key, { local: draft }, picked(before?.picks[slug]) === picked(draft.picks[slug]));
-
-        if (target === null) {
-          return;
-        }
-
-        keepOnDevice(target.sessionId, key, draft);
-
-        // Each card waits for its own pause and sends its newest text to the conversation it was typed in.
-        const id = `${target.sessionId} ${key}`;
-
-        clearTimeout(commentTimers.get(id)?.timer);
-        commentTimers.set(id, { target, key, timer: setTimeout(() => setDraft(key, shownCard(key).local ?? draft, true, target), COMMENT_SETTLE_MS) });
-      },
+      comment: (key: string, slug: string, text: string): void => commentCard(key, slug, text, false),
+      /** Dictated words joined to a question's comment (cardDictation.ts): as typing, but the card stays on the step it shows. */
+      dictated: (key: string, slug: string, text: string): void => commentCard(key, slug, text, true),
       /** A key in a question card while it has the focus (design § 6): 1–8 pick by place, Down and Up move between options, Enter goes on or sends (Shift+Enter adds a line to the comment), Backspace goes back. */
       key: (key: string, event: KeyboardEvent): void => {
         const cardEl = event.currentTarget as HTMLElement;
@@ -535,6 +547,13 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
           }
         }
       },
+    },
+    /** The text of a question's Comment field as the page shows it. */
+    commentOf: (key: string, slug: string): string => cardDraftOf(key)?.picks[slug]?.other ?? '',
+    /** Registers what runs before a card's answers are read for Send, as a card's mic finishing so its words go with them; gives its removal. */
+    beforeSend(listener: (key: string) => void): () => void {
+      beforeSends.add(listener);
+      return () => void beforeSends.delete(listener);
     },
     pressPromptKey: (key: string): void => void pressPromptKey(key),
     /** A request's option chosen, drawn at once, or its field typed in, which the field already shows. */

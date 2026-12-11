@@ -4,7 +4,7 @@ import type { ComponentProps, RefObject, VNode } from 'preact';
 import type { IconTone } from '@volant/shared/list/marks';
 import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useRef } from 'preact/hooks';
 import { ModelSelect } from '../list/modelSelect.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { ProviderMark } from '../shell/providerIcons.js';
@@ -13,7 +13,7 @@ import type { Attached } from './attachments.js';
 import { QuestionsChip } from './cardLinks.js';
 import { ContextMeter } from './contextMeter.js';
 import type { NewDraft } from './newDraft.js';
-import { MicButton } from './voiceControls.js';
+import { LiveWords, MicButton, useLiveWords } from './voiceControls.js';
 
 const COMPOSER_MAX_PX = 200;
 
@@ -116,22 +116,10 @@ function Menu({ list, active }: { list: ComposerMenu; active: number }) {
   );
 }
 
-/**
- * Sizes the box to its text, up to `composerMax`: live words that wrap past the text add their height below it, so the box's scroll range and
- * the copy's match at any height.
- */
-function fit(box: HTMLTextAreaElement, mirror: HTMLElement, live: boolean): void {
-  box.style.paddingBottom = '';
+/** Sizes the box to its text, up to `composerMax`. */
+function size(box: HTMLTextAreaElement): void {
   box.style.height = 'auto';
-
-  const extra = live ? Math.max(0, mirror.scrollHeight - box.scrollHeight) : 0;
-
-  if (extra > 0) {
-    box.style.paddingBottom = `${10 + extra}px`;
-  }
-
   box.style.height = `${Math.min(box.scrollHeight, composerMax(window))}px`;
-  mirror.scrollTop = box.scrollTop;
 }
 
 /**
@@ -141,27 +129,13 @@ function fit(box: HTMLTextAreaElement, mirror: HTMLElement, live: boolean): void
 function Box({ view }: { view: ComposerView }) {
   const actions = ComposerActionsContext.use();
   const mirror = useRef<HTMLDivElement>(null);
-  const live = view.live !== '';
   const options = view.menu !== null && view.menu.list.items.length > 0;
 
-  useLayoutEffect(() => fit(view.box.current!, mirror.current!, live));
-  useLayoutEffect(() => {
-    if (live) {
-      view.box.current!.scrollTop = view.box.current!.scrollHeight;
-      mirror.current!.scrollTop = view.box.current!.scrollTop;
-    }
-  }, [view.live]);
+  useLiveWords(view.box, mirror, view.live, size);
 
   return (
     <div class="composer-input">
-      <div class="live-mirror" ref={mirror}>
-        <span class="mirror-text" aria-hidden="true">
-          {live ? view.text : ''}
-        </span>
-        <span class="live-words" aria-live="polite" hidden={!live} data-lead={live && view.text !== '' && !/\s$/.test(view.text) ? ' ' : ''}>
-          {view.live}
-        </span>
-      </div>
+      <LiveWords text={view.text} live={view.live} mirror={mirror} />
       {/* The box names the list it completes from and its active option, as a combobox does; a textarea may not take that role. */}
       <textarea
         ref={view.box}

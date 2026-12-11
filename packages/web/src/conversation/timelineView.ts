@@ -8,6 +8,7 @@ import type { WebSettingsSlice } from '../settings/webSettings.js';
 import { copyText } from '../shell/clipboard.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerFeature } from './composerFeature.js';
+import type { CardDictation } from './cardDictation.js';
 import type { CardLinks } from './cardLinks.js';
 import type { EarlierItems } from './earlierItems.js';
 import type { Interactions } from './interactions.js';
@@ -29,8 +30,8 @@ export interface TimelinePorts {
 
 /**
  * The owners the timeline reads: the session shown, the connection, the web settings, the list's header (who asks in a terminal), the
- * interactions, the composer's New session in this work item… draft and the documents' artifacts; its controls act through the interactions,
- * the card links, the earlier items' reader, the composer and the documents.
+ * interactions, the composer's New session in this work item… draft, the documents' artifacts and the cards' mic; its controls act through
+ * the interactions, the card links, the earlier items' reader, the composer, the documents and the cards' mic.
  */
 export interface TimelineOwners {
   readonly session: Pick<SessionSlice, 'get'>;
@@ -42,12 +43,13 @@ export interface TimelineOwners {
   readonly cards: Pick<CardLinks, 'goto' | 'gotoMessage'>;
   readonly earlier: Pick<EarlierItems, 'read'>;
   readonly documents: Pick<Documents, 'openArtifact' | 'artifacts'>;
+  readonly dictation: Pick<CardDictation, 'view' | 'start' | 'stop'>;
 }
 
 /** Adds the `folds` slice to the store and draws the timeline in the conversation's pane, which the page's draw gives it. */
 export function timelineView(
   { store, signal, now, panel }: TimelinePorts,
-  { session, connection, settings, list, asked, composer, cards, earlier, documents }: TimelineOwners,
+  { session, connection, settings, list, asked, composer, cards, earlier, documents, dictation }: TimelineOwners,
 ) {
   const folds = store.own<'folds', ReadonlySet<string>>('folds', new Set());
   /** While a fold the page already shows open or closed is written: it asks for no draw. */
@@ -92,7 +94,13 @@ export function timelineView(
     [...panel.querySelectorAll<HTMLElement>('li.reply')].find((reply) => reply.dataset['id'] === id)?.focus();
   };
   /** The question cards' controls, with links to another card or to the message that answered one. */
-  const cardActions: CardActions = { ...asked.cards, gotoCard: (key) => cards.goto(key), gotoMessage: (id) => cards.gotoMessage(id) };
+  const cardActions: CardActions = {
+    ...asked.cards,
+    dictate: (key, slug) => dictation.start(key, slug),
+    stopDictation: (key, slug) => dictation.stop(key, slug),
+    gotoCard: (key) => cards.goto(key),
+    gotoMessage: (id) => cards.gotoMessage(id),
+  };
   const timelineActions: TimelineActions = {
     // Back in the composer to read and send again; never sent from here, since the session may have it.
     resend: (message) => composer.giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
@@ -125,6 +133,7 @@ export function timelineView(
       prompt: asking.prompt,
       cards: asking.cards,
       requestValues: asking.requestValues,
+      dictation: dictation.view(),
       open: folds.get(),
       now: now(),
     };

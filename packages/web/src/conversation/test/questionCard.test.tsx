@@ -27,7 +27,7 @@ const NEW = [
   '   - B) Build directly',
 ].join('\n');
 const reply = (id: string, opening: string): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, rewrittenBy: null, withdrawn: false, at: 10 });
-const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
+const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 /** A card drawn into a host of its own, with the actions given. */
 const drawCard = (card: LedgerCard, draft: CardDraft | undefined, options: CardRender, actions: CardActions = noActions()): HTMLElement => {
   const div = document.createElement('div');

@@ -112,15 +112,17 @@
     /* The placeholder stays on one line, cut with an ellipsis on a narrow screen, rather than wrapping under itself. */
     &::placeholder { color: var(--vc-placeholder); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
-  & .live-mirror { position: absolute; inset: 0; box-sizing: border-box; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); overflow: hidden; scrollbar-gutter: stable; font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
-  & .mirror-text { color: transparent; }
-  & .live-words { color: var(--vc-muted); font-style: italic;
-    &[hidden] { display: none; }
-    &::before { content: attr(data-lead); }
-  }
+  & .live-mirror { padding: var(--vc-card-padding-y) var(--vc-card-padding-x); scrollbar-gutter: stable; line-height: 1.5; }
 }
-/* Live words sit dimmed right after the text: a copy of the text, laid out as the text area lays it out, lies under the transparent text area with
-   the live words after it, so they continue the text's line and settle in place. */
+/* Live words sit dimmed right after the text (voiceControls.tsx LiveWords): a copy of the text, laid out as the text area lays it out, lies under
+   the composer's transparent text area, or over a question card's Comment field, with the live words after it, so they continue the text's line
+   and settle in place. Each box gives the copy its own padding and border. */
+.live-mirror { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; font: inherit; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+.mirror-text { color: transparent; }
+.live-words { color: var(--vc-muted); font-style: italic;
+  &[hidden] { display: none; }
+  &::before { content: attr(data-lead); }
+}
 .composer-input { position: relative; }
 .live-showing .composer textarea::placeholder { color: transparent; }
 .composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: var(--vc-gap-tight); }
@@ -173,10 +175,11 @@
   :where(html.phone) .session-note { border-left: none; border-right: none; border-radius: 0; }
   :where(html.phone) .composer-sent { padding: 0 calc(var(--vc-space) * 3); }
 }
-/* The mic button, a ghost icon while off: an outlined mic. While on it takes the selected tint and border, on hover too, which keep it apart from
-   the filled send button, and a filled mic, ringed by a turning arc while it starts and pulsing while it listens. */
+/* The mic button, the composer's and a question card's, a ghost icon while off: an outlined mic. While on it takes the selected tint and border,
+   on hover too, which keep it apart from the filled send button, and a filled mic, ringed by a turning arc while it starts and pulsing while it
+   listens. */
 .composer-mic { display: flex; flex: none; }
-.composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height); height: var(--vc-control-height); padding: 0; border: none; border-radius: var(--vc-radius-control); cursor: pointer; color: var(--vc-foreground); background: transparent; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+.mic { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height); height: var(--vc-control-height); padding: 0; border: none; border-radius: var(--vc-radius-control); cursor: pointer; color: var(--vc-foreground); background: transparent; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &:hover { background: var(--vc-toolbar-hover); }
   &.off { color: var(--vc-muted);
     &:hover { color: var(--vc-foreground); }

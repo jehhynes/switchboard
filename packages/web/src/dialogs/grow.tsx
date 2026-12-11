@@ -1,5 +1,5 @@
 // Text boxes that grow with their text.
-import type { ComponentProps } from 'preact';
+import type { ComponentProps, RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 
 /**
@@ -22,10 +22,12 @@ export function grow(box: HTMLTextAreaElement): void {
 
 /**
  * A textarea that grows with its text as it is drawn and as it is typed in; its other attributes and its `onInput` pass through. `max`, when
- * given, is its tallest in pixels, read at each sizing, as a height that follows the visible viewport must be.
+ * given, is its tallest in pixels, read at each sizing, as a height that follows the visible viewport must be; `boxRef`, when given, is set to
+ * the textarea.
  */
-export function GrowingText({ max, ...props }: ComponentProps<'textarea'> & { max?: () => number }) {
-  const box = useRef<HTMLTextAreaElement>(null);
+export function GrowingText({ max, boxRef, ...props }: ComponentProps<'textarea'> & { max?: () => number; boxRef?: RefObject<HTMLTextAreaElement | null> }) {
+  const own = useRef<HTMLTextAreaElement>(null);
+  const box = boxRef ?? own;
   const size = (element: HTMLTextAreaElement) => {
     if (max !== undefined) {
       element.style.maxHeight = `${max()}px`;

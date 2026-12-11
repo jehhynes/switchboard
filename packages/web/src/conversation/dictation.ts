@@ -1,6 +1,6 @@
 // Dictation with the browser's own speech recognition: Chrome, Edge and Safari have it, Firefox does not. What
-// you say with the composer's mic goes into its box, where you edit it and press Send; nothing is sent by itself. The hold-to-talk button
-// (holdToTalk.tsx) sends what you say on its release.
+// you say with the composer's mic goes into its box, where you edit it and press Send; nothing is sent by itself. A question card's mic
+// (cardDictation.ts) puts it into the card's Comment field. The hold-to-talk button (holdToTalk.tsx) sends what you say on its release.
 import type { MicState } from './voiceControls.js';
 
 /** The part of the Web Speech API's `SpeechRecognition` the page uses. */
@@ -180,6 +180,11 @@ export class Dictation {
       clearTimeout(this.#stopping);
       this.#stopping = setTimeout(() => this.#recognition === recognition && this.#close(true), STOP_WAIT_MS);
     }
+  }
+
+  /** Stops at once, its words that may still change added as they are, as before another dictation starts. */
+  finish(): void {
+    this.#close(true);
   }
 
   /** Stops at once and adds nothing more, as on Send or when the page leaves the conversation. */

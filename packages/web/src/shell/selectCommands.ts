@@ -6,6 +6,7 @@ import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { HeldSessions } from '../console/heldSessions.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
+import type { CardDictation } from '../conversation/cardDictation.js';
 import type { Interactions } from '../conversation/interactions.js';
 import type { List } from '../list/listFeature.js';
 import type { RowControlSlice } from '../list/rowControl.js';
@@ -22,6 +23,8 @@ export interface SelectingParts {
   links: Pick<Links, 'selected'> & { pool: Pick<Links['pool'], 'end'> };
   composer: Pick<ComposerFeature, 'leave'>;
   interactions: Pick<Interactions, 'leave'>;
+  /** The question cards' mic, whose words go into its card's comment before the page leaves the conversation. */
+  cardMic: Pick<CardDictation, 'finish'>;
   cards: Pick<CardLinks, 'drop'>;
   /** Keeps the shown work item's tabs (workItemTabs.ts). */
   workTabs: Pick<WorkItemTabs, 'remember'>;
@@ -56,6 +59,9 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
    */
   const leaveComments = (): boolean | Promise<boolean> => {
     const mine = selection.next();
+
+    parts().cardMic.finish();
+
     const flushing = parts().interactions.leave();
 
     parts().cards.drop();

@@ -13,6 +13,8 @@ import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { CardDraft as SharedDraft, LedgerCard, LedgerQuestion, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { NativeRequest, SessionView, ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
+import { CARD_MIC_OFF } from './cardDictation.js';
+import type { CardDictationState } from './cardDictation.js';
 import { CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
@@ -89,6 +91,8 @@ interface ReplyCard {
   note: string | null;
   sending: boolean;
   error: string | null;
+  /** The cards' mic as this card draws it; null without one. */
+  mic: CardDictationState | null;
 }
 
 /**
@@ -99,7 +103,7 @@ type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open
 
 function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
-  const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error }} />;
+  const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, mic: asked.mic }} />;
 
   if (item.kind === 'note') {
     return (
@@ -189,7 +193,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
   );
 }
 
-const NO_CARD: ReplyCard = { card: null, draft: undefined, canAnswer: false, note: null, sending: false, error: null };
+const NO_CARD: ReplyCard = { card: null, draft: undefined, canAnswer: false, note: null, sending: false, error: null, mic: null };
 const KeptMessage = kept(Message);
 const KeptReply = kept(Reply);
 const NONE: LedgerQuestion[] = [];
@@ -300,6 +304,8 @@ function replyCard(key: string, questions: PageQuestions, data: TimelineData, ca
     note: card?.questions.some((one) => one.state === 'open') === true ? cardNote(data) : null,
     sending: ui?.sending === true,
     error: ui?.error ?? null,
+    // Every card but the one taking dictation draws the same mic, so the live words draw that card alone again.
+    mic: data.dictation === null ? null : data.dictation.card === key ? data.dictation : CARD_MIC_OFF,
   };
 }
 
@@ -330,6 +336,8 @@ export interface TimelineData {
   readonly prompt: ShownPrompt | null;
   readonly cards: ReadonlyMap<string, CardDraft>;
   readonly requestValues: ReadonlyMap<string, string>;
+  /** The cards' mic (cardDictation.ts); null where the browser has no speech recognition. */
+  readonly dictation: CardDictationState | null;
   /** The folds open, by name: a reply's rest (`more:`), its rewrite (`earlier:`) and its runs of questions (`questions:`). */
   readonly open: ReadonlySet<string>;
   readonly now: number;

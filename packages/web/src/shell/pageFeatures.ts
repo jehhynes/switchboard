@@ -13,6 +13,7 @@ import { cardLinks } from '../conversation/cardLinks.js';
 import { composerFeature } from '../conversation/composerFeature.js';
 import { conversationPane } from '../conversation/conversationPane.js';
 import { conversationKind as newConversationKind } from '../conversation/conversationTab.js';
+import { cardDictation } from '../conversation/cardDictation.js';
 import { speechRecognition } from '../conversation/dictation.js';
 import { earlierItems } from '../conversation/earlierItems.js';
 import { holdToTalk, TOUCH_QUERY } from '../conversation/holdToTalk.js';
@@ -236,7 +237,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
   const selecting = selectCommands(
     { history, toast: toastBox },
-    { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards, workTabs, held }) },
+    { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cardMic, cards, workTabs, held }) },
   );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
@@ -436,10 +437,12 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   // ---- Interactions (interactions.ts): question cards, a provider's requests and prompts in the terminal ----
   const asked = interactions(store, { callRoute, callRetrying, newOp }, signal, session, link, composer);
+  // The question cards' mic (cardDictation.ts), which shares the page's one recognition with the composer's.
+  const cardMic = cardDictation({ store, Recognition: speechRecognition(window), signal }, { session, layout: shownLayout, selection, asked, composer });
   // What the Chat tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
     { store, signal, now: () => deps.now(), panel },
-    { session, connection: link, settings: settingsShown, list: listed, asked, composer, cards, earlier, documents },
+    { session, connection: link, settings: settingsShown, list: listed, asked, composer, cards, earlier, documents, dictation: cardMic },
   );
   // The conversation's pane (conversationPane.tsx): the timeline, following its end and kept where the operator left it.
   // The reply fades (replyFades.ts), fitted to the replies the timeline draws.

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { h } from 'preact';
 import { askerOf, renderTimeline } from '../conversation/timeline.js';
+import type { CardDictationState } from '../conversation/cardDictation.js';
 import type { CardDraft as CardDraftShown } from '../conversation/cardDraft.js';
 import type { ShownPrompt } from '../conversation/interactions.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
@@ -99,8 +100,9 @@ export interface TimelineUi {
   cards: Map<string, CardDraftShown>;
   requestValues: Map<string, string>;
   prompt: ShownPrompt | null;
+  dictation: CardDictationState | null;
 }
-export const timelineUi = (): TimelineUi => ({ open: new Set(), cards: new Map(), requestValues: new Map(), prompt: null });
+export const timelineUi = (): TimelineUi => ({ open: new Set(), cards: new Map(), requestValues: new Map(), prompt: null, dictation: null });
 /** The Chat tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
 export const timelineOf = (state: Shown, ui: TimelineUi, now = Date.now()) =>
   h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline({ ...state, ...ui, asker: askerOf(state.header, state.session), drafting: false, now }, timelineHandlers(), cardHandlers()));
@@ -109,7 +111,7 @@ export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyR
 /** Markdown link handlers that open nothing, leaving web links to the browser. */
 export const markdownHandlers = (): MarkdownLinks => ({ openFile: vi.fn(), openWorktreeFile: vi.fn(), openArtifact: vi.fn(), openWebLink: vi.fn(() => false) });
 /** Question card handlers that do nothing. */
-export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
+export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
 /** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts CATEGORIES). */
 const HISTORY_CATEGORIES = [

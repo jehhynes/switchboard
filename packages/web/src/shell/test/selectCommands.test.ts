@@ -62,6 +62,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
         links: { selected: (workItemId) => void done.push(`selected ${workItemId}`), pool: { end: () => void done.push('endPool') } },
         composer: { leave: () => void done.push('leave') },
         interactions: { leave: () => options.flushing ?? null },
+        cardMic: { finish: () => undefined },
         cards: { drop: () => void done.push('drop') },
         workTabs: { remember: () => void done.push(`rememberTabs ${selection.wanted()}`) },
       }),

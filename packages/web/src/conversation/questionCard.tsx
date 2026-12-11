@@ -5,10 +5,13 @@
  * conversation.
  */
 import type { ComponentChild } from 'preact';
-import { GrowingText } from '../dialogs/grow.js';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { grow, GrowingText } from '../dialogs/grow.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { Menu } from '../shell/menu.js';
 import { menuPlace } from '../shell/menuPlace.js';
+import { commentFieldId } from './cardDictation.js';
+import type { CardDictationState } from './cardDictation.js';
 import { composerMax } from './composer.js';
 import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain } from '@volant/shared/conversation/questions';
@@ -16,6 +19,7 @@ import type { CardDraft, LedgerCard, LedgerQuestion } from '@volant/shared/route
 import { renderCardText, renderInline } from '../markdown/markdown.js';
 import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
+import { CARD_MIC_TIPS, LiveWords, MicButton, useLiveWords } from './voiceControls.js';
 
 /** What a card's controls do, given by the conversation that draws it. */
 export interface CardActions {
@@ -28,6 +32,9 @@ export interface CardActions {
   dismiss(card: string, slug: string): void;
   /** The Comment field of a question was typed in. */
   comment(card: string, slug: string, text: string, field: HTMLTextAreaElement): void;
+  /** The Comment field's mic: starts dictation into the question's comment, or stops it (cardDictation.ts). */
+  dictate(card: string, slug: string): void;
+  stopDictation(card: string, slug: string): void;
   /** A key pressed while the card has the focus (`cardKeyAction`). */
   key(card: string, event: KeyboardEvent): void;
   /** Shows a card, or the message that answered one. */
@@ -48,6 +55,8 @@ export interface CardRender {
   sending?: boolean;
   /** Why the last Send was refused; null for none. */
   error?: string | null;
+  /** The cards' mic (`CARD_MIC_OFF` for a card it does not take dictation for); null or left out where the browser has no speech recognition. */
+  mic?: CardDictationState | null;
 }
 
 /**
@@ -196,6 +205,51 @@ export function stepAnnouncement(card: LedgerCard, draft: CardDraft | undefined)
   return current === null ? '' : `Question ${steps.indexOf(current) + 1} of ${steps.length}: ${withoutMultiAsk(current.question).replace(/[*_`]/g, '')}${current.question.multi ? ` ${MULTI_HINT}.` : ''}`;
 }
 
+/** Sizes a Comment field to its text, up to the composer's tallest. */
+function sizeComment(box: HTMLTextAreaElement): void {
+  box.style.maxHeight = `${composerMax(window)}px`;
+  grow(box);
+}
+
+/**
+ * A question's Comment field, which grows with its text from two rows up to the composer's tallest, then scrolls; with the mic at its bottom right
+ * where the browser has speech recognition and the card takes answers, and while it takes dictation, the words that may still change dimmed after
+ * the text, as in the composer. The mic stops, its last words added, once the field shows another question, takes no answers or goes.
+ */
+function CommentField({ card, slug, value, locked, mic }: { card: string; slug: string; value: string; locked: boolean; mic: CardDictationState | null }) {
+  const actions = CardActionsContext.use();
+  const box = useRef<HTMLTextAreaElement>(null);
+  const mirror = useRef<HTMLDivElement>(null);
+  const shows = mic !== null && !locked;
+  const mine = shows && mic.card === card && mic.slug === slug ? mic : null;
+  const live = mine?.live ?? '';
+
+  useLiveWords(box, mirror, live, sizeComment);
+  useLayoutEffect(() => (shows ? () => actions.stopDictation(card, slug) : undefined), [shows, card, slug]);
+
+  return (
+    <div class={`qc-comment-field${shows ? ' qc-with-mic' : ''}${live === '' ? '' : ' live-showing'}`}>
+      <GrowingText
+        boxRef={box}
+        id={commentFieldId(card, slug)}
+        class="qc-comment"
+        data-slug={slug}
+        rows={2}
+        max={() => composerMax(window)}
+        placeholder="Add to your choice, or answer in your own words"
+        disabled={locked}
+        value={value}
+        onInput={(event) => actions.comment(card, slug, event.currentTarget.value, event.currentTarget)}
+        onScroll={(event) => {
+          if (mirror.current !== null) mirror.current.scrollTop = event.currentTarget.scrollTop;
+        }}
+      />
+      {shows ? <LiveWords text={value} live={live} mirror={mirror} /> : null}
+      {shows ? <MicButton state={mine?.mic ?? 'off'} tips={CARD_MIC_TIPS} start={() => actions.dictate(card, slug)} stop={() => actions.stopDictation(card, slug)} /> : null}
+    </div>
+  );
+}
+
 /** A question card: the open stepper over the settled rows, or the settled summary once nothing is open. */
 export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft: CardDraft | undefined; render: CardRender }) {
   const actions = CardActionsContext.use();
@@ -268,7 +322,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   const hintId = `qc-hint-${key}-${slug}`;
   const block = (text: string): ComponentChild => trusted(renderCardText(text));
   const role = question.multi ? 'checkbox' : 'radio';
-  const commentId = `qc-comment-${key}-${slug}`;
+  const commentId = commentFieldId(key, slug);
   const count = draftAnswers(card, draft).length;
   const last = at === steps.length - 1;
 
@@ -322,18 +376,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
         <label class="qc-comment-label" for={commentId}>
           Comment
         </label>
-        {/* Grows with its text from two rows up to the composer's tallest, then scrolls. */}
-        <GrowingText
-          id={commentId}
-          class="qc-comment"
-          data-slug={slug}
-          rows={2}
-          max={() => composerMax(window)}
-          placeholder="Add to your choice, or answer in your own words"
-          disabled={locked}
-          value={pick?.other ?? ''}
-          onInput={(event) => actions.comment(key, slug, event.currentTarget.value, event.currentTarget)}
-        />
+        <CommentField card={key} slug={slug} value={pick?.other ?? ''} locked={locked} mic={render.mic ?? null} />
       </div>
       {later === 0 ? null : (
         <p class="qc-later">

@@ -24,11 +24,12 @@ describe('the timeline view (timelineView.ts)', () => {
         connection: { connected: () => true },
         settings: { get: () => ({ foldReplyDetails: true, messageTimes: false, iframeBrowser: false, holdToTalk: false }) },
         list: { get: () => ({ groups: [], header: null }) },
-        asked: { get: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() },
+        asked: { get: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() },
         composer: { giveBack: vi.fn(), newDraft: { drafting: () => false } },
         cards: { goto: vi.fn(), gotoMessage: vi.fn() },
         earlier: { read: vi.fn(async () => false) },
         documents: { openArtifact: vi.fn(), artifacts: () => [] },
+        dictation: { view: () => null, start: vi.fn(), stop: vi.fn() },
       },
     );
     const draws = vi.fn();

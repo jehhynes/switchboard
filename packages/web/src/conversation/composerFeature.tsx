@@ -32,6 +32,7 @@ import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import { newSessionDraft } from './newSessionDraft.js';
 import type { SessionSlice } from './sessionSlice.js';
+import { appendWords } from './voiceControls.js';
 import type { MicState } from './voiceControls.js';
 
 /** How long the composer says a message sent from the History or Artifacts tab went. */
@@ -153,12 +154,8 @@ export function composerFeature(
         return;
       }
 
-      const { selectionStart, selectionEnd, selectionDirection } = element;
-
-      // Heard words join the end of the box, and the caret and selection stay where they were; setRangeText keeps a selection's ends but not
-      // its direction.
-      element.setRangeText(element.value === '' || /\s$/.test(element.value) ? words : ` ${words}`, element.value.length, element.value.length, 'preserve');
-      element.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+      // Heard words join the end of the box, and the caret and selection stay where they were.
+      appendWords(element, words);
       keepDictated(workItemId, true);
       // The box's text first, so drawing it keeps the words and the selection; an open list was for the text before the words.
       set({ text: element.value });
@@ -170,6 +167,9 @@ export function composerFeature(
     set: (mic) => mic !== slice.get().dictation && set({ dictation: mic }),
     failed: (error) => showError(error),
   });
+
+  /** The stops of the page's other mics (`shareMic`). */
+  const otherMics = new Set<() => void>();
 
   /** Keeps the box's text as the shown work item's draft, or New session in this work item…'s, which waits apart for its session. */
   const keep = (): void => {
@@ -407,6 +407,10 @@ export function composerFeature(
     }
 
     showError(null);
+
+    // One recognition at a time: the page's other mics stop first, their words kept.
+    for (const stop of otherMics) stop();
+
     dictation.start();
   };
   /** Puts an option of the list in the box, before the list closes, so drawing it keeps the caret after a mention; the focus stays in the box. */
@@ -606,6 +610,16 @@ export function composerFeature(
     newDraft: { subscribe: newSession.subscribe, drafting: newSession.drafting },
     /** Whether dictation is on, which shows the composer on every tab. */
     dictating: (): boolean => slice.get().dictation !== 'off',
+    /**
+     * Registers another mic's stop, which the composer's mic runs before it starts, so one recognition listens at a time; gives its removal.
+     * The other mic finishes the composer's dictation (`finishDictation`) before it starts.
+     */
+    shareMic(stop: () => void): () => void {
+      otherMics.add(stop);
+      return () => void otherMics.delete(stop);
+    },
+    /** Stops the composer's dictation at once, its words still being heard added to the box. */
+    finishDictation: (): void => dictation.finish(),
     /** Whether the session shown takes a message: Send's condition, which the hold-to-talk button shares. */
     talks,
     hidden,

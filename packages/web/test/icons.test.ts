@@ -67,7 +67,7 @@ describe('the spinning codicons', () => {
 
     expect(page).toMatch(/:is\(\.codicon-modifier-spin, \.mic-ring\)::before \{[^}]*animation: codicon-spin /);
     expect(reduced.filter((rule) => /spin/.test(rule))).toEqual([]);
-    expect(reduced.some((rule) => rule.includes('.composer .mic .codicon { animation: none; }'))).toBe(true);
+    expect(reduced.some((rule) => rule.includes(' .mic .codicon { animation: none; }'))).toBe(true);
     expect(reduced.length).toBeGreaterThan(1);
   });
 
