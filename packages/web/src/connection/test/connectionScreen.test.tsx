@@ -20,6 +20,7 @@ const harness = (view: ConnectionView) => {
 describe('the connection screen (connectionScreen.ts)', () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     document.body.replaceChildren();
   });
 
@@ -51,5 +52,32 @@ describe('the connection screen (connectionScreen.ts)', () => {
     expect(was.root.classList.contains('stale')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
     was.end();
+  });
+
+  it("gives the panes room for Update ready and the toast its top, again as what is at the screen's bottom moves it, and none once it goes", async () => {
+    const page = harness({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: true });
+    const card = page.hosts.connection.querySelector<HTMLElement>('.conn-update')!;
+    let cardTop = 700;
+
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+    vi.spyOn(page.hosts.panel, 'getBoundingClientRect').mockReturnValue({ bottom: 760 } as DOMRect);
+    vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => ({ top: cardTop }) as DOMRect);
+    page.redraw();
+    expect([page.root.style.getPropertyValue('--vc-update-space'), page.root.style.getPropertyValue('--vc-update-top')]).toEqual(['68px', '100px']);
+
+    // The phone's bottom bar or the console's keys lift the card: the page sets their heights, and the card's room follows.
+    cardTop = 640;
+    page.root.style.setProperty('--vc-phone-bar-height', '60px');
+    await vi.waitFor(() => expect(page.root.style.getPropertyValue('--vc-update-top')).toBe('160px'));
+    expect(page.root.style.getPropertyValue('--vc-update-space')).toBe('128px');
+    cardTop = 600;
+    document.documentElement.style.setProperty('--vc-console-keys-top', '100px');
+    await vi.waitFor(() => expect(page.root.style.getPropertyValue('--vc-update-top')).toBe('200px'));
+    document.documentElement.style.removeProperty('--vc-console-keys-top');
+
+    page.clock.view = { state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: false };
+    page.redraw();
+    expect([page.root.style.getPropertyValue('--vc-update-space'), page.root.style.getPropertyValue('--vc-update-top')]).toEqual(['0px', '']);
+    page.end();
   });
 });

@@ -2,7 +2,7 @@
    bars, clear of the first messages and the tabs; in neutral colours, or in the warning colours for a refusal or failure; above every dialog
    and Settings, so a failure shows whatever is open. Its icon, size, coloured left edge and shadow make it stand out on a wide desktop page;
    it fades in without moving, since the website frame's holes follow its box. */
-#toast { position: fixed; bottom: calc(max(var(--vc-composer-height, 0px), var(--vc-phone-bar-height, 0px), env(safe-area-inset-bottom)) + 12px + var(--vc-update-space, 0px)); left: 50%; z-index: var(--vc-z-toast); width: max-content; max-width: min(560px, calc(100vw - 24px)); transform: translateX(-50%);
+#toast { position: fixed; bottom: max(calc(max(var(--vc-composer-height, 0px), var(--vc-phone-bar-height, 0px), env(safe-area-inset-bottom)) + 12px), calc(var(--vc-update-top, 0px) + 8px)); left: 50%; z-index: var(--vc-z-toast); width: max-content; max-width: min(560px, calc(100vw - 24px)); transform: translateX(-50%);
   &:empty { display: none; }
   @media (hover: none), (pointer: coarse) {
     /* A touch screen's bars are 44 px tall. Without bottom: auto the box would stretch down to the composer, an invisible layer over the

@@ -15,13 +15,22 @@ export interface ConnectionScreen {
 export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners' | 'connection' | 'panel' | 'composer'>, link: Pick<ConnectionSlice, 'view' | 'local' | 'reload' | 'retryNow'>, now: () => number): ConnectionScreen {
   /** Retry and Try now: the connection tries at once. */
   const retryNow = (): void => link.retryNow();
-  /** Room at the panes' ends for the Update ready card (--vc-update-space): how far it reaches above the conversation pane's bottom, plus a gap. */
+  /**
+   * Room at the panes' ends for the Update ready card (--vc-update-space): how far it reaches above the conversation pane's bottom, plus a gap;
+   * and how far its top lies above the screen's bottom (--vc-update-top), which the toast keeps above.
+   */
   const fitUpdateSpace = (): void => {
     const { panel } = hosts;
     const card = hosts.connection.querySelector<HTMLElement>('.conn-update');
-    const covered = card === null ? 0 : panel.getBoundingClientRect().bottom - card.getBoundingClientRect().top;
-
+    const top = card === null ? null : card.getBoundingClientRect().top;
+    const covered = top === null ? 0 : panel.getBoundingClientRect().bottom - top;
     const space = `${covered <= 0 ? 0 : Math.ceil(covered) + 8}px`;
+    const above = top === null ? '' : `${Math.max(0, Math.ceil(document.documentElement.clientHeight - top))}px`;
+
+    if (root.style.getPropertyValue('--vc-update-top') !== above) {
+      if (above === '') root.style.removeProperty('--vc-update-top');
+      else root.style.setProperty('--vc-update-top', above);
+    }
 
     if (root.style.getPropertyValue('--vc-update-space') === space) return;
     // A pane read at its end stays there, so the card's room shows its last item clear of it.
@@ -49,14 +58,20 @@ export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners'
         return () => clearInterval(timer);
       }, [offline]);
       useLayoutEffect(fitUpdateSpace);
-      // The card's room follows the window and the composer's height too, since the pane ends at the composer.
+      // The card's room follows the window and the pane's and the composer's heights; the card itself moves with what is at the screen's
+      // bottom, whose heights the page sets on the root and the console's keys on the document (connection.css).
       useLayoutEffect(() => {
         const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(fitUpdateSpace) : null;
+        const styled = typeof MutationObserver === 'function' ? new MutationObserver(fitUpdateSpace) : null;
 
         sized?.observe(hosts.composer);
+        sized?.observe(hosts.panel);
+        styled?.observe(root, { attributes: true, attributeFilter: ['style'] });
+        styled?.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
         window.addEventListener('resize', fitUpdateSpace);
         return () => {
           sized?.disconnect();
+          styled?.disconnect();
           window.removeEventListener('resize', fitUpdateSpace);
         };
       }, []);

@@ -63,17 +63,20 @@ export interface Handlers {
 
 const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, providers: [], providerLabels: {}, providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
 
+/** The bar's height on its page, for its scroll padding, and on the document, for Update ready, which keeps above it (connection.css). */
 function syncSettingsBarHeight(barElement: HTMLElement | null): void {
-  const page = barElement?.closest<HTMLElement>('.settings-page') ?? null;
-
-  if (barElement === null || page === null) return;
+  if (barElement === null) return;
 
   const height = barElement.offsetHeight;
+  const page = barElement.closest<HTMLElement>('.settings-page');
+  const root = barElement.ownerDocument.documentElement;
 
-  if (height > 0) {
-    page.style.setProperty('--settings-bar-height', `${height}px`);
-  } else {
-    page.style.removeProperty('--settings-bar-height');
+  for (const [element, name] of [[page, '--settings-bar-height'], [root, '--vc-settings-bar-height']] as const) {
+    if (height > 0) {
+      element?.style.setProperty(name, `${height}px`);
+    } else {
+      element?.style.removeProperty(name);
+    }
   }
 }
 
@@ -86,8 +89,10 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
   useLayoutEffect(() => {
     const el = barRef.current;
     const page = el?.closest<HTMLElement>('.settings-page') ?? null;
+    const root = el?.ownerDocument.documentElement ?? null;
 
-    if (el === null || page === null) return;
+    // The bar on a page pads its scroll; there and on the phone's navigation, its height on the document lifts Update ready (connection.css).
+    if (el === null) return;
 
     const sync = (): void => syncSettingsBarHeight(el);
 
@@ -98,7 +103,8 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
     observer?.observe(el);
     return () => {
       observer?.disconnect();
-      page.style.removeProperty('--settings-bar-height');
+      page?.style.removeProperty('--settings-bar-height');
+      root?.style.removeProperty('--vc-settings-bar-height');
     };
   }, [visible]);
 

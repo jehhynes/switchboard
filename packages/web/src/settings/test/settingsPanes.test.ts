@@ -97,11 +97,14 @@ describe('Settings in app panes', () => {
       await editConcurrency('4');
       expect(root.querySelector('.main .settings-page-inner > .settings-bar')).not.toBeNull();
       expect(root.querySelector<HTMLElement>('.main .settings-page')?.style.getPropertyValue('--settings-bar-height')).toBe('84px');
+      // Update ready keeps above it (connection.css).
+      expect(document.documentElement.style.getPropertyValue('--vc-settings-bar-height')).toBe('84px');
 
       // Reverting the edit hides the bar and clears --settings-bar-height.
       await editConcurrency('');
       expect(root.querySelector('.main .settings-bar')).toBeNull();
       expect(root.querySelector<HTMLElement>('.main .settings-page')?.style.getPropertyValue('--settings-bar-height')).toBe('');
+      expect(document.documentElement.style.getPropertyValue('--vc-settings-bar-height')).toBe('');
 
       // Re-editing with a taller bar updates --settings-bar-height.
       offsetHeight.mockImplementation(function (this: HTMLElement) {
@@ -418,12 +421,19 @@ describe('Settings in app panes', () => {
       await editConcurrency('4');
       expect(root.querySelector('.main .settings-page-inner > .settings-bar')).not.toBeNull();
       expect(root.querySelector('.side .settings-bar')).toBeNull();
+      const offsetHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('settings-bar') ? 60 : 0;
+      });
+
       await click('.settings-main-head .settings-back');
       await rendered();
       expect(root.classList.contains('settings-open')).toBe(true);
       expect(root.classList.contains('listing')).toBe(true);
       expect(root.querySelector('.side .settings-nav-pane > .settings-bar')).not.toBeNull();
       expect(root.querySelector('.main .settings-bar')).toBeNull();
+      // On the phone's navigation too, the bar's height lifts Update ready (connection.css).
+      expect(document.documentElement.style.getPropertyValue('--vc-settings-bar-height')).toBe('60px');
+      offsetHeight.mockRestore();
       await click('.settings-side-head .settings-side-close');
       expect(root.querySelector('#settings .settings-ask')).not.toBeNull();
       const discardButton = [...root.querySelectorAll<HTMLButtonElement>('#settings .settings-ask button')].find((one) => one.textContent === 'Discard')!;

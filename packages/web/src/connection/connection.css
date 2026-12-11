@@ -26,12 +26,18 @@
 .conn-screen-start { margin-top: calc(var(--vc-space) * 3.5);
   & a { color: var(--vc-link); }
 }
-/* Update ready: a card above the composer with an icon, a line saying what Reload does and Reload as the primary button, in the accent
-   colour so it is noticed on a wide desktop page; within the viewport on a phone. */
-.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: var(--vc-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: calc(var(--vc-space) * 3); width: max-content; max-width: calc(100vw - 24px); padding: var(--vc-card-padding-y) calc(var(--vc-space) * 2.5) var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-notify); border-left-width: 4px; border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-notice); line-height: 1.4; box-shadow: var(--vc-shadow-notice);
+/* Update ready: a card with an icon, a line saying what Reload does and Reload as the primary button, in the accent colour so it is noticed
+   on a wide desktop page; within the viewport on a phone. It sits above whatever is at the screen's bottom, so it never covers it: the
+   composer (--vc-composer-height) and the phone's bottom bar (--vc-phone-bar-height), each measured by pageTree.tsx and 0 while hidden, the
+   console's keys (--vc-console-keys-top, console.ts), the hold-to-talk button (--vc-hold-talk-top, composer.css), Settings' Save bar and
+   the home indicator. */
+.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(max(var(--vc-composer-height, 0px), var(--vc-phone-bar-height, 0px), var(--vc-console-keys-top, 0px), var(--vc-hold-talk-top, 0px), var(--vc-settings-bar-top, 0px), env(safe-area-inset-bottom)) + 12px); z-index: var(--vc-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: calc(var(--vc-space) * 3); width: max-content; max-width: calc(100vw - 24px); padding: var(--vc-card-padding-y) calc(var(--vc-space) * 2.5) var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-notify); border-left-width: 4px; border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-notice); line-height: 1.4; box-shadow: var(--vc-shadow-notice);
   & .codicon.conn-update-icon { flex: none; font-size: var(--vc-icon-bar); color: var(--vc-notify); }
   & button.conn-reload { flex: none; height: var(--vc-control-height-large); padding: 0 var(--vc-button-padding-x); border-radius: var(--vc-radius-control); font-weight: var(--vc-weight-strong); min-height: var(--vc-target, auto); min-width: var(--vc-target, auto); }
 }
+/* Settings' Save bar, on a page or the phone's navigation while it shows, sits on the phone's bottom bar, or the screen's bottom, at the
+   height settingsView.tsx measures. */
+#root:has(.settings-bar) { --vc-settings-bar-top: calc(var(--vc-phone-bar-height, 0px) + var(--vc-settings-bar-height, 68px)); }
 .conn-update-text { display: flex; flex-direction: column; min-width: 0;
   & strong { font-weight: var(--vc-weight-strong); }
   & span { color: var(--vc-muted); font-size: var(--vc-text-body); }
