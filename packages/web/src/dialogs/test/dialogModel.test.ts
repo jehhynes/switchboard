@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
 import { formDialog, formReady, formSent } from '../dialogModel.js';
-import { mainText, pageForm, snoozeForm } from '../../test/pageFixtures.js';
+import { mainText, pageForm, renameForm, snoozeForm } from '../../test/pageFixtures.js';
 
 describe("a control's form", () => {
   // Monday 5 October 2026, 9:54: Tomorrow wakes on Tuesday at 6am.
@@ -49,6 +49,17 @@ describe("a control's form", () => {
     dialog = { ...dialog, values: ['top', ' Waits for the vendor '] };
     expect(formReady(dialog)).toBe(true);
     expect(formSent(dialog)).toEqual({ text: 'Waits for the vendor' });
+  });
+
+  it('starts a one-line box on the name, goes ahead once it is not blank, and sends it trimmed', () => {
+    let dialog = open(renameForm('Fix it'));
+
+    expect(dialog.values).toEqual(['Fix it']);
+    expect(formReady(dialog)).toBe(true);
+    dialog = { ...dialog, values: ['  '] };
+    expect(formReady(dialog)).toBe(false);
+    dialog = { ...dialog, values: [' Inbox badge '] };
+    expect(formSent(dialog)).toEqual({ text: 'Inbox badge' });
   });
 
   it('starts a main text box on the text the form gives, and goes ahead with a confirmation at once', () => {

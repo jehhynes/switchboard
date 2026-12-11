@@ -2,7 +2,7 @@
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MARK_ICONS, SPINNING_MARKS } from '@volant/shared/list/marks';
-import { bandOpen, rowKey } from './listState.js';
+import { bandOpen, rowKey, titleTooltip } from './listState.js';
 import type { PageGroup, PageHeader, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import { SourceLogo } from './listHeader.js';
@@ -221,7 +221,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
             class={classes}
             data-row={key}
             {...click}
-            title={row.title}
+            title={titleTooltip(row)}
             onClickCapture={(event) => {
               if (open) toggle(event, false);
             }}

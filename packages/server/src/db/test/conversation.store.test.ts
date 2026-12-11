@@ -412,9 +412,9 @@ describe('conversation store', () => {
     const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
     const old = new DatabaseSync(path);
 
-    old.exec(`PRAGMA user_version = ${SCHEMA_VERSION - 1}`);
+    old.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
     old.close();
     // The refusal is the one Store.open gives (store.test.ts).
-    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 111, and this build needs version 112\. Install the build tagged last-migrations/);
+    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 114, and this build needs version 113\. A newer build wrote it/);
   });
 });

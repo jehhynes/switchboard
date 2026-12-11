@@ -74,6 +74,8 @@ export interface DoneSearchEntry {
   interactive: boolean;
   /** Whether it is its ticket's first work item. */
   first: boolean;
+  /** The operator's name for it, or null. */
+  name: string | null;
   ticket: Pick<Ticket, 'title' | 'source' | 'sourceKey' | 'adhocKey'>;
   branch: string | null;
   /** The targets of its ticket's links. */
@@ -131,6 +133,7 @@ const WORK_ITEM: Columns<WorkItem> = {
   titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'provider-manual': true, 'provider-auto': true, generated: true })),
   lastProviderName: optionalText,
   model: optionalText,
+  name: optionalText,
 };
 
 /** Reads a `workItems` row; throws naming the column when the row does not hold a work item. */
@@ -227,6 +230,7 @@ export function decodeDoneSearchEntry(row: StoredRow): DoneSearchEntry {
     prompted: read(flag, 'workItems', 'prompted'),
     interactive: read(flag, 'workItems', 'interactive'),
     first: read(flag, 'workItems', 'first'),
+    name: read(optionalText, 'workItems', 'name'),
     ticket: {
       title: read(text, 'tickets', 'title'),
       source: read(text, 'tickets', 'source'),
@@ -333,7 +337,7 @@ export class WorkQueries {
       ) ORDER BY id DESC`,
     );
     this.#doneSearchEntries = db.prepare(
-      `SELECT w.id, w.playbook, w.taskPrompt IS NOT NULL AS prompted, w.interactive,
+      `SELECT w.id, w.playbook, w.taskPrompt IS NOT NULL AS prompted, w.interactive, w.name,
         w.id = (SELECT MIN(f.id) FROM workItems f WHERE f.ticketId = w.ticketId) AS first,
         t.title, t.source, t.sourceKey, t.adhocKey, wt.branch,
         (SELECT json_group_array(l.target) FROM links l WHERE l.ticketId = w.ticketId) AS links
@@ -369,7 +373,7 @@ export class WorkQueries {
     );
     this.#findWorktree = db.prepare('SELECT * FROM worktrees WHERE ticketId = :ticketId');
     this.#worktreePaths = db.prepare(
-      'SELECT wt.path AS path, w.id AS id, t.title AS title FROM worktrees wt JOIN workItems w ON w.ticketId = wt.ticketId JOIN tickets t ON t.id = wt.ticketId ORDER BY w.id DESC',
+      'SELECT wt.path AS path, w.id AS id, COALESCE(w.name, t.title) AS title FROM worktrees wt JOIN workItems w ON w.ticketId = wt.ticketId JOIN tickets t ON t.id = wt.ticketId ORDER BY w.id DESC',
     );
   }
 
@@ -616,7 +620,7 @@ export class WorkQueries {
     return row === undefined ? null : decodeWorktree(row);
   }
 
-  /** The newest work item whose ticket's linked worktree is at `path`, with its ticket's title. */
+  /** The newest work item whose ticket's linked worktree is at `path`, with its title (`shownTitle`). */
   workItemAtWorktree(path: string, platform: NodeJS.Platform = process.platform): { id: number; title: string } | null {
     // On Windows git names a worktree C:/..., which a stored path may spell with backslashes or another case (`pathKey`); elsewhere paths
     // differ by case and a backslash is a file name character, so only a trailing separator is ignored.

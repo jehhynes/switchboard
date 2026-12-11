@@ -1,3 +1,4 @@
+import { shownTitle } from '@volant/domain/model';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -86,7 +87,7 @@ export function windowOf(item: WorkItemView, windows: string, labels: KeyLabels)
   const key = `${named.replace(' ', '-')}${inWorktree ? '' : `-${folderName(first)}`}-${hash}`;
   const name = key.replace(/[^A-Za-z0-9._-]+/g, '-');
 
-  return { name, title: item.ticket.title, folders, file: join(windows, `${name}.code-workspace`) };
+  return { name, title: shownTitle(item, item.ticket), folders, file: join(windows, `${name}.code-workspace`) };
 }
 
 /** The work item's window's folders (`windowOf`): the latest session's folder first, else the worktree, with the worktree second when the session ran elsewhere; null with neither. */

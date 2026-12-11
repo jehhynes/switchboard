@@ -10,6 +10,11 @@ export function rowKey(row: Pick<PageRow, 'workItemId' | 'ticketId'>): string {
   return row.workItemId !== null ? `item:${row.workItemId}` : `ticket:${row.ticketId ?? ''}`;
 }
 
+/** A row's title as its tooltip gives it: the title, with the ticket's title under it while the work item has a name. */
+export function titleTooltip(row: { title: string; sourceTitle?: string | undefined }): string {
+  return row.sourceTitle === undefined ? row.title : `${row.title}\nTicket title: ${row.sourceTitle}`;
+}
+
 /** The groups the list shows collapsed until the operator opens them. */
 export const COLLAPSED_GROUPS: readonly string[] = ['done', 'snoozed'];
 /** Where the page keeps the operator's open or closed choice per group. */

@@ -86,6 +86,7 @@ export class DoneSearch {
     const entries = store.work.doneSearchEntries(since, until).map((entry) => {
       const shown = {
         status: 'done' as const,
+        name: entry.name,
         playbook: entry.playbook,
         taskPrompt: entry.prompted ? '' : null,
         interactive: entry.interactive,

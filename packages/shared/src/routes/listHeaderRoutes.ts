@@ -20,7 +20,10 @@ export interface PageRow {
   /** The work item's ID, or null on a pool ticket's row, which has no conversation and carries its ticket's ID instead. */
   workItemId: number | null;
   ticketId: number | null;
+  /** The work item's name, else its ticket's title. */
   title: string;
+  /** The ticket's title while the work item has a name, which the row's tooltip and the header's show under it; left out otherwise. */
+  sourceTitle?: string;
   /** Line 1: the priority dot's tooltip, or null, and the time at its end. */
   priority: string | null;
   time: { text: string; title: string } | null;
@@ -51,7 +54,7 @@ export interface PageRow {
   actions: PageAction[];
   /** The control shown as the row's button, when the page offers it. */
   main: string | null;
-  /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch. */
+  /** What the list's search matches: the work item's name, the ticket's title, key, linked pull requests and issues, playbook, group and branch. */
   search: string;
   /**
    * What the row opens, each with its codicon's name: Open in VS Code, which the server runs with `row-command`, and Open report, whose draft

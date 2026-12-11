@@ -71,6 +71,7 @@ const WORK_ITEM_ROW = {
   titleOrigin: null,
   lastProviderName: null,
   model: null,
+  name: null,
 };
 
 const NEW_WORK_ITEM: NewWorkItem = {
@@ -113,6 +114,7 @@ const DONE_SEARCH_ROW = {
   prompted: 1,
   interactive: 0,
   first: 1,
+  name: 'App fix',
   title: 'Fix the app',
   source: 'acme',
   sourceKey: '7',
@@ -188,6 +190,7 @@ describe('work row decoders', () => {
       prompted: true,
       interactive: false,
       first: true,
+      name: 'App fix',
       ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', adhocKey: null },
       branch: 'fix-7',
       links: ['https://example.com/acme/app/pull/8'],
@@ -288,14 +291,14 @@ describe('WorkQueries', () => {
     const child = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'finished', readyAt: 12 });
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7', 'fix-7', 'report');
 
-    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null });
+    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null, name: null });
     expect(work.workItem(99)).toBeNull();
     expect(work.workItemsForTicket(ticket.id).map((one) => one.id)).toEqual([parent.id, child.id]);
     expect(work.workItemsWithStatus('done').map((one) => one.id)).toEqual([parent.id]);
     expect(work.workItems(21).map((one) => one.id)).toEqual([child.id]);
     expect(work.workItems(20).map((one) => one.id)).toEqual([child.id, parent.id]);
     expect(work.doneSearchEntries(0, 100)).toEqual([
-      { id: parent.id, playbook: 'dev:fix', prompted: true, interactive: false, first: true, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', adhocKey: null }, branch: 'fix-7', links: [] },
+      { id: parent.id, playbook: 'dev:fix', prompted: true, interactive: false, first: true, name: null, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', adhocKey: null }, branch: 'fix-7', links: [] },
     ]);
   });
 

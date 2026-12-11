@@ -314,22 +314,23 @@ describe('readModel', () => {
       { id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null },
       { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state', form: null },
       { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'wake' })] }) as unknown },
+      { id: 'rename', label: 'Rename…', icon: 'edit', group: 'notes', form: expect.objectContaining({ question: 'Rename', fields: [{ kind: 'line', key: 'text', text: 'Issue <7>', max: 120 }] }) as unknown },
       {
         id: 'comment',
         label: 'Add comment…',
         icon: 'comment',
         group: 'notes',
-        form: { question: 'Add comment', subtitle: null, detail: expect.stringContaining('it is not sent to the ticket.') as string, action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', text: null }] },
+        form: { question: 'Add comment', subtitle: null, detail: expect.stringContaining('it is not sent to the ticket.') as string, action: 'Add', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', text: null }] },
       },
       {
         id: 'delete',
         label: 'Delete',
         icon: 'trash',
         group: 'asking',
-        form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, fields: [] },
+        form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] },
       },
     ]);
-    expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
   });
 
   it("shows a snoozed row's wake time on line 3, and nothing for an indefinite snooze", () => {
@@ -387,6 +388,18 @@ describe('readModel', () => {
     expect(approval.actions.filter((action) => action.group === 'main').map((action) => [action.label, action.icon])).toEqual([['Approve', 'check']]);
     expect(approval.opens).toContainEqual({ label: 'Open report', icon: 'symbol-file', file: 'D:/drafts/reply.md' });
     expect(row(item(7)).main).toBeNull();
+  });
+
+  it("titles a named work item's row by its name, with the ticket's title beside it, and searches both", () => {
+    const named = row(item(7, { name: 'Inbox badge', status: 'blocked' }));
+
+    expect([named.title, named.sourceTitle]).toEqual(['Inbox badge', 'Issue <7>']);
+    expect(named.search).toBe('Inbox badge · Issue <7> · gh 107 · dev:develop · Blocked on you');
+
+    // Without a name the row has its ticket's title alone.
+    const plain = row(item(7, { status: 'blocked' }));
+
+    expect([plain.title, 'sourceTitle' in plain, plain.search]).toEqual(['Issue <7>', false, 'Issue <7> · gh 107 · dev:develop · Blocked on you']);
   });
 
   it('lists the sources and repositories for the header', () => {

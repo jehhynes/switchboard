@@ -4,7 +4,7 @@ import { useRef } from 'preact/hooks';
 import { GrowingText } from './grow.js';
 import type { PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
-import { firstSnoozeDay, formReady, formSent, hasMainText } from './dialogModel.js';
+import { firstSnoozeDay, formReady, formSent, hasLine, hasMainText } from './dialogModel.js';
 import type { FormDialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';
 
@@ -29,7 +29,7 @@ function Frame({ title, subtitle, children, buttons, cancel, submit, focus }: { 
   );
 }
 
-/** The dialog over the page, or nothing: a form with Cancel and its action. */
+/** The dialog over the page, or nothing: a form with Cancel, its action, and its clear button where it has one. */
 export function renderDialog(dialog: FormDialog | null, acting: boolean, actions: DialogActions): VNode | null {
   return dialog === null ? null : <RowDialog dialog={dialog} acting={acting} actions={actions} />;
 }
@@ -54,6 +54,14 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
 
     actions.go(sent);
   };
+  // Goes ahead with the main text box empty.
+  const clear = (): void => {
+    const now = actions.current();
+
+    if (!now.acting && now.dialog !== null) {
+      actions.go({ text: '' });
+    }
+  };
   const cancel = (
     <button type="button" ref={cancelButton} class="dialog-button secondary" data-action="dialog-cancel" data-dismiss onClick={actions.cancel}>
       Cancel
@@ -61,6 +69,11 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
   );
   const buttons = (label: string, disabled: boolean, danger = false) => (
     <>
+      {form.clear === null ? null : (
+        <button type="button" class="dialog-button secondary dialog-clear" data-action="dialog-clear" disabled={acting} onClick={clear}>
+          {form.clear}
+        </button>
+      )}
       {cancel}
       <button type="button" class={`dialog-button primary${danger ? ' danger' : ''}`} data-action="dialog-go" disabled={disabled} onClick={go}>
         {label}
@@ -69,21 +82,21 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
   );
 
   return (
-    // Ctrl+Enter goes ahead in a form with a main text box, which takes several lines. A form starts in its main text box; a confirmation starts
-    // on Cancel, so Enter cancels it.
+    // Ctrl+Enter goes ahead in a form with a main text box, which takes several lines, and Enter too in a one-line box. A form starts in its
+    // main text box; a confirmation starts on Cancel, so Enter cancels it.
     <Frame title={form.question} subtitle={form.subtitle ?? undefined} cancel={actions.cancel} submit={hasMainText(form) ? go : undefined} focus={hasMainText(form) ? '.dialog-input' : form.fields.length === 0 ? '.dialog-foot [data-dismiss]' : undefined} buttons={buttons(form.action, acting || !formReady(dialog), form.danger)}>
       {form.detail === null ? null : <p class="dialog-detail">{form.detail}</p>}
-      {form.fields.map((field, index) => formField(dialog, field, index, actions))}
-      {hasMainText(form) ? <p class="dialog-note keys">Ctrl+Enter to {form.action.toLowerCase().replace(/…$/, '')}.</p> : null}
+      {form.fields.map((field, index) => formField(dialog, field, index, actions, go))}
+      {hasMainText(form) ? <p class="dialog-note keys">{hasLine(form) ? 'Enter' : 'Ctrl+Enter'} to {form.action.toLowerCase().replace(/…$/, '')}.</p> : null}
     </Frame>
   );
 }
 
 /**
- * A form's field, each input marked with its index: a choice's list, the main text box, or a wake time's days, a picked date and the choice
- * without one.
+ * A form's field, each input marked with its index: a choice's list, the main text box, a one-line main text box, which Enter sends with `go`,
+ * or a wake time's days, a picked date and the choice without one.
  */
-function formField(dialog: FormDialog, field: PageForm['fields'][number], index: number, actions: DialogActions): VNode {
+function formField(dialog: FormDialog, field: PageForm['fields'][number], index: number, actions: DialogActions, go: () => void): VNode {
   const value = dialog.values[index]!;
   const at = String(index);
 
@@ -104,6 +117,26 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
 
   if (field.kind === 'text') {
     return <GrowingText class={`dialog-input${field.text === null ? '' : ' tall'}`} data-field={at} rows={field.text === null ? 3 : 6} aria-label={dialog.form.question} value={value} onInput={(event) => actions.enter(index, event.currentTarget.value)} />;
+  }
+
+  if (field.kind === 'line') {
+    return (
+      <input
+        type="text"
+        class="dialog-input dialog-line"
+        data-field={at}
+        maxLength={field.max}
+        aria-label={dialog.form.question}
+        value={value}
+        onInput={(event) => actions.enter(index, event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.isComposing) {
+            event.preventDefault();
+            go();
+          }
+        }}
+      />
+    );
   }
 
   const first = firstSnoozeDay(dialog.days) ?? undefined;

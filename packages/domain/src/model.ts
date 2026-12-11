@@ -78,6 +78,8 @@ export interface WorkItem {
   model?: string | null;
   titleOrigin?: 'provider-manual' | 'provider-auto' | 'generated' | null;
   lastProviderName?: string | null;
+  /** The operator's name for the work item, shown in place of its ticket's title (`shownTitle`); null or absent shows the ticket's title. */
+  name?: string | null;
   /** Provider chosen when this ad-hoc work item was created, used while it has no playbook; absent keeps the configured default. */
   provider?: Provider | null;
   id: number;
@@ -107,6 +109,11 @@ export interface WorkItem {
   arrivedAt: number | null;
   doneAt: number | null;
   doneReason: DoneReason | null;
+}
+
+/** The title a work item shows: the operator's name for it, else its ticket's title. */
+export function shownTitle(item: Pick<WorkItem, 'name'>, ticket: Pick<Ticket, 'title'>): string {
+  return item.name ?? ticket.title;
 }
 
 export interface Triage {

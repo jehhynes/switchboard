@@ -88,9 +88,12 @@ export const session = (patch: Partial<SessionView> = {}): SessionView => ({ id:
 export const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null, ...patch });
 /** A form asking `question` that goes ahead with `action`, as the server sends it. */
-export const pageForm = (question: string, action: string, patch: Partial<PageForm> = {}): PageForm => ({ question, subtitle: null, detail: null, action, danger: false, fields: [], ...patch });
+export const pageForm = (question: string, action: string, patch: Partial<PageForm> = {}): PageForm => ({ question, subtitle: null, detail: null, action, danger: false, clear: null, fields: [], ...patch });
 /** A form's main text box, holding `text` at first. */
 export const mainText = (text: string | null = null): FormField => ({ kind: 'text', key: 'text', text });
+/** Rename…'s form for a work item titled `title`, with Clear name and the ticket's title while it has a name, as the server sends it (builtInActions.ts). */
+export const renameForm = (title: string, ticketTitle: string | null = null): PageForm =>
+  pageForm('Rename', 'Save', { subtitle: ticketTitle === null ? null : `Ticket title: ${ticketTitle}`, detail: 'Shown in Volant Code only; the ticket keeps its title.', clear: ticketTitle === null ? null : 'Clear name', fields: [{ kind: 'line', key: 'text', text: title, max: 120 }] });
 /** Snooze…'s form over the row titled `title`, as the server sends it (builtInActions.ts). */
 export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'wake', key: 'until', label: 'Snooze until' }] });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });

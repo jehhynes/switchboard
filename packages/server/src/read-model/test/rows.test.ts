@@ -91,31 +91,32 @@ describe('groupOf', () => {
 
 describe('the built-in work item actions', () => {
   it('shows only the controls that apply, with no session controls and no Change playbook', () => {
-    expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'awaiting-approval' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { sessions: [session({ providerRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…']);
-    expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'finished', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'failed' }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'awaiting-approval' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { sessions: [session({ providerRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Mark done', 'Snooze…', 'Rename…', 'Add comment…']);
+    expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'finished', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'failed' }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
     // A failed work item whose setup session the operator reopened resumes in that session.
     expect(labels(item(1, { status: 'failed', sessions: [session({ state: 'idle' })] })).includes('Retry')).toBe(false);
     expect(offers(item(7, { status: 'failed' }))[0]).toMatchObject({ id: 'retry', icon: 'refresh' });
     expect(sends(rowOf(item(7, { status: 'failed' })), 'retry')).toEqual({ type: 'retry', workItemId: 7 });
-    expect(labels(item(1, { status: 'triaging' }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'done', sessions: [session({ state: 'ended' })] }))).toEqual(['Reopen', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'triaging' }))).toEqual(['Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'done', sessions: [session({ state: 'ended' })] }))).toEqual(['Reopen', 'Rename…', 'Add comment…', 'Delete']);
     expect(sends(rowOf(item(7, { status: 'done' })), 'reopen')).toEqual({ type: 'reopen', workItemId: 7 });
-    expect(labels(item(1, { status: 'done', reopenable: false }))).toEqual(['Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'schedule' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'blocked', sessions: [session({ released: true })] }))).toEqual(['Mark done', 'Snooze…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'done', reopenable: false }))).toEqual(['Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'schedule' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'blocked', sessions: [session({ released: true })] }))).toEqual(['Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
     const held = item(7, { sessions: [session({ providerRecord: heldRecord(true) })] });
 
     expect(offers(held).map((offer) => [offer.id, sends(rowOf(held), offer.id, { text: 'Note' })])).toEqual([
       ['stop', { type: 'stop', workItemId: 7 }],
       ['mark-done', { type: 'mark-done', workItemId: 7 }],
       ['snooze', { type: 'snooze', ticketId: 7, until: null }],
+      ['rename', { type: 'rename', workItemId: 7, name: 'Note' }],
       ['comment', { type: 'comment', workItemId: 7, text: 'Note' }],
       ['delete', { type: 'delete', workItemId: 7 }],
     ]);
@@ -131,12 +132,12 @@ describe('the built-in work item actions', () => {
       icon: 'comment',
       group: 'work',
       main: false,
-      form: { question: 'Start with guidance', subtitle: null, detail: "Volant Code adds your guidance to the end of the session's prompt.", action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'guidance', text: null }] },
+      form: { question: 'Start with guidance', subtitle: null, detail: "Volant Code adds your guidance to the end of the session's prompt.", action: 'Start', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', sets: 'guidance', text: null }] },
     });
     expect(sends(rowOf(unstarted), 'start-with-guidance', { text: ' Be brief. ' })).toEqual({ type: 'start', workItemId: 7, guidance: 'Be brief.' });
     expect(sends(rowOf(unstarted), 'start-with-guidance')).toBe('Type the guidance first.');
     expect(mainOf(unstarted)).toBe('Start');
-    expect(offers(unstarted).filter((offer) => (offer.form?.fields.length ?? 0) > 0).map((offer) => offer.label)).toEqual(['Start with guidance…', 'Snooze…', 'Add comment…']);
+    expect(offers(unstarted).filter((offer) => (offer.form?.fields.length ?? 0) > 0).map((offer) => offer.label)).toEqual(['Start with guidance…', 'Snooze…', 'Rename…', 'Add comment…']);
   });
 
   it("offers the playbook in Start with guidance… when there is another to choose, triage's selected", () => {
@@ -160,7 +161,7 @@ describe('the built-in work item actions', () => {
       icon: 'edit',
       group: 'work',
       main: true,
-      form: { question: 'Start with prompt', subtitle: null, detail: 'The session runs this prompt. Volant Code keeps your changes for later starts.', action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'prompt', text: 'Write hello.txt' }] },
+      form: { question: 'Start with prompt', subtitle: null, detail: 'The session runs this prompt. Volant Code keeps your changes for later starts.', action: 'Start', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', sets: 'prompt', text: 'Write hello.txt' }] },
     });
     expect(labels(adhoc)).not.toContain('Start with guidance…');
     expect(labels(adhoc)).toContain('Start');
@@ -178,7 +179,7 @@ describe('the built-in work item actions', () => {
       icon: 'comment',
       group: 'notes',
       main: false,
-      form: { question: 'Add comment', subtitle: null, detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'text', text: null }] },
+      form: { question: 'Add comment', subtitle: null, detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', sets: 'text', text: null }] },
     });
   });
 
@@ -187,7 +188,7 @@ describe('the built-in work item actions', () => {
     const kept = "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.";
     const returns = 'The ticket gets a new work item only when it is assigned to you again.';
 
-    expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', subtitle: null, detail: `Its running session is stopped. ${kept} ${returns}`, action: 'Delete', danger: true, fields: [] });
+    expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', subtitle: null, detail: `Its running session is stopped. ${kept} ${returns}`, action: 'Delete', danger: true, clear: null, fields: [] });
     expect(confirm(item(7, { sessions: [session({ state: 'idle', released: true })] }))?.detail).toBe(`${kept} ${returns}`);
     expect(confirm(item(7, { status: 'done', sessions: [session({ state: 'ended' })] }))?.detail).toBe(`${kept} ${returns}`);
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'adhoc' } }))?.detail).toBe(kept);

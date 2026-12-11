@@ -1,3 +1,4 @@
+import { shownTitle } from '@volant/domain/model';
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { Provider } from '@volant/domain/model';
@@ -77,7 +78,10 @@ export interface RowLink {
 export interface PageRow {
   workItemId: number | null;
   ticketId: number | null;
+  /** The work item's name, else its ticket's title. */
   title: string;
+  /** The ticket's title while the work item has a name; left out otherwise. */
+  sourceTitle?: string;
   /** Line 1: the priority dot's tooltip on a priority ticket, or null, and the time in queue, or the done time on a Done row. */
   priority: string | null;
   time: { text: string; title: string } | null;
@@ -244,9 +248,9 @@ export function actionRowOf(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Sna
   return item !== undefined ? { item, ticket, labels: snapshot.repoKeys.labels } : pool === undefined ? null : { pool, ticket };
 }
 
-/** What the search box matches in a row: the title, key, linked pull requests and issues, playbook, group and branch. */
-export function searchText(entry: Pick<WorkItemView, 'ticket' | 'links' | 'status' | 'playbook' | 'taskPrompt' | 'moved' | 'worktree'> | PoolView, group: RowGroup, snapshot: Pick<Snapshot, 'namespaces' | 'repoKeys'>, linkKinds: LinkKinds): string {
-  return [entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, linkKinds, snapshot.repoKeys), 'status' in entry ? (entry.worktree?.branch ?? '') : ''].filter((part) => part !== '').join(' · ');
+/** What the search box matches in a row: the work item's name, the ticket's title, key, linked pull requests and issues, playbook, group and branch. */
+export function searchText(entry: Pick<WorkItemView, 'name' | 'ticket' | 'links' | 'status' | 'playbook' | 'taskPrompt' | 'moved' | 'worktree'> | PoolView, group: RowGroup, snapshot: Pick<Snapshot, 'namespaces' | 'repoKeys'>, linkKinds: LinkKinds): string {
+  return ['status' in entry ? (entry.name ?? '') : '', entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, linkKinds, snapshot.repoKeys), 'status' in entry ? (entry.worktree?.branch ?? '') : ''].filter((part) => part !== '').join(' · ');
 }
 
 /** A row of `group` with the `actions` it offers. */
@@ -263,7 +267,8 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
   return {
     workItemId: 'status' in entry ? entry.id : null,
     ticketId: 'status' in entry ? null : entry.ticket.id,
-    title: entry.ticket.title,
+    title: 'status' in entry ? shownTitle(entry, entry.ticket) : entry.ticket.title,
+    ...('status' in entry && entry.name != null ? { sourceTitle: entry.ticket.title } : {}),
     priority: priorityTitle(entry.triage),
     time: lines.time,
     ticket,
@@ -296,7 +301,7 @@ function heldRow(snapshot: Snapshot, one: HeldSession, now: number): HeldRow {
   const owner = one.workItemId === null ? undefined : snapshot.workItems.find((entry) => entry.id === one.workItemId);
 
   // The page names the work item by its key and title; `server.js holder list` keeps the key alone.
-  return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, workItemId: one.workItemId, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null };
+  return { session: one.session, item: owner === undefined ? item : `${item} · ${shownTitle(owner, owner.ticket)}`, workItemId: one.workItemId, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null };
 }
 
 export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {

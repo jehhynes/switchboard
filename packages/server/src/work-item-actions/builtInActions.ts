@@ -1,5 +1,7 @@
 // The built-in work item actions, each an operator event the flow runs, in the row menu's order.
 import { activeSession, groupOf, ownPrompt, retries, retryOffered } from '@volant/domain/list/group';
+import { shownTitle } from '@volant/domain/model';
+import { MAX_NAME_CHARS } from '@volant/domain/transitions/operatorActions';
 import type { WorkItemView } from '../read-model/snapshot.js';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
@@ -77,7 +79,7 @@ function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { 
 }
 
 /** A form that asks `question` and goes ahead with `action`, with no subtitle, detail or fields unless given. */
-const form = (asks: Pick<ActionForm, 'question' | 'action'> & Partial<ActionForm>): ActionForm => ({ subtitle: null, detail: null, danger: false, fields: [], ...asks });
+const form = (asks: Pick<ActionForm, 'question' | 'action'> & Partial<ActionForm>): ActionForm => ({ subtitle: null, detail: null, danger: false, clear: null, fields: [], ...asks });
 
 /** A form's main text box, sent as `text`, set as `sets` and holding `text` at first. */
 const mainText = (sets: string, text: string | null = null): FormField => ({ kind: 'text', key: 'text', sets, text });
@@ -141,6 +143,23 @@ const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', sub
 
 /** Whether a pool ticket's row offers Start: once triage chose a playbook, unless triage failed. */
 const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in row;
+
+/**
+ * Rename…'s form: the work item's shown title in a one-line box, and Clear name while it has a name, under which the ticket's title is
+ * shown.
+ */
+function renameForm(item: WorkItemView): ActionForm {
+  const named = item.name != null;
+
+  return form({
+    question: 'Rename',
+    subtitle: named ? `Ticket title: ${item.ticket.title}` : null,
+    detail: 'Shown in Volant Code only; the ticket keeps its title.',
+    action: 'Save',
+    clear: named ? 'Clear name' : null,
+    fields: [{ kind: 'line', key: 'text', sets: 'name', text: shownTitle(item, item.ticket), max: MAX_NAME_CHARS }],
+  });
+}
 
 /** Whether the row offers Snooze…: a pool ticket's, or a work item's not done or snoozed. */
 const snoozes = (row: ActionRow): boolean => 'pool' in row || row.item.status !== 'done' || row.item.ticket.snoozed;
@@ -220,8 +239,18 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   flowAction('mark-done', (row) => (itemOf(row) !== null && itemOf(row)!.status !== 'done' ? { label: 'Mark done', icon: 'pass', group: 'state' } : null), onItem('mark-done')),
   flowAction('reopen', (row) => (itemOf(row)?.status === 'done' && itemOf(row)!.reopenable ? { label: 'Reopen', icon: 'issue-reopened', group: 'state' } : null), onItem('reopen')),
   // Snooze… asks for the wake time; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first.
-  flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state', form: snoozeForm(ticketOf(row).title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
+  flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state', form: snoozeForm('item' in row ? shownTitle(row.item, row.item.ticket) : row.pool.ticket.title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
   flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: 'Unsnooze', icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
+  // The operator's name for the work item, which it shows in place of its ticket's title; a blank name clears it.
+  workAction<{ name: string | null }>('rename', {
+    offer: (row) => {
+      const item = itemOf(row);
+
+      return item === null ? null : { label: 'Rename…', icon: 'edit', group: 'notes', main: false, form: renameForm(item) };
+    },
+    input: (sent) => ({ value: { name: sent.text?.trim() || null } }),
+    run: ({ name }, row, ports) => ports.send({ type: 'rename', workItemId: itemOf(row)!.id, name }),
+  }),
   // A note on the work item, which its row shows in a tooltip on line 2.
   flowAction('comment', (row) => (itemOf(row) === null ? null : { label: 'Add comment…', icon: 'comment', group: 'notes', form: form({ question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', fields: [mainText('text')] }) }), onItem('comment')),
   // A starting session has no short ID to stop yet, except one the server holds, which it ends once its start returns.

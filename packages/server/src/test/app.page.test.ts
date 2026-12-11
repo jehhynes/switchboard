@@ -589,12 +589,35 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
   });
 
+  it("renames the selected work item through its row's Rename… and clears the name with an empty text, on every page's list", async () => {
+    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+
+    closers.push(() => app.close());
+    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the inbox badge', repoRoot: 'D:/scratch', start: false });
+    await app.activity.settled();
+
+    const page = app.page!.opened();
+    const other = app.page!.opened();
+    const listed = async (key: string) => ((await routeOf(app, PAGE_LIST.path)({ pageKey: key })).body as { groups: { rows: { workItemId: number | null; title: string; sourceTitle?: string }[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
+
+    expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'rename', text: ' Badge ' })).toEqual({ status: 200, body: { done: true } });
+    await app.activity.settled();
+    expect(await listed(other)).toMatchObject({ title: 'Badge', sourceTitle: 'Fix the inbox badge' });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'rename', text: 'x'.repeat(121) })).toMatchObject({ status: 409, body: { error: 'Keep the name to 120 characters.' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'rename', text: '' })).toEqual({ status: 200, body: { done: true } });
+    await app.activity.settled();
+    expect(await listed(other)).toEqual(expect.not.objectContaining({ sourceTitle: expect.anything() as unknown }));
+    expect((await listed(other)).title).toBe('Fix the inbox badge');
+  });
+
   it('shows an action registered at the composition root in its menu group and runs it on a row that offers it', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const ran: Array<{ ticket: string; text: string }> = [];
     // A plugin's action: offered on an unstarted work item only, it asks for a reason, and adds it as a comment through the flow.
     const archive = workAction<string>('acme-archive', {
-      offer: (row) => ('item' in row && row.item.status === 'unstarted' ? { label: 'Archive…', icon: 'archive', group: 'state', main: false, form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'reason', text: null }] } } : null),
+      offer: (row) => ('item' in row && row.item.status === 'unstarted' ? { label: 'Archive…', icon: 'archive', group: 'state', main: false, form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', sets: 'reason', text: null }] } } : null),
       input: (sent) => ((sent.text ?? '').trim() === '' ? { refused: 'Give a reason.' } : { value: sent.text!.trim() }),
       run: (text, row: ActionRow, ports) => {
         ran.push({ ticket: row.ticket, text });
@@ -611,13 +634,13 @@ describe('createServerApp', () => {
     const listed = async () => ((await routeOf(app, PAGE_LIST.path)({ pageKey: page })).body as { groups: { rows: { workItemId: number | null; ticket: string; actions: { id: string; group: string }[] }[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
 
     // The main action leads; the new one joins the state group after the built-in actions registered before it.
-    expect((await listed()).actions.map((action) => action.id)).toEqual(['start-with-prompt', 'start', 'mark-done', 'snooze', 'acme-archive', 'comment', 'delete']);
+    expect((await listed()).actions.map((action) => action.id)).toEqual(['start-with-prompt', 'start', 'mark-done', 'snooze', 'acme-archive', 'rename', 'comment', 'delete']);
     expect((await listed()).actions.find((action) => action.id === 'acme-archive')).toEqual({
       id: 'acme-archive',
       label: 'Archive…',
       icon: 'archive',
       group: 'state',
-      form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, fields: [{ kind: 'text', key: 'text', text: null }] },
+      form: { question: 'Archive', subtitle: null, detail: 'Why it waits.', action: 'Archive', danger: false, clear: null, fields: [{ kind: 'text', key: 'text', text: null }] },
     });
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'acme-archive', text: '  ' })).toEqual({ status: 409, body: { error: 'Give a reason.' } });

@@ -123,12 +123,14 @@ export interface PageAction {
 }
 
 /**
- * A field of an action's form, sent as `key` with the action: the form's main text box, which its question names and Ctrl+Enter sends; a choice;
- * or a wake time, a day from now, a picked date or none. Each kind has its own key, which `row-action` takes (`RowControl`), so a
- * form holds at most one of each kind.
+ * A field of an action's form, sent as `key` with the action: the form's main text box, which its question names and Ctrl+Enter sends; a
+ * one-line main text box of at most `max` characters, which Enter sends; a choice; or a wake time, a day from now, a picked date or none. Each
+ * kind but the two text boxes has its own key, which `row-action` takes (`RowControl`), so a form holds at most one text box and one of each
+ * other kind.
  */
 export type FormField =
   | { readonly kind: 'text'; readonly key: 'text'; readonly text: string | null }
+  | { readonly kind: 'line'; readonly key: 'text'; readonly text: string; readonly max: number }
   | { readonly kind: 'choice'; readonly key: 'choice'; readonly label: string; readonly value: string; readonly values: readonly string[] }
   | { readonly kind: 'wake'; readonly key: 'until'; readonly label: string };
 
@@ -140,5 +142,7 @@ export interface PageForm {
   readonly action: string;
   /** Whether the action cannot be undone, so its button is drawn in the danger colour. */
   readonly danger: boolean;
+  /** A second button's label, such as Clear name, which goes ahead with the main text box empty; null for none. */
+  readonly clear: string | null;
   readonly fields: readonly FormField[];
 }

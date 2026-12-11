@@ -7,7 +7,7 @@ import { sessionIcon } from '@volant/domain/list/group';
 import { SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { IconTone, SessionIcon } from '@volant/shared/list/marks';
 import { timeAgo as ago, timeAt } from '@volant/shared/time';
-import { LINK_LABEL_MAX, ListShownContext, rowKey } from '../list/listState.js';
+import { LINK_LABEL_MAX, ListShownContext, rowKey, titleTooltip } from '../list/listState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
 import type { PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
@@ -351,10 +351,11 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
   const scope = state.scope;
   const selected = scope.workItem;
   const earlier = scope.earlier === true ? (selected?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
-  // The button shows the work item's title over the session its row names; its tooltip names both.
+  // The button shows the work item's title over the session its row names; its tooltip names both, and the ticket's title while the work item has a name.
   const shownName = earlier?.title ?? selected?.sessionTitle;
   const title = selected?.title ?? scope.title;
-  const tooltip = shownName === undefined || shownName === title ? title : `${shownName} · ${title}`;
+  const named = titleTooltip({ title, sourceTitle: state.row?.sourceTitle });
+  const tooltip = shownName === undefined || shownName === title ? named : `${shownName} · ${named}`;
   // The dropdown and the actions menu close when another work item shows.
   const shown = String(scope.workItemId ?? '');
   const pickerMenu = (close: () => void) => (
@@ -441,7 +442,7 @@ function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
   return (
     <header class="header pool-head">
       {/* Drawn as the picker a work item's head has, so the head keeps its height. */}
-      <button type="button" class="picker opening-title" title={row.title} tabindex={-1} disabled>
+      <button type="button" class="picker opening-title" title={titleTooltip(row)} tabindex={-1} disabled>
         <span class="title">{row.title}</span>
       </button>
       <Actions row={row} dot={dot} workItem={false} closeOn={rowKey(row)} />

@@ -1,3 +1,4 @@
+import { shownTitle } from '@volant/domain/model';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer } from '@volant/domain/conversation/conversation';
 import type { Provider, Session } from '@volant/domain/model';
@@ -631,7 +632,7 @@ export class ConversationService {
 
     return {
       workItemId: item.id,
-      title: ticket.title,
+      title: shownTitle(item, ticket),
       sessionId: session?.id ?? null,
       state: view?.state ?? null,
       conversation: view?.conversation ?? null,

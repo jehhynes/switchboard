@@ -5,7 +5,7 @@ import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionR
 import { grow } from '../grow.js';
 import { renderDialog } from '../dialog.js';
 import { formDialog } from '../dialogModel.js';
-import { mainText, pageForm, snoozeForm } from '../../test/pageFixtures.js';
+import { mainText, pageForm, renameForm, snoozeForm } from '../../test/pageFixtures.js';
 import { ModalFrame } from '../modalFrame.js';
 import { HeaderDialogs } from '../../list/headerDialogs.js';
 import { headerDialog } from '../../list/headerDialog.js';
@@ -105,6 +105,36 @@ describe('the dialogs over the page', () => {
     expect(host.querySelector('textarea.dialog-input')?.getAttribute('aria-label')).toBe('Add a comment');
     expect(texts('.dialog-note')).toEqual(['Ctrl+Enter to add comment.']);
     expect(host.querySelector('.dialog-close')).toBeNull();
+  });
+
+  it("gives Rename… a one-line box on the name that Enter saves, Clear name only while named, and the ticket's title under its question", () => {
+    const go = vi.fn();
+    const named = renameForm('Badge', 'Fix the inbox badge');
+    const dialog = formDialog('item:1', { id: 'rename', label: 'Rename…', icon: 'edit', group: 'notes', form: named }, named, 0);
+    const actions = { current: () => ({ dialog, acting: false }), cancel: () => {}, go, enter: () => {}, pick: () => {} };
+
+    draw(renderDialog(dialog, false, actions));
+    const box = host.querySelector<HTMLInputElement>('input.dialog-input.dialog-line')!;
+
+    expect([box.type, box.value, box.maxLength, box.getAttribute('aria-label'), document.activeElement === box]).toEqual(['text', 'Badge', 120, 'Rename', true]);
+    expect(host.querySelector('textarea')).toBeNull();
+    expect(host.querySelector('.dialog-subtitle')?.textContent).toBe('Ticket title: Fix the inbox badge');
+    expect(texts('.dialog-foot button')).toEqual(['Clear name', 'Cancel', 'Save']);
+    expect(texts('.dialog-note')).toEqual(['Enter to save.']);
+
+    act(() => {
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(go).toHaveBeenLastCalledWith({ text: 'Badge' });
+    act(() => host.querySelector<HTMLElement>('[data-action="dialog-clear"]')!.click());
+    expect(go).toHaveBeenLastCalledWith({ text: '' });
+
+    // Without a name there is nothing to clear.
+    const plain = renameForm('Fix the inbox badge');
+
+    draw(renderDialog(formDialog('item:1', { id: 'rename', label: 'Rename…', icon: 'edit', group: 'notes', form: plain }, plain, 0), false, actions));
+    expect(texts('.dialog-foot button')).toEqual(['Cancel', 'Save']);
+    expect(host.querySelector('.dialog-subtitle')).toBeNull();
   });
 
   it('sizes a text box to its text and borders, and leaves one with no layout alone', () => {

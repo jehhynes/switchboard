@@ -1,3 +1,4 @@
+import { shownTitle } from '@volant/domain/model';
 import type { PageStateQueries } from '../db/pageState.js';
 import type { Snapshot } from './snapshot.js';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
@@ -271,7 +272,8 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
     const busy = resumed.filter((one) => ['starting', 'running', 'waiting'].includes(sessionOf(one.session)!.session.state));
     const others = live.length - resumed.length;
     const name = (one: HeldSession) => {
-      const title = sessionOf(one.session)!.item.ticket.title;
+      const { item } = sessionOf(one.session)!;
+      const title = shownTitle(item, item.ticket);
 
       return one.key === null ? title : `${title} (${one.key})`;
     };

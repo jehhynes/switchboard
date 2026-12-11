@@ -1,6 +1,7 @@
 // The History view's model, which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@volant/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter,
 // and each change it recorded is worded by `changeLines`.
+import { shownTitle } from '@volant/domain/model';
 import type { Change, PlainField } from '../db/changes.js';
 import type { HistoryEvent, TicketHistory } from '../db/store.js';
 import type { ConversationState } from '@volant/domain/conversation/conversation';
@@ -725,7 +726,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
 
   return {
     key: shownKey(ticket, { labels }),
-    title: oneLine(ticket.title),
+    title: oneLine(latest === undefined ? ticket.title : shownTitle(latest, ticket)),
     url: ticket.url,
     repo: ticket.repoRoot === null || ticket.repoRoot === undefined || ticket.repoRoot === '' ? null : (ticket.repoRoot.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? null),
     status: latest === undefined ? (ticket.pool ? 'In the pool' : 'No work item') : latest.status === 'done' && latest.doneReason !== null ? DONE_WORDS[latest.doneReason] : STATUS_WORDS[latest.status],
@@ -803,6 +804,7 @@ const FIELD_NAMES: Record<PlainField, string> = {
   provider: 'Provider',
   titleOrigin: 'Title from',
   lastProviderName: "Provider's title",
+  name: 'Name',
   reports: 'Reports offered',
   focus: 'Read first',
   branch: 'Branch',

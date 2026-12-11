@@ -55,6 +55,7 @@
                 "subtitle": "Reviewed first",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -67,6 +68,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Reviewed first",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -75,6 +98,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -95,6 +119,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 108?",
                 "action": "Delete"
@@ -160,6 +185,7 @@
                 "subtitle": "Reviewed second",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -172,6 +198,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Reviewed second",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -180,6 +228,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -200,6 +249,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 107?",
                 "action": "Delete"
@@ -279,6 +329,7 @@
                 "subtitle": "Fix the flaky test",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -291,6 +342,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Fix the flaky test",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -299,6 +372,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -319,6 +393,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 104?",
                 "action": "Delete"
@@ -377,6 +452,7 @@
                 "subtitle": null,
                 "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Stop the session for gh 105?",
                 "action": "Stop session"
@@ -398,6 +474,7 @@
                 "subtitle": "Second run",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -410,6 +487,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Second run",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -418,6 +517,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -438,6 +538,7 @@
                 "subtitle": null,
                 "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 105?",
                 "action": "Delete"
@@ -535,6 +636,7 @@
                 "subtitle": null,
                 "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Stop the session for gh 101?",
                 "action": "Stop session"
@@ -556,6 +658,7 @@
                 "subtitle": "Fix the badge",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -568,6 +671,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Fix the badge",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -576,6 +701,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -596,6 +722,7 @@
                 "subtitle": null,
                 "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 101?",
                 "action": "Delete"
@@ -677,6 +804,7 @@
                 "subtitle": "Release the case",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -689,6 +817,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Release the case",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -697,6 +847,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -717,6 +868,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 103?",
                 "action": "Delete"
@@ -797,6 +949,7 @@
                 "subtitle": "Pool triaging",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -849,6 +1002,7 @@
                 "subtitle": null,
                 "detail": "The session runs this prompt. Volant Code keeps your changes for later starts.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -883,6 +1037,7 @@
                 "subtitle": "Tidy the docs",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -895,6 +1050,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Tidy the docs",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -903,6 +1080,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -923,6 +1101,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete scratch 1?",
                 "action": "Delete"
@@ -999,6 +1178,7 @@
                 "subtitle": "Triage failed",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -1011,6 +1191,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Triage failed",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -1019,6 +1221,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -1039,6 +1242,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 110?",
                 "action": "Delete"
@@ -1104,6 +1308,7 @@
                 "subtitle": "Waits for a slot",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -1116,6 +1321,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Waits for a slot",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -1124,6 +1351,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -1144,6 +1372,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 106?",
                 "action": "Delete"
@@ -1199,6 +1428,7 @@
                 "subtitle": null,
                 "detail": "Volant Code adds your guidance to the end of the session's prompt.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "choice",
@@ -1237,6 +1467,7 @@
                 "subtitle": "Badge again",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -1249,6 +1480,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Badge again",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -1257,6 +1510,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -1277,6 +1531,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 102?",
                 "action": "Delete"
@@ -1342,6 +1597,7 @@
                 "subtitle": null,
                 "detail": "Volant Code adds your guidance to the end of the session's prompt.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "choice",
@@ -1373,6 +1629,7 @@
                 "subtitle": "Pool pick",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -1452,6 +1709,7 @@
                 "subtitle": "Snoozed review",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -1471,6 +1729,28 @@
               "form": null
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Snoozed review",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -1479,6 +1759,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -1499,6 +1780,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 109?",
                 "action": "Delete"
@@ -1553,6 +1835,7 @@
                 "subtitle": "Pool snoozed",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -1624,6 +1907,28 @@
           "dim": false,
           "actions": [
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Badge again",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -1632,6 +1937,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -1652,6 +1958,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 102?",
                 "action": "Delete"
@@ -1956,6 +2263,28 @@
         "dim": false,
         "actions": [
           {
+            "id": "rename",
+            "label": "Rename…",
+            "icon": "edit",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "line",
+                  "key": "text",
+                  "text": "Badge again",
+                  "max": 120
+                }
+              ],
+              "question": "Rename",
+              "action": "Save"
+            }
+          },
+          {
             "id": "comment",
             "label": "Add comment…",
             "icon": "comment",
@@ -1964,6 +2293,7 @@
               "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
               "danger": false,
+              "clear": null,
               "fields": [
                 {
                   "kind": "text",
@@ -1984,6 +2314,7 @@
               "subtitle": null,
               "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
+              "clear": null,
               "fields": [],
               "question": "Delete gh 102?",
               "action": "Delete"
@@ -2050,6 +2381,28 @@
             "form": null
           },
           {
+            "id": "rename",
+            "label": "Rename…",
+            "icon": "edit",
+            "group": "notes",
+            "form": {
+              "subtitle": null,
+              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "line",
+                  "key": "text",
+                  "text": "Old badge fix",
+                  "max": 120
+                }
+              ],
+              "question": "Rename",
+              "action": "Save"
+            }
+          },
+          {
             "id": "comment",
             "label": "Add comment…",
             "icon": "comment",
@@ -2058,6 +2411,7 @@
               "subtitle": null,
               "detail": "Shown on the work item only; it is not sent to the ticket.",
               "danger": false,
+              "clear": null,
               "fields": [
                 {
                   "kind": "text",
@@ -2078,6 +2432,7 @@
               "subtitle": null,
               "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
+              "clear": null,
               "fields": [],
               "question": "Delete gh 130?",
               "action": "Delete"

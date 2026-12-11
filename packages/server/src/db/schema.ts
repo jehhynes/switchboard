@@ -1,8 +1,19 @@
 /**
- * The schema of Volant Code's database: `Store.open` creates it in a new file and opens a database stamped with `SCHEMA_VERSION`, the version
- * the removed migrations reached, as it. A test keeps it equal to the schema they reached, recorded before they left the code.
+ * The schema of Volant Code's database: `Store.open` creates it in a new file, opens a database stamped with `SCHEMA_VERSION` as it is, and runs
+ * `MIGRATIONS` on one at `FIRST_VERSION` or later. A test keeps `SCHEMA` equal to the schema the removed migrations reached at `FIRST_VERSION`,
+ * recorded before they left the code, with `MIGRATIONS` run on it.
  */
-export const SCHEMA_VERSION = 112;
+
+/** The oldest version this build opens: the version the removed migrations reached. An older database needs the build tagged `last-migrations`. */
+export const FIRST_VERSION = 112;
+
+/** The migrations after `FIRST_VERSION`, in order; the one at index `i` takes a database to version `FIRST_VERSION + i + 1`. */
+export const MIGRATIONS: readonly string[] = [
+  // 113: the operator's name for a work item, shown in place of its ticket's title.
+  'ALTER TABLE workItems ADD COLUMN name TEXT;',
+];
+
+export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
 
 export const SCHEMA = `
   CREATE TABLE tickets (
@@ -72,7 +83,8 @@ export const SCHEMA = `
     interactive INTEGER NOT NULL DEFAULT 0,
     titleOrigin TEXT,
     lastProviderName TEXT,
-    model TEXT
+    model TEXT,
+    name TEXT
   );
   CREATE INDEX workItemsByTicket ON workItems (ticketId);
   CREATE INDEX workItemsByStatus ON workItems (status);

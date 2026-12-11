@@ -1,3 +1,4 @@
+import { shownTitle } from '@volant/domain/model';
 import type { AlertSurface } from '@volant/domain/settings/sections';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { NEEDS } from '@volant/shared/routes/pageEvents';
@@ -36,7 +37,7 @@ export class NeedsAlerts {
   /** Announces the work items that need the operator in `snapshot` and did not in the build before. */
   published(snapshot: Snapshot): void {
     const needing = newlyNeeding(this.announced, snapshot).flatMap((item) =>
-      !listsWorkItem(snapshot, item.id) ? [] : [{ workItemId: item.id, message: needsMessage(item), title: item.ticket.title, reason: needsReason(item) }],
+      !listsWorkItem(snapshot, item.id) ? [] : [{ workItemId: item.id, message: needsMessage(item), title: shownTitle(item, item.ticket), reason: needsReason(item) }],
     );
 
     this.announced = snapshot;

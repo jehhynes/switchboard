@@ -9,7 +9,7 @@ export interface ChangeOwner {
 }
 
 /** A field History words as `field: before → after`, as it did each field it had no words for. */
-export type PlainField = 'ref' | 'number' | 'repo' | 'url' | 'repoRoot' | 'source' | 'sourceKey' | 'adhocKey' | 'model' | 'provider' | 'titleOrigin' | 'lastProviderName' | 'reports' | 'focus' | 'branch' | 'linkedBy' | 'mentioned';
+export type PlainField = 'ref' | 'number' | 'repo' | 'url' | 'repoRoot' | 'source' | 'sourceKey' | 'adhocKey' | 'model' | 'provider' | 'titleOrigin' | 'lastProviderName' | 'name' | 'reports' | 'focus' | 'branch' | 'linkedBy' | 'mentioned';
 
 /**
  * What an event changed that History shows, recorded by the store's write that made it. A field's change says its value before and
@@ -123,7 +123,7 @@ export function workItemChanges(before: WorkItem, after: WorkItem): Change[] {
     ...when(before.warning !== after.warning, { ...owner, type: 'warning', warning: after.warning }),
     ...when(before.error !== after.error, { ...owner, type: 'error', error: after.error }),
     ...when(before.unassignedAt !== after.unassignedAt, { ...owner, type: 'unassigned', unassigned: after.unassignedAt !== null }),
-    ...plain('workItem', owner, before, after, ['provider', 'titleOrigin', 'lastProviderName', 'model']),
+    ...plain('workItem', owner, before, after, ['provider', 'titleOrigin', 'lastProviderName', 'model', 'name']),
   ];
 }
 

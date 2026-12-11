@@ -14,7 +14,7 @@ import { PageStateQueries } from './pageState.js';
 import { SessionQueries } from './sessions.js';
 import { WorkQueries } from './work.js';
 import type { Change, ChangeRecorder } from './changes.js';
-import { SCHEMA, SCHEMA_VERSION } from './schema.js';
+import { FIRST_VERSION, MIGRATIONS, SCHEMA, SCHEMA_VERSION } from './schema.js';
 
 /** Clips the long texts of an event's detail, fact or change. */
 function loggedDetail(detail: object | null): string | null {
@@ -86,8 +86,8 @@ function schemaVersion(db: DatabaseSync): number {
 }
 
 /**
- * A database at a schema version this build does not open. The message says how to reach this build's version: the migrations that reach it
- * from an older one left the code after the build tagged `last-migrations`.
+ * A database at a schema version this build does not open. The message says how to reach this build's version: the migrations that reach
+ * `FIRST_VERSION` from an older one left the code after the build tagged `last-migrations`, and this build's server migrates a later one.
  */
 export class SchemaVersionRefused extends Error {
   constructor(readonly version: number) {
@@ -96,8 +96,25 @@ export class SchemaVersionRefused extends Error {
     super(
       version > SCHEMA_VERSION
         ? `${found} A newer build wrote it: install that build or a newer one.`
-        : `${found} Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version ${SCHEMA_VERSION}, then install this build.`,
+        : version >= FIRST_VERSION
+          ? `${found} Start this build's server (server.js start), which migrates it.`
+          : `${found} Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version ${FIRST_VERSION}, then install this build.`,
     );
+  }
+}
+
+/** Runs the migrations from `version` to `SCHEMA_VERSION`, each in its own transaction, so a failed one leaves the database at the version before it. */
+function migrate(db: DatabaseSync, version: number): void {
+  for (let next = version + 1; next <= SCHEMA_VERSION; next++) {
+    db.exec('BEGIN');
+
+    try {
+      db.exec(`${MIGRATIONS[next - FIRST_VERSION - 1]!} PRAGMA user_version = ${next};`);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
   }
 }
 
@@ -141,7 +158,10 @@ export class Store {
     this.schedules = new ScheduleStateQueries(db);
   }
 
-  /** Opens the database, creating it at the current schema when the file is new; a database at any other schema version is refused unchanged. */
+  /**
+   * Opens the database, creating it at the current schema when the file is new and migrating one from `FIRST_VERSION` or later; a database at
+   * any other schema version is refused unchanged.
+   */
   static open(path: string): Store {
     // Loaded on first use, so importing core does not load SQLite or print its experimental warning.
     const { DatabaseSync: Database } = process.getBuiltinModule('node:sqlite');
@@ -153,7 +173,7 @@ export class Store {
       const version = schemaVersion(db);
       const created = version === 0 && db.prepare('SELECT 1 FROM sqlite_master').get() === undefined;
 
-      if (!created && version !== SCHEMA_VERSION) {
+      if (!created && (version < FIRST_VERSION || version > SCHEMA_VERSION)) {
         throw new SchemaVersionRefused(version);
       }
 
@@ -161,6 +181,8 @@ export class Store {
 
       if (created) {
         db.exec(`BEGIN; ${SCHEMA}; PRAGMA user_version = ${SCHEMA_VERSION}; COMMIT;`);
+      } else {
+        migrate(db, version);
       }
 
       return new Store(db);

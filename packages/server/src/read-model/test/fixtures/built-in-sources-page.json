@@ -54,6 +54,7 @@
                 "subtitle": null,
                 "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Stop the session for gh 77?",
                 "action": "Stop session"
@@ -75,6 +76,7 @@
                 "subtitle": "Inbox badge counts twice",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -87,6 +89,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Inbox badge counts twice",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -95,6 +119,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -115,6 +140,7 @@
                 "subtitle": null,
                 "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete gh 77?",
                 "action": "Delete"
@@ -181,6 +207,7 @@
                 "subtitle": null,
                 "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Stop the session for schedule review?",
                 "action": "Stop session"
@@ -202,6 +229,7 @@
                 "subtitle": "Review the week",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -214,6 +242,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Review the week",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -222,6 +272,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -242,6 +293,7 @@
                 "subtitle": null,
                 "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete schedule review?",
                 "action": "Delete"
@@ -307,6 +359,7 @@
                 "subtitle": null,
                 "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Stop the session for scratch 3?",
                 "action": "Stop session"
@@ -328,6 +381,7 @@
                 "subtitle": "Explain the badge",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -340,6 +394,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Explain the badge",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -348,6 +424,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -368,6 +445,7 @@
                 "subtitle": null,
                 "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete scratch 3?",
                 "action": "Delete"
@@ -431,6 +509,7 @@
                 "subtitle": null,
                 "detail": "The session runs this prompt. Volant Code keeps your changes for later starts.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -465,6 +544,7 @@
                 "subtitle": "Fix the flaky test",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -477,6 +557,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Fix the flaky test",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -485,6 +587,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -505,6 +608,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete app 1?",
                 "action": "Delete"
@@ -574,6 +678,7 @@
                 "subtitle": "Remove finished worktrees",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -586,6 +691,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Remove finished worktrees",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -594,6 +721,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -614,6 +742,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete schedule cleanup?",
                 "action": "Delete"
@@ -660,6 +789,7 @@
                 "subtitle": null,
                 "detail": "The session runs this prompt. Volant Code keeps your changes for later starts.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -694,6 +824,7 @@
                 "subtitle": "Tidy the docs",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -706,6 +837,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Tidy the docs",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -714,6 +867,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -734,6 +888,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete scratch 4?",
                 "action": "Delete"
@@ -797,6 +952,7 @@
                 "subtitle": "Update the changelog",
                 "detail": null,
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "wake",
@@ -809,6 +965,28 @@
               }
             },
             {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Update the changelog",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
+              }
+            },
+            {
               "id": "comment",
               "label": "Add comment…",
               "icon": "comment",
@@ -817,6 +995,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -837,6 +1016,7 @@
                 "subtitle": null,
                 "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete app 5?",
                 "action": "Delete"
@@ -902,9 +1082,32 @@
                 "subtitle": null,
                 "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Stop the session for schedule cleanup?",
                 "action": "Stop session"
+              }
+            },
+            {
+              "id": "rename",
+              "label": "Rename…",
+              "icon": "edit",
+              "group": "notes",
+              "form": {
+                "subtitle": null,
+                "detail": "Shown in Volant Code only; the ticket keeps its title.",
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "line",
+                    "key": "text",
+                    "text": "Remove finished worktrees",
+                    "max": 120
+                  }
+                ],
+                "question": "Rename",
+                "action": "Save"
               }
             },
             {
@@ -916,6 +1119,7 @@
                 "subtitle": null,
                 "detail": "Shown on the work item only; it is not sent to the ticket.",
                 "danger": false,
+                "clear": null,
                 "fields": [
                   {
                     "kind": "text",
@@ -936,6 +1140,7 @@
                 "subtitle": null,
                 "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
                 "danger": true,
+                "clear": null,
                 "fields": [],
                 "question": "Delete schedule cleanup?",
                 "action": "Delete"

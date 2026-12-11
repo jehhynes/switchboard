@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { SCHEMA, SCHEMA_VERSION } from '../schema.js';
+import { FIRST_VERSION, MIGRATIONS, SCHEMA, SCHEMA_VERSION } from '../schema.js';
 import { RECORDED_SCHEMA } from './recordedSchema.js';
 
 /** A statement as SQLite stores it, without comments, quotes around names, or spacing that changes nothing; string literals stay as written. */
@@ -55,14 +55,13 @@ function schemaOf(sql: string): DatabaseSync {
   return db;
 }
 
-// When a migration after 112 lands, this compares the recorded version-112 schema with that migration run on it against SCHEMA.
 describe('the current schema', () => {
-  it('equals the schema the migration chain reached at version 112: every table, column, type, default, constraint, key, index and trigger', () => {
-    const recorded = schemaOf(RECORDED_SCHEMA);
+  it('equals the schema the migration chain reached at version 112 with the later migrations run on it: every table, column, type, default, constraint, key, index and trigger', () => {
+    const recorded = schemaOf(`${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')}`);
     const current = schemaOf(SCHEMA);
 
     try {
-      expect(SCHEMA_VERSION).toBe(112);
+      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 113]);
       expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();
@@ -82,9 +81,10 @@ describe('the current schema', () => {
     ['a table added whose name starts like an internal one', 'CREATE TABLE tickets (', 'CREATE TABLE sqliteX (a); CREATE TABLE tickets ('],
     ['a partial index condition changed', "WHERE status != 'done';", "WHERE status != 'failed';"],
     ['AUTOINCREMENT dropped', 'attempt INTEGER PRIMARY KEY AUTOINCREMENT,', 'attempt INTEGER PRIMARY KEY,'],
+    ["a migration's column left out", '    model TEXT,\n    name TEXT\n', '    model TEXT\n'],
   ])('differs from the recorded schema with %s', (_name, from, to) => {
     const mutated = SCHEMA.replace(from, to);
-    const recorded = schemaOf(RECORDED_SCHEMA);
+    const recorded = schemaOf(`${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')}`);
     const current = schemaOf(mutated);
 
     try {

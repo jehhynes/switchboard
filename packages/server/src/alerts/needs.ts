@@ -1,3 +1,4 @@
+import { shownTitle } from '@volant/domain/model';
 import { markOf, needsYou } from '@volant/domain/list/group';
 import { MARK_TITLES } from '@volant/shared/list/marks';
 import type { Mark } from '@volant/shared/list/marks';
@@ -31,5 +32,5 @@ export function needsReason(item: WorkItemView): string {
 
 /** The needs-you message for a work item that started needing the operator, such as `Volant Code: Fix the inbox badge — Approve to send`. */
 export function needsMessage(item: WorkItemView): string {
-  return `Volant Code: ${item.ticket.title} — ${needsReason(item)}`;
+  return `Volant Code: ${shownTitle(item, item.ticket)} — ${needsReason(item)}`;
 }

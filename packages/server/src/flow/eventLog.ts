@@ -10,7 +10,7 @@ import { editedPrompt, textOf } from '@volant/domain/transitions/workItemCommand
 // How the activity log records each event the flow handles: who caused it, what it names, and the History fact of a transition whose fact is
 // known before it applies or of a refused request.
 
-const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment']);
+const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment', 'rename']);
 
 const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
 
@@ -104,6 +104,8 @@ export function requestFact(event: FlowEvent): HistoryFact | null {
       return { type: 'unsnoozed' };
     case 'comment':
       return { type: 'commented', text: textOf(event.text) ?? '' };
+    case 'rename':
+      return { type: 'renamed', name: textOf(event.name) };
     case 'run-schedule':
       return { type: 'schedule-run' };
     case 'item-session':

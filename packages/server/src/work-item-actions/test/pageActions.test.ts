@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readModel, actionRowOf, listedRow } from '../../read-model/readModel.js';
 import type { ReadModel } from '../../read-model/readModel.js';
-import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
+import { approvalOf, item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
 import type { RowOperatorEvent } from '../../read-model/rows.js';
 import { BUILT_IN_ACTIONS } from '../builtInActions.js';
 import { runAction, workAction, workActionRegistry } from '../workActions.js';
@@ -31,16 +31,16 @@ describe('pageActions', () => {
   it("offers the row's Start, Approve, Retry, state controls and Delete in menu order, its main control, and asks before Stop session and Delete", () => {
     const unstarted = rowOf(item(1, { status: 'unstarted' }));
 
-    expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(unstarted.actions.find((one) => one.id === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, fields: [] });
-    expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'work', 'state', 'state', 'notes', 'asking']);
+    expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(unstarted.actions.find((one) => one.id === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] });
+    expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'work', 'state', 'state', 'notes', 'notes', 'asking']);
     expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null });
     expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.id)).toContain('retry');
 
     const running = rowOf(item(4, { status: 'running', sessions: [session({ id: 's4', workItemId: 4, providerRecord: heldRecord(true), state: 'running' })] }));
     const stop = running.actions.find((one) => one.id === 'stop');
 
-    expect(stop?.form).toMatchObject({ action: 'Stop session', question: `Stop the session for ${running.ticket}?`, danger: true, fields: [] });
+    expect(stop?.form).toMatchObject({ action: 'Stop session', question: `Stop the session for ${running.ticket}?`, danger: true, clear: null, fields: [] });
     expect(running.actions.map((one) => one.id).at(-1)).toBe('delete');
   });
 
@@ -60,7 +60,7 @@ describe('pageActions', () => {
     const workItem = item(1, { status: 'unstarted' });
     const snooze = rowOf(workItem).actions.find((one) => one.id === 'snooze')!;
 
-    expect(snooze.form).toEqual({ question: 'Snooze', subtitle: workItem.ticket.title, detail: null, action: 'Snooze', danger: false, fields: [{ kind: 'wake', key: 'until', label: 'Snooze until' }] });
+    expect(snooze.form).toEqual({ question: 'Snooze', subtitle: workItem.ticket.title, detail: null, action: 'Snooze', danger: false, clear: null, fields: [{ kind: 'wake', key: 'until', label: 'Snooze until' }] });
     expect(sendsOn(workItem, 'snooze', { until: null, text: 'not a field' })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: null } });
   });
 
@@ -97,7 +97,7 @@ describe('pageActions', () => {
   it("offers Reopen with the state controls, and a Ready for review row its state and notes controls, with no Move controls", () => {
     const done = rowOf(item(1, { status: 'done', doneAt: NOW, reopenable: true }));
 
-    expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
+    expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Rename…', 'notes', 'edit'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
     expect(sendsOn(item(1, { status: 'done', doneAt: NOW, reopenable: true }), 'reopen', { until: null })).toEqual({ event: { type: 'reopen', workItemId: 1 } });
 
     const reviewed = snapshot([item(1, { status: 'awaiting-approval', readyAt: NOW - 3 }), item(2, { status: 'awaiting-approval', readyAt: NOW }), item(3, { status: 'awaiting-approval', readyAt: NOW - 1 })]);
@@ -112,7 +112,7 @@ describe('pageActions', () => {
     const guided = row.actions.find((one) => one.label === 'Start with guidance…')!;
 
     // The page gets the form, never the event fields it sets.
-    expect(guided.form).toEqual({ question: 'Start with guidance', subtitle: null, detail: expect.any(String), action: 'Start', danger: false, fields: [{ kind: 'choice', key: 'choice', label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, { kind: 'text', key: 'text', text: null }] });
+    expect(guided.form).toEqual({ question: 'Start with guidance', subtitle: null, detail: expect.any(String), action: 'Start', danger: false, clear: null, fields: [{ kind: 'choice', key: 'choice', label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, { kind: 'text', key: 'text', text: null }] });
     expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: '  Use the staging DB ', choice: 'dev:build' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: 'Use the staging DB' } });
     expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: '', choice: 'dev:fix' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: '', playbook: 'dev:fix' } });
     expect(sendsOn(workItem, 'start-with-guidance', { until: null, text: '   ', choice: 'dev:build' })).toEqual({ refused: 'Type the guidance first.' });
@@ -129,6 +129,30 @@ describe('pageActions', () => {
     expect(sendsOn(adhocItem, 'start-with-prompt', { until: null, text: 'Fix the tests' })).toEqual({ event: { type: 'start', workItemId: 2, prompt: 'Fix the tests' } });
   });
 
+  it("offers Rename… on every work item with its shown title in a one-line box, Clear name and the ticket's title only while named, and sends the trimmed name or null", () => {
+    const open = item(1, { status: 'unstarted' });
+    const rename = (one: ReturnType<typeof item>) => rowOf(one).actions.find((action) => action.id === 'rename');
+
+    expect(rename(open)).toEqual({
+      id: 'rename',
+      label: 'Rename…',
+      icon: 'edit',
+      group: 'notes',
+      form: { question: 'Rename', subtitle: null, detail: 'Shown in Volant Code only; the ticket keeps its title.', action: 'Save', danger: false, clear: null, fields: [{ kind: 'line', key: 'text', text: 'Issue <1>', max: 120 }] },
+    });
+    expect(rename(item(2, { status: 'done', doneAt: NOW, name: 'Badge' }))?.form).toMatchObject({ subtitle: 'Ticket title: Issue <2>', clear: 'Clear name', fields: [{ kind: 'line', text: 'Badge' }] });
+    expect(sendsOn(open, 'rename', { text: '  Inbox badge ' })).toEqual({ event: { type: 'rename', workItemId: 1, name: 'Inbox badge' } });
+    // Clear name sends an empty box, as does Save of a blank one.
+    expect(sendsOn(open, 'rename', { text: '' })).toEqual({ event: { type: 'rename', workItemId: 1, name: null } });
+    expect(sendsOn(open, 'rename', {})).toEqual({ event: { type: 'rename', workItemId: 1, name: null } });
+
+    // A pool ticket has no work item to name.
+    const view = snapshot([], { pool: [pool(4)] });
+    const poolRow = listedRow(readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), { ticketId: 4 })!;
+
+    expect(poolRow.actions.map((one) => one.id)).not.toContain('rename');
+  });
+
   it('offers Retry, and Retry in… by provider label, for a blocked setup whose session ended with no worktree linked', () => {
     const setup = (patch: Parameters<typeof session>[0] = {}) => session({ id: 's1', workItemId: 1, kind: 'setup', state: 'ended', ...patch });
     const blocked = item(1, { status: 'blocked', error: 'Stopped by you.', sessions: [setup()] });
@@ -141,6 +165,7 @@ describe('pageActions', () => {
       detail: "Worktree setup starts now in the provider you choose. The task session that follows runs in the playbook's provider.",
       action: 'Retry',
       danger: false,
+      clear: null,
       fields: [{ kind: 'choice', key: 'choice', label: 'Provider', value: 'Claude', values: ['Claude', 'Codex'] }],
     });
     expect(sendsOn(blocked, 'retry-in', { until: null, choice: 'Codex' })).toEqual({ event: { type: 'retry', workItemId: 1, provider: 'codex' } });

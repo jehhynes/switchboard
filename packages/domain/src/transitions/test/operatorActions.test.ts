@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { UNSNOOZED } from '../domain.js';
-import { comment, operatorActionLine, restore, snooze } from '../operatorActions.js';
+import { comment, operatorActionLine, rename, restore, snooze } from '../operatorActions.js';
 import { timeAt } from '@volant/shared/time';
 
 // The transitions run on records built here: no store, no settings, no harness.
@@ -63,5 +63,31 @@ describe('History', () => {
     expect(operatorActionLine({ type: 'commented', text: 'Waiting on Ada.' }, NOW)).toEqual({ category: 'you', icon: 'comment', text: 'You commented', detail: 'Waiting on Ada.', tone: 'accent' });
     expect(operatorActionLine({ type: 'moved' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You moved it in Ready for review', tone: 'accent' });
     expect(operatorActionLine({ type: 'position-reset' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You reset its place in Ready for review', tone: 'accent' });
+  });
+
+  it('words a rename with the name, and a cleared name, each saying the name it changed', () => {
+    expect(operatorActionLine({ type: 'renamed', name: 'Inbox badge' }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You renamed it', detail: 'Inbox badge', tone: 'accent', says: ['name'] });
+    expect(operatorActionLine({ type: 'renamed', name: null }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You cleared its name', tone: 'accent', says: ['name'] });
+  });
+});
+
+describe('rename', () => {
+  const records = { item: { id: 3 }, ticket: { title: 'Badge counts archived threads' } };
+
+  it('names the work item with the trimmed name', () => {
+    expect(rename(records, { type: 'rename', workItemId: 3, name: '  Inbox badge ' })).toEqual({ changes: { workItem: { id: 3, patch: { name: 'Inbox badge' } } }, fact: { type: 'renamed', name: 'Inbox badge' } });
+  });
+
+  it("clears the name for null, a blank name, or the ticket's own title", () => {
+    for (const name of [null, ' \t ', ' Badge counts archived threads ']) {
+      expect(rename(records, { type: 'rename', workItemId: 3, name })).toEqual({ changes: { workItem: { id: 3, patch: { name: null } } }, fact: { type: 'renamed', name: null } });
+    }
+  });
+
+  it('takes 120 characters and refuses 121, a name of several lines, and an unknown work item', () => {
+    expect(rename(records, { type: 'rename', workItemId: 3, name: 'x'.repeat(120) })).toMatchObject({ changes: { workItem: { patch: { name: 'x'.repeat(120) } } } });
+    expect(rename(records, { type: 'rename', workItemId: 3, name: 'x'.repeat(121) })).toEqual({ refused: 'Keep the name to 120 characters.' });
+    expect(rename(records, { type: 'rename', workItemId: 3, name: 'One\r\nTwo' })).toEqual({ refused: 'Write the name on one line.' });
+    expect(rename({ item: null, ticket: null }, { type: 'rename', workItemId: 9, name: 'Mine' })).toEqual({ refused: 'Unknown work item 9.' });
   });
 });

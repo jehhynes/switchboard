@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { rendered } from './rendered.js';
-import { artifact, FakeSource, listGroup, listRow, mainText, message, pageForm, reply, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
+import { artifact, FakeSource, listGroup, listRow, mainText, message, pageForm, renameForm, reply, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
@@ -149,6 +149,46 @@ describe('the page in use', () => {
     });
     await rendered();
     expect(root.querySelector('.actions-menu')).toBeNull();
+    page.close();
+  });
+  it("renames a work item from the header's Actions menu and the row's menu, shows the ticket's title in both tooltips while named, and clears the name", async () => {
+    const { page, source } = start();
+    const renamed = listRow(1, { title: 'Badge', sourceTitle: 'Fix it', actions: [{ id: 'rename', label: 'Rename…', icon: 'edit', group: 'notes', form: renameForm('Badge', 'Fix it') }] });
+
+    await hello(source, { groups: [listGroup('progress', [renamed])], scope: { ...scope, title: 'Badge', workItem: { ...scope.workItem, title: 'Badge' } } });
+    expect(root.querySelector('#list .row .row-title')!.textContent).toBe('Badge');
+    expect(root.querySelector('#list .row')!.getAttribute('title')).toBe('Badge\nTicket title: Fix it');
+    expect(root.querySelector('button.picker .title')!.textContent).toBe('Badge');
+    expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Badge\nTicket title: Fix it');
+
+    // The header's Actions menu: Enter in the box saves what it holds.
+    await click('button.actions');
+    await click('.actions-menu [data-id="rename"]');
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Rename');
+    const box = root.querySelector<HTMLInputElement>('.dialog input.dialog-line')!;
+
+    expect(box.value).toBe('Badge');
+    box.value = ' Inbox badge ';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered();
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, id: 'rename', text: 'Inbox badge' });
+    await rendered();
+    expect(root.querySelector('.dialog')).toBeNull();
+
+    // The row's own menu: Clear name sends an empty box.
+    act(() => void root.querySelector('#list .row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
+    await rendered();
+    await click('#list .row-menu [data-id="rename"]');
+    await click('.dialog [data-action="dialog-clear"]');
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, id: 'rename', text: '' });
+
+    // Once cleared, the row has the ticket's title alone.
+    source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
+    await rendered();
+    expect(root.querySelector('#list .row')!.getAttribute('title')).toBe('Fix it');
     page.close();
   });
   it("runs a row's control by its ID whatever its label says, so a reworded label runs the same action", async () => {

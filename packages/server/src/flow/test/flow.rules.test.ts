@@ -169,7 +169,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
       h.poll();
       end(h, start.sessionId);
 
-      expect({ name, ...h.item(1) }).toMatchObject({ name, status: 'done', doneReason: 'unassigned', warning: null });
+      expect({ ...h.item(1), name }).toMatchObject({ name, status: 'done', doneReason: 'unassigned', warning: null });
     }
   });
 

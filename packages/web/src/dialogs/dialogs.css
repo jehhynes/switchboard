@@ -65,6 +65,8 @@
   }
   &:disabled { opacity: 0.5; cursor: default; }
 }
+/* A form's second action, such as Clear name, which stands apart from Cancel and the form's action. */
+.dialog-button.dialog-clear { margin-inline-end: auto; }
 /* A destructive confirm's action: Delete, Stop session, Stop a held session. */
 .dialog-button.primary.danger { background: var(--vc-danger); border-color: var(--vc-danger); color: var(--vc-danger-foreground);
   &:hover { background: var(--vc-danger-hover); border-color: var(--vc-danger-hover); }

@@ -1,3 +1,4 @@
+import { shownTitle } from '@volant/domain/model';
 import { randomBytes } from 'node:crypto';
 import { statSync } from 'node:fs';
 import type { Session, WorkItem } from '@volant/domain/model';
@@ -194,7 +195,7 @@ export interface PageScope {
   key: string;
   /** The folder the selected work item's window works in, where its sessions run; null before it is known. */
   folder: string | null;
-  /** The selected work item's ticket title. */
+  /** The selected work item's title (`shownTitle`). */
   title: string;
   /** Rises each time the page's selected conversation or its current session changes, so a command for the earlier one is refused. */
   scopeGen: number;
@@ -229,7 +230,7 @@ export function goneError(scope: Pick<PageScope, 'worktreeGone'>, error: string)
 
 export interface PageScopesDeps {
   store: {
-    workItem(id: number): Pick<WorkItem, 'id' | 'ticketId' | 'status'> | null;
+    workItem(id: number): Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'name'> | null;
     ticket(id: number): { title: string; repoRoot: string } | null;
     sessionsFor(workItemId: number): Array<Pick<Session, 'id' | 'cwd'>>;
   };
@@ -334,7 +335,7 @@ export class PageScopes implements ScopeSource {
     const ticket = item === null ? null : this.deps.store.ticket(item.ticketId);
     const shown = this.#snapshot?.workItems.find((one) => one.id === id);
 
-    page.title = ticket?.title ?? page.title;
+    page.title = item === null || ticket === null ? page.title : shownTitle(item, ticket);
     // A ticket with no root of its own, as a GitHub issue's, stores ''; it has no folder until a session or worktree gives one.
     page.folder = (shown === undefined ? null : (windowFolders(shown)?.[0] ?? null)) ?? (ticket?.repoRoot || null);
     page.linked = shown?.worktree?.path || null;

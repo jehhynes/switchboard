@@ -103,6 +103,18 @@ describe('DoneSearch', () => {
     expect(titles('inbox other')).toEqual([]);
   });
 
+  it("finds an older Done work item by its name and by its ticket's title, and lists it by its name", () => {
+    const old = doneSince(T0) - DAY;
+    const id = ticket('300', 'Badge counts archived threads', old);
+
+    store.work.updateWorkItem(store.work.workItemsForTicket(id)[0]!.id, { name: 'Inbox badge' });
+    const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
+    const found = (text: string) => new DoneSearch(BUILT_IN_PROVIDERS, LINK_KINDS, WORK_ACTIONS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => [row.title, row.sourceTitle]);
+
+    expect(found('inbox badge')).toEqual([['Inbox badge', 'Badge counts archived threads']]);
+    expect(found('archived threads')).toEqual([['Inbox badge', 'Badge counts archived threads']]);
+  });
+
   it('answers at most SEARCH_LIMIT rows and says there are more', () => {
     for (let index = 0; index <= SEARCH_LIMIT; index++) {
       ticket(String(1000 + index), `Bulk ${index}`, doneSince(T0) - DAY - index);
