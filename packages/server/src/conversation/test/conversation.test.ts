@@ -6,7 +6,7 @@ import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation
 import { sessionViewOf } from '@volant/domain/providers/provider';
 import type { Session as StoredSession } from '@volant/domain/model';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, heldRecord } from '@volant/claude';
-import { sessionView } from '../conversation.js';
+import { currentSpans, sessionView } from '../conversation.js';
 import { QUESTIONS_SETTLE_MS } from '../questions.js';
 import { Activity } from '../../activity.js';
 import type { QuestionsView } from '@volant/shared/routes/questionRoutes';
@@ -786,5 +786,23 @@ describe('the Claude conversation poll', () => {
 
     await drain(first, waiting);
     expect(asked).toHaveLength(6);
+  });
+});
+
+describe('currentSpans', () => {
+  it("gives each session the stretches it was the work item's session, from its start and each reply that picked it to the next session's", () => {
+    const spans = currentSpans([
+      { id: 'setup', startedAt: 100, currents: [100] },
+      { id: 'first', startedAt: 200, currents: [200, 400, 600] },
+      { id: 'second', startedAt: 300, currents: [300, 500] },
+    ]);
+
+    expect(Object.fromEntries(spans)).toEqual({
+      setup: [{ from: 100, to: 200 }],
+      first: [{ from: 200, to: 300 }, { from: 400, to: 500 }, { from: 600 }],
+      second: [{ from: 300, to: 400 }, { from: 500, to: 600 }],
+    });
+    // A session without its times reads as current from its start.
+    expect(Object.fromEntries(currentSpans([{ id: 'only', startedAt: 100 }]))).toEqual({ only: [{ from: 100 }] });
   });
 });

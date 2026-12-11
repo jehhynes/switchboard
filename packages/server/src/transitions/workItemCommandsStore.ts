@@ -242,7 +242,7 @@ export function applyPickSession(store: StatusStore, context: StatusContext & { 
 
   // The current session is not released, so a release its replacement left pending, such as a held session's until it idles past the limit, is
   // cancelled; one already running ends it, and the reply then resumes it.
-  store.sessions.updateSession(session.id, { currentAt: session.currentAt, ...(named?.releasing === true && !named.released ? { releasing: false } : {}) });
+  store.sessions.updateSession(session.id, { currentAt: session.currentAt, currents: [...(named?.currents ?? []), session.currentAt], ...(named?.releasing === true && !named.released ? { releasing: false } : {}) });
 
   if (run !== null) {
     // As a turn's start after its end: an outcome or done check from before no longer settles the work item.

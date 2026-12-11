@@ -1,24 +1,23 @@
 import type { ItemView, ReplyView } from '@volant/shared/routes/conversationRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
-import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import type { CurrentSpan, ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 
 /**
- * When the shown session's part of the work item ends: for an earlier session, when the next session of the work item started; Infinity for the
- * current one, or when the server sends no start.
+ * When the shown session was its work item's session, which bounds the artifacts its timeline shows; null, for no bound, when the page shows no
+ * work item's session or the server sends no spans.
  */
-export function sessionEnd(state: { readonly scope: ScopeView | null }): number {
+export function shownSpans(state: { readonly scope: ScopeView | null }): readonly CurrentSpan[] | null {
   const scope = state.scope;
-  const entry = scope?.earlier === true ? scope.workItem : null;
-  const shown = entry?.sessions?.find((one) => one.sessionId === scope?.sessionId);
+  const entry = scope?.workItem ?? null;
 
-  if (entry == null || shown === undefined) {
-    return Infinity;
+  if (entry === null || scope?.sessionId == null) {
+    return null;
   }
 
-  const starts = [...(entry.sessions ?? []).map((one) => one.startedAt), ...(entry.sessionStartedAt === undefined ? [] : [entry.sessionStartedAt])];
+  const spans = scope.earlier === true ? entry.sessions?.find((one) => one.sessionId === scope.sessionId)?.spans : entry.sessionId === scope.sessionId ? entry.sessionSpans : undefined;
 
-  return Math.min(Infinity, ...starts.filter((at) => at > shown.startedAt));
+  return spans ?? null;
 }
 
 /** A row of the timeline: a message, a reply with the reply it rewrote, or an artifact where it was last written. */
@@ -26,10 +25,11 @@ export type Entry = { type: 'message'; item: Extract<ItemView, { type: 'message'
 
 /**
  * The timeline: withdrawn items and replies that are only a state left out, a rewrite in the place of the reply it rewrote, and each artifact
- * written since the oldest item shown, and before `until`, after the last item from no later than its write. An earlier session's timeline ends
- * where the next session starts (`sessionEnd`), so an artifact last written in a later session shows only there.
+ * written since the oldest item shown, and within `spans`, after the last item from no later than its write. A session's spans are when it was
+ * its work item's session (`shownSpans`), so an artifact shows only in the timeline of the session current when it was last written.
  */
-export function timeline(items: readonly ItemView[], artifacts: readonly ArtifactView[], until = Infinity): Entry[] {
+export function timeline(items: readonly ItemView[], artifacts: readonly ArtifactView[], spans: readonly CurrentSpan[] | null = null): Entry[] {
+  const within = (at: number): boolean => spans === null || spans.some((span) => at >= span.from && at < (span.to ?? Infinity));
   const replies = new Map(items.filter((item): item is ReplyView => item.type === 'reply' && !item.withdrawn).map((reply) => [reply.id, reply]));
   const placed = new Set<string>();
   const entries: Entry[] = [];
@@ -63,7 +63,7 @@ export function timeline(items: readonly ItemView[], artifacts: readonly Artifac
   const oldest = entries[0] === undefined ? null : atOf(entries[0]);
 
   if (oldest !== null) {
-    for (const artifact of [...artifacts].filter((one) => one.updatedAt >= oldest && one.updatedAt < until).sort((a, b) => a.updatedAt - b.updatedAt)) {
+    for (const artifact of [...artifacts].filter((one) => one.updatedAt >= oldest && within(one.updatedAt)).sort((a, b) => a.updatedAt - b.updatedAt)) {
       let at = entries.length;
 
       while (at > 0 && atOf(entries[at - 1]!) > artifact.updatedAt) {

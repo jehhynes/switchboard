@@ -65,6 +65,7 @@ const SESSION: Columns<Session> = {
   promptless: flag,
   rateLimit: optional(json(isLimit, 'a JSON limit')),
   currentAt: number,
+  currents: json((value): value is number[] => Array.isArray(value) && value.every((one) => typeof one === 'number'), 'a JSON list of times'),
 };
 
 /** Reads a `sessions` row; throws naming the column when the row does not hold a session. */
@@ -116,7 +117,9 @@ export class SessionQueries {
   insertSession(session: Session): void {
     const above = this.#statements.prepared('SELECT MAX(currentAt) + 1 AS above FROM sessions WHERE workItemId = ?').get(session.workItemId)?.['above'];
 
-    session = { ...session, currentAt: session.currentAt ?? Math.max(session.startedAt, typeof above === 'number' ? above : -Infinity) };
+    const currentAt = session.currentAt ?? Math.max(session.startedAt, typeof above === 'number' ? above : -Infinity);
+
+    session = { ...session, currentAt, currents: session.currents ?? [currentAt] };
     insertRow(this.#statements, 'sessions', SESSION, session);
 
     if (this.#recorder.recording()) {

@@ -50,7 +50,8 @@ describe('a reply in an earlier session (pick-session)', () => {
 
     expect(actions).toEqual([]);
     expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual([setup, second, first]);
-    expect(h.store.sessions.session(first)!.currentAt).toBe(h.now);
+    expect(h.store.sessions.session(first)).toMatchObject({ currentAt: h.now });
+    expect(h.store.sessions.session(first)!.currents!.at(-1)).toBe(h.now);
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'pick-session', refused: null, fact: { type: 'session-picked', session: 'first111', previous: 'second22' } });
     // The work item follows the first session, which has ended, not the second's run: until the reply resumes it, as when a resume fails.
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: SESSION_ENDED_MESSAGE });

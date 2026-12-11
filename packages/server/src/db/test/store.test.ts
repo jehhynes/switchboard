@@ -126,7 +126,7 @@ describe('Store', () => {
     after.close();
   });
 
-  it('migrates a database at version 115 to version 116, making each session current from its start, so the work item keeps its latest-started session', () => {
+  it('migrates a database at version 115 to version 116, making each session current once, from its start, so the work item keeps its latest-started session', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 115, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 3).join(' ')}`);
@@ -140,12 +140,13 @@ describe('Store', () => {
     raw.close();
 
     const store = Store.open(path);
-    expect(store.sessions.sessionsFor(1).map((one) => [one.id, one.currentAt])).toEqual([
-      ['first', 10],
-      ['later', 30],
+    expect(store.sessions.sessionsFor(1).map((one) => [one.id, one.currentAt, one.currents])).toEqual([
+      ['first', 10, [10]],
+      ['later', 30, [30]],
     ]);
-    // A reply that picks the earlier session makes it the current one.
-    store.sessions.updateSession('first', { currentAt: 40 });
+    // A reply that picks the earlier session makes it the current one, and records when.
+    store.sessions.updateSession('first', { currentAt: 40, currents: [10, 40] });
+    expect(store.sessions.session('first')!.currents).toEqual([10, 40]);
     expect(store.sessions.sessionsFor(1).map((one) => one.id)).toEqual(['later', 'first']);
     expect(store.sessions.sessionsAmong([1]).map((one) => one.id)).toEqual(['later', 'first']);
     store.close();

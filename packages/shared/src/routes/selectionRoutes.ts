@@ -87,6 +87,12 @@ export const PAGE_FOCUS: Route<Focus, { focused: boolean }> = {
   timeoutMs: COMMAND_MS,
 };
 
+/** A stretch of time a session was its work item's session: from its start or a reply that picked it, to when another became it; `to` left out while it still is. */
+export interface CurrentSpan {
+  from: number;
+  to?: number;
+}
+
 /** An earlier session of a conversation, as the web page's dropdown lists it. */
 export interface SessionEntry {
   sessionId: string;
@@ -95,6 +101,8 @@ export interface SessionEntry {
   state: SessionState;
   startedAt: number;
   provider?: string;
+  /** When it was the work item's session, oldest first, which bounds the artifacts its timeline shows; left out from an older server. */
+  spans?: readonly CurrentSpan[];
 }
 
 /** The selected work item's entry in the view's dropdown: the work item by its current session, and its earlier sessions. */
@@ -108,8 +116,8 @@ export interface WorkItemEntry {
   readonly provider?: string;
   /** On the web page, the current session's name as its CLI gives it, else its first message, else Setup or Task session; left out with no session. */
   readonly sessionTitle?: string;
-  /** On the web page, when the current session started, which ends the earlier sessions' artifacts; left out with no session. */
-  readonly sessionStartedAt?: number;
+  /** On the web page, when the current session was the work item's session, oldest first, which bounds its artifacts; left out with no session. */
+  readonly sessionSpans?: readonly CurrentSpan[];
   /** On the web page, the work item's earlier sessions, newest first; left out with none. */
   readonly sessions?: readonly SessionEntry[];
 }

@@ -25,7 +25,7 @@ import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_IT
 import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
 import type { PageEvents, Send } from '../page/pageEvents.js';
 import type { ConversationHistoryRequest, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
-import type { Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
+import type { CurrentSpan, Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
 import type { RequestAnswer, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { Artifact } from './artifacts.js';
@@ -220,6 +220,31 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
   return { ...reply, primaryResponse: primaryResponse ?? null, provisional: !inTranscript(item), unread: seenAt === null && countsUnread(reply) };
 }
 
+/**
+ * When each session was its work item's session: each starts each time it became current (`currents`: its insert, then each reply that picked
+ * it) and ends when another became current. So an artifact is shown in the timeline of the session that was current when it was written,
+ * whichever started first. The store's `currents` rise per work item, so two sessions never become current at the same time.
+ */
+export function currentSpans(sessions: ReadonlyArray<Pick<Session, 'id' | 'startedAt' | 'currents'>>): Map<string, CurrentSpan[]> {
+  const became = sessions.flatMap((one) => (one.currents ?? [one.startedAt]).map((at) => ({ id: one.id, at }))).sort((a, b) => a.at - b.at);
+  const spans = new Map<string, CurrentSpan[]>(sessions.map((one) => [one.id, []]));
+
+  became.forEach(({ id, at }, index) => {
+    const next = became.slice(index + 1).find((one) => one.id !== id);
+    const own = spans.get(id)!;
+    const last = own.at(-1);
+
+    // A start or pick while it is still current continues its span.
+    if (last !== undefined && (last.to === undefined || last.to > at)) {
+      return;
+    }
+
+    own.push({ from: at, ...(next === undefined ? {} : { to: next.at }) });
+  });
+
+  return spans;
+}
+
 /** An earlier session of a page's dropdown entry, which the page can open; a reply in it makes it current. */
 export interface SessionEntry {
   sessionId: string;
@@ -228,6 +253,8 @@ export interface SessionEntry {
   state: SessionView['state'];
   startedAt: number;
   provider?: Provider;
+  /** When it was the work item's session, oldest first (`currentSpans`). */
+  spans?: CurrentSpan[];
 }
 
 /** The selected work item's entry in the view's dropdown: the work item by its current session, and its earlier sessions. */
@@ -242,8 +269,8 @@ export interface WorkItemEntry {
   provider?: Provider;
   /** On the web page, the current session's name as its CLI gives it, else its first message, else its session type; left out with no session. */
   sessionTitle?: string;
-  /** On the web page, when the current session started, which ends the earlier sessions' artifacts; left out with no session. */
-  sessionStartedAt?: number;
+  /** On the web page, when the current session was the work item's session, oldest first (`currentSpans`); left out with no session. */
+  sessionSpans?: CurrentSpan[];
   /** On the web page, the work item's earlier sessions, newest first; left out when it has none. */
   sessions?: SessionEntry[];
 }
@@ -652,7 +679,11 @@ export class ConversationService {
     const session = all.at(-1) ?? null;
     const view = session === null ? null : this.#view(session, item.interactive === true);
     // The earlier sessions newest first by their start, whichever of them was current before.
-    const earlier = all.slice(0, -1).sort((a, b) => b.startedAt - a.startedAt).map((one) => sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.providerView(one)));
+    const spans = currentSpans(all);
+    const earlier = all
+      .slice(0, -1)
+      .sort((a, b) => b.startedAt - a.startedAt)
+      .map((one) => ({ ...sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.providerView(one)), spans: spans.get(one.id) ?? [] }));
 
     return {
       workItemId: item.id,
@@ -662,7 +693,7 @@ export class ConversationService {
       conversation: view?.conversation ?? null,
       unread: session === null ? 0 : this.deps.conversations.unreadCount(session.id),
       ...(view?.provider === undefined ? {} : { provider: view.provider }),
-      ...(session === null ? {} : { sessionTitle: this.#sessionName(session, item.interactive === true), sessionStartedAt: session.startedAt }),
+      ...(session === null ? {} : { sessionTitle: this.#sessionName(session, item.interactive === true), sessionSpans: spans.get(session.id) ?? [] }),
       ...(earlier.length === 0 ? {} : { sessions: earlier }),
     };
   }

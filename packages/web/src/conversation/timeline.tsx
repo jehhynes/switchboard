@@ -19,7 +19,7 @@ import { CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactIcon } from '../files/artifactIcon.js';
-import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
+import { awaitingReply, inTurn, shownSpans, timeline } from './timelineModel.js';
 import { renderMarkdown, renderMarkdownIn } from '../markdown/markdown.js';
 import { placeName, replyPicture } from '../files/localLinks.js';
 import type { ReplyPlace } from '../files/localLinks.js';
@@ -401,7 +401,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
     return <p class="empty">No session yet. Messages appear here once the work item's session starts.</p>;
   }
 
-  const entries = timeline(state.items, state.artifacts, sessionEnd(state));
+  const entries = timeline(state.items, state.artifacts, shownSpans(state));
   const canAnswer = state.connected && state.session.conversation === 'full';
   const links = pageQuestions(state);
   // After the newest item, so replies written mid-turn show above it.

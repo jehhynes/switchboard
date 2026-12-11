@@ -758,10 +758,10 @@ describe('the page in use', () => {
 
   it("lists the work item's earlier sessions newest first in the dropdown, opens one read-only and goes back to the current one", async () => {
     const earlier = [
-      { sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 10_000 - 3 * 3_600_000, provider: 'claude' },
-      { sessionId: 's0', title: 'Worktree setup session s0', state: 'ended' as const, startedAt: 10_000 - 2 * 86_400_000, provider: 'claude' },
+      { sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 10_000 - 3 * 3_600_000, provider: 'claude', spans: [{ from: 10_000 - 3 * 3_600_000, to: 1_200 }] },
+      { sessionId: 's0', title: 'Worktree setup session s0', state: 'ended' as const, startedAt: 10_000 - 2 * 86_400_000, provider: 'claude', spans: [{ from: 10_000 - 2 * 86_400_000, to: 10_000 - 3 * 3_600_000 }] },
     ];
-    const listed = { ...scope, sessionId: 's2', workItem: { ...scope.workItem!, sessionId: 's2', sessionTitle: 'Fix the badge count', sessionStartedAt: 1_200, sessions: earlier } };
+    const listed = { ...scope, sessionId: 's2', workItem: { ...scope.workItem!, sessionId: 's2', sessionTitle: 'Fix the badge count', sessionSpans: [{ from: 1_200 }], sessions: earlier } };
     const { page, source } = start();
     const selects = () => posts.filter((post) => post.url.endsWith('/select')).map((post) => ({ workItemId: post.body['workItemId'], sessionId: post.body['sessionId'] }));
 
@@ -812,7 +812,7 @@ describe('the page in use', () => {
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Task session s1');
     expect(root.querySelector('button.picker .provider')!.getAttribute('aria-label')).toBe('Claude');
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Task session s1 · Fix it');
-    // Its timeline ends where the current session started: an artifact written before then shows in it, one written after only in the current one.
+    // Its timeline ends where the current session became the work item's: an artifact written before then shows in it, one after only in the current one.
     for (const [path, updatedAt] of [['chat/early.md', 1_100], ['chat/late.md', 1_300]] as const) {
       source.emit('artifact', { artifact: { path, owner: 'chat', kind: 'note', title: path, ext: 'md', type: 'markdown', updatedAt } });
       await rendered();
@@ -845,8 +845,8 @@ describe('the page in use', () => {
   });
 
   it('warns what a reply in an earlier session does, takes the reply in it, and stops an earlier session still running from its note', async () => {
-    const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'idle' as const, startedAt: 1_000, provider: 'claude' }];
-    const shown = { ...scope, scopeGen: 4, sessionId: 's1', earlier: true, workItem: { ...scope.workItem!, sessionId: 's2', sessionTitle: 'Fix the badge count', sessionStartedAt: 1_200, sessions: earlier } };
+    const earlier = [{ sessionId: 's1', title: 'Task session s1', state: 'idle' as const, startedAt: 1_000, provider: 'claude', spans: [{ from: 1_000, to: 1_200 }] }];
+    const shown = { ...scope, scopeGen: 4, sessionId: 's1', earlier: true, workItem: { ...scope.workItem!, sessionId: 's2', sessionTitle: 'Fix the badge count', sessionSpans: [{ from: 1_200 }], sessions: earlier } };
     const { page, source } = start();
     const box = () => root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
     const note = () => root.querySelector('.session-note-text')!.textContent;

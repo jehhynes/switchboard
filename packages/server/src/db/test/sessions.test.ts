@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../columns.js';
 import type { Session, SessionLimit } from '../../../../domain/src/model.js';
+import { currentSpans } from '../../conversation/conversation.js';
 import { decodeSession, SessionQueries } from '../sessions.js';
 import type { Change, ChangeRecorder } from '../changes.js';
 import { migrated } from './migrated.js';
@@ -35,6 +36,7 @@ const SESSION_ROW = {
   turnAt: 11,
   providerRecord: '{"version":1,"data":{"codeMode":true}}',
   currentAt: 10,
+  currents: '[10, 300]',
 };
 
 const NEW_SESSION: Session = {
@@ -73,7 +75,9 @@ describe('decodeSession', () => {
       question: { id: 'q1', text: 'Which branch?' },
       lastTree: [{ pid: 40, created: '2026-11-01T10:00:00Z' }],
       rateLimit: LIMIT,
+      currents: [10, 300],
     });
+    expect(() => decodeSession({ ...SESSION_ROW, currents: '["300"]' })).toThrow("A sessions row's currents");
     expect(decodeSession({ ...SESSION_ROW, reports: '', retiredIds: '', question: null, lastTree: null, rateLimit: null, providerRecord: null })).toMatchObject({ reports: [], retiredIds: [], question: null, lastTree: null, rateLimit: null, providerRecord: null });
   });
 
@@ -140,6 +144,7 @@ describe('SessionQueries', () => {
       promptless: false,
       // Current from its start until a reply picks it.
       currentAt: 10,
+      currents: [10],
     });
     expect(sessions.session('s9')).toBeNull();
     expect(sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s1', 's3']);
@@ -170,6 +175,20 @@ describe('SessionQueries', () => {
     expect(sessions.sessionsAmong([1, 2]).map((one) => one.id)).toEqual(['b', 'a', 'd']);
     // A session inserted with an earlier start than the current one's still becomes current, above it.
     expect(sessions.session('d')?.currentAt).toBe(11);
+  });
+
+  it('records each time a session became current, so two started in one millisecond keep their order after a reply picks the first', () => {
+    const sessions = new SessionQueries(db, recorder());
+
+    sessions.insertSession({ ...NEW_SESSION, id: 'a', startedAt: 100 });
+    sessions.insertSession({ ...NEW_SESSION, id: 'b', startedAt: 100 });
+    sessions.updateSession('a', { currentAt: 200, currents: [...sessions.session('a')!.currents!, 200] });
+
+    expect(sessions.sessionsFor(1).map((one) => [one.id, one.currents])).toEqual([
+      ['b', [101]],
+      ['a', [100, 200]],
+    ]);
+    expect(Object.fromEntries(currentSpans(sessions.sessionsFor(1)))).toEqual({ a: [{ from: 100, to: 101 }, { from: 200 }], b: [{ from: 101, to: 200 }] });
   });
 
   it('makes a new session current above an earlier one a reply picked in the same millisecond', () => {

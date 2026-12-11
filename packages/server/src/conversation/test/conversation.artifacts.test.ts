@@ -400,7 +400,7 @@ describe('the web page in the window scope rule', () => {
     const entry = () => service.scopeView(scopes.scope(page.key))!.workItem!;
 
     // s3 was the setup run, in the repository's root; Approve, a retry or a reopen starts another session of the same work item.
-    store.sessions.updateSession('s3', { kind: 'setup', shortId: 's3', state: 'ended', startedAt: NOW - 3_000, cwd: 'D:/repo' });
+    store.sessions.updateSession('s3', { kind: 'setup', shortId: 's3', state: 'ended', startedAt: NOW - 3_000, currentAt: NOW - 3_000, currents: [NOW - 3_000], cwd: 'D:/repo' });
     later('s4', 'task', NOW - 2_000);
     later('s5', 'task', NOW - 1_000);
     // s5's transcript has names: Claude Code's latest /rename (custom-title) wins over its latest ai-title, earlier or later.
@@ -418,13 +418,13 @@ describe('the web page in the window scope rule', () => {
     expect(scopes.scope(page.key)!.earlier).toBeUndefined();
     expect(entry()).toMatchObject({ workItemId: 3, sessionId: 's5' });
     expect(entry().sessions).toEqual([
-      { sessionId: 's4', title: 'fix the badge count', state: 'idle', startedAt: NOW - 2_000, provider: 'claude' },
-      { sessionId: 's3', title: 'Worktree setup session', state: 'ended', startedAt: NOW - 3_000, provider: 'claude' },
+      { sessionId: 's4', title: 'fix the badge count', state: 'idle', startedAt: NOW - 2_000, provider: 'claude', spans: [{ from: NOW - 2_000, to: NOW - 1_000 }] },
+      { sessionId: 's3', title: 'Worktree setup session', state: 'ended', startedAt: NOW - 3_000, provider: 'claude', spans: [{ from: NOW - 3_000, to: NOW - 2_000 }] },
     ]);
     // The current session is named as the earlier ones are, by its CLI's name for it.
     expect(entry().sessionTitle).toBe('Badge fix');
-    // Its start, where the earlier sessions' timelines end on the page.
-    expect(entry().sessionStartedAt).toBe(NOW - 1_000);
+    // When it became the work item's session, where the earlier sessions' timelines end on the page.
+    expect(entry().sessionSpans).toEqual([{ from: NOW - 1_000 }]);
 
     // A Codex thread by its latest name in Codex's session index, once it has one; a rename reaches the page's dropdown on the next poll.
     const codexIndex = join(dir, 'codex', 'session_index.jsonl');

@@ -255,6 +255,11 @@ export interface Session {
    * are ordered by it, so the current one is last. The store sets it to `startedAt` at insert when absent.
    */
   currentAt?: number;
+  /**
+   * Each time it became its work item's current session, oldest first: its insert's `currentAt`, then each reply in it as an earlier session.
+   * The store sets it at insert when absent.
+   */
+  currents?: readonly number[];
 }
 
 /** A session's record that only its provider writes and reads, such as the launch options it keeps across resumes; `version` says which form `data` has. */
