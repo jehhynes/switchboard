@@ -739,19 +739,19 @@ describe('drawing', () => {
     expect(html(renderList([listGroup('progress', [])], null, new Set()))).toBe('<p class="empty">No work items yet. They appear here when Volant Code starts one.</p>');
   });
 
-  it('puts the waiting questions after the title on line 1 as an icon alone, a button named by their count, on any row that has them', () => {
+  it('puts the waiting questions after the title on line 1 as a "?" in the needs-you badge, a button that never gives their count, on any row that has them', () => {
     const root = document.createElement('div');
 
     root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { time: { text: '2h', title: 'In queue' }, questions: 2 }), listRow(2, { questions: 1 }), listRow(3, { questions: 0 }), listRow(4)])], null, new Set()));
-    expect([...root.querySelector('[data-work-item="1"] .row-head')!.children].map((child) => child.className)).toEqual(['row-source', 'row-title', 'questions', 'row-time']);
+    expect([...root.querySelector('[data-work-item="1"] .row-head')!.children].map((child) => child.className)).toEqual(['row-source', 'row-title', 'questions needs-you', 'row-time']);
 
     const badge = root.querySelector<HTMLElement>('[data-work-item="1"] .questions')!;
 
-    expect([badge.getAttribute('role'), badge.getAttribute('aria-label'), badge.getAttribute('title'), badge.dataset['action'], badge.dataset['workItem'], badge.tabIndex]).toEqual(['button', '2 questions waiting', '2 questions waiting\nOpens the work item at its questions', 'goto-questions', '1', -1]);
-    // The icon alone shows (the operator's decision, 2026-11-25); the count is in its name and tooltip only.
-    expect([...badge.children].map((child) => [child.className, child.getAttribute('aria-hidden')])).toEqual([['codicon codicon-question', 'true']]);
-    expect(badge.textContent).toBe('');
-    expect(root.querySelector('[data-work-item="2"] .questions')!.getAttribute('aria-label')).toBe('1 question waiting');
+    expect([badge.getAttribute('role'), badge.getAttribute('aria-label'), badge.getAttribute('title'), badge.dataset['action'], badge.dataset['workItem'], badge.tabIndex]).toEqual(['button', 'Questions waiting', 'Questions waiting\nOpens the work item at its questions', 'goto-questions', '1', -1]);
+    // What matters is that questions wait, not how many (the operator's decision, 2026-12-11): no count in its text, name or tooltip.
+    expect([...badge.children].map((child) => [child.textContent, child.getAttribute('aria-hidden')])).toEqual([['?', 'true']]);
+    expect(badge.textContent).toBe('?');
+    expect(root.querySelector('[data-work-item="2"] .questions')!.getAttribute('aria-label')).toBe('Questions waiting');
     expect(root.querySelectorAll('[data-work-item="3"] .questions, [data-work-item="4"] .questions')).toHaveLength(0);
   });
 

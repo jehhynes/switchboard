@@ -53,26 +53,11 @@ export function pinnedEntries(groups: readonly PageGroup[]): PinnedEntry[] {
     .sort((a, b) => a.row.pinnedAt! - b.row.pinnedAt! || a.row.workItemId! - b.row.workItemId!);
 }
 
-/**
- * A pinned work item's badge. While it needs the operator, in Blocked on you or with a question waiting in any group: its waiting questions'
- * count, at least 1, in Blocked on you's tone (error for a failed one). Else in Ready for review, 1 in the review tone; else null.
- */
-export function pinnedBadge({ row, group }: PinnedEntry): { count: number; tone: StripBadgeTone } | null {
-  const waiting = row.questions ?? 0;
+/** Whether a pinned work item needs the operator: it is in Blocked on you or has a question waiting in any group. */
+export const pinnedNeedsYou = ({ row, group }: PinnedEntry): boolean => group.key === 'blocked' || (row.questions ?? 0) > 0;
 
-  if (group.key === 'blocked' || waiting > 0) {
-    return { count: Math.max(waiting, 1), tone: stripBadgeTone('blocked', { ...group, rows: [row] }) };
-  }
-
-  return group.key === 'review' ? { count: 1, tone: 'review' } : null;
-}
-
-/** A pinned work item's tooltip: its title, its group and how many questions wait on the operator, when any. */
-export function pinnedLabel({ row, group }: PinnedEntry): string {
-  const waiting = row.questions ?? 0;
-
-  return `${row.title} · ${group.title}${waiting === 0 ? '' : ` · ${waiting} question${waiting === 1 ? '' : 's'} waiting`}`;
-}
+/** A pinned work item's tooltip: its title, its group and, while any wait on the operator, that questions are waiting. */
+export const pinnedLabel = ({ row, group }: PinnedEntry): string => `${row.title} · ${group.title}${(row.questions ?? 0) > 0 ? ' · Questions waiting' : ''}`;
 
 /** A badge's classes (list.css). */
 export const badgeClass = (tone: StripBadgeTone): string => `icon-strip-badge${tone === 'neutral' ? '' : ` ${tone}`}`;
@@ -81,13 +66,12 @@ export const badgeClass = (tone: StripBadgeTone): string => `icon-strip-badge${t
 const HOLD_MS = 500;
 
 /**
- * A pinned work item's button: its tile, its source's logo on the tile while it has no icon, and its badge; a press opens it, a
- * right click or a held touch opens Customize. `active` while it is open.
+ * A pinned work item's button: its tile, its source's logo on the tile while it has no icon, and the needs-you dot while it needs the operator;
+ * a press opens it, a right click or a held touch opens Customize. `active` while it is open.
  */
 function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: PinnedEntry; active: boolean; icons: Readonly<Record<string, SourceIcon>>; onOpen(workItemId: number): void; onCustomize(workItemId: number): void }): VNode {
-  const { row, group } = entry;
+  const { row } = entry;
   const id = row.workItemId!;
-  const badge = pinnedBadge(entry);
   const label = pinnedLabel(entry);
   const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; held: boolean }>({ timer: null, held: false });
   const release = (): void => {
@@ -132,11 +116,7 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
       onPointerLeave={release}
     >
       <WorkTile icon={row.tile?.icon ?? null} color={row.tile?.color ?? null} fallback={<SourceLogo enabled={true} icon={icons[row.sourceKind]} />} class="strip-tile" />
-      {badge === null ? null : (
-        <span class={badgeClass(badge.tone)} aria-hidden="true">
-          {badge.count}
-        </span>
-      )}
+      {pinnedNeedsYou(entry) ? <span class="needs-you needs-you-dot" aria-hidden="true"></span> : null}
     </button>
   );
 }

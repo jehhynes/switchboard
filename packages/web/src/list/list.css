@@ -171,12 +171,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
     &:focus-visible { outline-offset: 1px; }
   }
   & .priority { position: absolute; top: -1px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-priority); box-shadow: 0 0 0 1.5px var(--vc-content); }
-  /* The questions waiting on the operator, after the title: the question icon alone, no count or fill (the operator's decision,
-     2026-11-25), in the warning text colour the conversation's questions chip gives the same icon, 3:1 or more on every row background and under
-     its hover fill; its click opens the work item at its card. */
-  & .questions { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: calc(var(--vc-font-size) * 18 / 13); height: calc(var(--vc-font-size) * 18 / 13); border-radius: var(--vc-radius-mark); color: var(--vc-warning); cursor: pointer;
-    & .codicon { font-size: var(--vc-icon); }
-    &:hover { background: var(--vc-toolbar-hover); }
+  /* Questions waiting on the operator, after the title: a "?" in the needs-you badge, never a count (the operator's decision, 2026-12-11); its
+     click opens the work item at its card. */
+  & .questions { flex: none; align-self: center; box-sizing: border-box; width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; cursor: pointer;
+    &:hover { opacity: 0.85; }
     &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 1px; }
   }
 }
@@ -277,19 +275,23 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) var(--vc-tint), var(--vc-bar-background)); }
 }
 .icon-strip-badge { position: absolute; right: 3px; bottom: 3px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; pointer-events: none; background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), var(--vc-bar-background)); color: var(--vc-foreground);
-  &.attention { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }
   &.error { background: var(--vc-danger); color: var(--vc-danger-foreground); }
   &.review { background: var(--vc-badge); color: var(--vc-badge-foreground); }
 }
+/* The needs-you badge (theme.css's attention-badge): Blocked on you's count on the strip, a pinned work item's dot and a row's question mark. */
+.icon-strip-badge.attention, .needs-you { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }
+/* A pinned work item's needs-you dot: no count, since what matters is that it needs the operator. */
+.needs-you-dot { flex: none; width: 8px; height: 8px; border-radius: var(--vc-radius-pill); pointer-events: none; }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer); padding-top: var(--vc-top); visibility: hidden; transform: translateX(-100%); }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side-sash, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side-sash { display: none; }
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side { visibility: visible; transform: none; transition: transform 0.15s ease-out; box-shadow: var(--vc-shadow-flyout); }
 /* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side > .drawer-sash, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side > .drawer-sash { display: block; }
 :where(html:not(.phone)) #root > .icon-strip { display: flex; }
-/* A pinned work item on the strip (iconStrip.tsx): its tile and its badge; the open one is marked at the strip's left
-   edge, and a short rule ends the pinned icons. */
+/* A pinned work item on the strip (iconStrip.tsx): its tile and its needs-you dot, on the tile's corner and ringed in the strip's colour; the
+   open one is marked at the strip's left edge, and a short rule ends the pinned icons. */
 .icon-strip-pinned {
+  & > .needs-you-dot { position: absolute; right: 4px; bottom: 4px; width: 10px; height: 10px; box-shadow: 0 0 0 1.5px var(--vc-bar-background); }
   &.active { background: transparent;
     &::before { content: ""; position: absolute; left: calc(var(--vc-hairline) * -1); top: 10px; bottom: 10px; width: 2px; border-radius: var(--vc-radius-pill); background: var(--vc-foreground); }
   }
@@ -365,5 +367,3 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-tile { width: 18px; height: 18px; border-radius: var(--vc-radius-mark);
   & > .work-icon-svg { width: 12px; height: 12px; }
 }
-/* A Pinned group row's badge, at the end of line 1. */
-.icon-strip-badge.row-badge { position: static; flex: none; }

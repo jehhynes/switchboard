@@ -194,12 +194,12 @@ describe('the page in use', () => {
     expect(root.querySelector('#list .row')!.getAttribute('title')).toBe('Fix it');
     page.close();
   });
-  it("draws a work item's icon tile before its title in its row and the header, and on a phone the Pinned group atop the list with the pins' badges, each pinned row there alone", async () => {
+  it("draws a work item's icon tile before its title in its row and the header, and on a phone the Pinned group atop the list with the pins' needs-you dots, each pinned row there alone", async () => {
     const { page, source } = start();
     const pin = { id: 'pin', label: 'Pin', icon: 'pin', group: 'notes' as const, form: null };
     const groups = [
-      listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 20, questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] })], { title: 'Blocked on you' }),
-      listGroup('review', [listRow(4, { title: 'Pick', pinnedAt: 40, questions: 1 })], { title: 'Ready for review' }),
+      listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 20, questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] }), listRow(6, { title: 'Wait', pinnedAt: 60 })], { title: 'Blocked on you' }),
+      listGroup('review', [listRow(4, { title: 'Pick', pinnedAt: 40, questions: 1 }), listRow(5, { title: 'Look', pinnedAt: 50 })], { title: 'Ready for review' }),
       listGroup('progress', [listRow(1, { title: 'Fix it', pinnedAt: 10, tile: { icon: ROCKET, color: 'teal' } })], { title: 'In progress' }),
       listGroup('done', [listRow(9, { title: 'Shipped', pinnedAt: 30, band: 'Today' })], { title: 'Done' }),
     ];
@@ -211,7 +211,7 @@ describe('the page in use', () => {
     const listed = (): unknown[] =>
       [...root.querySelectorAll<HTMLElement>('#list .group')].map((one) => [one.dataset['group'], one.querySelector('.group-title')?.textContent, one.querySelector('.group-count')?.textContent, [...one.querySelectorAll('.row-title')].map((title) => title.textContent)]);
     expect(listed()).toEqual([
-      ['pinned', 'Pinned', '4', ['Fix it', 'Ask', 'Shipped', 'Pick']],
+      ['pinned', 'Pinned', '6', ['Fix it', 'Ask', 'Shipped', 'Pick', 'Look', 'Wait']],
       ['blocked', 'Blocked on you', '1', ['Side']],
       ['review', 'Ready for review', '0', []],
       ['progress', 'In progress', '0', []],
@@ -220,15 +220,25 @@ describe('the page in use', () => {
     expect(root.querySelectorAll('#list .row[data-row="item:3"]')).toHaveLength(1);
     // Done is folded; a done row's band stays in Done.
     expect(root.querySelector('#list .group[data-group="pinned"] .band')).toBeNull();
-    // In the Pinned group, the badge its strip icon would have, there while it needs the operator.
+    // In the Pinned group, a row with questions waiting shows the question mark alone; one Blocked on you with none, the amber dot; Ready for
+    // review, neither.
     const [pinned] = sections;
 
-    expect([...pinned!.querySelectorAll('.row')].map((row) => [row.querySelector('.row-badge')?.className ?? null, row.querySelector('.row-badge')?.textContent ?? null])).toEqual([
-      [null, null],
-      ['icon-strip-badge attention row-badge', '2'],
-      [null, null],
-      ['icon-strip-badge attention row-badge', '1'],
+    expect([...pinned!.querySelectorAll('.row')].map((row) => [row.querySelector('.row-title')?.textContent, row.querySelector('.needs-you-dot') !== null, row.querySelector('.questions') !== null])).toEqual([
+      ['Fix it', false, false],
+      ['Ask', false, true],
+      ['Shipped', false, false],
+      ['Pick', false, true],
+      ['Look', false, false],
+      ['Wait', true, false],
     ]);
+    expect(pinned!.querySelector('.needs-you-dot')?.className).toBe('needs-you needs-you-dot');
+    expect(pinned!.querySelector('.needs-you-dot')?.textContent).toBe('');
+    // The question mark: "?" in the needs-you badge, never a count, in its text, name or tooltip.
+    const mark = pinned!.querySelector<HTMLElement>('.row[data-row="item:3"] .questions')!;
+
+    expect([mark.className, mark.textContent, mark.getAttribute('aria-label'), mark.title]).toEqual(['questions needs-you', '?', 'Questions waiting', 'Questions waiting\nOpens the work item at its questions']);
+    expect(root.querySelector('#list .row-badge, #list .icon-strip-badge')).toBeNull();
     // The tile takes the source logo's place in the row, and sits before the title in the header.
     const fixIt = pinned!.querySelector('.row[data-row="item:1"]')!;
     expect(fixIt.querySelector('.row-source > .work-tile')?.className).toBe('work-tile tile-teal row-tile');
@@ -239,7 +249,7 @@ describe('the page in use', () => {
     source.emit('list', { groups: [listGroup('blocked', [listRow(3, { title: 'Ask', questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] })], { title: 'Blocked on you' }), ...groups.slice(1)] });
     await rendered();
     expect(listed()).toEqual([
-      ['pinned', 'Pinned', '3', ['Fix it', 'Shipped', 'Pick']],
+      ['pinned', 'Pinned', '4', ['Fix it', 'Shipped', 'Pick', 'Look']],
       ['blocked', 'Blocked on you', '2', ['Ask', 'Side']],
       ['review', 'Ready for review', '0', []],
       ['progress', 'In progress', '0', []],
@@ -283,8 +293,8 @@ describe('the page in use', () => {
       ['blocked', []],
       ['progress', ['Fix it']],
     ]);
-    // The Pinned group's rows have the strip's badges.
-    expect([...sections[0]!.querySelectorAll('.row')].map((row) => row.querySelector('.row-badge')?.textContent ?? null)).toEqual(['2', null]);
+    // A Blocked on you pinned row with questions waiting shows the question mark, not the dot.
+    expect([...sections[0]!.querySelectorAll('.row')].map((row) => [row.querySelector('.questions') !== null, row.querySelector('.needs-you-dot') !== null])).toEqual([[true, false], [false, false]]);
     // A status group counts only the rows it lists.
     expect(sections.map((one) => one.querySelector('.group-count')?.textContent)).toEqual(['2', '0', '1']);
     // The focus on a pinned row makes it the list's Tab stop.

@@ -220,7 +220,7 @@ describe('the status icon strip', () => {
     expect(onSettings).toHaveBeenCalledTimes(1);
   });
 
-  it("draws the pinned work items between the brand and the group icons in the order pinned, each with its tile and badge", () => {
+  it("draws the pinned work items between the brand and the group icons in the order pinned, each with its tile and needs-you dot", () => {
     const onOpenPinned = vi.fn();
     const onCustomize = vi.fn();
     const groups = [
@@ -241,15 +241,15 @@ describe('the status icon strip', () => {
 
     expect(kinds.filter((kind) => kind !== 'other')).toEqual(['pin', 'pin', 'pin', 'pin', 'pin', 'pin', 'pin', 'rule', 'group', 'group', 'group', 'group', 'group']);
     expect(host.children[kinds.indexOf('pin') - 1]?.className).toContain('brand');
-    // The tooltip says why it needs the operator: its group, and the questions waiting.
+    // The tooltip says why it needs the operator, its group and whether questions wait, never how many.
     expect(pins.map((one) => one.title)).toEqual([
       'Busy · In progress',
       'Look · Ready for review',
-      'Ask · Blocked on you · 2 questions waiting',
+      'Ask · Blocked on you · Questions waiting',
       'Failed · Blocked on you',
       'Shipped · Done',
-      'Check · Ready for review · 1 question waiting',
-      'Pick · In progress · 3 questions waiting',
+      'Check · Ready for review · Questions waiting',
+      'Pick · In progress · Questions waiting',
     ]);
     // The tile: its icon in its colour, or its source's logo on its colour or grey.
     expect(pins.map((one) => [one.querySelector('.work-tile')!.className, one.querySelector('.work-tile svg.work-icon-svg') !== null, one.querySelector('.work-tile .source-logo') !== null])).toEqual([
@@ -261,17 +261,11 @@ describe('the status icon strip', () => {
       ['work-tile tile-grey strip-tile', false, true],
       ['work-tile tile-grey strip-tile', false, true],
     ]);
-    // The needs-you badge, in Blocked on you or with a question waiting in any group: the waiting questions, at least 1, in Blocked on you's tone;
-    // else Ready for review's 1; else none.
-    expect(pins.map((one) => [one.querySelector('.icon-strip-badge')?.className ?? null, one.querySelector('.icon-strip-badge')?.textContent ?? null])).toEqual([
-      [null, null],
-      ['icon-strip-badge review', '1'],
-      ['icon-strip-badge attention', '2'],
-      ['icon-strip-badge error', '1'],
-      [null, null],
-      ['icon-strip-badge attention', '1'],
-      ['icon-strip-badge attention', '3'],
-    ]);
+    // The amber needs-you dot, with no count, in Blocked on you (failed too) or with a question waiting in any group; none for Ready for review
+    // alone, and no other badge.
+    expect(pins.map((one) => one.querySelector('.needs-you')?.className ?? null)).toEqual([null, null, 'needs-you needs-you-dot', 'needs-you needs-you-dot', null, 'needs-you needs-you-dot', 'needs-you needs-you-dot']);
+    expect(pins.map((one) => one.querySelector('.needs-you')?.textContent ?? null)).toEqual([null, null, '', '', null, '', '']);
+    expect(pins.filter((one) => one.querySelector('.icon-strip-badge') !== null)).toEqual([]);
     // The open work item's icon is marked.
     expect(pins.map((one) => [one.classList.contains('active'), one.getAttribute('aria-current')])).toEqual([[false, null], [false, null], [true, 'true'], [false, null], [false, null], [false, null], [false, null]]);
     // A status group's badge counts only the rows it lists, not its pinned work items', which their own icons count: Blocked on you's failed
