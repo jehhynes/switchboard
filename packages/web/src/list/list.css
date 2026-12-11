@@ -19,7 +19,8 @@
 /* On a phone the list is the whole width, so it has no border at its right, which would make the page 1 px wider than the screen. */
 :where(html.phone) .side { border-right: none; }
 :where(html.phone) .list-title { display: flex; flex: 1; align-items: center; gap: var(--vc-gap-inline); min-width: 0; font-weight: var(--vc-weight-strong); }
-.list-title-icon { flex: none; width: var(--vc-icon-large); height: var(--vc-icon-large); }
+/* Larger than the bar's icons: on a phone it is the app's only brand mark. */
+.list-title-icon { flex: none; width: 28px; height: 28px; }
 .list-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-sources { display: flex; flex: none; }
 .source-logo { display: block; width: var(--vc-icon-large); height: var(--vc-icon-large); }

@@ -333,7 +333,7 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
         <div ref={row} class={`list-header${fit.folded ? ' sources-folded' : ''}${fit.narrowed === null ? '' : ' narrowed'}`}>
           {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}
           <span class="list-title">
-            <img class="list-title-icon" src="icons/icon-16.png" srcset="icons/icon-32.png 2x, icons/icon-48.png 3x" alt="" width="16" height="16" />
+            <img class="list-title-icon" src="icons/icon-32.png" srcset="icons/icon-72.png 2x, icons/icon-96.png 3x" alt="" width="28" height="28" />
             <span class="list-title-text">Volant Code</span>
             <ConnectionDot dot={connection.dot()} />
           </span>
