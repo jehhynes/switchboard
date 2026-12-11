@@ -254,7 +254,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .icon-strip-badge { position: absolute; right: 3px; bottom: 3px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; pointer-events: none; background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), var(--vc-bar-background)); color: var(--vc-foreground);
   &.attention { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }
   &.error { background: var(--vc-danger); color: var(--vc-danger-foreground); }
-  &.review { background: var(--vc-status-turn); color: var(--vc-review-count-foreground); }
+  &.review { background: var(--vc-badge); color: var(--vc-badge-foreground); }
 }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-drawer); padding-top: var(--vc-top); visibility: hidden; transform: translateX(-100%); }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side-sash, :where(html:not(.phone)) #root.wide.maximized:not(.listing) > .side-sash { display: none; }
