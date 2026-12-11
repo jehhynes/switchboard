@@ -45,9 +45,10 @@ button.actions { display: flex; align-items: center; justify-content: center; wi
     & > .tabs { flex: 1 1 0; min-width: 0; }
   }
 }
-/* On a touch screen the header's buttons, inside a menu's anchor or not, and Actions' rows are at least 44 px, its icons' glyphs 20 px, centred. */
+/* On a touch screen the header's buttons, inside a menu's anchor or not, and Actions' rows are at least 44 px, its icons' glyphs 20 px, centred. A transparent hairline border keeps a pressed
+   button's tint and ring 1 px inside its edge, so the installed app's top line (shell.css) does not cover the ring's top. */
 @media (hover: none), (pointer: coarse) {
-  .header :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
+  .header :is(button.icon, a.icon, button.actions) { box-sizing: border-box; min-width: var(--vc-target); min-height: var(--vc-target); border: var(--vc-hairline) solid transparent; background-clip: padding-box; align-items: center; justify-content: center;
     & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
   }
   .actions-menu .menu-row { min-height: var(--vc-target); height: auto; }

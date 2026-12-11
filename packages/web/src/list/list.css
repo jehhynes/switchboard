@@ -321,9 +321,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 }
 /* A row's menu opens with the focus on the menu itself, no row chosen (list/listFeature.ts), so it draws no focus ring of its own. */
 .row-menu:focus { outline: none; }
-/* On a touch screen every icon button in the list's header, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
+/* On a touch screen every icon button in the list's header, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. A transparent hairline border keeps a pressed
+   button's tint and ring 1 px inside its edge, so the installed app's top line (shell.css) does not cover the ring's top. */
 @media (hover: none), (pointer: coarse) {
-  .list-header :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
+  .list-header :is(button.icon, a.icon, button.actions) { box-sizing: border-box; min-width: var(--vc-target); min-height: var(--vc-target); border: var(--vc-hairline) solid transparent; background-clip: padding-box; align-items: center; justify-content: center;
     & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
   }
 }
