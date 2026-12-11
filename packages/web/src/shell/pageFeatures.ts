@@ -455,7 +455,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The experimental hold-to-talk button (holdToTalk.tsx), which sends through the composer.
   const holdTalk = holdToTalk(
     { store, Recognition: speechRecognition(window), touch: typeof window.matchMedia === 'function' ? window.matchMedia(TOUCH_QUERY) : null, signal },
-    { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation },
+    { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, tabs },
   );
 
   // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.

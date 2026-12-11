@@ -41,6 +41,8 @@ export function pageLayout(store: Store, root: HTMLElement, selection: Pick<Sele
     // ---- Selectors ----
     listChosen: (): boolean => slice.get().listChosen,
     workItemOpen,
+    /** Whether the page has the phone's layout. */
+    phone,
     /** Whether the phone's list shows in the conversation's place. */
     listing: (): boolean => phone() && !workItemOpen(),
     /** Whether the History and Artifacts column has its own place beside the conversation. */

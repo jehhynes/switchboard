@@ -473,6 +473,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   const viewport = typeof visualViewport === 'object' && visualViewport !== null ? visualViewport : null;
   const placeKeys = (): void => {
     if (viewport === null || !typing) {
+      placeAbove();
       return;
     }
 
@@ -483,6 +484,20 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     if (next !== lift) {
       lift = next;
       host.style.setProperty('--vc-keys-lift', `${lift}px`);
+    }
+
+    placeAbove();
+  };
+  /**
+   * Gives the page how far the keys bar's top lies above the layout viewport's bottom while the bar shows (--vc-console-keys-top on the
+   * document), so on a phone the hold-to-talk button floats above the bar, over the screen (composer.css).
+   */
+  const page = host.ownerDocument.documentElement;
+  const placeAbove = (): void => {
+    if (typing && keysBar.offsetHeight > 0) {
+      page.style.setProperty('--vc-console-keys-top', `${Math.max(0, Math.round(page.clientHeight - keysBar.getBoundingClientRect().top))}px`);
+    } else {
+      page.style.removeProperty('--vc-console-keys-top');
     }
   };
 
@@ -640,6 +655,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     lift = 0;
     host.style.removeProperty('--vc-keys-lift');
     drawState();
+    placeAbove();
   };
 
   term.textarea?.addEventListener('focus', onFocus);
@@ -681,6 +697,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
           fitted = now;
           fit();
           resizeLater();
+          placeAbove();
         })
       : null;
 
@@ -824,6 +841,10 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       viewport?.removeEventListener('scroll', placeKeys);
       resized?.disconnect();
       scale?.removeEventListener('change', rescaled);
+
+      if (typing) {
+        page.style.removeProperty('--vc-console-keys-top');
+      }
 
       if (scaleTimer !== null) {
         clearTimeout(scaleTimer);

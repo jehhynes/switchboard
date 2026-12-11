@@ -965,13 +965,15 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-menu)'));
   });
 
-  it("keeps the hold-to-talk button in the screen's bottom right corner in every layout, on a phone just above the bottom bar, with the composer clear of it", () => {
+  it("keeps the hold-to-talk button in the screen's bottom right corner in every layout, on a phone just above the bottom bar or the console's keys, with the composer clear of it", () => {
     // The host is fixed to the screen, clear of the safe areas, and starts right of the icon strip outside the phone's layout.
+    // In every layout, above the console's keys bar while it shows (console.ts).
     expect(declarationsOf((selector) => selector === '#hold-talk')).toEqual([
-      'position: fixed; right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); height: 0; pointer-events: none;',
+      'position: fixed; right: env(safe-area-inset-right); bottom: var(--vc-console-keys-top, env(safe-area-inset-bottom)); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); height: 0; pointer-events: none;',
     ]);
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #hold-talk')).toEqual(['left: calc(48px + env(safe-area-inset-left));']);
-    expect(declarationsOf((selector) => selector === ':where(html.phone) #hold-talk')).toEqual(['bottom: var(--vc-phone-bar-height, env(safe-area-inset-bottom));']);
+    // On a phone, above the console's keys bar while it shows, or else above the bottom bar.
+    expect(declarationsOf((selector) => selector === ':where(html.phone) #hold-talk')).toEqual(['bottom: var(--vc-console-keys-top, var(--vc-phone-bar-height, env(safe-area-inset-bottom)));']);
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > #hold-talk')).toEqual(['z-index: var(--vc-z-hold-talk-maximized);']);
     // An open menu, the Changes tab's too, lies over it wherever it reaches.
     expect(css).toContain('body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk { z-index: auto; }');

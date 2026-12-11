@@ -36,13 +36,15 @@ interface Options {
   send?: { fail: [status: number, error: string] } | 'held' | null;
   /** Whether the composer shows, as on the Chat tab, so a hold dictates into its box; otherwise another tab folds it away. */
   composerShown?: boolean;
+  /** Whether the page has the phone's layout, whose Chat tab hides the button; otherwise a wider one. */
+  phone?: boolean;
 }
 
 /**
  * The hold-to-talk button over a real composer, which sends its words: the session and the connection in the test's slices, the button drawn
  * again on each change of them, of the setting and of the composer, as the page's tree draws it. Each send is recorded.
  */
-function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false }: Options = {}) {
+function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true }: Options = {}) {
   if (recognition) {
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
   }
@@ -76,7 +78,9 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
 
     return Promise.resolve(send === null ? { value: sendAnswer(`m${sends.length}`) } : { failed: { status: send.fail[0], body: { error: send.fail[1] }, failure: failureOf(send.fail[0]) } });
   };
-  const layout = pageLayout(store, document.createElement('div'), { wanted: () => 1 }, () => true);
+  let onPhone = phone;
+  let chat = composerShown;
+  const layout = pageLayout(store, document.createElement('div'), { wanted: () => 1 }, () => onPhone);
   const media = { matches: touch, changed: [] as Array<() => void> };
   /** A session the page has taken but not drawn yet. */
   let undrawn: SessionView | null | undefined;
@@ -98,7 +102,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       connection: { connected: () => shown.get().connected, key: () => 'pk', state: () => 'live', check: () => {}, subscribe: (listener) => shown.subscribe(() => listener()) },
       selection: { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} },
       layout,
-      tabs: { homeShown: () => composerShown, homeChosen: () => composerShown, showHome: () => {} },
+      tabs: { homeShown: () => chat, homeChosen: () => chat, showHome: () => {} },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
     },
@@ -110,7 +114,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       touch: { get matches() { return media.matches; }, addEventListener: ((_type: string, listener: () => void) => media.changed.push(listener)) as never },
       signal: closing.signal,
     },
-    { settings: { holdToTalk: () => setting.get().on }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ } },
+    { settings: { holdToTalk: () => setting.get().on }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ }, tabs: { homeChosen: () => chat } },
   );
   const draw = (): void => mount(holdHost, h(hold.Button, { covered }));
 
@@ -152,6 +156,16 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     /** The page takes another session before it draws again. */
     takeUndrawn: (next: SessionView | null): void => {
       undrawn = next;
+    },
+    /** The Chat tab, whose composer shows, or another tab is chosen. */
+    chatTab: (value: boolean): void => {
+      chat = value;
+      draw();
+    },
+    /** The page takes the phone's layout or a wider one. */
+    phoneLayout: (value: boolean): void => {
+      onPhone = value;
+      draw();
     },
     /** A view over the work item, with why, or none. */
     cover: (value: string | null): void => {
@@ -682,9 +696,33 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
+  it("does not show over the phone's Chat tab, whose composer has its own mic, and shows on its other tabs and wider", async () => {
+    const { button, chatTab, phoneLayout, close } = start({}, { composerShown: true });
+
+    expect(button()).toBe(null);
+    chatTab(false);
+    expect(button()?.className).toBe('hold-talk idle off');
+    chatTab(true);
+    phoneLayout(false);
+    expect(button()?.className).toBe('hold-talk idle off');
+    close();
+  });
+
+  it("ends a hold when the phone's Chat tab takes its place, as when the conversation changes, its words below the draft", async () => {
+    const { pointer, type, box, sends, error, button, chatTab, close } = start();
+
+    type('draft');
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['open the', true], ['logs', false]);
+    chatTab(true);
+    await flush();
+    expect([button(), FakeRecognition.last!.aborted, box.value, error(), sends]).toEqual([null, true, 'draft\n\nopen the logs', HOLD_KEPT, []]);
+    close();
+  });
+
   describe('while the composer shows', () => {
     it('dictates into the box as its mic does, and on release sends the whole box, the words still being heard as they are', async () => {
-      const { pointer, type, box, line, sends, mic, button, close } = start({}, { composerShown: true });
+      const { pointer, type, box, line, sends, mic, button, close } = start({}, { composerShown: true, phone: false });
       const live = () => document.querySelector<HTMLElement>('.live-words')!;
 
       type('draft');
@@ -703,7 +741,7 @@ describe('the hold-to-talk button', () => {
     });
 
     it('takes its words back out of the box when slid off, leaving the draft as it was', async () => {
-      const { pointer, type, box, sends, close } = start({}, { composerShown: true });
+      const { pointer, type, box, sends, close } = start({}, { composerShown: true, phone: false });
 
       type('draft');
       pointer('pointerdown');
@@ -717,7 +755,7 @@ describe('the hold-to-talk button', () => {
     });
 
     it('leaves its words in the box with why when it ends unasked, and sends nothing on release', async () => {
-      const { pointer, box, sends, error, button, close } = start({}, { composerShown: true });
+      const { pointer, box, sends, error, button, close } = start({}, { composerShown: true, phone: false });
 
       pointer('pointerdown');
       FakeRecognition.last!.hear(['keep this', true], ['too', false]);
@@ -738,7 +776,7 @@ describe('the hold-to-talk button', () => {
     });
 
     it('sends nothing when the session changed under the hold before the page drew it, its words left in the box', async () => {
-      const { pointer, type, box, sends, error, takeUndrawn, close } = start({}, { composerShown: true });
+      const { pointer, type, box, sends, error, takeUndrawn, close } = start({}, { composerShown: true, phone: false });
 
       type('draft');
       pointer('pointerdown');
@@ -751,7 +789,7 @@ describe('the hold-to-talk button', () => {
     });
 
     it('takes its words back out when slid off after the browser stopped listening', async () => {
-      const { pointer, type, box, sends, close } = start({}, { composerShown: true });
+      const { pointer, type, box, sends, close } = start({}, { composerShown: true, phone: false });
 
       type('draft');
       pointer('pointerdown');
@@ -768,7 +806,7 @@ describe('the hold-to-talk button', () => {
 
     it('ends when Send is pressed during it, so a refused message is not sent again on release', async () => {
       for (const browserEnded of [false, true]) {
-        const { pointer, box, sends, send, error, button, close } = start({}, { composerShown: true, send: { fail: [409, 'The session is busy.'] } });
+        const { pointer, box, sends, send, error, button, close } = start({}, { composerShown: true, phone: false, send: { fail: [409, 'The session is busy.'] } });
 
         pointer('pointerdown');
         FakeRecognition.last!.hear(['check the logs', true]);
@@ -787,7 +825,7 @@ describe('the hold-to-talk button', () => {
     });
 
     it('stays held when the browser stops listening, and its release sends the box', async () => {
-      const { pointer, box, sends, close } = start({}, { composerShown: true });
+      const { pointer, box, sends, close } = start({}, { composerShown: true, phone: false });
 
       pointer('pointerdown');
       FakeRecognition.last!.hear(['open the logs', true]);

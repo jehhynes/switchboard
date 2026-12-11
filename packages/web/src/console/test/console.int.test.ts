@@ -1042,6 +1042,45 @@ describe("the console's keys bar", () => {
     expect(padded()).toBe('');
   });
 
+  it("gives the page the keys bar's top while it shows, following the keyboard, so the phone's hold-to-talk button floats above it", async () => {
+    const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 800 });
+
+    vi.stubGlobal('visualViewport', viewport);
+
+    const page = document.documentElement;
+    const { host, term, console } = mounted();
+    const bar = host.querySelector<HTMLElement>('.console-keys')!;
+    let top = 700;
+    const above = (): string => page.style.getPropertyValue('--vc-console-keys-top');
+
+    Object.defineProperty(page, 'clientHeight', { configurable: true, value: 800 });
+    host.getBoundingClientRect = () => ({ bottom: 800, height: 700 }) as DOMRect;
+    bar.getBoundingClientRect = () => ({ top }) as DOMRect;
+    // Not typing, or with the bar hidden (no touch screen), there is nothing to float above.
+    term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
+    expect(above()).toBe('');
+    Object.defineProperty(bar, 'offsetHeight', { configurable: true, value: 53 });
+    viewport.dispatchEvent(new Event('resize'));
+    await rendered();
+    expect(above()).toBe('100px');
+    // The keyboard raises the bar.
+    top = 350;
+    viewport.height = 450;
+    viewport.dispatchEvent(new Event('resize'));
+    await rendered();
+    expect(above()).toBe('450px');
+    term.textarea!.dispatchEvent(new Event('blur'));
+    await rendered();
+    expect(above()).toBe('');
+    term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
+    expect(above()).toBe('450px');
+    console.dispose();
+    expect(above()).toBe('');
+    delete (page as { clientHeight?: number }).clientHeight;
+  });
+
   it('is shown only on a touch screen while the console types, with 44 px keys, scrolling sideways, over the keyboard', () => {
     const css = flatten(PAGE_ASSETS['page.css']!.body);
 
