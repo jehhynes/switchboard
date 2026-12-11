@@ -1,6 +1,7 @@
 import { type EditorConfig, type Issue, type Json, type JsonObject, clone } from '@volant/shared/routes/settingsRoutes';
 import { isObject, SEGMENT } from './fields.js';
 import { ADVANCED } from './pages/advanced.js';
+import { APPEARANCE } from './pages/appearance.js';
 import { DEVICES } from './pages/devices.js';
 import { DISPLAY } from './pages/display.js';
 import { type NewPlaybook, type PlaybookFields, emptyNewPlaybook, PLAYBOOKS, readPlaybook } from './pages/playbooks.js';
@@ -20,6 +21,7 @@ const SETTINGS_PAGES: readonly SettingsPage[] = [
   PLAYBOOKS,
   SCHEDULES,
   DISPLAY,
+  APPEARANCE,
   DEVICES,
   ADVANCED,
 ];

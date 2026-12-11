@@ -48,6 +48,7 @@ describe('Settings in app panes', () => {
       'Playbooks',
       'Schedules',
       'Alerts and display',
+      'Appearance',
     ]);
     remote.page.close();
 
@@ -78,6 +79,7 @@ describe('Settings in app panes', () => {
       'Playbooks',
       'Schedules',
       'Alerts and display',
+      'Appearance',
       'Devices',
       'Advanced',
     ]);
