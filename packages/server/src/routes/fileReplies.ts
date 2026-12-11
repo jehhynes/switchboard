@@ -51,12 +51,23 @@ export function sendFile(response: ServerResponse, route: FileRoute<unknown>, fi
   }
 }
 
+/** Who asked for an artifact's file: the request's `Origin`, and the address of its page key's files, `<origin><route path><key>/`. */
+export interface ArtifactRequest {
+  origin: string | undefined;
+  files: string;
+}
+
 /**
- * An artifact route's answer, under its media type and, for an HTML page, an SVG or an unknown type, the artifacts' sandbox; `NO_ARTIFACT` for
- * none. An external artifact's file comes open, checked as the file listed; a folder's is opened here only while its checked real path still
- * names it. Either is read from that handle, at most its checked size.
+ * An artifact route's answer, under its media type and, for an HTML page, an SVG or an unknown type, the artifacts' sandbox with a
+ * `connect-src` of its page key's files; `NO_ARTIFACT` for none. An external artifact's file comes open, checked as the file listed; a folder's
+ * is opened here only while its checked real path still names it. Either is read from that handle, at most its checked size.
+ *
+ * A sandboxed page has the opaque origin `null`, and the browser fetches its fonts and its scripts' `fetch()` in CORS mode, so they need
+ * `Access-Control-Allow-Origin: null`. It goes only to a request whose `Origin` is `null`, never with credentials, which this route does not
+ * read anyway: the page key in the path, which only the page and its frames hold, and where its page signed in still gate every read. No other
+ * route sends it, so a sandboxed page reads no other answer of the server, and its `connect-src` reaches no other address.
  */
-export function sendArtifact(response: ServerResponse, file: ArtifactFile | null): void {
+export function sendArtifact(response: ServerResponse, file: ArtifactFile | null, asked: ArtifactRequest): void {
   const opened = file === null ? null : file.fd !== undefined ? { fd: file.fd, size: file.size! } : openedSize(openFileSync(file.path));
 
   if (file === null || opened === null) {
@@ -65,7 +76,13 @@ export function sendArtifact(response: ServerResponse, file: ArtifactFile | null
     return;
   }
 
-  response.writeHead(200, { 'Content-Type': file.mime, 'Cache-Control': 'no-cache', ...(file.sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
+  response.writeHead(200, {
+    'Content-Type': file.mime,
+    'Cache-Control': 'no-cache',
+    Vary: 'Origin',
+    ...(file.sandboxed ? { 'Content-Security-Policy': `${ARTIFACT_CSP}; connect-src ${asked.files}` } : {}),
+    ...(asked.origin === 'null' ? { 'Access-Control-Allow-Origin': 'null' } : {}),
+  });
 
   if (!(opened.size > 0)) {
     closeSync(opened.fd);

@@ -130,7 +130,8 @@ export interface DownloadRoute<I> {
 /**
  * A `GET` route that answers with a file of the shown work item's artifacts, `<path><page key>/<name>`, under its media type, an HTML page, an
  * SVG or a file of unknown type under the artifacts' sandbox CSP. A sandboxed frame's own requests carry no cookie and an HTML artifact's
- * relative links must resolve, so the page key in its path is its access, taken only from where the page that holds the key signed in.
+ * relative links must resolve, so the page key in its path is its access, taken only from where the page that holds the key signed in. The
+ * frame's opaque origin, `null`, may read the answer, so its fonts load and its scripts fetch its files.
  */
 export interface ArtifactRoute {
   method: 'GET';

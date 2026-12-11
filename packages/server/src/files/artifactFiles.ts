@@ -35,6 +35,10 @@ const MIME: Record<string, string> = {
   pdf: 'application/pdf',
   css: 'text/css; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
   // Text, data and code the page shows preformatted, served as plain text so a new window shows them too.
   ...Object.fromEntries(['text', 'log', 'jsonl', 'tsv', 'yaml', 'yml', 'toml', 'ini', 'xml', 'diff', 'patch', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'py', 'cs', 'sh', 'ps1', 'psm1', 'bat', 'cmd', 'sql', 'go', 'rs', 'java', 'rb', 'php', 'c', 'h', 'cpp', 'hpp'].map((ext) => [ext, 'text/plain; charset=utf-8'])),
 };
@@ -42,6 +46,7 @@ const MIME: Record<string, string> = {
 /**
  * The CSP an HTML or SVG artifact is served with: scripts and styles inline, its own folder's files, no network,
  * no forms, and a sandbox with an opaque origin, so it reaches neither the page's cookie nor the conversation.
+ * The artifact route adds a `connect-src` for its own page key's files, so a page's scripts can read them.
  */
 export const ARTIFACT_CSP = "sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; form-action 'none'; base-uri 'none'";
 

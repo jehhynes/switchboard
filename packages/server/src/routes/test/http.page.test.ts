@@ -1384,8 +1384,10 @@ describe('the web page routes', () => {
     expect(served.body).toBe('<script>1</script>');
     expect(served.headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none'/);
     expect(served.headers['content-security-policy']).not.toContain('allow-same-origin');
-    expect(served.headers['content-security-policy']).not.toContain('connect-src');
+    // Its scripts fetch only its page key's files.
+    expect(served.headers['content-security-policy']).toMatch(new RegExp(`; connect-src http://127\\.0\\.0\\.1:${http.port}/v1/conversation/artifact/page-1/$`));
     expect(served.headers['referrer-policy']).toBe('no-referrer');
+    expect(served.headers['access-control-allow-origin']).toBeUndefined();
     expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-2/chat/page.html', {})).status).toBe(404);
     expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/..%2F..%2Fw1%2Fchat%2Fpage.html', {})).status).toBe(404);
     // A used file's name keeps its spaces and #, encoded as the page writes them; an encoded backslash or stream is refused.
@@ -1395,6 +1397,16 @@ describe('the web page routes', () => {
     // An external artifact is read from the handle it came with, no further than its checked size.
     expect(await send(http.port, 'GET', '/v1/conversation/artifact/page-1/%401/report.md', {})).toMatchObject({ status: 200, body: '# Report' });
     expect(await send(http.port, 'GET', '/v1/conversation/artifact/page-1/%401/empty.md', {})).toMatchObject({ status: 200, body: '' });
+    // The frame's opaque origin, null, may read its fonts and data with no credentials; another origin may not, nor a key not found.
+    writeFileSync(join(dir, 'w1', 'chat', 'page', 'icons.ttf'), 'ttf');
+    const font = await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page/icons.ttf', { Origin: 'null' });
+
+    expect([font.status, font.body, font.headers['content-type'], font.headers['access-control-allow-origin'], font.headers.vary]).toEqual([200, 'ttf', 'font/ttf', 'null', 'Origin']);
+    expect(font.headers['access-control-allow-credentials']).toBeUndefined();
+    expect(font.headers['content-security-policy']).toBeUndefined();
+    expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page/icons.ttf', { Origin: 'https://example.com' })).headers['access-control-allow-origin']).toBeUndefined();
+    expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page/icons.ttf', {})).headers['access-control-allow-origin']).toBeUndefined();
+    expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-2/chat/page/icons.ttf', { Origin: 'null' })).headers['access-control-allow-origin']).toBeUndefined();
     stream.destroy();
     await until(() => (http.clients() === 0 ? true : null));
     expect((await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', {})).status).toBe(404);

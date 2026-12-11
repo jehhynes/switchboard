@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { artifactFile } from '../artifactFiles.js';
+import { artifactFile, artifactMime } from '../artifactFiles.js';
 
 let dir: string;
 
@@ -34,6 +34,8 @@ describe('artifactFile', () => {
     // Text, data and code are plain text, which a new window shows; an unknown file stays a sandboxed download.
     expect(artifactFile(folder, 'chat/run.log')).toMatchObject({ mime: 'text/plain; charset=utf-8', sandboxed: false });
     expect(artifactFile(folder, 'chat/blob.bin')).toMatchObject({ mime: 'application/octet-stream', sandboxed: true });
+    // A font runs nothing, so it goes out under its font type with no sandbox.
+    expect(['ttf', 'OTF', 'woff', 'woff2'].map((ext) => artifactMime(`chat/page/icons.${ext}`))).toEqual(['font/ttf', 'font/otf', 'font/woff', 'font/woff2'].map((mime) => ({ mime, sandboxed: false })));
     expect(artifactFile(folder, '../outside/secret.md')).toBeNull();
     expect(artifactFile(folder, 'chat/link/secret.md')).toBeNull();
     expect(artifactFile(folder, 'chat/.hidden')).toBeNull();
