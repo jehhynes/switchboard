@@ -258,10 +258,10 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 tabIndex={!showItemNumbers && ticketOpens !== undefined ? 0 : undefined}
                 {...(!showItemNumbers ? ticketOpens : ticketOpens === undefined ? undefined : { onClick: ticketOpens.onClick })}
               >
-                <SourceLogo enabled={true} icon={icon} />
+                {/* A chosen icon takes the source logo's place, and its link to the ticket. */}
+                {row.tile?.icon == null ? <SourceLogo enabled={true} icon={icon} /> : <WorkTile icon={row.tile.icon} color={row.tile.color} class="row-tile" />}
                 {row.priority === null ? null : <span class="priority" role="img" title={row.priority} aria-label={row.priority}></span>}
               </span>
-              {row.tile?.icon == null ? null : <WorkTile icon={row.tile.icon} color={row.tile.color} class="row-tile" />}
               <span class="row-title">{row.title}</span>
               {waiting === 0 ? null : (
                 <span class="questions" role="button" tabIndex={-1} aria-label={waitingText} aria-description="Opens the work item at its questions" title={`${waitingText}\nOpens the work item at its questions`} data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {

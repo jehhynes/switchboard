@@ -219,8 +219,9 @@ describe('the page in use', () => {
 
     expect([...pinned!.querySelectorAll('.row')].map((row) => [row.querySelector('.row-badge')?.textContent ?? null, row.querySelector('.row-unread') !== null, row.querySelector('.row-pin') !== null])).toEqual([[null, true, false], ['2', false, false], [null, false, false]]);
     expect([...blocked!.querySelectorAll('.row')].map((row) => row.querySelector('.row-pin') !== null)).toEqual([true, false]);
-    // The tile sits after the source's logo, before the title, and in the header before the title.
-    expect(progress!.querySelector('.row-title')!.previousElementSibling?.className).toBe('work-tile tile-teal row-tile');
+    // The tile takes the source logo's place in the row, and sits before the title in the header.
+    expect(progress!.querySelector('.row-source > .work-tile')?.className).toBe('work-tile tile-teal row-tile');
+    expect(progress!.querySelector('.row-source .source-logo, .row-source img')).toBeNull();
     expect(root.querySelector('button.picker .picker-text')!.previousElementSibling?.className).toBe('work-tile tile-teal header-tile');
 
     // A sixth pin is refused with why, in the toast.
