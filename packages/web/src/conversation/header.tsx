@@ -15,6 +15,7 @@ import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
+import { WorkTile } from '../list/workIcon.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */
 const MENU_LINKS = 2;
@@ -311,14 +312,15 @@ const conversationIcon = (entry: Entry, state: HeaderShown) => (showsCurrent(ent
 const conversationProvider = (entry: Entry, state: HeaderShown): string | undefined => (showsCurrent(entry, state) ? (state.session?.provider ?? entry.provider) : entry.provider);
 
 /**
- * The dropdown's button: the state codicon, the work item's title over the session's name, muted and left out when it is the title, the
- * provider's mark.
+ * The dropdown's button: the state codicon, the provider's mark, the work item's icon tile where it has an icon, and the work item's title over
+ * the session's name, muted and left out when it is the title.
  */
-function PickerLabel({ icon, mark = <span class="provider" aria-hidden="true"></span>, title, session }: { icon: VNode; mark?: VNode; title: string; session?: string | undefined }) {
+function PickerLabel({ icon, mark = <span class="provider" aria-hidden="true"></span>, tile = null, title, session }: { icon: VNode; mark?: VNode; tile?: VNode | null; title: string; session?: string | undefined }) {
   return (
     <>
       {icon}
       {mark}
+      {tile}
       <span class="picker-text">
         <span class="title">{title}</span>
         {session === undefined || session === title ? null : <span class="picker-session">{session}</span>}
@@ -355,6 +357,8 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
   const shownName = earlier?.title ?? selected?.sessionTitle;
   const title = selected?.title ?? scope.title;
   const named = titleTooltip({ title, sourceTitle: state.row?.sourceTitle });
+  const look = state.row?.tile;
+  const tile = look?.icon == null ? null : <WorkTile icon={look.icon} color={look.color} class="header-tile" />;
   const tooltip = shownName === undefined || shownName === title ? named : `${shownName} · ${named}`;
   // The dropdown and the actions menu close when another work item shows.
   const shown = String(scope.workItemId ?? '');
@@ -410,13 +414,13 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
         button={(open, toggle) => (
           <button type="button" class="picker" data-action="picker" onClick={toggle} aria-haspopup="menu" aria-expanded={open} title={drafting ? `New session · ${title}` : tooltip}>
             {drafting ? (
-              <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} title={title} session="New session" />
+              <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} tile={tile} title={title} session="New session" />
             ) : earlier !== null ? (
-              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark provider={state.session?.provider ?? earlier.provider} state={state} />} title={title} session={earlier.title} />
+              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark provider={state.session?.provider ?? earlier.provider} state={state} />} tile={tile} title={title} session={earlier.title} />
             ) : selected === null ? (
-              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} title={title} />
+              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} tile={tile} title={title} />
             ) : (
-              <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} mark={<SessionMark provider={conversationProvider(selected, state)} state={state} />} title={title} session={selected.sessionTitle} />
+              <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} mark={<SessionMark provider={conversationProvider(selected, state)} state={state} />} tile={tile} title={title} session={selected.sessionTitle} />
             )}
             <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
           </button>

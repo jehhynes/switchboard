@@ -31,9 +31,9 @@ describe('pageActions', () => {
   it("offers the row's Start, Approve, Retry, state controls and Delete in menu order, its main control, and asks before Stop session and Delete", () => {
     const unstarted = rowOf(item(1, { status: 'unstarted' }));
 
-    expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(unstarted.actions.find((one) => one.id === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] });
-    expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'work', 'state', 'state', 'notes', 'notes', 'asking']);
+    expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'work', 'state', 'state', 'notes', 'notes', 'notes', 'asking']);
     expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null });
     expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.id)).toContain('retry');
 
@@ -97,7 +97,7 @@ describe('pageActions', () => {
   it("offers Reopen with the state controls, and a Ready for review row its state and notes controls, with no Move controls", () => {
     const done = rowOf(item(1, { status: 'done', doneAt: NOW, reopenable: true }));
 
-    expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Rename…', 'notes', 'edit'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
+    expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Customize…', 'notes', 'edit'], ['Pin', 'notes', 'pin'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
     expect(sendsOn(item(1, { status: 'done', doneAt: NOW, reopenable: true }), 'reopen', { until: null })).toEqual({ event: { type: 'reopen', workItemId: 1 } });
 
     const reviewed = snapshot([item(1, { status: 'awaiting-approval', readyAt: NOW - 3 }), item(2, { status: 'awaiting-approval', readyAt: NOW }), item(3, { status: 'awaiting-approval', readyAt: NOW - 1 })]);
@@ -129,28 +129,60 @@ describe('pageActions', () => {
     expect(sendsOn(adhocItem, 'start-with-prompt', { until: null, text: 'Fix the tests' })).toEqual({ event: { type: 'start', workItemId: 2, prompt: 'Fix the tests' } });
   });
 
-  it("offers Rename… on every work item with its shown title in a one-line box, Clear name and the ticket's title only while named, and sends the trimmed name or null", () => {
+  it("offers Customize… on every work item with its name, icon, colour and pin, Reset and the ticket's title only while customized, and sends each field it is given", () => {
     const open = item(1, { status: 'unstarted' });
-    const rename = (one: ReturnType<typeof item>) => rowOf(one).actions.find((action) => action.id === 'rename');
+    const customize = (one: ReturnType<typeof item>) => rowOf(one).actions.find((action) => action.id === 'customize');
 
-    expect(rename(open)).toEqual({
-      id: 'rename',
-      label: 'Rename…',
+    expect(customize(open)).toEqual({
+      id: 'customize',
+      label: 'Customize…',
       icon: 'edit',
       group: 'notes',
-      form: { question: 'Rename', subtitle: null, detail: 'Shown in Volant Code only; the ticket keeps its title.', action: 'Save', danger: false, clear: null, fields: [{ kind: 'line', key: 'text', text: 'Issue <1>', max: 120 }] },
+      form: {
+        question: 'Customize work item',
+        subtitle: null,
+        detail: null,
+        action: 'Save',
+        danger: false,
+        clear: null,
+        fields: [
+          { kind: 'line', key: 'text', label: 'Name', text: 'Issue <1>', max: 120 },
+          { kind: 'icon', key: 'icon', label: 'Icon', value: null, shapes: null },
+          { kind: 'color', key: 'color', label: 'Colour', value: null },
+          { kind: 'check', key: 'pinned', label: 'Pin to the side bar', value: false },
+        ],
+      },
     });
-    expect(rename(item(2, { status: 'done', doneAt: NOW, name: 'Badge' }))?.form).toMatchObject({ subtitle: 'Ticket title: Issue <2>', clear: 'Clear name', fields: [{ kind: 'line', text: 'Badge' }] });
-    expect(sendsOn(open, 'rename', { text: '  Inbox badge ' })).toEqual({ event: { type: 'rename', workItemId: 1, name: 'Inbox badge' } });
-    // Clear name sends an empty box, as does Save of a blank one.
-    expect(sendsOn(open, 'rename', { text: '' })).toEqual({ event: { type: 'rename', workItemId: 1, name: null } });
-    expect(sendsOn(open, 'rename', {})).toEqual({ event: { type: 'rename', workItemId: 1, name: null } });
 
-    // A pool ticket has no work item to name.
+    const customized = customize(item(2, { status: 'done', doneAt: NOW, name: 'Badge', icon: 'rocket', color: 'green', pinnedAt: NOW }))!.form!;
+
+    expect(customized).toMatchObject({ clear: 'Reset', fields: [{ kind: 'line', text: 'Badge', note: 'Ticket title: Issue <2>' }, { kind: 'icon', value: 'rocket' }, { kind: 'color', value: 'green' }, { kind: 'check', value: true }] });
+    expect(customized.fields[1]).toMatchObject({ shapes: expect.arrayContaining([['path', expect.objectContaining({ d: expect.any(String) as unknown })]]) as unknown });
+    // An icon alone, or a colour alone, offers Reset too.
+    expect(customize(item(3, { status: 'unstarted', color: 'teal' }))?.form?.clear).toBe('Reset');
+
+    expect(sendsOn(open, 'customize', { text: '  Inbox badge ', icon: 'rocket', color: 'green', pinned: true })).toEqual({ event: { type: 'customize', workItemId: 1, name: 'Inbox badge', icon: 'rocket', color: 'green', pinned: true } });
+    // Reset sends the box empty and no icon or colour, and leaves the pin out; a field not sent stays as it is.
+    expect(sendsOn(open, 'customize', { text: '', icon: null, color: null })).toEqual({ event: { type: 'customize', workItemId: 1, name: null, icon: null, color: null } });
+    expect(sendsOn(open, 'customize', {})).toEqual({ event: { type: 'customize', workItemId: 1 } });
+
+    // A pool ticket has no work item to customize or pin.
     const view = snapshot([], { pool: [pool(4)] });
     const poolRow = listedRow(readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), { ticketId: 4 })!;
 
-    expect(poolRow.actions.map((one) => one.id)).not.toContain('rename');
+    expect(poolRow.actions.map((one) => one.id)).not.toContain('customize');
+    expect(poolRow.actions.map((one) => one.id)).not.toContain('pin');
+  });
+
+  it('offers Pin on a work item not pinned and Unpin on a pinned one, each sending the pin alone', () => {
+    const loose = item(1, { status: 'unstarted' });
+    const pinned = item(2, { status: 'unstarted', pinnedAt: NOW });
+
+    expect(rowOf(loose).actions.filter((one) => one.id === 'pin' || one.id === 'unpin')).toEqual([{ id: 'pin', label: 'Pin', icon: 'pin', group: 'notes', form: null }]);
+    expect(rowOf(pinned).actions.filter((one) => one.id === 'pin' || one.id === 'unpin')).toEqual([{ id: 'unpin', label: 'Unpin', icon: 'pinned', group: 'notes', form: null }]);
+    expect(sendsOn(loose, 'pin', {})).toEqual({ event: { type: 'customize', workItemId: 1, pinned: true } });
+    expect(sendsOn(pinned, 'unpin', {})).toEqual({ event: { type: 'customize', workItemId: 2, pinned: false } });
+    expect(sendsOn(pinned, 'pin', {})).toEqual({ refused: 'This work item can no longer do that.', code: 'not-offered' });
   });
 
   it('offers Retry, and Retry in… by provider label, for a blocked setup whose session ended with no worktree linked', () => {

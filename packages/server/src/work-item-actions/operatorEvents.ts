@@ -3,7 +3,7 @@ import type { FlowEvent } from '../flow/flow.js';
 import type { RowOperatorEvent } from '../read-model/rows.js';
 
 /** Operator events a page's row controls may post. */
-const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'rename']);
+const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'customize']);
 
 /** An operator event from a page's row control. The core validates its target and refuses what does not apply; a snooze names its wake time or null. */
 export function parseAction(body: RowOperatorEvent | Extract<FlowEvent, { type: 'adhoc' }> | Extract<FlowEvent, { type: 'run-schedule' }>): FlowEvent | null {
@@ -21,10 +21,13 @@ export function parseAction(body: RowOperatorEvent | Extract<FlowEvent, { type: 
     return Number.isInteger(workItemId) && typeof text === 'string' ? { type: 'comment', workItemId, text } : null;
   }
 
-  if (body['type'] === 'rename') {
-    const { workItemId, name } = body;
+  if (body['type'] === 'customize') {
+    const { workItemId, name, icon, color, pinned } = body;
+    const optionalText = (value: unknown): boolean => value === undefined || value === null || typeof value === 'string';
 
-    return Number.isInteger(workItemId) && (name === null || typeof name === 'string') ? { type: 'rename', workItemId, name } : null;
+    return Number.isInteger(workItemId) && optionalText(name) && optionalText(icon) && optionalText(color) && (pinned === undefined || typeof pinned === 'boolean')
+      ? { type: 'customize', workItemId, ...(name === undefined ? {} : { name }), ...(icon === undefined ? {} : { icon }), ...(color === undefined ? {} : { color }), ...(pinned === undefined ? {} : { pinned }) }
+      : null;
   }
 
   if ((body['type'] === 'start' || body['type'] === 'pick') && ((body['guidance'] != null && typeof body['guidance'] !== 'string') || (body['playbook'] != null && typeof body['playbook'] !== 'string') || ('prompt' in body && body.prompt != null && typeof body.prompt !== 'string'))) {

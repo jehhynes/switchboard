@@ -11,6 +11,11 @@ export const FIRST_VERSION = 112;
 export const MIGRATIONS: readonly string[] = [
   // 113: the operator's name for a work item, shown in place of its ticket's title.
   'ALTER TABLE workItems ADD COLUMN name TEXT;',
+  // 114: a work item's icon, its tile's colour, and when it was pinned to the side bar.
+  `ALTER TABLE workItems ADD COLUMN icon TEXT;
+  ALTER TABLE workItems ADD COLUMN color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey'));
+  ALTER TABLE workItems ADD COLUMN pinnedAt INTEGER;
+  CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;`,
 ];
 
 export const SCHEMA_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -84,10 +89,14 @@ export const SCHEMA = `
     titleOrigin TEXT,
     lastProviderName TEXT,
     model TEXT,
-    name TEXT
+    name TEXT,
+    icon TEXT,
+    color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey')),
+    pinnedAt INTEGER
   );
   CREATE INDEX workItemsByTicket ON workItems (ticketId);
   CREATE INDEX workItemsByStatus ON workItems (status);
+  CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;
   CREATE INDEX workItemsByDoneAt ON workItems (doneAt);
   CREATE INDEX workItemsDone ON workItems (status, doneAt);
   CREATE UNIQUE INDEX workItemsOpenByTicket ON workItems (ticketId) WHERE status != 'done';

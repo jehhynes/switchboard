@@ -67,26 +67,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <29>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -197,26 +224,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <30>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -327,26 +381,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <31>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -464,26 +545,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <23>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -619,26 +727,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <25>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -791,26 +926,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <32>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -974,26 +1136,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <34>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1120,26 +1309,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <35>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1300,26 +1516,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <24>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1481,26 +1724,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <33>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1647,26 +1917,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <36>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1807,26 +2104,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <21>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1958,26 +2282,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <22>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -2326,26 +2677,53 @@
             "form": null
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <28>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -2563,26 +2941,53 @@
             "form": null
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <26>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -2674,26 +3079,53 @@
         "dim": false,
         "actions": [
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Issue <27>",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",

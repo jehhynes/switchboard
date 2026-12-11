@@ -1,4 +1,7 @@
 import { shownTitle } from '@volant/domain/model';
+import { DEFAULT_TILE_COLOR } from '@volant/shared/list/workLook';
+import type { IconShapes, TileColor } from '@volant/shared/list/workLook';
+import { workIconShapes } from './workIcons.js';
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { Provider } from '@volant/domain/model';
@@ -82,6 +85,12 @@ export interface PageRow {
   title: string;
   /** The ticket's title while the work item has a name; left out otherwise. */
   sourceTitle?: string;
+  /** The work item's icon tile, while it has an icon or a colour chosen: its icon's shapes, null for none, and its colour. */
+  tile?: { icon: IconShapes | null; color: TileColor };
+  /** When the work item was pinned to the side bar, which orders the pinned ones; left out while not pinned. */
+  pinnedAt?: number;
+  /** Whether a pinned work item's current session has a reply or state the operator has not seen; left out otherwise. */
+  unread?: true;
   /** Line 1: the priority dot's tooltip on a priority ticket, or null, and the time in queue, or the done time on a Done row. */
   priority: string | null;
   time: { text: string; title: string } | null;
@@ -253,6 +262,17 @@ export function searchText(entry: Pick<WorkItemView, 'name' | 'ticket' | 'links'
   return ['status' in entry ? (entry.name ?? '') : '', entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, linkKinds, snapshot.repoKeys), 'status' in entry ? (entry.worktree?.branch ?? '') : ''].filter((part) => part !== '').join(' · ');
 }
 
+/** A work item row's tile, pin and unread dot (`PageRow`), each left out when the work item has none. */
+function lookOf(item: Pick<WorkItemView, 'icon' | 'color' | 'pinnedAt' | 'unread'>): Pick<PageRow, 'tile' | 'pinnedAt' | 'unread'> {
+  const icon = item.icon == null ? null : workIconShapes(item.icon);
+
+  return {
+    ...(icon === null && item.color == null ? {} : { tile: { icon, color: item.color ?? DEFAULT_TILE_COLOR } }),
+    ...(item.pinnedAt == null ? {} : { pinnedAt: item.pinnedAt }),
+    ...(item.unread === true ? { unread: true as const } : {}),
+  };
+}
+
 /** A row of `group` with the `actions` it offers. */
 export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, band: string | null, linkKinds: LinkKinds, actions: WorkActions): PageRow {
   const kind = snapshot.sourceStates.find((source) => source.name === entry.ticket.source)?.kind;
@@ -269,6 +289,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     ticketId: 'status' in entry ? null : entry.ticket.id,
     title: 'status' in entry ? shownTitle(entry, entry.ticket) : entry.ticket.title,
     ...('status' in entry && entry.name != null ? { sourceTitle: entry.ticket.title } : {}),
+    ...('status' in entry ? lookOf(entry) : {}),
     priority: priorityTitle(entry.triage),
     time: lines.time,
     ticket,

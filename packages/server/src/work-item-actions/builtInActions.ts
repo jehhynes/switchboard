@@ -3,6 +3,7 @@ import { activeSession, groupOf, ownPrompt, retries, retryOffered } from '@volan
 import { shownTitle } from '@volant/domain/model';
 import { MAX_NAME_CHARS } from '@volant/domain/transitions/operatorActions';
 import { NO_ITEM_SESSION } from '@volant/domain/transitions/workItemCommands';
+import { workIconShapes } from '../read-model/workIcons.js';
 import type { WorkItemView } from '../read-model/snapshot.js';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
@@ -61,7 +62,7 @@ function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { 
         value[field.sets] = choice;
         given = true;
       }
-    } else {
+    } else if (field.kind === 'text' || field.kind === 'line') {
       const text = (sent[field.key] ?? '').trim();
 
       value[field.sets] = text;
@@ -166,21 +167,39 @@ const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', sub
 const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in row;
 
 /**
- * Rename…'s form: the work item's shown title in a one-line box, and Clear name while it has a name, under which the ticket's title is
- * shown.
+ * Customize…'s form: the work item's shown title in a one-line box, with the ticket's title under it while it has a name, its icon, its tile's
+ * colour and its pin; Reset while it has a name, an icon or a colour.
  */
-function renameForm(item: WorkItemView): ActionForm {
+function customizeForm(item: WorkItemView): ActionForm {
   const named = item.name != null;
 
   return form({
-    question: 'Rename',
-    subtitle: named ? `Ticket title: ${item.ticket.title}` : null,
-    detail: 'Shown in Volant Code only; the ticket keeps its title.',
+    question: 'Customize work item',
     action: 'Save',
-    clear: named ? 'Clear name' : null,
-    fields: [{ kind: 'line', key: 'text', sets: 'name', text: shownTitle(item, item.ticket), max: MAX_NAME_CHARS }],
+    clear: named || item.icon != null || item.color != null ? 'Reset' : null,
+    fields: [
+      { kind: 'line', key: 'text', sets: 'name', label: 'Name', text: shownTitle(item, item.ticket), max: MAX_NAME_CHARS, ...(named ? { note: `Ticket title: ${item.ticket.title}` } : {}) },
+      { kind: 'icon', key: 'icon', sets: 'icon', label: 'Icon', value: item.icon ?? null, shapes: item.icon == null ? null : workIconShapes(item.icon) },
+      { kind: 'color', key: 'color', sets: 'color', label: 'Colour', value: item.color ?? null },
+      { kind: 'check', key: 'pinned', sets: 'pinned', label: 'Pin to the side bar', value: item.pinnedAt != null },
+    ],
   });
 }
+
+/** What Customize… sends: each field the page sent, a blank name, no icon or no colour clearing it; a field left out stays as it is. */
+type Customized = Omit<Extract<RowOperatorEvent, { type: 'customize' }>, 'type' | 'workItemId'>;
+
+/** Pin or Unpin on a work item's row, as its pin is now. */
+const pinAction = (id: 'pin' | 'unpin'): WorkActionEntry =>
+  workAction<null>(id, {
+    offer: (row) => {
+      const item = itemOf(row);
+
+      return item === null || (item.pinnedAt != null) !== (id === 'unpin') ? null : { label: id === 'pin' ? 'Pin' : 'Unpin', icon: id === 'pin' ? 'pin' : 'pinned', group: 'notes', main: false };
+    },
+    input: () => ({ value: null }),
+    run: (_, row, ports) => ports.send({ type: 'customize', workItemId: itemOf(row)!.id, pinned: id === 'pin' }),
+  });
 
 /** Whether the row offers Snooze…: a pool ticket's, or a work item's not done or snoozed. */
 const snoozes = (row: ActionRow): boolean => 'pool' in row || row.item.status !== 'done' || row.item.ticket.snoozed;
@@ -273,16 +292,25 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   // Snooze… asks for the wake time; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first.
   flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state', form: snoozeForm('item' in row ? shownTitle(row.item, row.item.ticket) : row.pool.ticket.title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
   flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: 'Unsnooze', icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
-  // The operator's name for the work item, which it shows in place of its ticket's title; a blank name clears it.
-  workAction<{ name: string | null }>('rename', {
+  // The work item's name, which it shows in place of its ticket's title, its icon, its tile's colour and its pin to the side bar.
+  workAction<Customized>('customize', {
     offer: (row) => {
       const item = itemOf(row);
 
-      return item === null ? null : { label: 'Rename…', icon: 'edit', group: 'notes', main: false, form: renameForm(item) };
+      return item === null ? null : { label: 'Customize…', icon: 'edit', group: 'notes', main: false, form: customizeForm(item) };
     },
-    input: (sent) => ({ value: { name: sent.text?.trim() || null } }),
-    run: ({ name }, row, ports) => ports.send({ type: 'rename', workItemId: itemOf(row)!.id, name }),
+    input: (sent) => ({
+      value: {
+        ...(sent.text === undefined ? {} : { name: sent.text?.trim() || null }),
+        ...(sent.icon === undefined ? {} : { icon: sent.icon || null }),
+        ...(sent.color === undefined ? {} : { color: sent.color || null }),
+        ...(sent.pinned == null ? {} : { pinned: sent.pinned }),
+      },
+    }),
+    run: (customized, row, ports) => ports.send({ type: 'customize', workItemId: itemOf(row)!.id, ...customized }),
   }),
+  pinAction('pin'),
+  pinAction('unpin'),
   // A note on the work item, which its row shows in a tooltip on line 2.
   flowAction('comment', (row) => (itemOf(row) === null ? null : { label: 'Add comment…', icon: 'comment', group: 'notes', form: form({ question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', fields: [mainText('text')] }) }), onItem('comment')),
   // A starting session has no short ID to stop yet, except one the server holds, which it ends once its start returns.

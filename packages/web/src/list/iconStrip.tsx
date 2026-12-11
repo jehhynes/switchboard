@@ -1,8 +1,11 @@
-// The left vertical icon strip (always visible outside the phone's layout): a single Work items button when the
-// sidebar is pinned, or one button per non-Done status group in sidebar order with count bubbles when unpinned,
+// The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons, then a single Work items button when
+// the sidebar is pinned, or one button per non-Done status group in sidebar order with count bubbles when unpinned,
 // and Task Manager / Settings pinned to the bottom.
-import type { PageGroup } from '@volant/shared/routes/listHeaderRoutes';
+import type { PageGroup, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
+import { useRef } from 'preact/hooks';
+import { SourceLogo } from './listHeader.js';
+import { WorkTile } from './workIcon.js';
 
 /** The status groups shown in the icon strip, in sidebar fallback order, with fallback titles and codicon glyphs. */
 export const STRIP_GROUPS = [
@@ -26,6 +29,95 @@ export function stripBadgeTone(key: string, group: PageGroup | undefined): Strip
   }
 
   return 'neutral';
+}
+
+/** A pinned work item's row and the group it is in. */
+export interface PinnedEntry {
+  readonly row: PageRow;
+  readonly group: PageGroup;
+}
+
+/** The pinned work items in `groups`, in the order pinned. */
+export function pinnedEntries(groups: readonly PageGroup[]): PinnedEntry[] {
+  return groups
+    .flatMap((group) => group.rows.filter((row) => row.pinnedAt !== undefined && row.workItemId !== null).map((row) => ({ row, group })))
+    .sort((a, b) => a.row.pinnedAt! - b.row.pinnedAt! || a.row.workItemId! - b.row.workItemId!);
+}
+
+/**
+ * A pinned work item's badge, as its group's icon draws one: in Blocked on you or Ready for review, its waiting questions' count, else 1, in
+ * the group's tone; null in any other group.
+ */
+export function pinnedBadge({ row, group }: PinnedEntry): { count: number; tone: StripBadgeTone } | null {
+  return group.key === 'blocked' || group.key === 'review' ? { count: Math.max(row.questions ?? 0, 1), tone: stripBadgeTone(group.key, { ...group, rows: [row] }) } : null;
+}
+
+/** A badge's classes (list.css). */
+export const badgeClass = (tone: StripBadgeTone): string => `icon-strip-badge${tone === 'neutral' ? '' : ` ${tone}`}`;
+
+/** How long a touch holds a pinned icon before it opens Customize, as a right click does. */
+const HOLD_MS = 500;
+
+/**
+ * A pinned work item's button: its tile, its source's logo on the tile while it has no icon, its badge and its unread dot; a press opens it, a
+ * right click or a held touch opens Customize. `active` while it is open.
+ */
+function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: PinnedEntry; active: boolean; icons: Readonly<Record<string, SourceIcon>>; onOpen(workItemId: number): void; onCustomize(workItemId: number): void }): VNode {
+  const { row, group } = entry;
+  const id = row.workItemId!;
+  const badge = pinnedBadge(entry);
+  const label = `${row.title} · ${group.title}${row.unread === true ? ' · unread' : ''}`;
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; held: boolean }>({ timer: null, held: false });
+  const release = (): void => {
+    if (hold.current.timer !== null) clearTimeout(hold.current.timer);
+    hold.current.timer = null;
+  };
+
+  return (
+    <button
+      type="button"
+      class={`icon-strip-button icon-strip-pinned${active ? ' active' : ''}`}
+      data-pinned={String(id)}
+      aria-label={label}
+      title={label}
+      aria-current={active ? 'true' : undefined}
+      onClick={() => {
+        if (hold.current.held) {
+          hold.current.held = false;
+          return;
+        }
+
+        onOpen(id);
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        release();
+        onCustomize(id);
+      }}
+      onPointerDown={(event) => {
+        hold.current.held = false;
+
+        if (event.pointerType === 'touch') {
+          release();
+          hold.current.timer = setTimeout(() => {
+            hold.current = { timer: null, held: true };
+            onCustomize(id);
+          }, HOLD_MS);
+        }
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onPointerLeave={release}
+    >
+      <WorkTile icon={row.tile?.icon ?? null} color={row.tile?.color ?? null} fallback={<SourceLogo enabled={true} icon={icons[row.sourceKind]} />} class="strip-tile" />
+      {badge === null ? null : (
+        <span class={badgeClass(badge.tone)} aria-hidden="true">
+          {badge.count}
+        </span>
+      )}
+      {row.unread === true ? <span class="icon-strip-dot" aria-hidden="true"></span> : null}
+    </button>
+  );
 }
 
 interface StripEntry {
@@ -68,6 +160,12 @@ function orderedStripEntries(groups: readonly PageGroup[]): StripEntry[] {
 
 export interface StatusIconStripProps {
   groups: readonly PageGroup[];
+  /** The source kinds' logos (`sourceIcons`), which a pinned work item without an icon shows. */
+  icons?: Readonly<Record<string, SourceIcon>> | undefined;
+  /** The open work item, whose pinned icon is marked. */
+  openWorkItem?: number | null | undefined;
+  onOpenPinned?: ((workItemId: number) => void) | undefined;
+  onCustomize?: ((workItemId: number) => void) | undefined;
   pinned?: boolean | undefined;
   onOpen(key: string): void;
   onWorkItems?: (() => void) | undefined;
@@ -77,8 +175,9 @@ export interface StatusIconStripProps {
   onToggleSettings?: (() => void) | undefined;
 }
 
-export function StatusIconStrip({ groups, pinned = false, onOpen, onWorkItems, taskManagerOpen = false, onToggleTaskManager, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
+export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, pinned = false, onOpen, onWorkItems, taskManagerOpen = false, onToggleTaskManager, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
   const workItemsActive = !taskManagerOpen && !settingsOpen;
+  const pins = onOpenPinned === undefined ? [] : pinnedEntries(groups);
 
   return (
     <>
@@ -91,6 +190,15 @@ export function StatusIconStrip({ groups, pinned = false, onOpen, onWorkItems, t
           Code
         </span>
       </div>
+      {/* The pinned work items, in the order pinned, then a rule. */}
+      {pins.length === 0 ? null : (
+        <>
+          {pins.map((entry) => (
+            <PinnedButton key={entry.row.workItemId} entry={entry} active={workItemsActive && entry.row.workItemId === openWorkItem} icons={icons} onOpen={onOpenPinned!} onCustomize={(id) => onCustomize?.(id)} />
+          ))}
+          <div class="icon-strip-rule" aria-hidden="true"></div>
+        </>
+      )}
       {pinned ? (
         <button
           type="button"
@@ -121,7 +229,7 @@ export function StatusIconStrip({ groups, pinned = false, onOpen, onWorkItems, t
             >
               <span class="codicon" aria-hidden="true">{entry.glyph}</span>
               {count === 0 ? null : (
-                <span class={`icon-strip-badge${tone === 'neutral' ? '' : ` ${tone}`}`} aria-hidden="true">
+                <span class={badgeClass(tone)} aria-hidden="true">
                   {count}
                 </span>
               )}

@@ -24,7 +24,8 @@ import type { CarriedQuestion, LedgerItem } from '@volant/shared/conversation/qu
 import type { ItemView, MessageView, ReplyView, StateView } from '@volant/shared/routes/conversationRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { CardDraft, QuestionsView, StoredAnswer } from '@volant/shared/routes/questionRoutes';
-import type { FormField, PageForm } from '@volant/shared/routes/workItemActionRoutes';
+import type { FormField, PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
+import type { IconShapes, TileColor } from '@volant/shared/list/workLook';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 
@@ -91,9 +92,24 @@ export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageR
 export const pageForm = (question: string, action: string, patch: Partial<PageForm> = {}): PageForm => ({ question, subtitle: null, detail: null, action, danger: false, clear: null, fields: [], ...patch });
 /** A form's main text box, holding `text` at first. */
 export const mainText = (text: string | null = null): FormField => ({ kind: 'text', key: 'text', text });
-/** Rename…'s form for a work item titled `title`, with Clear name and the ticket's title while it has a name, as the server sends it (builtInActions.ts). */
-export const renameForm = (title: string, ticketTitle: string | null = null): PageForm =>
-  pageForm('Rename', 'Save', { subtitle: ticketTitle === null ? null : `Ticket title: ${ticketTitle}`, detail: 'Shown in Volant Code only; the ticket keeps its title.', clear: ticketTitle === null ? null : 'Clear name', fields: [{ kind: 'line', key: 'text', text: title, max: 120 }] });
+/** A rocket's shapes, as a row or a form carries an icon's. */
+export const ROCKET: IconShapes = [['path', { d: 'M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2' }], ['circle', { cx: '12', cy: '12', r: '3' }]];
+/**
+ * Customize…'s form for a work item titled `title`, as the server sends it (builtInActions.ts): the ticket's title under the name and Reset
+ * while it has a name, an icon or a colour.
+ */
+export const customizeForm = (title: string, look: { ticketTitle?: string; icon?: string; color?: TileColor; pinned?: boolean } = {}): PageForm =>
+  pageForm('Customize work item', 'Save', {
+    clear: look.ticketTitle !== undefined || look.icon !== undefined || look.color !== undefined ? 'Reset' : null,
+    fields: [
+      { kind: 'line', key: 'text', label: 'Name', text: title, max: 120, ...(look.ticketTitle === undefined ? {} : { note: `Ticket title: ${look.ticketTitle}` }) },
+      { kind: 'icon', key: 'icon', label: 'Icon', value: look.icon ?? null, shapes: look.icon === undefined ? null : ROCKET },
+      { kind: 'color', key: 'color', label: 'Colour', value: look.color ?? null },
+      { kind: 'check', key: 'pinned', label: 'Pin to the side bar', value: look.pinned ?? false },
+    ],
+  });
+/** Customize…'s action on a row, with its form. */
+export const customizeAction = (form: PageForm): PageAction => ({ id: 'customize', label: 'Customize…', icon: 'edit', group: 'notes', form });
 /** Snooze…'s form over the row titled `title`, as the server sends it (builtInActions.ts). */
 export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'wake', key: 'until', label: 'Snooze until' }] });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });

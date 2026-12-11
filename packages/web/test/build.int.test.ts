@@ -6,6 +6,7 @@ import * as source from '@volant/web';
 
 // Unit tests read the page's files from source.mjs, whose scripts substitute for their bundles (docs/testing.md); this checks the build's.
 const SCRIPTS = ['page.js', 'console.js', 'sw.js'];
+const LAZY = ['console.js', 'xterm.css', 'work-icons.json'];
 
 describe('the built page', () => {
   it('carries the files the unit tests read from source, the same except for the scripts and the page that names them', () => {
@@ -36,18 +37,19 @@ describe('the built page', () => {
     expect(asset('page.js').body).toContain(`/page/diff/${diff.build}/diff.js`);
     expect(asset('page.js').body).toContain(asset('console.js').hashed);
     expect(asset('page.js').body).toContain(asset('xterm.css').hashed);
+    expect(asset('page.js').body).toContain(asset('work-icons.json').hashed);
     expect(asset('index.html').body).toContain(asset('page.js').hashed);
 
     // The service worker keeps the page, every shell file by its hashed name, the manifest and the icons.
     const worker = asset('sw.js').body;
     const kept = [
       '/page/',
-      ...Object.entries(built.PAGE_ASSETS).filter(([name, one]) => one.hashed !== undefined && name !== 'console.js' && name !== 'xterm.css').map(([, one]) => `/page/${one.hashed}`),
+      ...Object.entries(built.PAGE_ASSETS).filter(([name, one]) => one.hashed !== undefined && !LAZY.includes(name)).map(([, one]) => `/page/${one.hashed}`),
       ...['manifest.webmanifest', 'favicon.ico', ...Object.keys(built.PAGE_ASSETS).filter((name) => name.startsWith('icons/'))].map((name) => `/page/${name}`),
     ];
 
     for (const path of kept) expect(worker, path).toContain(JSON.stringify(path));
-    // The console's script and styles load only when a console first shows, so the worker keeps neither.
-    for (const name of ['console.js', 'xterm.css']) expect(worker, name).not.toContain(asset(name).hashed);
+    // The console's script and styles load only when a console first shows, and the work item icons only when the icon picker first opens, so the worker keeps none of them.
+    for (const name of LAZY) expect(worker, name).not.toContain(asset(name).hashed);
   });
 });

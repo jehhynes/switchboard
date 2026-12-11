@@ -48,7 +48,7 @@ describe('Store', () => {
     store.close();
 
     const raw = new DatabaseSync(path);
-    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 113 });
+    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 114 });
     expect(raw.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' });
     raw.close();
 
@@ -57,7 +57,7 @@ describe('Store', () => {
     reopened.close();
   });
 
-  it('migrates a database the removed migrations left at version 112 to version 113, keeping its rows, and gives its work items no name', () => {
+  it('migrates a database the removed migrations left at version 112 to version 114, keeping its rows, and gives its work items no name, icon, colour or pin', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 112);
@@ -69,15 +69,56 @@ describe('Store', () => {
 
     const store = Store.open(path);
     expect(store.work.findTicket('github', 'o/r#2')).toMatchObject({ id: 1, title: 'Two', assigned: true });
-    expect(store.work.workItem(1)).toMatchObject({ id: 1, ticketId: 1, status: 'unstarted', name: null });
+    expect(store.work.workItem(1)).toMatchObject({ id: 1, ticketId: 1, status: 'unstarted', name: null, icon: null, color: null, pinnedAt: null });
     store.work.updateWorkItem(1, { name: 'Mine' });
     expect(store.work.workItem(1)?.name).toBe('Mine');
     store.close();
 
-    expect(version(path)).toBe(113);
+    expect(version(path)).toBe(114);
   });
 
-  it('opens a database at version 113 as it is', () => {
+  it("migrates a database at version 113 to version 114, keeping its work items' names, and takes an icon, a tile colour and a pin", () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 113, `${RECORDED_SCHEMA}; ${MIGRATIONS[0]!}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (source, sourceKey, title, url, assigned, repoRoot) VALUES ('github', 'o/r#2', 'Two', 'u', 1, '');
+      INSERT INTO workItems (ticketId, status, createdAt, name) VALUES (1, 'done', 5, 'Mine');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(store.work.workItem(1)).toMatchObject({ id: 1, status: 'done', name: 'Mine', icon: null, color: null, pinnedAt: null });
+    expect(store.work.pinnedWorkItems()).toEqual([]);
+    store.work.updateWorkItem(1, { icon: 'rocket', color: 'green', pinnedAt: 9 });
+    expect(store.work.workItem(1)).toMatchObject({ name: 'Mine', icon: 'rocket', color: 'green', pinnedAt: 9 });
+    expect(store.work.pinnedWorkItems()).toEqual([1]);
+    store.close();
+
+    expect(version(path)).toBe(114);
+
+    // The column takes only a tile colour.
+    const after = new DatabaseSync(path);
+    expect(() => after.exec("UPDATE workItems SET color = 'orange'")).toThrow(/CHECK constraint failed/);
+    after.close();
+  });
+
+  it('leaves a database at version 113 unchanged when the migration to 114 fails', () => {
+    const path = join(dir, 'volant.db');
+
+    // An index of the migration's name already there makes it fail after its columns were added.
+    databaseAt(path, 113, `${RECORDED_SCHEMA}; ${MIGRATIONS[0]!} CREATE INDEX workItemsPinned ON workItems (status)`);
+
+    expect(() => Store.open(path)).toThrow(/index workItemsPinned already exists/);
+    expect(version(path)).toBe(113);
+
+    const raw = new DatabaseSync(path);
+    expect(raw.prepare('SELECT name FROM pragma_table_info(?) WHERE name IN (?, ?, ?)').all('workItems', 'icon', 'color', 'pinnedAt')).toEqual([]);
+    raw.close();
+    rmSync(path);
+  });
+
+  it('opens a database at version 114 as it is', () => {
     const path = join(dir, 'volant.db');
 
     migrated.write(path);
@@ -89,7 +130,7 @@ describe('Store', () => {
     Store.open(path).close();
 
     const after = new DatabaseSync(path);
-    expect([after.prepare('PRAGMA user_version').get()!['user_version'], after.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all()]).toEqual([113, objects]);
+    expect([after.prepare('PRAGMA user_version').get()!['user_version'], after.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all()]).toEqual([114, objects]);
     after.close();
   });
 
@@ -110,7 +151,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 113. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 114. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -126,8 +167,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 113. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [114, 'The database is schema version 114, and this build needs version 113. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 114. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [115, 'The database is schema version 115, and this build needs version 114. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -149,17 +190,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 113\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 114\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-113 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-114 database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 113, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, 114, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.

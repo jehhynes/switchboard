@@ -287,6 +287,19 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side > .drawer-sash, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side > .drawer-sash { display: block; }
 :where(html:not(.phone)) #root > .icon-strip { display: flex; }
+/* A pinned work item on the strip (iconStrip.tsx): its tile, its group's badge and its unread dot; the open one is marked at the strip's left
+   edge, and a short rule ends the pinned icons. */
+.icon-strip-pinned {
+  &.active { background: transparent;
+    &::before { content: ""; position: absolute; left: calc(var(--vc-hairline) * -1); top: 10px; bottom: 10px; width: 2px; border-radius: var(--vc-radius-pill); background: var(--vc-foreground); }
+  }
+  & > .strip-tile { width: 32px; height: 32px; border-radius: calc(var(--vc-roundness) * 2);
+    & > .work-icon-svg { width: 20px; height: 20px; }
+    & > .source-logo { width: 18px; height: 18px; color: var(--vc-tile-foreground); }
+  }
+}
+.icon-strip-rule { flex: none; width: 24px; height: 1px; margin: calc(var(--vc-space) * 0.5) 0; background: color-mix(in srgb, var(--vc-muted) 35%, transparent); }
+.icon-strip-dot { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--vc-attention-badge); box-shadow: 0 0 0 2px var(--vc-bar-background); pointer-events: none; }
 /* The sticky bottom navigation bar on a phone (iconStrip.tsx): Work items, Task Manager, and (locally) Settings. */
 .bottom-bar { display: none; }
 :where(html.phone) #root > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space); position: relative; z-index: var(--vc-z-bar); padding: var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
@@ -337,3 +350,22 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   /* A row too narrow for its buttons even with the source icons folded (headerFit.ts) narrows them to a mouse's width, keeping their height. */
   :where(html:not(.phone)) .list-header.narrowed :is(button.icon, a.icon, button.actions) { min-width: var(--vc-control-height); }
 }
+
+/* A work item's icon tile (workIcon.tsx): its white icon on its colour, before the title in its row and the conversation's header. */
+.work-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; color: var(--vc-tile-foreground); background: var(--vc-tile-grey); }
+.work-icon-svg { display: block; flex: none; }
+.tile-blue { background: var(--vc-tile-blue); }
+.tile-green { background: var(--vc-tile-green); }
+.tile-amber { background: var(--vc-tile-amber); }
+.tile-red { background: var(--vc-tile-red); }
+.tile-purple { background: var(--vc-tile-purple); }
+.tile-teal { background: var(--vc-tile-teal); }
+.tile-pink { background: var(--vc-tile-pink); }
+.tile-grey { background: var(--vc-tile-grey); }
+.row-tile { width: 18px; height: 18px; border-radius: var(--vc-radius-mark);
+  & > .work-icon-svg { width: 12px; height: 12px; }
+}
+/* A pinned row's mark, and in a phone's Pinned group its badge and unread dot, at the end of line 1. */
+.row-pin { flex: none; font-size: var(--vc-text-secondary); color: var(--vc-row-muted); }
+.icon-strip-badge.row-badge { position: static; flex: none; }
+.row-unread { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--vc-attention-badge); }

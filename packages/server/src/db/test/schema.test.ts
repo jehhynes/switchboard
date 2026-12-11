@@ -61,7 +61,7 @@ describe('the current schema', () => {
     const current = schemaOf(SCHEMA);
 
     try {
-      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 113]);
+      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 114]);
       expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();
@@ -81,7 +81,9 @@ describe('the current schema', () => {
     ['a table added whose name starts like an internal one', 'CREATE TABLE tickets (', 'CREATE TABLE sqliteX (a); CREATE TABLE tickets ('],
     ['a partial index condition changed', "WHERE status != 'done';", "WHERE status != 'failed';"],
     ['AUTOINCREMENT dropped', 'attempt INTEGER PRIMARY KEY AUTOINCREMENT,', 'attempt INTEGER PRIMARY KEY,'],
-    ["a migration's column left out", '    model TEXT,\n    name TEXT\n', '    model TEXT\n'],
+    ["a migration's column left out", '    name TEXT,\n    icon TEXT,\n', '    name TEXT,\n'],
+    ["a migration's check dropped", " CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey'))", ''],
+    ["a migration's index dropped", 'CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;', ''],
   ])('differs from the recorded schema with %s', (_name, from, to) => {
     const mutated = SCHEMA.replace(from, to);
     const recorded = schemaOf(`${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')}`);

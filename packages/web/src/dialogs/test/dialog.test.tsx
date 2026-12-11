@@ -5,7 +5,9 @@ import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionR
 import { grow } from '../grow.js';
 import { renderDialog } from '../dialog.js';
 import { formDialog, withHandoff } from '../dialogModel.js';
-import { mainText, pageForm, renameForm, snoozeForm } from '../../test/pageFixtures.js';
+import { customizeAction, customizeForm, mainText, pageForm, ROCKET, snoozeForm } from '../../test/pageFixtures.js';
+import { registerWorkIconLoader } from '../../list/workIcon.js';
+import { rendered } from '../../test/rendered.js';
 import { ModalFrame } from '../modalFrame.js';
 import { HeaderDialogs } from '../../list/headerDialogs.js';
 import { headerDialog } from '../../list/headerDialog.js';
@@ -135,34 +137,112 @@ describe('the dialogs over the page', () => {
     expect(host.querySelector('.dialog-close')).toBeNull();
   });
 
-  it("gives Rename… a one-line box on the name that Enter saves, Clear name only while named, and the ticket's title under its question", () => {
+  it("gives Customize… the name's box with its text selected, the ticket's title under it, an icon picker, the colours and the pin, and Reset", async () => {
     const go = vi.fn();
-    const named = renameForm('Badge', 'Fix the inbox badge');
-    const dialog = formDialog('item:1', { id: 'rename', label: 'Rename…', icon: 'edit', group: 'notes', form: named }, named, 0);
-    const actions = { current: () => ({ dialog, acting: false }), cancel: () => {}, go, enter: () => {}, pick: () => {} };
+    const enter = vi.fn();
+    const icons = { rocket: [ROCKET, 'launch,ship'], bug: [ROCKET, 'issue,defect'], 'bug-off': [ROCKET, 'fixed'], users: [ROCKET, 'people,team'] };
+    const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ license: 'ISC', icons }) }) as unknown as Response);
+    const unregister = registerWorkIconLoader(fetch as unknown as typeof globalThis.fetch);
+    const form = customizeForm('Badge', { ticketTitle: 'Fix the inbox badge', icon: 'rocket', color: 'green', pinned: true });
+    let dialog = formDialog('item:1', customizeAction(form), form, 0);
+    const actions = { current: () => ({ dialog, acting: false }), cancel: () => {}, go, enter, pick: () => {} };
 
     draw(renderDialog(dialog, false, actions));
     const box = host.querySelector<HTMLInputElement>('input.dialog-input.dialog-line')!;
 
-    expect([box.type, box.value, box.maxLength, box.getAttribute('aria-label'), document.activeElement === box]).toEqual(['text', 'Badge', 120, 'Rename', true]);
-    expect(host.querySelector('textarea')).toBeNull();
-    expect(host.querySelector('.dialog-subtitle')?.textContent).toBe('Ticket title: Fix the inbox badge');
-    expect(texts('.dialog-foot button')).toEqual(['Clear name', 'Cancel', 'Save']);
-    expect(texts('.dialog-note')).toEqual(['Enter to save.']);
+    expect(host.querySelector('.dialog-title')?.textContent).toBe('Customize work item');
+    expect([box.value, box.getAttribute('aria-label'), document.activeElement === box, box.selectionStart, box.selectionEnd]).toEqual(['Badge', 'Name', true, 0, 5]);
+    expect(texts('.dialog-label')).toEqual(['Name', 'Icon', 'Colour']);
+    expect(texts('.dialog-hint')).toEqual(['Ticket title: Fix the inbox badge']);
+    // The chosen icon draws from the form's shapes until the icon set loads.
+    expect(host.querySelectorAll('.icon-chosen .work-tile.tile-green path')).toHaveLength(1);
+    expect(texts('.icon-chosen-name')).toEqual(['rocket']);
+    expect(texts('.icon-loading')).toEqual(['Loading icons…']);
+    expect(texts('.dialog-foot button')).toEqual(['Reset', 'Cancel', 'Save']);
+    // Nothing changed yet.
+    expect(host.querySelector<HTMLButtonElement>('[data-action="dialog-go"]')!.disabled).toBe(true);
 
+    await act(async () => {
+      await rendered();
+    });
+    expect(fetch).toHaveBeenCalledWith('/page/work-icons.json', { credentials: 'same-origin' });
+    const search = host.querySelector<HTMLInputElement>('input.icon-search-input')!;
+
+    expect(search.placeholder).toBe('Search 4 icons…');
+    // None, then the common icons the set has.
+    expect([...host.querySelectorAll<HTMLElement>('[aria-label="Common icons"] .icon-choice')].map((one) => [one.dataset['icon'], one.getAttribute('aria-checked')])).toEqual([['', 'false'], ['rocket', 'true'], ['bug', 'false'], ['users', 'false']]);
+    act(() => {
+      search.value = 'bug';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(texts('.icon-count')).toEqual(['2 matches']);
+    expect([...host.querySelectorAll<HTMLElement>('[aria-label="Matching icons"] .icon-choice')].map((one) => one.dataset['icon'])).toEqual(['bug', 'bug-off']);
+    act(() => host.querySelector<HTMLElement>('[aria-label="Matching icons"] [data-icon="bug-off"]')!.click());
+    expect(enter).toHaveBeenLastCalledWith(1, 'bug-off');
+    act(() => {
+      search.value = 'kettle';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(texts('.icon-empty')).toEqual(['No icon matches “kettle”.']);
+    act(() => host.querySelector<HTMLElement>('[aria-label="Common icons"] [data-icon=""]')!.click());
+    expect(enter).toHaveBeenLastCalledWith(1, '');
+
+    // The colours, the chosen one checked, and the pin.
+    expect([...host.querySelectorAll<HTMLElement>('.color-swatch')].map((one) => one.dataset['color'])).toEqual(['blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey']);
+    expect(host.querySelector('.color-swatch[aria-checked="true"]')?.getAttribute('data-color')).toBe('green');
+    act(() => host.querySelector<HTMLElement>('.color-swatch[data-color="teal"]')!.click());
+    expect(enter).toHaveBeenLastCalledWith(2, 'teal');
+    const pin = host.querySelector<HTMLInputElement>('.dialog-check input[type="checkbox"]')!;
+
+    expect([pin.checked, host.querySelector('.dialog-check')?.textContent]).toEqual([true, 'Pin to the side bar']);
+    act(() => pin.click());
+    expect(enter).toHaveBeenLastCalledWith(3, 'false');
+
+    // Once a field changed, Enter in the name saves the fields changed; Reset clears all but the pin.
+    dialog = { ...dialog, values: ['Inbox', 'bug-off', 'teal', 'true'] };
+    draw(renderDialog(dialog, false, actions));
+    expect(host.querySelector<HTMLButtonElement>('[data-action="dialog-go"]')!.disabled).toBe(false);
     act(() => {
       box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     });
-    expect(go).toHaveBeenLastCalledWith({ text: 'Badge' });
+    expect(go).toHaveBeenLastCalledWith({ text: 'Inbox', icon: 'bug-off', color: 'teal' });
     act(() => host.querySelector<HTMLElement>('[data-action="dialog-clear"]')!.click());
-    expect(go).toHaveBeenLastCalledWith({ text: '' });
+    expect(go).toHaveBeenLastCalledWith({ text: '', icon: null, color: null });
 
-    // Without a name there is nothing to clear.
-    const plain = renameForm('Fix the inbox badge');
+    // Without a name, an icon or a colour there is nothing to reset.
+    const plain = customizeForm('Fix the inbox badge');
 
-    draw(renderDialog(formDialog('item:1', { id: 'rename', label: 'Rename…', icon: 'edit', group: 'notes', form: plain }, plain, 0), false, actions));
+    dialog = formDialog('item:1', customizeAction(plain), plain, 0);
+    draw(renderDialog(dialog, false, actions));
     expect(texts('.dialog-foot button')).toEqual(['Cancel', 'Save']);
-    expect(host.querySelector('.dialog-subtitle')).toBeNull();
+    expect(host.querySelector('.dialog-hint')).toBeNull();
+    expect(texts('.icon-chosen-name')).toEqual(['None: the source logo']);
+    unregister();
+  });
+
+  it("says when the icons did not load, and loads them again the next time the picker opens", async () => {
+    let ok = false;
+    const fetch = vi.fn(async () => ({ ok, status: ok ? 200 : 503, json: async () => ({ license: 'ISC', icons: { rocket: [ROCKET, 'launch'], bug: [ROCKET, 'issue'] } }) }) as unknown as Response);
+    const unregister = registerWorkIconLoader(fetch as unknown as typeof globalThis.fetch);
+    const form = customizeForm('Fix it');
+    const dialog = formDialog('item:1', customizeAction(form), form, 0);
+    const actions = { current: () => ({ dialog, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} };
+
+    draw(renderDialog(dialog, false, actions));
+    await act(async () => {
+      await rendered();
+    });
+    expect(texts('.icon-picker .dialog-error')).toEqual(['The icons did not load.']);
+
+    ok = true;
+    draw(renderDialog(null, false, actions));
+    draw(renderDialog(dialog, false, actions));
+    await act(async () => {
+      await rendered();
+    });
+    expect(host.querySelector<HTMLInputElement>('input.icon-search-input')?.placeholder).toBe('Search 2 icons…');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    unregister();
   });
 
   it('sizes a text box to its text and borders, and leaves one with no layout alone', () => {

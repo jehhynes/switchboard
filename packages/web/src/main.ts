@@ -63,6 +63,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       listening.abort();
       list.drawer.drop();
       page.dropFileIcons();
+      page.dropWorkIcons();
       toast.close();
       link.close();
     },

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { mount, unmount } from '../../shell/island.js';
-import { listGroup, listRow } from '../../test/pageFixtures.js';
+import { listGroup, listRow, ROCKET } from '../../test/pageFixtures.js';
 import { PhoneNavBar, StatusIconStrip, STRIP_GROUPS } from '../iconStrip.js';
 
 describe('the status icon strip', () => {
@@ -217,5 +218,95 @@ describe('the status icon strip', () => {
     expect(onWork).toHaveBeenCalledTimes(1);
     expect(onTask).toHaveBeenCalledTimes(1);
     expect(onSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the pinned work items between the brand and the group icons in the order pinned, each with its tile, badge and unread dot", () => {
+    const onOpenPinned = vi.fn();
+    const onCustomize = vi.fn();
+    const groups = [
+      listGroup('blocked', [listRow(4, { title: 'Ask', pinnedAt: 30, questions: 2, tile: { icon: ROCKET, color: 'teal' } }), listRow(5, { title: 'Failed', pinnedAt: 40, stripe: 'error' })], { title: 'Blocked on you' }),
+      listGroup('review', [listRow(6, { title: 'Look', pinnedAt: 20 })], { title: 'Ready for review' }),
+      listGroup('progress', [listRow(7, { title: 'Busy', pinnedAt: 10, unread: true, tile: { icon: null, color: 'amber' } }), listRow(8)], { title: 'In progress' }),
+      listGroup('done', [listRow(9, { title: 'Shipped', pinnedAt: 50 })], { title: 'Done' }),
+    ];
+    const host = document.createElement('div');
+
+    hosts.push(host);
+    mount(host, <StatusIconStrip groups={groups} icons={{}} openWorkItem={4} onOpenPinned={onOpenPinned} onCustomize={onCustomize} onOpen={vi.fn()} />);
+    const pins = [...host.querySelectorAll<HTMLButtonElement>('.icon-strip-pinned')];
+
+    expect(pins.map((one) => one.dataset['pinned'])).toEqual(['7', '6', '4', '5', '9']);
+    // After the brand, before the group icons, with a rule after them.
+    const kinds = [...host.children].map((one) => (one.classList.contains('icon-strip-pinned') ? 'pin' : one.classList.contains('icon-strip-rule') ? 'rule' : one.hasAttribute('data-group') ? 'group' : 'other'));
+
+    expect(kinds.filter((kind) => kind !== 'other')).toEqual(['pin', 'pin', 'pin', 'pin', 'pin', 'rule', 'group', 'group', 'group', 'group', 'group']);
+    expect(host.children[kinds.indexOf('pin') - 1]?.className).toContain('brand');
+    expect(pins.map((one) => one.title)).toEqual(['Busy · In progress · unread', 'Look · Ready for review', 'Ask · Blocked on you', 'Failed · Blocked on you', 'Shipped · Done']);
+    // The tile: its icon in its colour, or its source's logo on its colour or grey.
+    expect(pins.map((one) => [one.querySelector('.work-tile')!.className, one.querySelector('.work-tile svg.work-icon-svg') !== null, one.querySelector('.work-tile .source-logo') !== null])).toEqual([
+      ['work-tile tile-amber strip-tile', false, true],
+      ['work-tile tile-grey strip-tile', false, true],
+      ['work-tile tile-teal strip-tile', true, false],
+      ['work-tile tile-grey strip-tile', false, true],
+      ['work-tile tile-grey strip-tile', false, true],
+    ]);
+    // A badge as the group's icon draws it: the waiting questions, at least 1, in Blocked on you and Ready for review only.
+    expect(pins.map((one) => [one.querySelector('.icon-strip-badge')?.className ?? null, one.querySelector('.icon-strip-badge')?.textContent ?? null])).toEqual([
+      [null, null],
+      ['icon-strip-badge review', '1'],
+      ['icon-strip-badge attention', '2'],
+      ['icon-strip-badge error', '1'],
+      [null, null],
+    ]);
+    expect(pins.map((one) => one.querySelector('.icon-strip-dot') !== null)).toEqual([true, false, false, false, false]);
+    // The open work item's icon is marked.
+    expect(pins.map((one) => [one.classList.contains('active'), one.getAttribute('aria-current')])).toEqual([[false, null], [false, null], [true, 'true'], [false, null], [false, null]]);
+
+    pins[0]!.click();
+    expect(onOpenPinned).toHaveBeenLastCalledWith(7);
+    pins[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(onCustomize).toHaveBeenLastCalledWith(6);
+    expect(onOpenPinned).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens Customize from a pinned icon held for half a second by touch, and not the work item on its release', () => {
+    vi.useFakeTimers();
+    const onOpenPinned = vi.fn();
+    const onCustomize = vi.fn();
+    const host = document.createElement('div');
+
+    hosts.push(host);
+    mount(host, <StatusIconStrip groups={[listGroup('progress', [listRow(3, { pinnedAt: 1 })])]} onOpenPinned={onOpenPinned} onCustomize={onCustomize} onOpen={vi.fn()} />);
+    const pin = host.querySelector<HTMLButtonElement>('[data-pinned="3"]')!;
+    const touch = (type: string) => {
+      const event = new MouseEvent(type, { bubbles: true });
+
+      Object.defineProperty(event, 'pointerType', { value: 'touch' });
+      act(() => void pin.dispatchEvent(event));
+    };
+
+    try {
+      // A short tap opens the work item.
+      touch('pointerdown');
+      vi.advanceTimersByTime(200);
+      touch('pointerup');
+      pin.click();
+      expect([onOpenPinned.mock.calls, onCustomize.mock.calls]).toEqual([[[3]], []]);
+
+      touch('pointerdown');
+      vi.advanceTimersByTime(500);
+      expect(onCustomize).toHaveBeenLastCalledWith(3);
+      touch('pointerup');
+      pin.click();
+      expect(onOpenPinned).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws no pinned icons and no rule while nothing is pinned', () => {
+    const { host } = draw([listGroup('progress', [listRow(1)])]);
+
+    expect(host.querySelector('.icon-strip-pinned, .icon-strip-rule')).toBeNull();
   });
 });

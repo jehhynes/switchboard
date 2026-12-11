@@ -589,27 +589,42 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
   });
 
-  it("renames the selected work item through its row's Rename… and clears the name with an empty text, on every page's list", async () => {
+  it("customizes the selected work item through its row's Customize… and Pin, refuses a sixth pin, and resets it, on every page's list", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the inbox badge', repoRoot: 'D:/scratch', start: false });
+    for (const prompt of ['Fix the inbox badge', 'Two', 'Three', 'Four', 'Five', 'Six']) app.services.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();
     const other = app.page!.opened();
-    const listed = async (key: string) => ((await routeOf(app, PAGE_LIST.path)({ pageKey: key })).body as { groups: { rows: { workItemId: number | null; title: string; sourceTitle?: string }[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
+    type Listed = { workItemId: number | null; title: string; sourceTitle?: string; tile?: { icon: unknown[] | null; color: string }; pinnedAt?: number };
+    const listed = async (key: string, id = 1) => ((await routeOf(app, PAGE_LIST.path)({ pageKey: key })).body as { groups: { rows: Listed[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === id)!;
 
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'rename', text: ' Badge ' })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'customize', text: ' Badge ', icon: 'rocket', color: 'green', pinned: true })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
-    expect(await listed(other)).toMatchObject({ title: 'Badge', sourceTitle: 'Fix the inbox badge' });
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'rename', text: 'x'.repeat(121) })).toMatchObject({ status: 409, body: { error: 'Keep the name to 120 characters.' } });
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'rename', text: '' })).toEqual({ status: 200, body: { done: true } });
+    expect(await listed(other)).toMatchObject({ title: 'Badge', sourceTitle: 'Fix the inbox badge', tile: { color: 'green' }, pinnedAt: expect.any(Number) as unknown });
+    expect((await listed(other)).tile?.icon?.length).toBeGreaterThan(0);
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'customize', text: 'x'.repeat(121) })).toMatchObject({ status: 409, body: { error: 'Keep the name to 120 characters.' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'customize', icon: 'no-such-icon' })).toMatchObject({ status: 409, body: { error: 'There is no icon named no-such-icon.' } });
+    // Reset: the name, the icon and the colour cleared, the pin kept.
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'customize', text: '', icon: null, color: null })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
-    expect(await listed(other)).toEqual(expect.not.objectContaining({ sourceTitle: expect.anything() as unknown }));
-    expect((await listed(other)).title).toBe('Fix the inbox badge');
+    expect(await listed(other)).toEqual(expect.not.objectContaining({ sourceTitle: expect.anything() as unknown, tile: expect.anything() as unknown }));
+    expect(await listed(other)).toMatchObject({ title: 'Fix the inbox badge', pinnedAt: expect.any(Number) as unknown });
+
+    // Pin on four more, then a sixth is refused with why.
+    for (const id of [2, 3, 4, 5, 6]) {
+      const scopeGen = ((await routeOf(app, SELECT.path)({ pageKey: page, opId: `s${id}`, workItemId: id })).body as { scopeGen: number }).scopeGen;
+      const pinned = await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: `p${id}`, workItemId: id, id: 'pin' });
+
+      expect(pinned).toEqual(id < 6 ? { status: 200, body: { done: true } } : { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.' } });
+      await app.activity.settled();
+    }
+
+    expect('pinnedAt' in (await listed(other, 6))).toBe(false);
   });
 
   it('shows an action registered at the composition root in its menu group and runs it on a row that offers it', async () => {
@@ -634,7 +649,7 @@ describe('createServerApp', () => {
     const listed = async () => ((await routeOf(app, PAGE_LIST.path)({ pageKey: page })).body as { groups: { rows: { workItemId: number | null; ticket: string; actions: { id: string; group: string }[] }[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
 
     // The main action leads; the new one joins the state group after the built-in actions registered before it.
-    expect((await listed()).actions.map((action) => action.id)).toEqual(['start-with-prompt', 'start', 'mark-done', 'snooze', 'acme-archive', 'rename', 'comment', 'delete']);
+    expect((await listed()).actions.map((action) => action.id)).toEqual(['start-with-prompt', 'start', 'mark-done', 'snooze', 'acme-archive', 'customize', 'pin', 'comment', 'delete']);
     expect((await listed()).actions.find((action) => action.id === 'acme-archive')).toEqual({
       id: 'acme-archive',
       label: 'Archive…',

@@ -86,3 +86,32 @@ a.dialog-button { display: inline-flex; align-items: center; text-decoration: no
 .extension-steps { padding-left: calc(var(--vc-space) * 5);
   & li { margin-bottom: var(--vc-space); }
 }
+/* Customize's fields (dialog.tsx, list/workIcon.tsx): the name's note, the icon picker, the colour swatches and the pin's check box. */
+.dialog-hint { font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+.icon-picker { gap: calc(var(--vc-space) * 2); }
+.icon-chosen { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); color: var(--vc-muted); font-size: var(--vc-text-secondary);
+  & > .work-tile { width: 28px; height: 28px; border-radius: calc(var(--vc-roundness) * 2);
+    & > .work-icon-svg { width: 18px; height: 18px; }
+  }
+}
+.icon-search { position: relative;
+  & > .codicon { position: absolute; inset-block: 0; left: calc(var(--vc-space) * 2.5); display: flex; align-items: center; color: var(--vc-muted); pointer-events: none; }
+  & > .icon-search-input { padding-left: calc(var(--vc-space) * 8); }
+}
+.icon-grid-head { display: flex; justify-content: space-between; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: calc(var(--vc-space) * 0.5); }
+.icon-grid.icon-matches { max-height: 160px; overflow-y: auto; overscroll-behavior: contain; align-content: start; padding-top: calc(var(--vc-space) * 1.5); border-top: 1px solid var(--vc-border); }
+.icon-choice { display: inline-flex; align-items: center; justify-content: center; aspect-ratio: 1; min-height: var(--vc-target, 36px); padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
+  & > .work-icon-svg { width: 20px; height: 20px; }
+  &.none { font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+  &:hover { background: var(--vc-toolbar-hover); }
+  &.on { border-color: var(--vc-focus); background: var(--vc-selected-background); }
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+}
+.icon-loading, .icon-empty { margin: 0; grid-column: 1 / -1; color: var(--vc-muted); font-size: var(--vc-text-secondary); }
+.color-swatches { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2); }
+.color-swatch { width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+  &.on { outline: 2px solid var(--vc-focus); outline-offset: 2px; }
+  &:focus-visible { outline: 2px solid var(--vc-focus); outline-offset: 2px; }
+}
+.dialog-check { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-height: var(--vc-target, auto); cursor: pointer; }

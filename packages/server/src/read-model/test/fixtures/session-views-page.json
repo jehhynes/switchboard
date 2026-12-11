@@ -104,26 +104,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -303,26 +330,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -502,26 +556,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -701,26 +782,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -900,26 +1008,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1099,26 +1234,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1298,26 +1460,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1497,26 +1686,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1683,26 +1899,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -1882,26 +2125,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -2068,26 +2338,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -2254,26 +2551,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -2453,26 +2777,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -2652,26 +3003,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -2824,26 +3202,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -3023,26 +3428,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -3222,26 +3654,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -3421,26 +3880,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -3620,26 +4106,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -3806,26 +4319,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -3965,26 +4505,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -4164,26 +4731,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",
@@ -4350,26 +4944,53 @@
             }
           },
           {
-            "id": "rename",
-            "label": "Rename…",
+            "id": "customize",
+            "label": "Customize…",
             "icon": "edit",
             "group": "notes",
             "form": {
               "subtitle": null,
-              "detail": "Shown in Volant Code only; the ticket keeps its title.",
+              "detail": null,
               "danger": false,
               "clear": null,
               "fields": [
                 {
                   "kind": "line",
                   "key": "text",
+                  "label": "Name",
                   "text": "Inbox badge",
                   "max": 120
+                },
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Icon",
+                  "value": null,
+                  "shapes": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                },
+                {
+                  "kind": "check",
+                  "key": "pinned",
+                  "label": "Pin to the side bar",
+                  "value": false
                 }
               ],
-              "question": "Rename",
+              "question": "Customize work item",
               "action": "Save"
             }
+          },
+          {
+            "id": "pin",
+            "label": "Pin",
+            "icon": "pin",
+            "group": "notes",
+            "form": null
           },
           {
             "id": "comment",

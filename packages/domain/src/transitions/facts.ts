@@ -69,6 +69,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'unsnoozed':
     case 'commented':
     case 'renamed':
+    case 'customized':
     case 'moved':
     case 'position-reset':
       return operatorActionLine(fact, context.now);

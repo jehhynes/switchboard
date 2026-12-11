@@ -72,6 +72,9 @@ const WORK_ITEM_ROW = {
   lastProviderName: null,
   model: null,
   name: null,
+  icon: null,
+  color: null,
+  pinnedAt: null,
 };
 
 const NEW_WORK_ITEM: NewWorkItem = {
@@ -242,6 +245,24 @@ describe('WorkQueries', () => {
     db.close();
   });
 
+  it('lists the pinned work items in the order pinned, and reads a pinned done work item with the list however long ago it was done', () => {
+    const work = new WorkQueries(db, recorder());
+    const ticket = work.insertTicket(NEW_TICKET);
+    const old = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'done', doneAt: 5 });
+    const open = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+
+    work.updateWorkItem(open.id, { pinnedAt: 30 });
+    work.updateWorkItem(old.id, { pinnedAt: 40 });
+
+    expect(work.pinnedWorkItems()).toEqual([open.id, old.id]);
+    expect(work.workItems(100).map((one) => one.id)).toEqual([open.id, old.id]);
+
+    work.updateWorkItem(old.id, { pinnedAt: null });
+
+    expect(work.pinnedWorkItems()).toEqual([open.id]);
+    expect(work.workItems(100).map((one) => one.id)).toEqual([open.id]);
+  });
+
   it('keeps tickets in a database given only its connection and a log', () => {
     const work = new WorkQueries(db, recorder());
     const ticket = work.insertTicket(NEW_TICKET);
@@ -291,7 +312,7 @@ describe('WorkQueries', () => {
     const child = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'finished', readyAt: 12 });
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7', 'fix-7', 'report');
 
-    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null, name: null });
+    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null, name: null, icon: null, color: null, pinnedAt: null });
     expect(work.workItem(99)).toBeNull();
     expect(work.workItemsForTicket(ticket.id).map((one) => one.id)).toEqual([parent.id, child.id]);
     expect(work.workItemsWithStatus('done').map((one) => one.id)).toEqual([parent.id]);

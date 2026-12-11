@@ -1,10 +1,12 @@
 // The dialog over the page: a control's form, drawn from its fields.
 import type { ComponentChildren, VNode } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { GrowingText } from './grow.js';
 import type { PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
-import { chosenTarget, firstSnoozeDay, formReady, formSent, hasLine, hasMainText } from './dialogModel.js';
+import { chosenTarget, firstSnoozeDay, formCleared, formReady, formSent, hasLine, hasMainText } from './dialogModel.js';
+import { TILE_COLORS, isTileColor } from '@volant/shared/list/workLook';
+import { IconPicker } from '../list/workIcon.js';
 import type { FormDialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';
 
@@ -14,7 +16,7 @@ export interface DialogActions {
   current(): { readonly dialog: FormDialog | null; readonly acting: boolean };
   cancel(): void;
   go(sent: RowControl): void;
-  /** The field at `index` holds `value`: a text, the chosen value, or a wake field's day index or `date`. */
+  /** The field at `index` holds `value`: a text, the chosen value, a wake field's day index or `date`, an icon or a colour, or a check box's `true` or `false`. */
   enter(index: number, value: string): void;
   /** A wake field's date picked, as `yyyy-mm-dd`, or cleared with ''. */
   pick(index: number, day: string): void;
@@ -37,6 +39,11 @@ export function renderDialog(dialog: FormDialog | null, acting: boolean, actions
 function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: boolean; actions: DialogActions }) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   const { form } = dialog;
+
+  // A one-line box opens with its text selected, so typing replaces it.
+  useLayoutEffect(() => {
+    cancelButton.current?.closest('.dialog')?.querySelector<HTMLInputElement>('.dialog-line')?.select();
+  }, []);
   // A form not given yet goes back to its text; a missing or early date, to its box.
   const go = (): void => {
     const now = actions.current();
@@ -54,12 +61,12 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
 
     actions.go(sent);
   };
-  // Goes ahead with the main text box empty.
+  // Goes ahead with every field cleared but a check box (`formCleared`).
   const clear = (): void => {
     const now = actions.current();
 
     if (!now.acting && now.dialog !== null) {
-      actions.go({ text: '' });
+      actions.go(formCleared(now.dialog.form));
     }
   };
   const cancel = (
@@ -94,7 +101,8 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
 
 /**
  * A form's field, each input marked with its index: a choice's list, the main text box, a one-line main text box, which Enter sends with `go`,
- * or a wake time's days, a picked date and the choice without one.
+ * with its label and note where it has them, an icon picker, a colour's swatches, a check box, or a wake time's days, a picked date and the
+ * choice without one.
  */
 function formField(dialog: FormDialog, field: PageForm['fields'][number], index: number, actions: DialogActions, go: () => void): VNode {
   const value = dialog.values[index]!;
@@ -132,24 +140,49 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
     );
   }
 
-  if (field.kind === 'line') {
+  if (field.kind === 'icon') {
+    const color = dialog.form.fields.findIndex((one) => one.kind === 'color');
+    const chosen = color === -1 ? '' : dialog.values[color]!;
+
+    return <IconPicker label={field.label} value={value === '' ? null : value} shapes={field.shapes} color={isTileColor(chosen) ? chosen : null} choose={(name) => actions.enter(index, name ?? '')} />;
+  }
+
+  if (field.kind === 'color') {
     return (
-      <input
-        type="text"
-        class="dialog-input dialog-line"
-        data-field={at}
-        maxLength={field.max}
-        aria-label={dialog.form.question}
-        value={value}
-        onInput={(event) => actions.enter(index, event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.isComposing) {
-            event.preventDefault();
-            go();
-          }
-        }}
-      />
+      <div class="dialog-field">
+        <span class="dialog-label" id={`field-${at}-label`}>
+          {field.label}
+        </span>
+        <div class="color-swatches" role="radiogroup" aria-labelledby={`field-${at}-label`}>
+          {TILE_COLORS.map((color) => (
+            <button type="button" role="radio" class={`color-swatch tile-${color}${value === color ? ' on' : ''}`} data-field={at} data-color={color} aria-checked={value === color} aria-label={color} title={color} onClick={() => actions.enter(index, color)}></button>
+          ))}
+        </div>
+      </div>
     );
+  }
+
+  if (field.kind === 'check') {
+    return (
+      <label class="dialog-check">
+        <input type="checkbox" data-field={at} checked={value === 'true'} onChange={(event) => actions.enter(index, String(event.currentTarget.checked))} />
+        <span>{field.label}</span>
+      </label>
+    );
+  }
+
+  if (field.kind === 'line' && field.label !== undefined) {
+    return (
+      <label class="dialog-field">
+        <span class="dialog-label">{field.label}</span>
+        {lineInput(dialog, field, index, actions, go)}
+        {field.note === undefined ? null : <span class="dialog-hint">{field.note}</span>}
+      </label>
+    );
+  }
+
+  if (field.kind === 'line') {
+    return lineInput(dialog, field, index, actions, go);
   }
 
   const first = firstSnoozeDay(dialog.days) ?? undefined;
@@ -214,5 +247,26 @@ function handoffField(dialog: FormDialog, field: Extract<PageForm['fields'][numb
         {size}
       </p>
     </div>
+  );
+}
+
+/** A one-line main text box, named by its label or else the form's question, which Enter sends with `go`. */
+function lineInput(dialog: FormDialog, field: Extract<PageForm['fields'][number], { kind: 'line' }>, index: number, actions: DialogActions, go: () => void): VNode {
+  return (
+    <input
+      type="text"
+      class="dialog-input dialog-line"
+      data-field={String(index)}
+      maxLength={field.max}
+      aria-label={field.label ?? dialog.form.question}
+      value={dialog.values[index]!}
+      onInput={(event) => actions.enter(index, event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.isComposing) {
+          event.preventDefault();
+          go();
+        }
+      }}
+    />
   );
 }

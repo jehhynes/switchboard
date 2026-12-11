@@ -1,6 +1,7 @@
 // The page's list and its header: the rows and groups, the header's sources, notices and choices,
 // and the header's routes: the source toggles, the auto-start switch, Check sources now, the bell's dismissals, the search further back and the list read whole.
 import type { IconTone, Mark } from '../list/marks.js';
+import type { IconShapes, TileColor } from '../list/workLook.js';
 import type { ProviderDescriptor } from './newSessionRoutes.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
@@ -24,6 +25,12 @@ export interface PageRow {
   title: string;
   /** The ticket's title while the work item has a name, which the row's tooltip and the header's show under it; left out otherwise. */
   sourceTitle?: string;
+  /** The work item's icon tile, while it has an icon or a colour chosen: its icon's shapes, null for none, and its colour. */
+  tile?: { icon: IconShapes | null; color: TileColor };
+  /** When the work item was pinned to the side bar, which orders the pinned ones; left out while not pinned. */
+  pinnedAt?: number;
+  /** Whether a pinned work item's current session has a reply or state the operator has not seen; left out otherwise. */
+  unread?: true;
   /** Line 1: the priority dot's tooltip, or null, and the time at its end. */
   priority: string | null;
   time: { text: string; title: string } | null;

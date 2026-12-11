@@ -27,7 +27,7 @@ import type { Links } from '../tabs/linksFeature.js';
 import { listDrawer } from './drawer.js';
 import type { DrawerHosts } from './drawer.js';
 import { StatusIconStrip } from './iconStrip.js';
-import { ListActionsContext, placeAtRow, renderList, renderListPane } from './list.js';
+import { ListActionsContext, pinnedGroup, placeAtRow, renderList, renderListPane } from './list.js';
 import type { ListActions } from './list.js';
 import { listGroups } from './listGroups.js';
 import type { ListSearch } from './search.js';
@@ -427,7 +427,11 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     useLayoutEffect(() => {
       document.title = title;
     }, [title]);
-    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn, itemNumbers.get(), listed.providers()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
+    // On a phone, which has no strip, the Pinned group heads the list.
+    const pinned = isPhone() ? pinnedGroup(shown.groups) : null;
+    const listedGroups = pinned === null ? shown.groups : [pinned, ...shown.groups];
+
+    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn, itemNumbers.get(), listed.providers()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
   /**
    * The left vertical icon strip, drawn into its host by the page's tree; while the maximized column covers the page (`covered`) the list is a
@@ -444,6 +448,24 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     });
     return h(StatusIconStrip, {
       groups: listed.get().groups,
+      icons: listed.icons(),
+      openWorkItem: selection.pending() ?? session.scope()?.workItemId ?? null,
+      // A pinned icon opens its work item, leaving Settings and Task Manager as Work items does, and its menu opens Customize.
+      onOpenPinned: (workItemId) => {
+        const open = (): void => {
+          held.close();
+          drawer.close();
+          listActions.open(`item:${workItemId}`, workItemId);
+        };
+
+        if (settings.isOpen()) {
+          settings.requestClose(open);
+          return;
+        }
+
+        open();
+      },
+      onCustomize: (workItemId) => rowMenuActions.act(`item:${workItemId}`, 'customize'),
       pinned: layout.pinned() && !covered,
       onWorkItems: () => {
         if (settings.isOpen()) {

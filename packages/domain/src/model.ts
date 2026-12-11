@@ -1,4 +1,5 @@
 import type { DoneReason } from '@volant/shared/list/marks';
+import type { TileColor } from '@volant/shared/list/workLook';
 
 /** Work item statuses. */
 export type WorkItemStatus = 'triaging' | 'unstarted' | 'queued' | 'setup' | 'running' | 'awaiting-approval' | 'finished' | 'blocked' | 'failed' | 'done';
@@ -80,6 +81,12 @@ export interface WorkItem {
   lastProviderName?: string | null;
   /** The operator's name for the work item, shown in place of its ticket's title (`shownTitle`); null or absent shows the ticket's title. */
   name?: string | null;
+  /** The work item's icon, by its name in the page's icon set (Lucide's); null or absent for none. */
+  icon?: string | null;
+  /** The colour of the work item's icon tile; null or absent for the default, grey. */
+  color?: TileColor | null;
+  /** When the operator pinned the work item to the side bar, which orders the pinned ones; null or absent while not pinned. */
+  pinnedAt?: number | null;
   /** Provider chosen when this ad-hoc work item was created, used while it has no playbook; absent keeps the configured default. */
   provider?: Provider | null;
   id: number;

@@ -159,6 +159,12 @@
   --vc-attention-badge-foreground: light-dark(#2B2000, #fff);
 }
 /*
+ * A work item's icon tile (list/workIcon.tsx), drawn with a white icon on it: the same in both schemes, each at least 4.3:1 against the white
+ * icon and 3:1 against the bars and the page in either scheme. The colour swatches in Customize show them too.
+ */
+:root { --vc-tile-blue: #2F5EEA; --vc-tile-green: #1F8A4C; --vc-tile-amber: #B26B00; --vc-tile-red: #C93A3A; --vc-tile-purple: #7C4DEB; --vc-tile-teal: #0E7C8A; --vc-tile-pink: #C23C86; --vc-tile-grey: #6B7280; --vc-tile-foreground: #fff; }
+
+/*
  * Shadows, whole box-shadow values in the widget shadow's colour: a popover's (menus, the @ and / lists), a dropdown's (the folder list), a
  * notice's (a toast, Update ready, the ended console's card), a dialog's and Settings', the drawer's, Changes' tree flyout's and the page
  * swiped back's.

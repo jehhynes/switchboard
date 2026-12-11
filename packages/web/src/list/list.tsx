@@ -8,6 +8,9 @@ import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes'
 import { SourceLogo } from './listHeader.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { WindowRows } from './windowRows.js';
+import { WorkTile } from './workIcon.js';
+import { badgeClass, pinnedBadge, pinnedEntries } from './iconStrip.js';
+import type { StripBadgeTone } from './iconStrip.js';
 import { kept } from '../shell/island.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { Menu, placeInView } from '../shell/menu.js';
@@ -69,8 +72,10 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * name in tooltip), optional ticket number when item numbers are shown, secondary links (icon-only by default, with numbers when shown) and
  * Returned right-aligned at the end; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
  * provider's mark right-aligned (`providers`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
+ * A work item's icon tile sits before its title, and a pinned one's pin mark before the time; in the phone's Pinned group, its `badge` (null
+ * for none) and its unread dot take the pin mark's place.
  */
-function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, providers }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; providers: readonly ProviderDescriptor[] }) {
+function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, providers, badge }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; providers: readonly ProviderDescriptor[]; badge?: { count: number; tone: StripBadgeTone } | null | undefined }) {
   const actions = ListActionsContext.use();
   const kind = row.mark?.kind;
   // The questions waiting on the operator: an icon after the title on line 1, where only the title gives up room, so it is never cut or left out;
@@ -256,6 +261,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 <SourceLogo enabled={true} icon={icon} />
                 {row.priority === null ? null : <span class="priority" role="img" title={row.priority} aria-label={row.priority}></span>}
               </span>
+              {row.tile?.icon == null ? null : <WorkTile icon={row.tile.icon} color={row.tile.color} class="row-tile" />}
               <span class="row-title">{row.title}</span>
               {waiting === 0 ? null : (
                 <span class="questions" role="button" tabIndex={-1} aria-label={waitingText} aria-description="Opens the work item at its questions" title={`${waitingText}\nOpens the work item at its questions`} data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
@@ -265,6 +271,13 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                   <span class="codicon codicon-question" aria-hidden="true"></span>
                 </span>
               )}
+              {row.pinnedAt === undefined || badge !== undefined ? null : <span class="codicon codicon-pinned row-pin" role="img" title="Pinned to the side bar" aria-label="Pinned"></span>}
+              {badge == null ? null : (
+                <span class={`${badgeClass(badge.tone)} row-badge`} aria-hidden="true">
+                  {badge.count}
+                </span>
+              )}
+              {badge !== undefined && row.unread === true ? <span class="row-unread" role="img" title="Unread" aria-label="Unread"></span> : null}
               {row.time === null ? null : <span class="row-time" title={row.time.title}>{row.time.text}</span>}
             </span>
             {!hasLine2 ? null : (
@@ -331,6 +344,13 @@ export function placeAtRow(entry: HTMLElement): void {
   placeInView(entry);
 }
 
+/** The phone's Pinned group, which heads the list: the pinned work items in `groups`, in the order pinned; null with none. */
+export function pinnedGroup(groups: readonly PageGroup[]): PageGroup | null {
+  const rows = pinnedEntries(groups).map((entry) => entry.row);
+
+  return rows.length === 0 ? null : { key: 'pinned', title: 'Pinned', glyph: '\u{eba0}', empty: null, rows };
+}
+
 /** A row drawn again only when its row or its place in the list changed (`kept`). */
 const KeptRow = kept(Row);
 const NO_ICONS: Readonly<Record<string, SourceIcon>> = {};
@@ -391,6 +411,8 @@ export function renderList(groups: readonly PageGroup[], selected: number | stri
 
 function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, providers }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>>; closeOn: (row: string) => string; showItemNumbers: boolean; providers: readonly ProviderDescriptor[] }) {
   const actions = ListActionsContext.use();
+  // The Pinned group's rows show the badges their icons on the strip would, from the groups they are in.
+  const badges = new Map(pinnedEntries(groups.filter((group) => group.key !== 'pinned')).map((entry) => [rowKey(entry.row), pinnedBadge(entry)]));
 
   return (
     <nav class="work-list" aria-label="Work items">
@@ -406,11 +428,12 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
           ) : (
             <ul class="rows">
               {shown.map((row) => (
-                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} showItemNumbers={showItemNumbers} providers={providers} />
+                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} showItemNumbers={showItemNumbers} providers={providers} {...(group.key === 'pinned' ? { badge: badges.get(rowKey(row)) ?? null } : {})} />
               ))}
             </ul>
           );
-        const banded = open && rows.some((row) => row.band !== null);
+        // The Pinned group keeps the order pinned, without the bands of the groups its rows come from.
+        const banded = open && group.key !== 'pinned' && rows.some((row) => row.band !== null);
 
         return (
           <section class="group" data-group={group.key} key={group.key}>

@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { rendered } from './rendered.js';
-import { artifact, FakeSource, listGroup, listRow, mainText, message, pageForm, renameForm, reply, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
+import { artifact, customizeAction, resizeTo, customizeForm, FakeSource, listGroup, listRow, mainText, message, pageForm, reply, ROCKET, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
@@ -151,45 +151,118 @@ describe('the page in use', () => {
     expect(root.querySelector('.actions-menu')).toBeNull();
     page.close();
   });
-  it("renames a work item from the header's Actions menu and the row's menu, shows the ticket's title in both tooltips while named, and clears the name", async () => {
+  it("customizes a work item from the header's Actions menu and the row's menu, shows the ticket's title in both tooltips while named, and resets it", async () => {
     const { page, source } = start();
-    const renamed = listRow(1, { title: 'Badge', sourceTitle: 'Fix it', actions: [{ id: 'rename', label: 'Rename…', icon: 'edit', group: 'notes', form: renameForm('Badge', 'Fix it') }] });
+    const named = listRow(1, { title: 'Badge', sourceTitle: 'Fix it', actions: [customizeAction(customizeForm('Badge', { ticketTitle: 'Fix it' }))] });
 
-    await hello(source, { groups: [listGroup('progress', [renamed])], scope: { ...scope, title: 'Badge', workItem: { ...scope.workItem, title: 'Badge' } } });
+    await hello(source, { groups: [listGroup('progress', [named])], scope: { ...scope, title: 'Badge', workItem: { ...scope.workItem, title: 'Badge' } } });
     expect(root.querySelector('#list .row .row-title')!.textContent).toBe('Badge');
     expect(root.querySelector('#list .row')!.getAttribute('title')).toBe('Badge\nTicket title: Fix it');
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Badge');
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Badge\nTicket title: Fix it');
 
-    // The header's Actions menu: Enter in the box saves what it holds.
+    // The header's Actions menu: Enter in the name saves the fields changed.
     await click('button.actions');
-    await click('.actions-menu [data-id="rename"]');
-    expect(root.querySelector('.dialog-title')!.textContent).toBe('Rename');
+    await click('.actions-menu [data-id="customize"]');
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Customize work item');
     const box = root.querySelector<HTMLInputElement>('.dialog input.dialog-line')!;
 
-    expect(box.value).toBe('Badge');
+    expect([box.value, box.selectionStart, box.selectionEnd]).toEqual(['Badge', 0, 5]);
     box.value = ' Inbox badge ';
     box.dispatchEvent(new Event('input', { bubbles: true }));
     await rendered();
+    await click('.dialog .color-swatch[data-color="purple"]');
+    await click('.dialog .dialog-check input');
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     await flush();
-    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, id: 'rename', text: 'Inbox badge' });
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toEqual({ pageKey: 'pk', scopeGen: expect.any(Number) as unknown, opId: expect.any(String) as unknown, workItemId: 1, id: 'customize', text: 'Inbox badge', color: 'purple', pinned: true });
     await rendered();
     expect(root.querySelector('.dialog')).toBeNull();
 
-    // The row's own menu: Clear name sends an empty box.
+    // The row's own menu: Reset clears the name, the icon and the colour, and leaves the pin.
     act(() => void root.querySelector('#list .row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
     await rendered();
-    await click('#list .row-menu [data-id="rename"]');
+    await click('#list .row-menu [data-id="customize"]');
     await click('.dialog [data-action="dialog-clear"]');
     await flush();
-    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, id: 'rename', text: '' });
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toEqual(expect.not.objectContaining({ pinned: expect.anything() as unknown }));
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, id: 'customize', text: '', icon: null, color: null });
 
-    // Once cleared, the row has the ticket's title alone.
+    // Once reset, the row has the ticket's title alone.
     source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
     await rendered();
     expect(root.querySelector('#list .row')!.getAttribute('title')).toBe('Fix it');
     page.close();
+  });
+  it("draws a work item's icon tile before its title in its row and the header, and the phone's Pinned group atop the list with the pins' badges", async () => {
+    const { page, source } = start();
+    const pin = { id: 'pin', label: 'Pin', icon: 'pin', group: 'notes' as const, form: null };
+    const groups = [
+      listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 20, questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] })], { title: 'Blocked on you' }),
+      listGroup('progress', [listRow(1, { title: 'Fix it', pinnedAt: 10, unread: true, tile: { icon: ROCKET, color: 'teal' } })], { title: 'In progress' }),
+      listGroup('done', [listRow(9, { title: 'Shipped', pinnedAt: 30, band: 'Today' })], { title: 'Done' }),
+    ];
+
+    await hello(source, { groups });
+    const sections = [...root.querySelectorAll<HTMLElement>('#list .group')];
+
+    expect(sections.map((one) => [one.dataset['group'], one.querySelector('.group-title')?.textContent, [...one.querySelectorAll('.row-title')].map((title) => title.textContent)])).toEqual([
+      ['pinned', 'Pinned', ['Fix it', 'Ask', 'Shipped']],
+      ['blocked', 'Blocked on you', ['Ask', 'Side']],
+      ['progress', 'In progress', ['Fix it']],
+      ['done', 'Done', []],
+    ]);
+    // Done is folded; a done row's band stays in Done.
+    expect(root.querySelector('#list .group[data-group="pinned"] .band')).toBeNull();
+    // In the Pinned group, the badge and unread dot its strip icon would have; elsewhere, the pin mark.
+    const [pinned, blocked, progress] = sections;
+
+    expect([...pinned!.querySelectorAll('.row')].map((row) => [row.querySelector('.row-badge')?.textContent ?? null, row.querySelector('.row-unread') !== null, row.querySelector('.row-pin') !== null])).toEqual([[null, true, false], ['2', false, false], [null, false, false]]);
+    expect([...blocked!.querySelectorAll('.row')].map((row) => row.querySelector('.row-pin') !== null)).toEqual([true, false]);
+    // The tile sits after the source's logo, before the title, and in the header before the title.
+    expect(progress!.querySelector('.row-title')!.previousElementSibling?.className).toBe('work-tile tile-teal row-tile');
+    expect(root.querySelector('button.picker .picker-text')!.previousElementSibling?.className).toBe('work-tile tile-teal header-tile');
+
+    // A sixth pin is refused with why, in the toast.
+    answers['/row-action'] = { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.' } };
+    act(() => void blocked!.querySelectorAll('.row')[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
+    await rendered();
+    await click('#list .row-menu [data-id="pin"]');
+    await flush();
+    // The row's control runs once the work item it selected shows.
+    source.emit('scope', { scope: { ...scope, title: 'Side', scopeGen: 4, workItem: { ...scope.workItem, workItemId: 2, title: 'Side' }, workItemId: 2 } });
+    await rendered();
+    await flush();
+    await rendered();
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 2, id: 'pin' });
+    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Up to 5 work items can be pinned. Unpin one first.');
+
+    page.close();
+  });
+  it("shows the pinned work items on the strip wider than a phone, not as a Pinned group, opens one from its icon and Customize from its menu", async () => {
+    window.innerWidth = 1920;
+    const { page, source } = start();
+    const customize = customizeAction(customizeForm('Side', { pinned: true }));
+
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', pinnedAt: 5, actions: [customize] })])] });
+    expect(root.querySelector('#list .group[data-group="pinned"]')).toBeNull();
+    expect([...root.querySelectorAll<HTMLElement>('.icon-strip-pinned')].map((one) => one.dataset['pinned'])).toEqual(['2']);
+
+    await click('.icon-strip-pinned[data-pinned="2"]');
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/select')).at(-1)?.body).toMatchObject({ workItemId: 2 });
+
+    act(() => void root.querySelector('.icon-strip-pinned[data-pinned="2"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await rendered();
+    await flush();
+    source.emit('scope', { scope: { ...scope, title: 'Side', scopeGen: 4, workItem: { ...scope.workItem, workItemId: 2, title: 'Side' }, workItemId: 2 } });
+    await rendered();
+    await flush();
+    await rendered();
+    expect(root.querySelector('.dialog-title')?.textContent).toBe('Customize work item');
+    expect(root.querySelector<HTMLInputElement>('.dialog .dialog-check input')?.checked).toBe(true);
+    page.close();
+    resizeTo(700);
   });
   it("runs a row's control by its ID whatever its label says, so a reworded label runs the same action", async () => {
     const { page, source } = start();

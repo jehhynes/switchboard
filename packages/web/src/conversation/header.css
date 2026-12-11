@@ -53,3 +53,7 @@ button.actions { display: flex; align-items: center; justify-content: center; wi
   }
   .actions-menu .menu-row { min-height: var(--vc-target); height: auto; }
 }
+/* The work item's icon tile before its title (list/workIcon.tsx). */
+.picker > .header-tile { width: 20px; height: 20px; border-radius: var(--vc-radius-mark);
+  & > .work-icon-svg { width: 14px; height: 14px; }
+}

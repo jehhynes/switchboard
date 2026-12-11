@@ -27,6 +27,7 @@ import { timelineView } from '../conversation/timelineView.js';
 import type { DiffModule } from '../diff/types.js';
 import { documents as documentsFeature } from '../documents/documents.js';
 import { pageFileIcons } from '../files/fileIcons.js';
+import { registerWorkIconLoader } from '../list/workIcon.js';
 import { watchPictures } from '../files/localLinks.js';
 import { repositoryFeature } from '../files/repositoryFeature.js';
 import { historyFeature } from '../history/historyFeature.js';
@@ -162,6 +163,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const filePollMs = deps.filePollMs ?? FILE_POLL_MS;
   // File type icons, whose mapping loads the first time a list draws one.
   const dropFileIcons = pageFileIcons(store, (...args) => readFetch(...args));
+  const dropWorkIcons = registerWorkIconLoader((...args) => readFetch(...args));
 
   // Mermaid's diagrams in Markdown output (diagrams.ts), none without Mermaid.
   const diagrams = deps.loadMermaid === undefined ? null : mermaidDiagrams(deps.loadMermaid, root, signal);
@@ -491,6 +493,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     diagrams,
     markdownLinks,
     dropFileIcons,
+    dropWorkIcons,
     link,
     session,
     listed,

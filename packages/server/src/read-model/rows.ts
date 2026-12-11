@@ -65,7 +65,7 @@ export type ControlIcon = keyof typeof CONTROL_GLYPHS;
 
 /** Operator events offered by row controls, before the page fills required input. */
 export type RowOperatorEvent =
-  | Extract<FlowEvent, { type: 'start' | 'approve' | 'mark-done' | 'reopen' | 'retry' | 'stop' | 'delete' | 'pick' | 'retriage-pool' | 'restore' | 'rename' }>
+  | Extract<FlowEvent, { type: 'start' | 'approve' | 'mark-done' | 'reopen' | 'retry' | 'stop' | 'delete' | 'pick' | 'retriage-pool' | 'restore' | 'customize' }>
   | (Omit<Extract<FlowEvent, { type: 'snooze' }>, 'until'> & { until?: number | null })
   | (Omit<Extract<FlowEvent, { type: 'comment' }>, 'text'> & { text?: string });
 

@@ -14,6 +14,18 @@ const read = (file, encoding) => readFileSync(resolve(DIR, file), encoding);
 const BRAND = '../../assets/brand';
 
 /**
+ * The work item icons as the page and the server read them (`WorkIconFile` in @volant/shared/list/workLook): Lucide's icons, each as its SVG's
+ * shapes and its search words, and its licence.
+ */
+function workIconFile() {
+  const nodes = JSON.parse(readFileSync(require.resolve('lucide-static/icon-nodes.json'), 'utf8'));
+  const tags = JSON.parse(readFileSync(require.resolve('lucide-static/tags.json'), 'utf8'));
+  const icons = Object.fromEntries(Object.keys(nodes).sort().map((name) => [name, [nodes[name].map(([tag, attributes]) => [tag, Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(value)]))]), (tags[name] ?? []).join(',')]]));
+
+  return JSON.stringify({ license: readFileSync(require.resolve('lucide-static/LICENSE'), 'utf8'), icons });
+}
+
+/**
  * The page's files by their name under /page/, and the CSP sources of its inline scripts. `bundle(entry, define)` answers the script an
  * entry in src bundles to, with `define`'s globals replaced; `diffBuild` names the diff viewer build the page loads.
  */
@@ -54,8 +66,12 @@ export async function pageAssets(bundle, diffBuild) {
   const consoleName = hashedName('console.js', consoleJs);
   const xtermCss = read(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8');
   const xtermName = hashedName('xterm.css', xtermCss);
-  // The page imports the diff viewer and the console from the build it was built with (`__DIFF_BUILD__`, `__CONSOLE_JS__`, `__XTERM_CSS__`).
-  const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName), __XTERM_CSS__: JSON.stringify(xtermName) });
+  // The work item icons, loaded only when the icon picker opens, by the hashed name of this build.
+  const workIcons = workIconFile();
+  const workIconsName = hashedName('work-icons.json', workIcons);
+  // The page imports the diff viewer, the console and the work item icons from the build it was built with (`__DIFF_BUILD__`, `__CONSOLE_JS__`,
+  // `__XTERM_CSS__`, `__WORK_ICONS__`).
+  const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName), __XTERM_CSS__: JSON.stringify(xtermName), __WORK_ICONS__: JSON.stringify(workIconsName) });
   const pageCss = ['src/tokens.css', 'src/shell/shell.css', 'src/conversation/bubbles.css', 'src/conversation/composer.css', 'src/conversation/picker.css', 'src/shell/menu.css', 'src/conversation/questionCard.css', 'src/shell/emptyState.css', 'src/list/list.css', 'src/list/newSession.css', 'src/dialogs/dialogs.css', 'src/conversation/header.css', 'src/tabs/tabs.css', 'src/conversation/timeline.css', 'src/markdown/markdown.css', 'src/files/files.css', 'src/log/log.css', 'src/console/heldSessions.css', 'src/console/console.css', 'src/history/history.css', 'src/shell/toast.css', 'src/pwa/installInvite.css', 'src/connection/connection.css', 'src/shell/opening.css', 'src/tabs/browser.css', 'src/settings/settings.css', 'src/changes/changes.css'].map((name) => read(name, 'utf8')).join('');
 
   shell['codicon.css'] = hashedName('codicon.css', codiconCss);
@@ -83,6 +99,8 @@ export async function pageAssets(bundle, diffBuild) {
     // The console's script and xterm.js's styles, loaded only when a console first shows.
     'console.js': { ...text('text/javascript; charset=utf-8', consoleJs), hashed: consoleName },
     'xterm.css': { ...text('text/css; charset=utf-8', xtermCss), hashed: xtermName },
+    // Lucide's icons for work items (`WorkIconFile`), with its licence; the server reads it too, to check an icon's name and draw it in rows.
+    'work-icons.json': { ...text('application/json', workIcons), hashed: workIconsName },
     'page.css': shellText('page.css', 'text/css; charset=utf-8', pageCss),
     'theme.css': shellText('theme.css', 'text/css; charset=utf-8', theme),
     'codicon.css': shellText('codicon.css', 'text/css; charset=utf-8', codiconCss),

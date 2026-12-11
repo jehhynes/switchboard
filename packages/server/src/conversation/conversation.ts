@@ -296,6 +296,8 @@ export interface ConversationServiceDeps {
   newId(): string;
   /** A state was stored from a reply, which the list row shows. */
   stateAdded?(): void;
+  /** The unread count of a work item's current session changed, which a pinned work item's icon shows as a dot. */
+  unreadChanged?(workItemId: number, count: number): void;
   /** A message was added to a work item's conversation, whose first titles a standalone session. */
   messageAdded?(workItemId: number, text: string): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent; why not, or null. */
@@ -608,6 +610,8 @@ export class ConversationService {
     const session = this.deps.sessions.session(sessionId);
 
     if (session !== null && this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId) {
+      this.deps.unreadChanged?.(session.workItemId, count);
+
       for (const key of this.deps.pageScopes.listing(session.workItemId)) {
         if (this.deps.pageEvents.changed(key, `unread ${session.workItemId}`, count)) {
           this.deps.pageEvents.notify(key, UNREAD, { workItemId: session.workItemId, count });

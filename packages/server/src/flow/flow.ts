@@ -287,7 +287,7 @@ class Flow {
         return refuseWith(applyRetriagePool(store, event));
       case 'snooze':
       case 'comment':
-      case 'rename':
+      case 'customize':
       case 'restore':
         return refuseWith(applyOperatorAction(store.work, store, event, now));
     }

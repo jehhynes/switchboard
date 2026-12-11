@@ -4,6 +4,8 @@ import type { DoneReason } from '@volant/shared/list/marks';
 import type { NewTicket, NewTriage, NewWorkItem } from '@volant/domain/transitions/domain';
 import { pathKey } from '@volant/domain/git/repo';
 import { ADHOC_SOURCE, SCHEDULE_SOURCE } from '@volant/domain/sources/builtInSources';
+import { TILE_COLORS } from '@volant/shared/list/workLook';
+import type { TileColor } from '@volant/shared/list/workLook';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 import { linkChanges, ticketAdded, ticketChanges, triageAdded, triageChanges, triageDiscarded, workItemAdded, workItemChanges, worktreeChanges } from './changes.js';
@@ -134,6 +136,9 @@ const WORK_ITEM: Columns<WorkItem> = {
   lastProviderName: optionalText,
   model: optionalText,
   name: optionalText,
+  icon: optionalText,
+  color: optional(oneOf<TileColor>(Object.fromEntries(TILE_COLORS.map((color) => [color, true])) as Record<TileColor, true>)),
+  pinnedAt: optionalNumber,
 };
 
 /** Reads a `workItems` row; throws naming the column when the row does not hold a work item. */
@@ -280,6 +285,7 @@ export class WorkQueries {
   readonly #workItemsForTicket: StatementSync;
   readonly #workItemsWithStatus: StatementSync;
   readonly #workItems: StatementSync;
+  readonly #pinnedWorkItems: StatementSync;
   readonly #doneSearchEntries: StatementSync;
   readonly #triage: StatementSync;
   readonly #triagesFor: StatementSync;
@@ -333,9 +339,11 @@ export class WorkQueries {
       `SELECT * FROM workItems WHERE id IN (
         SELECT id FROM workItems WHERE status < 'done' OR status > 'done'
         UNION SELECT id FROM workItems WHERE doneAt >= ?
+        UNION SELECT id FROM workItems WHERE pinnedAt IS NOT NULL
         UNION SELECT w.id FROM workItems w JOIN tickets t ON t.id = w.ticketId WHERE t.snoozed = 1
       ) ORDER BY id DESC`,
     );
+    this.#pinnedWorkItems = db.prepare('SELECT id FROM workItems WHERE pinnedAt IS NOT NULL ORDER BY pinnedAt, id');
     this.#doneSearchEntries = db.prepare(
       `SELECT w.id, w.playbook, w.taskPrompt IS NOT NULL AS prompted, w.interactive, w.name,
         w.id = (SELECT MIN(f.id) FROM workItems f WHERE f.ticketId = w.ticketId) AS first,
@@ -524,6 +532,11 @@ export class WorkQueries {
   /** The tickets of `ids` that exist, in one read. */
   ticketsAmong(ids: readonly number[]): Ticket[] {
     return this.#statements.among('tickets', 'id', ids, 'id').map(decodeTicket);
+  }
+
+  /** The IDs of the pinned work items, in the order pinned. */
+  pinnedWorkItems(): number[] {
+    return this.#pinnedWorkItems.all().map((row) => number.read(row['id'], 'workItems', 'id'));
   }
 
   /** The work items of `ids` that exist, in one read. */

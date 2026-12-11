@@ -1,12 +1,13 @@
 import type { FactLog } from '@volant/domain/transitions/historyLine';
-import { comment, rename, restore, snooze } from '@volant/domain/transitions/operatorActions';
+import { comment, customize, restore, snooze } from '@volant/domain/transitions/operatorActions';
 import { UNSNOOZED } from '@volant/domain/transitions/domain';
 import type { Outcome } from '@volant/domain/transitions/domain';
 import type { OperatorActionEvent, OperatorActionFact, TicketChanges } from '@volant/domain/transitions/operatorActions';
 import type { WorkQueries } from '../db/work.js';
+import { isWorkIcon } from '../read-model/workIcons.js';
 
 /** The work queries an operator action reads and writes. */
-type OperatorActionStore = Pick<WorkQueries, 'ticket' | 'updateTicket' | 'workItem' | 'updateWorkItem' | 'addComment'>;
+type OperatorActionStore = Pick<WorkQueries, 'ticket' | 'updateTicket' | 'workItem' | 'updateWorkItem' | 'addComment' | 'pinnedWorkItems'>;
 
 /**
  * Loads the records an operator action declares, runs it, and writes the changes and the History fact it returns; returns the refusal, or
@@ -30,10 +31,11 @@ export function applyOperatorAction(store: OperatorActionStore, log: FactLog<Ope
       return write(restore({ ticket: store.ticket(event.ticketId) }, event), (changes) => writeTicket(store, changes));
     case 'comment':
       return write(comment({ item: store.workItem(event.workItemId) }, event, now), (changes) => store.addComment(changes.comment));
-    case 'rename': {
+    case 'customize': {
       const item = store.workItem(event.workItemId);
+      const records = { item, ticket: item === null ? null : store.ticket(item.ticketId), pinnedElsewhere: store.pinnedWorkItems().filter((id) => id !== event.workItemId).length, isIcon: isWorkIcon };
 
-      return write(rename({ item, ticket: item === null ? null : store.ticket(item.ticketId) }, event), ({ workItem }) => store.updateWorkItem(workItem.id, workItem.patch));
+      return write(customize(records, event, now), ({ workItem }) => store.updateWorkItem(workItem.id, workItem.patch));
     }
   }
 }

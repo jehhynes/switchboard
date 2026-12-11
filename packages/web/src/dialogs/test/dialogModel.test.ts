@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
-import { formDialog, formReady, formSent } from '../dialogModel.js';
-import { mainText, pageForm, renameForm, snoozeForm } from '../../test/pageFixtures.js';
+import { formCleared, formDialog, formReady, formSent } from '../dialogModel.js';
+import { customizeForm, mainText, pageForm, snoozeForm } from '../../test/pageFixtures.js';
 
 describe("a control's form", () => {
   // Monday 5 October 2026, 9:54: Tomorrow wakes on Tuesday at 6am.
@@ -51,8 +51,8 @@ describe("a control's form", () => {
     expect(formSent(dialog)).toEqual({ text: 'Waits for the vendor' });
   });
 
-  it('starts a one-line box on the name, goes ahead once it is not blank, and sends it trimmed', () => {
-    let dialog = open(renameForm('Fix it'));
+  it('starts a one-line box on its text, goes ahead once it is not blank, and sends it trimmed', () => {
+    let dialog = open(pageForm('Label', 'Save', { fields: [{ kind: 'line', key: 'text', text: 'Fix it', max: 120 }] }));
 
     expect(dialog.values).toEqual(['Fix it']);
     expect(formReady(dialog)).toBe(true);
@@ -60,6 +60,33 @@ describe("a control's form", () => {
     expect(formReady(dialog)).toBe(false);
     dialog = { ...dialog, values: [' Inbox badge '] };
     expect(formSent(dialog)).toEqual({ text: 'Inbox badge' });
+  });
+
+  it("starts Customize's fields on the work item's look, goes ahead once one changed, sends each, and resets all but the pin", () => {
+    let dialog = open(customizeForm('Badge', { ticketTitle: 'Fix it', icon: 'rocket', color: 'green', pinned: true }));
+
+    expect(dialog.values).toEqual(['Badge', 'rocket', 'green', 'true']);
+    expect(formReady(dialog)).toBe(false);
+    // Spaces around the name change nothing.
+    dialog = { ...dialog, values: [' Badge ', 'rocket', 'green', 'true'] };
+    expect(formReady(dialog)).toBe(false);
+
+    for (const values of [['Inbox', 'rocket', 'green', 'true'], ['Badge', '', 'green', 'true'], ['Badge', 'rocket', 'teal', 'true'], ['Badge', 'rocket', 'green', 'false'], ['', 'rocket', 'green', 'true']]) {
+      expect(formReady({ ...dialog, values }), values.join()).toBe(true);
+    }
+
+    dialog = { ...dialog, values: [' Inbox ', '', 'teal', 'false'] };
+    expect(formSent(dialog)).toEqual({ text: 'Inbox', icon: null, color: 'teal', pinned: false });
+    // Only the fields changed go, so an unchanged name, even a ticket's title too long to be a name, is left as it is.
+    dialog = { ...dialog, values: [' Badge ', 'rocket', 'teal', 'true'] };
+    expect(formSent(dialog)).toEqual({ color: 'teal' });
+    const long = open(customizeForm('x'.repeat(150)));
+
+    expect(formSent({ ...long, values: ['x'.repeat(150), 'bug', '', 'true'] })).toEqual({ icon: 'bug', pinned: true });
+    expect(formCleared(dialog.form)).toEqual({ text: '', icon: null, color: null });
+
+    // A work item with no look starts with no icon, no colour and no pin.
+    expect(open(customizeForm('Fix it')).values).toEqual(['Fix it', '', '', 'false']);
   });
 
   it('starts a main text box on the text the form gives, and goes ahead with a confirmation at once', () => {

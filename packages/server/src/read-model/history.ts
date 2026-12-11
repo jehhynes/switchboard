@@ -805,6 +805,8 @@ const FIELD_NAMES: Record<PlainField, string> = {
   titleOrigin: 'Title from',
   lastProviderName: "Provider's title",
   name: 'Name',
+  icon: 'Icon',
+  color: 'Colour',
   reports: 'Reports offered',
   focus: 'Read first',
   branch: 'Branch',
