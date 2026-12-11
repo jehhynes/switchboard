@@ -316,6 +316,7 @@ export function composeServices(parts: ServiceParts): Services {
     },
     stop: () => {
       run.stop();
+      flow.close();
       sources.stop();
       roster.stop();
       minute.stop();
@@ -573,6 +574,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       show: (key, workItemId) => {
         scopes.select(key, workItemId);
         conversation.scopesChanged([key]);
+      },
+      shown: (key) => {
+        const scope = scopes.scope(key);
+
+        return scope === null ? null : `${scope.workItemId ?? ''} ${scope.earlier === true ? (scope.sessionId ?? '') : ''}`;
       },
       workItemChanged: () => conversation.workItemChanged(),
     }),

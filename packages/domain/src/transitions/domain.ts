@@ -25,6 +25,8 @@ export class Refusal extends Error {}
 export interface Made {
   workItemId: number;
   sessionId?: string;
+  /** The sessions in a turn New session in this work item… stops before it starts, in place of `sessionId`. */
+  stopping?: string[];
 }
 
 /** A transition's refusal, or what it made and its History fact, which the flow records once the event's other writes are done. */

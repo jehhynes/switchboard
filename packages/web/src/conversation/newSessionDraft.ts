@@ -1,7 +1,7 @@
 // New session in this work item…: an empty draft in the shown work item whose composer types the new session's first
 // message, in a provider chosen from those installed and a model of its own, kept over a reload; nothing starts until that message is sent. The `newDraft` slice holds
 // the draft; only this module writes it, and the page's header and Chat tab read it through `drafting`.
-import { PAGE_SESSION, PROVIDER_LIST } from '@volant/shared/routes/newSessionRoutes';
+import { ITEM_SESSION_STOP_MS, PAGE_SESSION, PROVIDER_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { chosenModel, modelReady, NO_PROVIDER, OTHER_MODEL } from '../list/newSession.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -164,8 +164,9 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
       update({ sending: true });
 
       // A retry after the page moved to another work item goes with no scope generation the server takes, so it never starts there; one after a
-      // reconnect to the same work item takes its new generation.
-      const answer = await server.callRetrying(PAGE_SESSION, () => ({ scopeGen: session.scope()?.workItemId === draft.workItemId ? session.scope()!.scopeGen : -1, opId: draft.opId, provider: draft.provider, model: chosenModel(draft.model, draft.otherModel), text }), SEND_RETRY_MS);
+      // reconnect to the same work item takes its new generation. The server may first wait for the sessions in a turn it stops, so the sends
+      // go on for that wait too.
+      const answer = await server.callRetrying(PAGE_SESSION, () => ({ scopeGen: session.scope()?.workItemId === draft.workItemId ? session.scope()!.scopeGen : -1, opId: draft.opId, provider: draft.provider, model: chosenModel(draft.model, draft.otherModel), text }), ITEM_SESSION_STOP_MS + SEND_RETRY_MS);
       // One change of the slice, read and made at once: a draw it causes can show another work item's draft, which this answer leaves alone.
       const same = still(sent);
 

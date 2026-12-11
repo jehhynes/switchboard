@@ -249,7 +249,18 @@ class Flow {
         return;
       }
       case 'item-session':
-        return this.applied(applyItemSession(store, { ...writes, providerRefusal: (provider) => context.providerRefusal(provider), interactiveRefusal: (provider) => context.interactiveRefusal(provider) }, event));
+        return this.applied(
+          applyItemSession(
+            store,
+            {
+              ...writes,
+              providerRefusal: (provider) => context.providerRefusal(provider),
+              interactiveRefusal: (provider) => context.interactiveRefusal(provider),
+              stop: (stop) => applyStop(store, writes, stop, { resuming: (sessionId) => context.resuming?.(sessionId) === true, guarded: (sessionId) => context.guarded?.(sessionId) === true }),
+            },
+            event,
+          ),
+        );
       case 'conversation-title':
         return applyConversationTitle(store.work, event);
       case 'start':

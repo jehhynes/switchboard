@@ -38,8 +38,11 @@ export function isStartEvent(event: { type: string }): event is StartEvent {
 
 const patch = (item: WorkItem, fields: Partial<Omit<WorkItem, 'id'>>): SessionStep => ({ type: 'work', item, step: { type: 'patch', patch: fields } });
 
-/** The session runs: its state, and the work item's warning, error and guidance its start settled. `item` is its work item. */
-export function sessionStarted(session: Session, item: WorkItem, event: Extract<StartEvent, { type: 'session-started' }>, now: number): SessionStep[] {
+/**
+ * The session runs: its state, and the work item's warning, error and guidance its start settled. `item` is its latest open work item, null
+ * when a newer session replaced it, whose own start the work item shows.
+ */
+export function sessionStarted(session: Session, item: WorkItem | null, event: Extract<StartEvent, { type: 'session-started' }>, now: number): SessionStep[] {
   if (session.state !== 'starting') {
     return [];
   }
@@ -47,6 +50,10 @@ export function sessionStarted(session: Session, item: WorkItem, event: Extract<
   // A session started with no prompt waits for the operator's first message.
   const state = event.startPrompt !== undefined ? { state: 'waiting' as const, stateDetail: event.startPrompt } : { state: session.promptless === true ? ('idle' as const) : ('running' as const), stateDetail: null };
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { nativeSessionId: event.nativeSessionId, shortId: event.shortId, ...state, stateAt: now, ...(event.launchId === undefined ? {} : { launchId: event.launchId }) } }];
+
+  if (item === null) {
+    return steps;
+  }
 
   if (session.stateDetail !== null && item.warning === session.stateDetail) steps.push(patch(item, { warning: null }));
   if (item.error !== null) steps.push(patch(item, { error: null }));
@@ -66,9 +73,9 @@ export function startPending(session: Session, item: WorkItem | null, message: s
   return item === null ? steps : [...steps, patch(item, { warning: message })];
 }
 
-/** A start this server could not confirm: its work item shows why while the session still starts. */
-export function startUnconfirmed(session: Session, item: WorkItem, message: string): SessionStep[] {
-  return session.state === 'starting' ? [patch(item, { error: message })] : [];
+/** A start this server could not confirm: its latest open work item shows why while the session still starts. */
+export function startUnconfirmed(session: Session, item: WorkItem | null, message: string): SessionStep[] {
+  return session.state === 'starting' && item !== null ? [patch(item, { error: message })] : [];
 }
 
 /**

@@ -15,7 +15,9 @@ export type CommandFact =
   | { type: 'adhoc-created' }
   | { type: 'schedule-run' }
   /** A refused New session in this work item…; an accepted one is worded by the session it started. */
-  | { type: 'item-session-asked' };
+  | { type: 'item-session-asked' }
+  /** New session in this work item… that stops the ticket's sessions in a turn first; the new session is worded by its start. */
+  | { type: 'item-session-stopping' };
 
 /** A command fact's History entry. */
 export function commandLine(fact: CommandFact): HistoryLine {
@@ -47,5 +49,7 @@ export function commandLine(fact: CommandFact): HistoryLine {
       return { ...you, icon: 'play', text: 'You ran the schedule now' };
     case 'item-session-asked':
       return { ...you, icon: 'add', text: 'You asked for a new session in this work item' };
+    case 'item-session-stopping':
+      return { ...you, icon: 'debug-stop', text: 'You asked for a new session in this work item, stopping the sessions in a turn first' };
   }
 }

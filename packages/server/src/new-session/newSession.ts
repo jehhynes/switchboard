@@ -5,7 +5,7 @@ import type { NewSessionMade } from '@volant/shared/routes/newSessionRoutes';
 import { pageClosed } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
-import { operationKey, record, repeated } from '../routes/operations.js';
+import { OPERATION_REUSED, operationKey, record, repeated } from '../routes/operations.js';
 import type { OperationKey, Operations } from '../routes/operations.js';
 import { handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
@@ -42,11 +42,14 @@ export interface NewSessionDeps {
   runSchedule(name: string): { workItemId: number } | { refused: string };
   /**
    * Starts a new session of the work item with `prompt`, the operator's first message, in `provider` or else its latest session's, with `model`
-   * when not null: the session, or why not. `made` runs with the session in the transaction that makes it.
+   * when not null, once the sessions of its ticket in a turn were stopped: the session, or why not. `made` runs with the session in the
+   * transaction that makes it.
    */
-  newItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void): { sessionId: string } | { refused: string };
+  newItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void): Promise<{ sessionId: string } | { refused: string }>;
   /** Opens a work item on the page that holds `key`, as its `select` does. */
   show(key: string, workItemId: number): void;
+  /** What the page that holds `key` shows: its work item and the earlier session it chose, as text to compare; null for no page. */
+  shown(key: string): string | null;
   /** Sends each page its work item's entry again. */
   workItemChanged(): void;
 }
@@ -78,6 +81,8 @@ function keep<T>(answers: Map<string, T>, key: string, answer: T): void {
 export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
   // Each success by page key and `opId`; a refusal is not kept, so a retry after it runs again.
   const ran = new Map<string, ReplyTo<typeof SCHEDULE_RUN>>();
+  // New session in this work item… while it waits for the sessions it stopped, by sign-in and `opId`, so a page's retry waits for the same start.
+  const starting = new Map<string, { input: string; reply: Promise<ReplyTo<typeof PAGE_SESSION>> }>();
 
   return [
     // Without `path`, the starting places, the home folder and drives only on this computer's page; with one, its subfolders.
@@ -156,16 +161,37 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
         const chosen = model?.trim() ?? null;
         const operation = newConversation(actor, opId, workItemId, text, provider, chosen);
-        const made = deps.newItemSession(workItemId, text, provider, chosen, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()));
+        const waiting = starting.get(`${actor} ${opId}`);
 
-        if ('refused' in made) {
-          return { status: 409, body: { error: made.refused } };
+        if (waiting !== undefined) {
+          return waiting.input === operation.input ? waiting.reply : { status: 409, body: { error: OPERATION_REUSED } };
         }
 
-        // The page shows the new session, its current one, even when it showed an earlier one when New session in this work item… was chosen.
-        deps.show(key, workItemId);
-        deps.workItemChanged();
-        return { status: 200, body: { workItemId, sessionId: made.sessionId } };
+        const reply = (async (): Promise<ReplyTo<typeof PAGE_SESSION>> => {
+          const before = deps.shown(key);
+          const made = await deps.newItemSession(workItemId, text, provider, chosen, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()));
+
+          if ('refused' in made) {
+            return { status: 409, body: { error: made.refused } };
+          }
+
+          // The page shows the new session, its current one, even when it showed an earlier one when New session in this work item… was chosen,
+          // unless it chose another work item or session while the start waited for a stop.
+          if (deps.shown(key) === before) {
+            deps.show(key, workItemId);
+          }
+
+          deps.workItemChanged();
+          return { status: 200, body: { workItemId, sessionId: made.sessionId } };
+        })();
+
+        starting.set(`${actor} ${opId}`, { input: operation.input, reply });
+
+        try {
+          return await reply;
+        } finally {
+          starting.delete(`${actor} ${opId}`);
+        }
       },
       {
         // The provider and the sign-in first, then a repeat, before the scope generation is checked, since a page that reconnects retries under a

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { NEEDS_HOOKS } from '../../../../claude/src/provider.js';
-import { Harness, issue, settings } from './flowHarness.js';
+import { Harness, issue, playbooks, settings } from './flowHarness.js';
+import { IN_TURN_AGAIN, ITEM_SESSION_STATUS } from '../../../../domain/src/transitions/workItemCommands.js';
 import { heldRecord, threadRecord } from '../../../../domain/src/providers/test/providers.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
@@ -16,8 +17,6 @@ function startOf(actions: FlowAction[]): Extract<FlowAction, { type: 'start-sess
 
   return only(actions.filter((action) => action.type === 'start-session'), 'start-session');
 }
-
-const IN_TURN = 'A session of this work item is in a turn. Wait for it to end, or stop it, before starting a new conversation.';
 
 /** A dev:develop work item whose setup made its worktree and whose task session ran a turn and stopped for the operator. */
 function developed(h: Harness): { setup: string; task: string } {
@@ -104,25 +103,149 @@ describe("New session in this work item… in a work item", () => {
     expect(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'In Codex', provider: 'codex' })).model).toBe('gpt-picked');
   });
 
-  it('refuses an empty message, a work item not yet started or done, a session of its ticket in a turn, and Claude without hooks, starting nothing', () => {
+  it("stops the ticket's session in a turn with Stop first, and starts the new session when sent again once that one ended", () => {
     const h = new Harness();
     const { task } = developed(h);
 
-    expect(h.send({ type: 'item-session', workItemId: 1, prompt: '   ' })).toEqual({ actions: [], refused: 'Write the first message of the new conversation.' });
-
     h.act({ type: 'state-observed', sessionId: task, state: 'running', detail: null });
-    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' })).toEqual({ actions: [], refused: IN_TURN });
-    h.act({ type: 'state-observed', sessionId: task, state: 'waiting', detail: null });
-    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' }).refused).toBe(IN_TURN);
+
+    const asked = h.send({ type: 'item-session', workItemId: 1, prompt: 'Read the docs' });
+
+    expect(asked).toMatchObject({ refused: null, made: { workItemId: 1, stopping: [task] } });
+    expect(asked.actions).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: task, reason: 'operator' })]);
     expect(h.store.sessions.sessionsFor(1)).toHaveLength(2);
 
-    h.act({ type: 'adhoc', prompt: 'Later', repoRoot: 'D:/scratch' });
+    // Sent again while the stop runs, it starts nothing.
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Read the docs', afterStop: true })).toEqual({ actions: [], refused: IN_TURN_AGAIN });
+
+    h.act({ type: 'stop-succeeded', sessionId: task, reason: 'operator', shortId: 'task1234' });
+    expect(h.store.sessions.session(task)!.state).toBe('ended');
+
+    const start = only(h.act({ type: 'item-session', workItemId: 1, prompt: 'Read the docs', afterStop: true }), 'start-session');
+
+    expect(start).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/15619' });
+    expect(start.prompt).toContain('Read the docs');
+    expect(h.item(1)).toMatchObject({ status: 'running', error: null });
+  });
+
+  it('checks its other refusals before it stops a session in a turn, and then stops nothing', () => {
+    const off = new Harness({ settings: settings({ sessions: { installHooks: false } }) });
+    const { task: running } = developed(off);
+
+    off.act({ type: 'state-observed', sessionId: running, state: 'running', detail: null });
+    expect(off.send({ type: 'item-session', workItemId: 1, prompt: 'Hi', provider: 'claude' })).toEqual({ actions: [], refused: NEEDS_HOOKS });
+    expect(off.store.sessions.session(running)!.state).toBe('running');
+  });
+
+  it("leaves the work item to the current session when a replaced one's start result or usage limit arrives late", () => {
+    const h = new Harness();
+    const { task } = developed(h);
+    const current = h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Again' })), 'again123');
+
+    expect(h.store.sessions.sessionsFor(1).at(-1)!.id).toBe(current);
+
+    // A start result of the replaced session that arrives late, as after a server restart during its start.
+    h.store.sessions.updateSession(task, { state: 'starting' });
+    h.act({ type: 'session-start-unconfirmed', sessionId: task, message: 'The start was not confirmed.' });
+    expect(h.item(1).error).toBeNull();
+
+    // A turn of the replaced session, typed in its terminal, ends at a limit: nothing continues it, so it holds no limit.
+    h.act({ type: 'session-started', sessionId: task, nativeSessionId: h.store.sessions.session(task)!.nativeSessionId, shortId: 'task1234' });
+    h.act({ type: 'state-observed', sessionId: task, state: 'failed', detail: 'rate_limit' });
+    expect(h.store.sessions.session(task)!.rateLimit ?? null).toBeNull();
+    expect(h.item(1)).toMatchObject({ status: 'running', error: null });
+  });
+
+  it('starts a work item not started at once, where Start would queue it behind a full slot, and leaves its playbook prompt unrun', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const [busy] = h.poll(issue('1'));
+
+    h.started(only(h.triaged(busy, 'support:defect'), 'start-session'));
+
+    const [waiting] = h.poll(issue('2'));
+
+    expect(h.triaged(waiting, 'dev:question')).toEqual([]);
     expect(h.item(2).status).toBe('unstarted');
-    expect(h.send({ type: 'item-session', workItemId: 2, prompt: 'Hi' }).refused).toBe('A new conversation starts only in a work item whose work has started and is not done.');
 
+    const start = only(h.act({ type: 'item-session', workItemId: 2, prompt: 'Look at the logs first' }), 'start-session');
+
+    expect(start).toMatchObject({ workItemId: 2, kind: 'task', cwd: 'D:/git/widgets' });
+    expect(start.prompt).toContain('Look at the logs first');
+    expect(start.prompt).not.toContain('Answer Issue 2.');
+    expect(h.item(2)).toMatchObject({ status: 'running', playbook: 'dev:question', queuedAt: null });
+    expect(h.store.sessions.sessionsFor(2).map((one) => one.id)).toEqual([start.sessionId]);
+
+    // Start on another work item not started waits for the slot.
+    const [third] = h.poll(issue('3'));
+
+    h.triaged(third, 'dev:question');
+    expect(h.act({ type: 'start', workItemId: 3 })).toEqual([]);
+    expect(h.item(3).status).toBe('queued');
+  });
+
+  it('refuses a work item not started whose playbook needs a worktree, which Start sets up', () => {
+    const develop = { description: 'Plan and build the change', requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' };
+    const h = new Harness({ playbooks: playbooks(undefined, { 'dev:develop': develop }) });
+    const [triage] = h.poll(issue('7'));
+
+    h.triaged(triage, 'dev:develop');
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' })).toEqual({ actions: [], refused: 'This playbook requires a worktree. Start the work item to set one up.' });
+    expect(h.item(1).status).toBe('unstarted');
+  });
+
+  it('returns a done work item to In progress with the new session, whose turn then settles it as any task session', () => {
+    const h = new Harness();
+
+    developed(h);
     h.act({ type: 'mark-done', workItemId: 1 });
-    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi' }).refused).not.toBeNull();
+    expect(h.item(1)).toMatchObject({ status: 'done', doneReason: 'operator' });
+
+    const start = h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'One more thing' })), 'again123');
+
+    expect(h.item(1)).toMatchObject({ status: 'running', doneAt: null, doneReason: null, arrivedAt: null, error: null, warning: null });
+    expect(h.store.sessions.sessionsFor(1).at(-1)!.id).toBe(start);
+
+    // dev:develop offers done, so a turn that ends without it blocks the work item.
+    h.act({ type: 'state-observed', sessionId: start, state: 'idle', detail: null });
+    expect(h.item(1).status).toBe('blocked');
+  });
+
+  it('holds the approval a done work item kept during the new run, so a run that ends without a report returns to it', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('7'));
+
+    h.triaged(triage, 'dev:question');
+
+    const first = h.started(startOf(h.act({ type: 'start', workItemId: 1 })));
+
+    h.report(first, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
+    expect(h.item(1).status).toBe('awaiting-approval');
+    h.act({ type: 'mark-done', workItemId: 1 });
+
+    const again = h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Shorten it' })), 'again123');
+
+    expect(h.item(1).status).toBe('running');
+    expect(h.approval(1)).toMatchObject({ state: 'pending', summary: 'Post the answer' });
+
+    h.act({ type: 'state-observed', sessionId: again, state: 'idle', detail: null });
+    expect(h.item(1).status).toBe('awaiting-approval');
+  });
+
+  it('refuses an empty message, a queued work item and Claude without hooks, starting nothing', () => {
+    const h = new Harness({ settings: settings({ sessions: { concurrency: 1 } }) });
+
+    developed(h);
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: '   ' })).toEqual({ actions: [], refused: 'Write the first message of the new conversation.' });
     expect(h.store.sessions.sessionsFor(1)).toHaveLength(2);
+
+    h.act({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/scratch' });
+    h.act({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/scratch' });
+    only(h.act({ type: 'start', workItemId: 2 }), 'start-session');
+    h.act({ type: 'start', workItemId: 3 });
+    expect(h.item(3).status).toBe('queued');
+    expect(h.send({ type: 'item-session', workItemId: 3, prompt: 'Hi' })).toEqual({ actions: [], refused: ITEM_SESSION_STATUS });
+    expect(h.item(3).status).toBe('queued');
 
     const off = new Harness({ settings: settings({ sessions: { installHooks: false, provider: 'codex' } }) });
 

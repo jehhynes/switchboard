@@ -2,12 +2,14 @@ import type { WorkQueries } from '../db/work.js';
 import type { QueueWait, Ticket, WorkItem, Provider } from '@volant/domain/model';
 import type { Applied } from '@volant/domain/transitions/domain';
 import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
-import { queueRecords, queuedItem, startSession } from './startsStore.js';
+import { freshRefusal, queueRecords, queuedItem, startSession } from './startsStore.js';
 import type { QueueStore, StartContext, StartStore } from './startsStore.js';
 import { markDone, queue, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
 import { itemSession, markedDone, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
+import type { CommandFact } from '@volant/domain/transitions/commandHistory';
+import type { StopEvent } from '@volant/domain/transitions/sessionStop';
 
 /** What the operator's commands on a work item read and write. */
 export interface CommandStore extends StartStore {
@@ -151,14 +153,27 @@ export interface ProviderRefusals {
   interactiveRefusal(provider: Provider): string | null;
 }
 
-/** New session in this work item…: starts the session the transition asks for in the chosen provider, unless that provider refuses. */
-export function applyItemSession(store: CommandStore, context: StartContext & ProviderRefusals, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Applied<never> {
+/** Stop as the page sends it, for a session in a turn New session in this work item… ends first: asks its provider to stop it, or why not. */
+export interface ItemSessionStops {
+  stop(event: StopEvent): string | null;
+}
+
+/**
+ * New session in this work item…: starts the session the transition asks for in the chosen provider, unless that provider refuses, at once
+ * whatever the queue would wait for, since the operator asked for it. While a session of the ticket is in a turn it stops each with Stop
+ * instead, once every refusal has been checked, and starts nothing: the caller sends the event again, with `afterStop`, once they ended. A
+ * done work item's return to In progress is written after the start, which refuses before it writes anything.
+ */
+export function applyItemSession(store: CommandStore, context: StartContext & ProviderRefusals & ItemSessionStops, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Applied<CommandFact> {
   const item = store.work.workItem(event.workItemId);
   const outcome = itemSession(
     {
       item,
-      ticketSessions: item === null ? [] : store.work.workItemsForTicket(item.ticketId).flatMap((one) => store.sessions.sessionsFor(one.id)),
+      ticketItems: item === null ? [] : store.work.workItemsForTicket(item.ticketId),
+      ticket: item === null ? null : ticketOf(store, item),
+      approval: item === null ? null : store.work.approval(item.id),
       provider: item === null ? context.settings.sessions.provider : (store.sessions.sessionsFor(item.id).at(-1)?.provider ?? itemProvider(context.settings, context.playbooks, item)),
+      ticketSessions: item === null ? [] : store.work.workItemsForTicket(item.ticketId).flatMap((one) => store.sessions.sessionsFor(one.id)),
     },
     event,
   );
@@ -167,14 +182,34 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     return outcome;
   }
 
-  const { prompt, provider, model } = outcome.changes;
-  const refused = context.providerRefusal(provider) ?? context.interactiveRefusal(provider);
+  const { prompt, provider, model, reopened, stop } = outcome.changes;
+  const refused = context.providerRefusal(provider) ?? context.interactiveRefusal(provider) ?? freshRefusal(store, context.playbooks, item!);
 
   if (refused !== null) {
     return { refused };
   }
 
+  if (stop.length > 0) {
+    for (const session of stop) {
+      const why = context.stop({ type: 'stop', workItemId: session.workItemId, sessionId: session.id });
+
+      if (why !== null) {
+        return { refused: `The session in a turn cannot be stopped, so no new session started: ${why}` };
+      }
+    }
+
+    return { made: { workItemId: event.workItemId, stopping: stop.map((session) => session.id) }, fact: { type: 'item-session-stopping' } };
+  }
+
   const sessionId = startSession(store, context, item!, { prompt, provider, model });
+
+  if (reopened !== null) {
+    store.work.updateWorkItem(event.workItemId, reopened.patch);
+
+    if (sessionId !== null && reopened.approval !== null) {
+      store.work.setApprovalState(event.workItemId, reopened.approval);
+    }
+  }
 
   return { made: sessionId === null ? null : { workItemId: event.workItemId, sessionId }, fact: null };
 }

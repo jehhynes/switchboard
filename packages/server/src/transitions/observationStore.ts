@@ -275,13 +275,13 @@ export function applyStart(store: ObservationStore, context: ObservationContext,
 
   switch (event.type) {
     case 'session-started':
-      write(store, context, sessionStarted(session, store.work.workItem(session.workItemId)!, event, now));
+      write(store, context, sessionStarted(session, latest(store, session), event, now));
       break;
     case 'session-start-pending':
       write(store, context, startPending(session, latest(store, session), event.message));
       break;
     case 'session-start-unconfirmed':
-      write(store, context, startUnconfirmed(session, store.work.workItem(session.workItemId)!, event.message));
+      write(store, context, startUnconfirmed(session, latest(store, session), event.message));
       break;
     case 'session-start-failed':
       write(store, context, startFailed(session, latest(store, session), event.message, now));

@@ -16,9 +16,12 @@ import { QUESTION_CARD } from '@volant/domain/list/group';
 import type { Activity, Track } from '../activity.js';
 import { questionIndex } from '../conversation/questions.js';
 import { ENDING, ENDS } from '../sessions/lanes.js';
+import { ITEM_SESSION_STOP_MS } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionLanes } from '../sessions/lanes.js';
 import type { SessionStarts } from '../sessions/sessionStarts.js';
 import type { TriageRunner } from '../triage/triageRunner.js';
+
+const STOPPING = 'The server is stopping, so no new session started.';
 
 /** What each flow action is doing, as a restart onto a new build names it while it waits. */
 const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING };
@@ -68,6 +71,8 @@ export class FlowRunner {
   private conversation: ConversationReader = { read: () => {}, catchUp: () => null };
   /** The state each live session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`); `apply` drops a session once it ends. */
   private readonly observed = new Map<string, SessionState>();
+  /** New session in this work item…'s waits on the sessions in a turn it stopped. */
+  private readonly stopWaits = new Set<{ sessionId: string; settle(failure: string | null): void }>();
 
   constructor(private readonly deps: FlowRunnerDeps) {}
 
@@ -115,19 +120,87 @@ export class FlowRunner {
 
   /**
    * Starts a new session of the work item with the operator's first message, as New session in this work item… does, with `model` when not
-   * null: the session, or why not. `made` runs with the session in the event's transaction.
+   * null: the session, or why not. `made` runs with the session in the event's transaction. A session of the ticket in a turn is stopped first,
+   * as Stop does; the new session starts once each stopped one ended, and a stop that fails refuses it with the stop's cause.
    */
-  startItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void): { sessionId: string } | { refused: string } {
+  async startItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void): Promise<{ sessionId: string } | { refused: string }> {
+    const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }), ...(model === null ? {} : { model }) };
+    let stops: Promise<string | null>[] = [];
+    const first = this.itemSession(event, made, (stopping) => {
+      // Before the stops run, so no result is missed.
+      stops = stopping.map((sessionId) => this.stopEnded(sessionId));
+    });
+
+    if (first !== null) {
+      return first;
+    }
+
+    const failed = (await Promise.all(stops)).find((failure) => failure !== null);
+
+    if (this.deps.stopped()) {
+      return { refused: STOPPING };
+    }
+
+    if (failed != null) {
+      return { refused: `The session in a turn did not stop, so no new session started: ${failed}` };
+    }
+
+    return this.itemSession({ ...event, afterStop: true }, made, () => {}) ?? { refused: 'The session was not started.' };
+  }
+
+  /** The server stops: each wait on a stopped session ends, refusing its new session. */
+  close(): void {
+    for (const wait of [...this.stopWaits]) {
+      wait.settle(STOPPING);
+    }
+  }
+
+  /** Sends New session in this work item…: the session it started, or why not; null when it stops sessions in a turn first, which `stopping` names. */
+  private itemSession(event: Extract<FlowEvent, { type: 'item-session' }>, made: (sessionId: string) => void, stopping: (sessionIds: string[]) => void): { sessionId: string } | { refused: string } | null {
     let started = null as string | null;
-    const { refused } = this.send({ type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }), ...(model === null ? {} : { model }) }, (result) => {
+    let stopped = false;
+    const { refused } = this.send(event, (result) => {
       started = result.made?.sessionId ?? null;
 
       if (started !== null) {
         made(started);
+      } else if (result.made?.stopping !== undefined) {
+        stopped = true;
+        stopping(result.made.stopping);
       }
     });
 
-    return refused === null && started !== null ? { sessionId: started } : { refused: refused ?? 'The session was not started.' };
+    return refused !== null ? { refused } : started !== null ? { sessionId: started } : stopped ? null : { refused: 'The session was not started.' };
+  }
+
+  /**
+   * Resolves once a stopped session ended or is gone with null, else with why its stop failed, or that nothing settled it within
+   * `ITEM_SESSION_STOP_MS`. A turn that ends during the stop is not its end, since the stop may still fail.
+   */
+  private stopEnded(sessionId: string): Promise<string | null> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => settle('the stop did not finish in time.'), ITEM_SESSION_STOP_MS);
+      const settle = (failure: string | null): void => {
+        clearTimeout(timer);
+        this.stopWaits.delete(wait);
+        resolve(failure);
+      };
+      const wait = { sessionId, settle };
+
+      timer.unref?.();
+      this.stopWaits.add(wait);
+    });
+  }
+
+  /** Settles the waits on stopped sessions that ended or are gone. */
+  private settleStopWaits(): void {
+    for (const wait of [...this.stopWaits]) {
+      const session = this.deps.store.sessions.session(wait.sessionId);
+
+      if (session === null || session.state === 'ended') {
+        wait.settle(null);
+      }
+    }
   }
 
   /** Runs a schedule now: the run's work item, or why not. */
@@ -307,6 +380,7 @@ export class FlowRunner {
       this.deps.activity.whenResumed(() => this.deps.track(ACTION_REASONS[action.type], () => this.run(action)));
     }
 
+    this.settleStopWaits();
     this.deps.changed();
 
     return result;
@@ -345,6 +419,12 @@ export class FlowRunner {
         ? { type: 'stop-succeeded', sessionId: action.sessionId, reason: action.reason, shortId: action.shortId, ...marks }
         : { type: 'stop-failed', sessionId: action.sessionId, reason: action.reason, message: failure.error, shortId: action.shortId, ...marks },
     );
+
+    if (failure !== null && action.reason === 'operator') {
+      for (const wait of [...this.stopWaits].filter((one) => one.sessionId === action.sessionId)) {
+        wait.settle(failure.error);
+      }
+    }
   }
 }
 

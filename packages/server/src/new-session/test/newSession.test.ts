@@ -8,7 +8,7 @@ import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { providerChoiceError, newSessionRoutes } from '../newSession.js';
 import type { NewSessionDeps } from '../newSession.js';
 import type { RouteContext } from '../../routes/routeHandler.js';
-import { operationKey, record } from '../../routes/operations.js';
+import { OPERATION_REUSED, operationKey, record } from '../../routes/operations.js';
 import { declared } from '../../routes/test/declared.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
@@ -60,8 +60,9 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
       events.push({ type: 'run-schedule', name });
       return name === 'refused' ? { refused: 'nightly already has an open work item.' } : { workItemId: 70 + events.length };
     },
-    newItemSession: () => ({ refused: 'No work item session here.' }),
+    newItemSession: async () => ({ refused: 'No work item session here.' }),
     show: (key, workItemId) => shown.push([key, workItemId]),
+    shown: () => null,
     workItemChanged: () => void changed++,
     ...extra,
   });
@@ -203,7 +204,7 @@ describe("the New session form's routes", () => {
     let keys = 0;
     let scopes: PageScopes | null = null;
     const { answer, store, changed } = setup({
-      newItemSession: (workItemId, prompt, provider, model, recorded) => {
+      newItemSession: async (workItemId, prompt, provider, model, recorded) => {
         if (refuse !== null) return { refused: refuse };
         made.push([workItemId, prompt, provider, model]);
         recorded(`new-${made.length}`);
@@ -274,7 +275,7 @@ describe("the New session form's routes", () => {
     const made: Array<[string | undefined, string | null]> = [];
     let scopes: PageScopes | null = null;
     const { answer, store } = setup({
-      newItemSession: (_workItemId, _prompt, provider, model, recorded) => {
+      newItemSession: async (_workItemId, _prompt, provider, model, recorded) => {
         made.push([provider, model]);
         recorded(`new-${made.length}`);
         return { sessionId: `new-${made.length}` };
@@ -315,5 +316,78 @@ describe("the New session form's routes", () => {
     record(store.operations, operationKey('sign-in', 'new-conversation', 'old', [3, 'Hi', 'codex']), { workItemId: 3, sessionId: 'old-1' }, 1);
     expect(await ask({ opId: 'old', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'old-1' } });
     expect(made).toHaveLength(2);
+  });
+
+  it('answers a retry sent while the start waits for the sessions it stopped with that start, and refuses its opId with other details', async () => {
+    let finish: (() => void) | null = null;
+    let starts = 0;
+    let scopes: PageScopes | null = null;
+    const { answer, store } = setup({
+      newItemSession: (_workItemId, _prompt, _provider, _model, recorded) =>
+        new Promise((resolve) => {
+          starts++;
+          finish = () => {
+            recorded('new-1');
+            resolve({ sessionId: 'new-1' });
+          };
+        }),
+      actor: () => 'sign-in',
+      show: (key, workItemId) => void scopes!.select(key, workItemId),
+    });
+    const view = world();
+
+    scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'pk' });
+    stored(store, view);
+    scopes.update(view.view);
+
+    const page = scopes.openPage();
+
+    scopes.select(page, 3);
+
+    const ask = (text: string) => answer(PAGE_SESSION.path, { pageKey: page, scopeGen: scopes!.scope(page)!.scopeGen, opId: 'w', text, provider: 'codex' }, { key: page, scopes: scopes! });
+    const first = ask('Hi');
+    const retry = ask('Hi');
+
+    expect(await ask('Other')).toEqual({ status: 409, body: { error: OPERATION_REUSED } });
+    finish!();
+    expect(await first).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(await retry).toEqual(await first);
+    expect(starts).toBe(1);
+  });
+
+  it('leaves the page on what it chose while the start waited, and shows the new session otherwise', async () => {
+    let finish: (() => void) | null = null;
+    let showing = 'work item 3';
+    const shows: number[] = [];
+    let scopes: PageScopes | null = null;
+    const { answer, store } = setup({
+      newItemSession: () => new Promise((resolve) => (finish = () => resolve({ sessionId: 'new-1' }))),
+      actor: () => 'sign-in',
+      show: (_key, workItemId) => void shows.push(workItemId),
+      shown: () => showing,
+    });
+    const view = world();
+
+    scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'pk' });
+    stored(store, view);
+    scopes.update(view.view);
+
+    const page = scopes.openPage();
+
+    scopes.select(page, 3);
+
+    const ask = (opId: string) => answer(PAGE_SESSION.path, { pageKey: page, scopeGen: scopes!.scope(page)!.scopeGen, opId, text: 'Hi', provider: 'codex' }, { key: page, scopes: scopes! });
+    const kept = ask('a');
+
+    finish!();
+    expect(await kept).toMatchObject({ status: 200 });
+    expect(shows).toEqual([3]);
+
+    const moved = ask('b');
+
+    showing = 'work item 5';
+    finish!();
+    expect(await moved).toMatchObject({ status: 200 });
+    expect(shows).toEqual([3]);
   });
 });

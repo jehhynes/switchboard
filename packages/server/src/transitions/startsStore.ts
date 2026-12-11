@@ -88,6 +88,22 @@ function startFailed(session: Session): boolean {
   return session.outcome === 'failed' && session.outcomeDetail !== HOLDER_STOPPED;
 }
 
+/** Why New session in this work item… cannot start a task session where its playbook needs a worktree and none is linked. */
+function setupRefusal(store: Pick<StartStore, 'sessions'>, item: WorkItem): string {
+  if (item.status === 'unstarted') {
+    return 'This playbook requires a worktree. Start the work item to set one up.';
+  }
+
+  return retryOffered({ ...item, sessions: store.sessions.sessionsFor(item.id) }) ? 'This playbook requires a worktree. Retry to start setup.' : 'This playbook requires a worktree, and none is linked.';
+}
+
+/** Why New session in this work item… cannot start in the work item, checked before it stops anything: its playbook needs a worktree and none is linked; else null. */
+export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, playbooks: ReadonlyMap<string, Playbook>, item: WorkItem): string | null {
+  const playbook = item.playbook === null ? null : playbooks.get(item.playbook);
+
+  return playbook?.kind === 'task' && playbook.requiresWorktree && store.work.worktreeFor(item.ticketId) === null ? setupRefusal(store, item) : null;
+}
+
 /**
  * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot. `fresh`, from New
  * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup,
@@ -120,7 +136,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const kind: SessionKind = playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';
 
   if (kind === 'setup' && fresh !== null) {
-    throw new Refusal(retryOffered({ ...item, sessions: store.sessions.sessionsFor(item.id) }) ? 'This playbook requires a worktree. Retry to start setup.' : 'This playbook requires a worktree, and none is linked.');
+    throw new Refusal(setupRefusal(store, item));
   }
 
   if (kind === 'task' && setupIn !== null) {

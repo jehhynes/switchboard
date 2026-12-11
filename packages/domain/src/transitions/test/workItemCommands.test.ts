@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../../settings/playbook.js';
-import { editedPrompt, itemSession, markedDone, reopen, retry, SETUP_ONLY, start } from '../workItemCommands.js';
+import { editedPrompt, HOLDS_APPROVAL, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, reopen, retry, SETUP_ONLY, start } from '../workItemCommands.js';
 import type { ReopenRecords } from '../workItemCommands.js';
 
 // The transitions run on records built here: no store, no providers, no harness.
@@ -131,18 +131,57 @@ describe('Reopen', () => {
 describe('New session in this work item…', () => {
   const ASK = { type: 'item-session', workItemId: 4, prompt: '  Look at the logs. ' } as const;
   const item = { id: 4, status: 'finished' as const };
+  const records = (over: Partial<Parameters<typeof itemSession>[0]> = {}): Parameters<typeof itemSession>[0] => ({ item, ticketItems: [item], ticket: { claimKey: null }, approval: null, provider: 'claude', ticketSessions: [{ id: 's1', workItemId: 4, state: 'idle' }], ...over });
 
   it('starts with the trimmed message in the chosen provider, else the work item’s, and the trimmed model chosen, else none', () => {
-    expect(itemSession({ item, ticketSessions: [{ state: 'ended' }, { state: 'idle' }], provider: 'claude' }, ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude', model: null } });
-    expect(itemSession({ item, ticketSessions: [], provider: 'claude' }, { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: null } });
-    expect(itemSession({ item, ticketSessions: [], provider: 'claude' }, { ...ASK, provider: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: 'gpt-5.5' } });
+    expect(itemSession(records(), ASK)).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'claude', model: null, reopened: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, provider: 'codex' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: null, reopened: null, stop: [] } });
+    expect(itemSession(records(), { ...ASK, provider: 'codex', model: ' gpt-5.5 ' })).toEqual({ changes: { prompt: 'Look at the logs.', provider: 'codex', model: 'gpt-5.5', reopened: null, stop: [] } });
   });
 
-  it('refuses a blank message, a work item whose work has not started, a ticket with a session in a turn, and a done or unknown work item', () => {
-    expect(itemSession({ item, ticketSessions: [], provider: 'claude' }, { ...ASK, prompt: ' ' })).toEqual({ refused: 'Write the first message of the new conversation.' });
-    expect(itemSession({ item: { id: 4, status: 'queued' }, ticketSessions: [], provider: 'claude' }, ASK)).toEqual({ refused: 'A new conversation starts only in a work item whose work has started and is not done.' });
-    expect(itemSession({ item, ticketSessions: [{ state: 'running' }], provider: 'claude' }, ASK)).toEqual({ refused: 'A session of this work item is in a turn. Wait for it to end, or stop it, before starting a new conversation.' });
-    expect(itemSession({ item: { id: 4, status: 'done' }, ticketSessions: [], provider: 'claude' }, ASK)).toEqual({ refused: 'The work item is done.' });
-    expect(itemSession({ item: null, ticketSessions: [], provider: 'claude' }, ASK)).toEqual({ refused: 'Unknown work item 4.' });
+  it('starts in a work item not started, in progress, blocked, ready for review or failed, as it is', () => {
+    for (const status of ['unstarted', 'running', 'blocked', 'finished', 'failed'] as const) {
+      expect(itemSession(records({ item: { id: 4, status } }), ASK)).toMatchObject({ changes: { reopened: null } });
+    }
+  });
+
+  it("stops the ticket's sessions in a turn, of any of its work items, before it starts, and refuses when one is in a turn again after that stop", () => {
+    const ticketSessions = [
+      { id: 'old', workItemId: 2, state: 'running' as const },
+      { id: 'idle', workItemId: 4, state: 'idle' as const },
+      { id: 'asks', workItemId: 4, state: 'waiting' as const },
+      { id: 'new', workItemId: 4, state: 'starting' as const },
+      { id: 'gone', workItemId: 4, state: 'ended' as const },
+    ];
+
+    expect(itemSession(records({ ticketSessions }), ASK)).toMatchObject({ changes: { stop: [{ id: 'old', workItemId: 2 }, { id: 'asks', workItemId: 4 }, { id: 'new', workItemId: 4 }] } });
+    expect(itemSession(records({ ticketSessions }), { ...ASK, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
+    expect(itemSession(records(), { ...ASK, afterStop: true })).toMatchObject({ changes: { stop: [] } });
+    // A run that holds the approval would return to it when stopped, which refuses the new session, so it is not stopped.
+    expect(itemSession(records({ ticketSessions, item: { id: 4, status: 'running' }, approval: { state: 'pending' } }), ASK)).toEqual({ refused: HOLDS_APPROVAL });
+    expect(itemSession(records({ item: { id: 4, status: 'running' }, approval: { state: 'pending' } }), ASK)).toMatchObject({ changes: { stop: [] } });
+  });
+
+  it('returns a done work item to In progress, clearing what Reopen clears, and holds an approval it kept during the run', () => {
+    const done = { id: 4, status: 'done' as const };
+    const cleared = { doneAt: null, doneReason: null, arrivedAt: null, warning: null, unassignedAt: null };
+
+    expect(itemSession(records({ item: done, ticketItems: [done] }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared, approval: null } } });
+    expect(itemSession(records({ item: done, ticketItems: [done], approval: { state: 'kept' } }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared, approval: 'pending' } } });
+  });
+
+  it('refuses a blank message, work the server runs or an approval waits on, a done work item Reopen refuses, a claimed one not started, and an unknown one', () => {
+    expect(itemSession(records(), { ...ASK, prompt: ' ' })).toEqual({ refused: 'Write the first message of the new conversation.' });
+
+    for (const status of ['triaging', 'queued', 'setup', 'awaiting-approval'] as const) {
+      expect(itemSession(records({ item: { id: 4, status } }), ASK)).toEqual({ refused: ITEM_SESSION_STATUS });
+    }
+
+    expect(itemSession(records({ item: { id: 4, status: 'done' }, ticketItems: [{ id: 4, status: 'done' }, { id: 7, status: 'running' }] }), ASK)).toEqual({ refused: 'Only the latest work item of a ticket with no open work item can be reopened.' });
+    expect(itemSession(records({ item: { id: 4, status: 'done' }, ticketItems: [{ id: 4, status: 'done' }], ticket: { claimKey: 'assignment-1' } }), ASK)).toEqual({ refused: "Another session claims the ticket's assignment." });
+    expect(itemSession(records({ item: { id: 4, status: 'unstarted' }, ticket: { claimKey: 'assignment-1' } }), ASK)).toEqual({ refused: "Another session claims the ticket's assignment." });
+    // A claim does not hold back work that has started.
+    expect(itemSession(records({ ticket: { claimKey: 'assignment-1' } }), ASK)).toHaveProperty('changes');
+    expect(itemSession(records({ item: null, ticket: null }), ASK)).toEqual({ refused: 'Unknown work item 4.' });
   });
 });

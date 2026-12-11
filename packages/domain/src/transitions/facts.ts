@@ -94,6 +94,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'adhoc-created':
     case 'schedule-run':
     case 'item-session-asked':
+    case 'item-session-stopping':
       return commandLine(fact);
     case 'session-started':
     case 'session-start-failed':

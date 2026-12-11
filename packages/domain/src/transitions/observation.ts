@@ -125,8 +125,9 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   const atLimit = waitsOnLimit(current);
 
   // A turn's end decides whether the session is still needed. Its provider's release decides when it ends, and whether a new turn
-  // cancels it: a held Claude session's waits until it is idle past the limit again, and a Codex thread's is refused while a turn runs.
-  if (TURN_ENDED.includes(state) && !atLimit) {
+  // cancels it: a held Claude session's waits until it is idle past the limit again, and a Codex thread's is refused while a turn runs. Only
+  // the latest session of an open work item waits on its limit; the end rule ends a replaced one's wait.
+  if (TURN_ENDED.includes(state) && (!atLimit || item === null)) {
     steps.push({ type: 'end-held', session: current });
   }
 

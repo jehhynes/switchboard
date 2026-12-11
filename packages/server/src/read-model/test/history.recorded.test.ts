@@ -495,7 +495,7 @@ describe('History of recorded runs', () => {
     run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     run.send({ type: 'conversation-title', workItemId: 1, text: 'Badge counts', origin: 'provider-auto' });
     run.send({ type: 'item-session', workItemId: 1, prompt: 'And the inbox?' });
-    run.send({ type: 'item-session', workItemId: 1, prompt: 'Again?' });
+    run.send({ type: 'item-session', workItemId: 1, prompt: ' ' });
     // A resume's launch, and a release asked or cancelled, change nothing History shows, so they store no event.
     run.send({ type: 'resuming', sessionId: 's2', launchId: 'launch-2' });
     run.send({ type: 'idle-release', sessionId: 's1' });
@@ -513,8 +513,36 @@ describe('History of recorded runs', () => {
     expect(run.views().flatMap((view) => (view as HistoryView).sections.flatMap((section) => section.entries)).find((entry) => entry.refused !== null)).toMatchObject({
       category: 'you',
       text: 'You asked for a new session in this work item',
-      refused: 'A session of this work item is in a turn. Wait for it to end, or stop it, before starting a new conversation.',
+      refused: 'Write the first message of the new conversation.',
     });
+  });
+
+  it('shows New session in this work item… on a done work item as its return to In progress', () => {
+    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
+
+    run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
+    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+    run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+    run.send({ type: 'mark-done', workItemId: 1 });
+    run.send({ type: 'item-session', workItemId: 1, prompt: 'One more thing' });
+
+    expect((run.views()[0] as HistoryView).sections[0]!.entries.at(-1)).toMatchObject({ category: 'session', text: 'Task session starting in D:/git/app', lines: ['Status: Done → Running'], refused: null });
+  });
+
+  it('shows New session in this work item… beside a session in a turn as the stop it asks for, then the stop and the new start', () => {
+    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
+
+    run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
+    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+    run.send({ type: 'item-session', workItemId: 1, prompt: 'One more thing' });
+    run.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator', shortId: 'abc12345' });
+    run.send({ type: 'item-session', workItemId: 1, prompt: 'One more thing', afterStop: true });
+
+    expect((run.views()[0] as HistoryView).sections[0]!.entries.slice(-3).map((entry) => [entry.category, entry.text])).toEqual([
+      ['you', 'You asked for a new session in this work item, stopping the sessions in a turn first'],
+      ['session', expect.stringContaining('abc12345')],
+      ['session', 'Task session starting in D:/git/app'],
+    ]);
   });
 
   it('words those runs from the facts their transitions recorded, a refusal from what it asked, and other events from their changes', () => {

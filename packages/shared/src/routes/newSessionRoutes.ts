@@ -118,6 +118,12 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   timeoutMs: COMMAND_MS,
 };
 
+/**
+ * How long New session in this work item… waits for the sessions in a turn it stopped to end: a stop can wait behind a start for the start's
+ * deadline (120 s) and then run to its own (60 s); the page keeps sending it while the server waits.
+ */
+export const ITEM_SESSION_STOP_MS = 190_000;
+
 export type ItemSession = {
   scopeGen: number;
   /** The draft's operation ID, the same for its retries, so the server starts one session. */

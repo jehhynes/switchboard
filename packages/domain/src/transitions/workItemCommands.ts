@@ -4,6 +4,7 @@ import { playbookRefusal } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
 import { TURN_ENDED } from './observation.js';
+import { TURN_IN_PROGRESS } from './starts.js';
 
 /**
  * The operator's commands on a work item: Start, Retry, Reopen, Mark done and New session in this work item…. Each
@@ -21,9 +22,9 @@ export type WorkItemCommandEvent =
   /**
    * New session in this work item… on the web page: a new session of the work item, in its folder, with `prompt`, the
    * operator's first message, as its prompt; in `provider`, else its latest session's; with `model`, a model of `provider`'s, else the model it
-   * would start with otherwise.
+   * would start with otherwise. `afterStop`: sent again once the sessions in a turn it stopped ended, so a session in a turn again refuses it.
    */
-  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string };
+  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string; afterStop?: true };
 
 /** The operator's text, such as Start's guidance or a comment, trimmed, or null when blank. */
 export function textOf(text: string | null | undefined): string | null {
@@ -156,6 +157,9 @@ export function retry({ item, latest, worktree, triage }: RetryRecords, event: E
   return { changes: { next: failedAtTriage({ ...item, triage }) ? 'triage' : 'queue' } };
 }
 
+/** What Reopen clears of a done work item besides its status, error and queue time. */
+const DONE_CLEARED = { doneAt: null, doneReason: null, arrivedAt: null, warning: null, unassignedAt: null } as const satisfies Partial<NewWorkItem>;
+
 export interface ReopenRecords {
   item: Pick<WorkItem, 'id' | 'status' | 'interactive' | 'playbook' | 'taskPrompt'> | null;
   /** The work items of its ticket, and the ticket; empty and null with no work item. */
@@ -199,7 +203,7 @@ export function reopen({ item, ticketItems, ticket, latest, approval }: ReopenRe
   return {
     changes: {
       session,
-      status: { status, doneAt: null, doneReason: null, arrivedAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null },
+      status: { status, ...DONE_CLEARED, error: null, queuedAt: null },
       ...(kept && !turnEnded ? { approval: 'pending' as const } : {}),
     },
   };
@@ -207,22 +211,45 @@ export function reopen({ item, ticketItems, ticket, latest, approval }: ReopenRe
 
 export interface ItemSessionRecords {
   item: Pick<WorkItem, 'id' | 'status'> | null;
-  /** The states of every session of the work item's ticket. */
-  ticketSessions: readonly Pick<Session, 'state'>[];
+  /** The work items of its ticket, and the ticket; empty and null with no work item. */
+  ticketItems: readonly Pick<WorkItem, 'id' | 'status'>[];
+  ticket: Pick<Ticket, 'claimKey'> | null;
+  /** The work item's approval, which a done work item kept for Reopen; null for none. */
+  approval: Pick<Approval, 'state'> | null;
   /** The provider of the work item's latest session, else the one its next session starts in. */
   provider: Provider;
+  /** The sessions of the work item's ticket, of any of its work items. */
+  ticketSessions: readonly Pick<Session, 'id' | 'workItemId' | 'state'>[];
 }
 
-/**
- * New session in this work item…: another session of the work item, started at once with the operator's first
- * message as its prompt, in the folder its sessions run in; its earlier sessions stay, read-only on the page. Only a work item whose work has
- * started and stopped for the operator takes one, and never while a session of its ticket is in a turn.
- */
-export function itemSession({ item, ticketSessions, provider }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<{ prompt: string; provider: Provider; model: string | null }> {
-  const refused = openRefusal(item, event.workItemId);
+/** What New session in this work item… starts; for a done work item, what its return to In progress clears and the approval its run holds. */
+export interface ItemSessionChanges {
+  prompt: string;
+  provider: Provider;
+  model: string | null;
+  reopened: { patch: Partial<NewWorkItem>; approval: 'pending' | null } | null;
+  /** The ticket's sessions in a turn, which Stop ends before the new session starts; none to start it now. */
+  stop: Pick<Session, 'id' | 'workItemId'>[];
+}
 
-  if (refused !== null || item === null) {
-    return { refused: refused ?? `Unknown work item ${event.workItemId}.` };
+/** The statuses in which a new session would cut across work the server runs or a decision the operator owes: triage, the queue, setup and an approval. */
+const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup', 'awaiting-approval']);
+
+export const ITEM_SESSION_STATUS = 'A new session cannot start while the work item is triaging, queued, setting up a worktree or awaiting approval.';
+
+export const HOLDS_APPROVAL = 'The session in a turn holds the approval the work item waits on, and a stop returns it to that approval, so no new session started.';
+
+export const IN_TURN_AGAIN = 'A session of this ticket is in a turn again since it was stopped, so no new session started.';
+
+/**
+ * New session in this work item…: another session of the work item, started at once with the operator's first message as its prompt, in the
+ * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, read-only on the page. A session of the ticket in a
+ * turn is stopped first, as Stop does, so none is left running where the page cannot answer it; the new session starts once it ended. A work item not started starts with it, as Start would, but at once and without its playbook's prompt; a done one returns to In
+ * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another session claims the ticket's assignment.
+ */
+export function itemSession({ item, ticketItems, ticket, approval, provider, ticketSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
+  if (item === null || ticket === null) {
+    return { refused: `Unknown work item ${event.workItemId}.` };
   }
 
   const prompt = event.prompt.trim();
@@ -231,13 +258,32 @@ export function itemSession({ item, ticketSessions, provider }: ItemSessionRecor
     return { refused: 'Write the first message of the new conversation.' };
   }
 
-  if (item.status !== 'running' && item.status !== 'blocked' && item.status !== 'finished' && item.status !== 'failed') {
-    return { refused: 'A new conversation starts only in a work item whose work has started and is not done.' };
+  if (NO_ITEM_SESSION.has(item.status)) {
+    return { refused: ITEM_SESSION_STATUS };
   }
 
-  if (ticketSessions.some((one) => one.state !== 'ended' && !TURN_ENDED.includes(one.state))) {
-    return { refused: 'A session of this work item is in a turn. Wait for it to end, or stop it, before starting a new conversation.' };
+  if (item.status === 'done') {
+    const refused = reopenRefusal(item, ticketItems, ticket);
+
+    if (refused !== null) {
+      return { refused };
+    }
+  } else if (item.status === 'unstarted' && ticket.claimKey != null) {
+    return { refused: "Another session claims the ticket's assignment." };
   }
 
-  return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model) } };
+  const stop = ticketSessions.filter((one) => TURN_IN_PROGRESS.includes(one.state)).map(({ id, workItemId }) => ({ id, workItemId }));
+
+  if (stop.length > 0 && event.afterStop === true) {
+    return { refused: IN_TURN_AGAIN };
+  }
+
+  // Stop returns a run that holds the approval to it, which refuses the new session, so the run is not stopped for nothing.
+  if (stop.length > 0 && item.status !== 'done' && approval?.state === 'pending') {
+    return { refused: HOLDS_APPROVAL };
+  }
+
+  const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED }, approval: approval?.state === 'kept' ? ('pending' as const) : null } : null;
+
+  return { changes: { prompt, provider: event.provider ?? provider, model: textOf(event.model), reopened, stop } };
 }

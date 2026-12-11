@@ -10,7 +10,7 @@ import type { Settings } from '../settings/settings.js';
  */
 
 /** States of a session whose turn is in progress; an idle or failed session waits for the operator and holds nothing back. */
-const TURN_IN_PROGRESS: readonly SessionState[] = ['starting', 'running', 'waiting'];
+export const TURN_IN_PROGRESS: readonly SessionState[] = ['starting', 'running', 'waiting'];
 
 /** A session that has not ended, with its work item and ticket as the queue reads them. */
 export type LiveSession = Pick<Session, 'id' | 'shortId' | 'state' | 'provider' | 'rateLimit'> & {
