@@ -629,6 +629,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       config.stop();
       services.stop();
       linkStates.stop();
+      remote.stop();
 
       await closeWhenQuiet({
         quiet: activity.settled().then(() => {
