@@ -199,7 +199,7 @@
 
 
 /*
- * The background image (Settings' Appearance, pageBackground.tsx), under the page while one is set: faded towards the overlay, the scheme's
+ * The scheme's background image (Settings' Appearance, pageBackground.tsx), under the page while it has one: faded towards the overlay, the scheme's
  * deepest colour, by Dim. The panes then take these translucent copies of their surfaces: the darker a surface, the more opaque, and the
  * conversation least, so the page's structure stays readable while the image shows most where the page is lightest; dark's are more opaque,
  * since a bright image shows through a dark pane the most, and dark's conversation as opaque as its bars. With Dim and Blur at their defaults,

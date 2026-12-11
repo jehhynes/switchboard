@@ -49,7 +49,7 @@ import { ARTIFACT, LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/file
 import { item, session } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
-import { BackgroundImage, backgroundRoutes } from '../../settings/background.js';
+import { backgroundImages, backgroundRoutes } from '../../settings/background.js';
 
 let dir: string;
 
@@ -187,7 +187,7 @@ describe('the web page routes', () => {
     const backgroundChanges: number[] = [];
 
     mkdirSync(join(dir, 'volant'), { recursive: true });
-    const background = new BackgroundImage(join(dir, 'volant'), () => backgroundChanges.push(backgroundChanges.length + 1));
+    const background = backgroundImages(join(dir, 'volant'), () => backgroundChanges.push(backgroundChanges.length + 1));
 
     mkdirSync(join(folder, 'chat', 'page'), { recursive: true });
     writeFileSync(join(folder, 'chat', 'page.html'), '<script>1</script>');
@@ -1237,7 +1237,7 @@ describe('the web page routes', () => {
     await until(() => (closed.includes('page-1') ? true : null));
   });
 
-  it('sets the background image from an open page, serves it to the signed-in page under its version as ETag, and removes it', async () => {
+  it("sets a scheme's background image from an open page, serves it to the signed-in page under its version as ETag, and removes it", async () => {
     const { url, backgroundChanges } = await serve();
     const cookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
@@ -1249,8 +1249,8 @@ describe('the web page routes', () => {
     const origin = `http://127.0.0.1:${http.port}`;
     const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('dusk')]);
     const version = createHash('sha256').update(png).digest('hex').slice(0, 16);
-    const upload = (bytes: Buffer, headers: Record<string, string> = { Cookie: cookie, Origin: origin }, key = 'page-1') => sendBytes(http.port, `/v1/conversation/background-upload?pageKey=${key}&name=dusk.png`, { 'Content-Type': 'image/png', ...headers }, bytes);
-    const image = (headers: Record<string, string>) => send(http.port, 'GET', `/v1/conversation/background?v=${version}`, headers);
+    const upload = (bytes: Buffer, headers: Record<string, string> = { Cookie: cookie, Origin: origin }, key = 'page-1') => sendBytes(http.port, `/v1/conversation/background-upload?pageKey=${key}&scheme=dark&name=dusk.png`, { 'Content-Type': 'image/png', ...headers }, bytes);
+    const image = (headers: Record<string, string>, scheme = 'dark') => send(http.port, 'GET', `/v1/conversation/background?scheme=${scheme}&v=${version}`, headers);
 
     // No image yet; a page key of no open page, another origin and a GIF are refused, and none changes the background.
     expect((await image({ Cookie: cookie })).status).toBe(404);
@@ -1273,8 +1273,11 @@ describe('the web page routes', () => {
     expect((await image({ Cookie: cookie, 'If-None-Match': `"${version}"` })).status).toBe(304);
     expect((await image({ Cookie: cookie, 'If-None-Match': '"older"' })).status).toBe(200);
     expect((await image({})).status).toBe(401);
+    // The other scheme has none, and an address without a scheme is refused.
+    expect((await image({ Cookie: cookie }, 'light')).status).toBe(404);
+    expect((await send(http.port, 'GET', `/v1/conversation/background?v=${version}`, { Cookie: cookie })).status).toBe(400);
 
-    const removed = await send(http.port, 'POST', '/v1/conversation/background-remove', { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, { pageKey: 'page-1' });
+    const removed = await send(http.port, 'POST', '/v1/conversation/background-remove', { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, { pageKey: 'page-1', scheme: 'dark' });
 
     expect([removed.status, JSON.parse(removed.body)]).toEqual([200, { removed: true }]);
     expect(backgroundChanges).toEqual([1, 2]);

@@ -100,8 +100,8 @@ export const WEB_FIELDS: readonly Field[] = [
 ];
 
 /**
- * `web.background`: how the background image shows behind the page on every device. The defaults keep muted text readable over a light or a
- * dark picture (theme.test.ts); lower values show more of it.
+ * `web.background.light` and `web.background.dark`: how each colour scheme's background image shows behind the page on every device. The
+ * defaults keep muted text readable over a light or a dark picture (theme.test.ts); lower values show more of it.
  */
 export const BACKGROUND_FIELDS: readonly Field[] = [
   { key: 'dim', label: 'Dim', type: 'integer', help: "Fades the image towards the page's colour.", default: 60, min: 0, max: 90, unit: '%' },

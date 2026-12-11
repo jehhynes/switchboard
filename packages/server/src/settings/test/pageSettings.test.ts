@@ -7,9 +7,9 @@ import { PageSettings } from '../pageSettings.js';
 function setup() {
   const pages = new Set(['p1', 'p2']);
   const pageEvents = new PageEvents({ isPage: (key) => pages.has(key), now: () => 0 });
-  let web: WebSettings = { ...DEFAULT_SETTINGS.web, foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, background: { dim: 40, blur: 12 } };
-  let image: string | null = null;
-  const settings = new PageSettings(pageEvents, () => web, () => image);
+  let web: WebSettings = { ...DEFAULT_SETTINGS.web, foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, background: { light: { dim: 70, blur: 30 }, dark: { dim: 40, blur: 12 } } };
+  let images: { light: string | null; dark: string | null } = { light: null, dark: null };
+  const settings = new PageSettings(pageEvents, () => web, () => images);
   const open = (key: string) => {
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
@@ -17,14 +17,14 @@ function setup() {
     return frames;
   };
 
-  return { settings, open, pages, setWeb: (next: Partial<WebSettings>) => void (web = { ...web, ...next }), setImage: (next: string | null) => void (image = next) };
+  return { settings, open, pages, setWeb: (next: Partial<WebSettings>) => void (web = { ...web, ...next }), setImages: (next: typeof images) => void (images = next) };
 }
 
 describe('PageSettings', () => {
   it("puts the page's view settings, and only those, in each hello", () => {
     const { open } = setup();
 
-    expect(open('p1')[0]!['settings']).toEqual({ foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, background: { dim: 40, blur: 12, image: null } });
+    expect(open('p1')[0]!['settings']).toEqual({ foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, background: { light: { dim: 70, blur: 30, image: null }, dark: { dim: 40, blur: 12, image: null } } });
   });
 
   it("sends every page its view settings as they are now on a reload, and its Settings settings-reloaded", () => {
@@ -52,14 +52,14 @@ describe('PageSettings', () => {
     expect(other.slice(1).map((frame) => frame.type)).toEqual(['settings-reloaded']);
   });
 
-  it('sends every page its view settings with the new image version, and nothing to its Settings, when the background image changes', () => {
-    const { settings, open, setImage } = setup();
+  it("sends every page its view settings with each scheme's image version, and nothing to its Settings, when a background image changes", () => {
+    const { settings, open, setImages } = setup();
     const page = open('p1');
 
-    setImage('ba897a741c785036');
+    setImages({ light: null, dark: 'ba897a741c785036' });
     settings.viewsChanged();
 
-    expect(page.slice(1)).toMatchObject([{ type: 'settings', settings: { foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, background: { dim: 40, blur: 12, image: 'ba897a741c785036' } } }]);
+    expect(page.slice(1)).toMatchObject([{ type: 'settings', settings: { foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, background: { light: { dim: 70, blur: 30, image: null }, dark: { dim: 40, blur: 12, image: 'ba897a741c785036' } } } }]);
     expect(page).toHaveLength(2);
   });
 });

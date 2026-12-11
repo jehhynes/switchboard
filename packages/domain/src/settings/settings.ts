@@ -1,3 +1,5 @@
+import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
+import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import type { Field } from '@volant/shared/settings/field';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { ProviderDeclarations } from '../contract/provider.js';
@@ -71,15 +73,18 @@ export interface ViewSettings {
   messageTimes: boolean;
   /** Hold to talk (`web.holdToTalk`). */
   holdToTalk: boolean;
-  /** The background image's Dim and Blur (`web.background`), and its version, or null with none. */
-  background: BackgroundSettings & { image: string | null };
+  /** Each colour scheme's background image: its Dim and Blur (`web.background.<scheme>`), and its version, or null with none. */
+  background: Record<BackgroundScheme, BackgroundLook & { image: string | null }>;
 }
 
-/** How the background image shows: `dim` the percentage it fades towards the page's colour, `blur` its blur radius in pixels. */
-export interface BackgroundSettings {
+/** How a background image shows: `dim` the percentage it fades towards the page's colour, `blur` its blur radius in pixels. */
+export interface BackgroundLook {
   dim: number;
   blur: number;
 }
+
+/** `web.background`: each colour scheme's Dim and Blur. */
+export type BackgroundSettings = Record<BackgroundScheme, BackgroundLook>;
 
 /** The web page. */
 export interface WebSettings {
@@ -105,7 +110,7 @@ export interface WebSettings {
   foldReplyDetails: boolean;
   /** The experimental hold-to-talk mic button on a touch screen; off by default. */
   holdToTalk: boolean;
-  /** How the background image, when one is set, shows behind the page on every device. */
+  /** How each colour scheme's background image, when one is set, shows behind the page on every device. */
   background: BackgroundSettings;
 }
 
@@ -674,7 +679,13 @@ function parseWeb(read: Reader, webIn: Json): WebSettings {
     },
   );
 
-  return { ...fields, background: readFields(read, read.section(all, 'background', 'web.background'), 'web.background', BACKGROUND_FIELDS) } as unknown as WebSettings;
+  const backgroundIn = read.section(all, 'background', 'web.background');
+
+  read.unknown(backgroundIn, BACKGROUND_SCHEMES, 'web.background');
+
+  const background = Object.fromEntries(BACKGROUND_SCHEMES.map((scheme) => [scheme, readFields(read, read.section(backgroundIn, scheme, `web.background.${scheme}`), `web.background.${scheme}`, BACKGROUND_FIELDS)]));
+
+  return { ...fields, background } as unknown as WebSettings;
 }
 
 /** A source's `explorerFolders`: distinct plain relative folder paths; a trailing slash is dropped. */

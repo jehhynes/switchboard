@@ -7,6 +7,7 @@ import { connectionSlice } from '../connection/connectionSlice.js';
 import { upload } from '../connection/call.js';
 import { pageCommands } from '../connection/pageCommands.js';
 import { FAILURE_TEXT, READ_MS, timedFetch } from '../connection/request.js';
+import { LIGHT_SCHEME } from '../console/console.js';
 import { consoleFeature } from '../console/consoleFeature.js';
 import type { ConsoleModule } from '../console/consoleFeature.js';
 import { heldSessions } from '../console/heldSessions.js';
@@ -332,8 +333,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         held.close();
       },
       background: {
-        image: () => settingsShown.background()?.image ?? null,
-        set: async (file) => {
+        image: (scheme) => settingsShown.background()?.[scheme].image ?? null,
+        set: async (scheme, file) => {
           const key = link.key();
 
           if (key === null) {
@@ -341,15 +342,15 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
           }
 
           try {
-            const answer = await upload(timers, BACKGROUND_UPLOAD, key, { name: file.name }, file, signal);
+            const answer = await upload(timers, BACKGROUND_UPLOAD, key, { scheme, name: file.name }, file, signal);
 
             return 'value' in answer ? null : String(answer.failed.body['error'] ?? `${file.name} was not set as the background (status ${answer.failed.status}).`);
           } catch (failure) {
             return `${file.name} was not set as the background: the server did not answer (${String(failure)}).`;
           }
         },
-        remove: async () => {
-          const answer = await callRoute(BACKGROUND_REMOVE, {});
+        remove: async (scheme) => {
+          const answer = await callRoute(BACKGROUND_REMOVE, { scheme });
 
           return 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The background image was not removed.');
         },
@@ -369,22 +370,36 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     store,
   );
 
-  // The background image behind the page (pageBackground.tsx), with Settings' Dim and Blur while Settings is open, before they are saved.
+  // The background image behind the page for the colour scheme it shows (pageBackground.tsx), none while that scheme has none, with Settings' Dim
+  // and Blur for it while Settings is open, before they are saved; it follows a change of scheme at once.
+  const lightScheme = typeof window.matchMedia === 'function' ? window.matchMedia(LIGHT_SCHEME) : null;
+
   pageBackground(
     shell.pageBackground,
     () => {
-      const shown = settingsShown.background();
+      // With no way to ask, the page shows the light scheme, as the browser does without a preference.
+      const scheme = lightScheme === null || lightScheme.matches ? 'light' : 'dark';
+      const shown = settingsShown.background()?.[scheme] ?? null;
 
       if (shown === null || shown.image === null) {
         return null;
       }
 
       const draft = settingsPane.isOpen() ? (settingsPane.state()?.value ?? null) : null;
-      const { dim, blur } = draft === null ? shown : backgroundValues(draft);
+      const { dim, blur } = draft === null ? shown : backgroundValues(draft, scheme);
 
-      return { src: backgroundAddress(shown.image), dim, blur };
+      return { src: backgroundAddress(scheme, shown.image), dim, blur };
     },
-    [settingsShown.subscribe, settingsPane.subscribe],
+    [
+      settingsShown.subscribe,
+      settingsPane.subscribe,
+      (run) => {
+        const listening = new AbortController();
+
+        lightScheme?.addEventListener?.('change', run, { signal: listening.signal });
+        return () => listening.abort();
+      },
+    ],
     signal,
   );
 

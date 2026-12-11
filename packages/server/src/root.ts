@@ -107,7 +107,7 @@ import { NOTICE, VIEWED } from '@volant/shared/routes/pageEvents';
 import { PageEvents } from './page/pageEvents.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
-import { BackgroundImage, backgroundRoutes } from './settings/background.js';
+import { backgroundImages, backgroundRoutes, backgroundVersions } from './settings/background.js';
 import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
 import { ticketHistoryRoute } from './read-model/ticketHistory.js';
@@ -571,9 +571,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   pageEvents.register(questions);
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
-  // The background image in the Volant Code folder, which every page shows; each change reaches every page with its view settings.
-  const background = new BackgroundImage(volantFolder, () => pageSettings.viewsChanged());
-  const pageSettings = new PageSettings(pageEvents, () => settings().web, () => background.version());
+  // Each colour scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
+  // its view settings.
+  const background = backgroundImages(volantFolder, () => pageSettings.viewsChanged(), log);
+  const pageSettings = new PageSettings(pageEvents, () => settings().web, () => backgroundVersions(background));
 
   config.onReload((next) => {
     remote.read(next.settings.web);

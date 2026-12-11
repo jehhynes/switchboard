@@ -43,8 +43,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -120,8 +126,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -180,8 +192,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -243,8 +261,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -318,8 +342,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -393,8 +423,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -455,8 +491,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -519,8 +561,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -582,8 +630,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -645,8 +699,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -710,8 +770,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -775,8 +841,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -893,8 +965,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -1075,8 +1153,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },
@@ -1189,8 +1273,14 @@
           "foldReplyDetails": false,
           "holdToTalk": false,
           "background": {
-            "dim": 60,
-            "blur": 24
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
           }
         }
       },

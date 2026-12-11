@@ -47,7 +47,7 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         alerts: { surface: 'auto', needsYouSound: true },
-        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, background: { dim: 60, blur: 24 } },
+        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
       },
       warnings: [],
     });
@@ -74,7 +74,7 @@ describe('parseSettings', () => {
           github: { pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, background: { dim: 30, blur: 0 } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       }), PROVIDERS
     );
 
@@ -97,7 +97,7 @@ describe('parseSettings', () => {
         },
         schedules: {},
         alerts: { surface: 'web', needsYouSound: false },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, background: { dim: 30, blur: 0 } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       },
       warnings: [],
     });
@@ -122,7 +122,7 @@ describe('parseSettings', () => {
     expect(parseSettings('{"web":{"messageTimes":1}}', PROVIDERS)).toEqual({ errors: ['web.messageTimes must be true or false.'] });
   });
 
-  it("refuses a background that is not an object, Dim or Blur outside their ranges, and other background keys", () => {
+  it("refuses a background or a scheme's that is not an object, Dim or Blur outside their ranges, and other background keys", () => {
     const errors = (web: unknown) => {
       const result = parseSettings(JSON.stringify({ web }), PROVIDERS);
 
@@ -130,8 +130,17 @@ describe('parseSettings', () => {
     };
 
     expect(errors({ background: 'dusk.png' })).toEqual(['web.background must be an object.']);
-    expect(errors({ background: { dim: 91, blur: -1, fit: 'cover' } })).toEqual(['web.background.fit is not a setting.', expect.stringMatching(/^web\.background\.dim must be a whole number from 0 to 90\./), expect.stringMatching(/^web\.background\.blur must be a whole number from 0 to 48\./)]);
-    expect(errors({ background: { dim: 90, blur: 48 } })).toEqual([]);
+    expect(errors({ background: { light: 'dusk.png' } })).toEqual(['web.background.light must be an object.']);
+    // Dim and Blur sit under a scheme, so the shape before the schemes is refused.
+    expect(errors({ background: { dim: 40 } })).toEqual(['web.background.dim is not a setting.']);
+    expect(errors({ background: { dark: { dim: 91, blur: -1, fit: 'cover' } } })).toEqual(['web.background.dark.fit is not a setting.', expect.stringMatching(/^web\.background\.dark\.dim must be a whole number from 0 to 90\./), expect.stringMatching(/^web\.background\.dark\.blur must be a whole number from 0 to 48\./)]);
+    expect(errors({ background: { light: { dim: 90, blur: 48 }, dark: { dim: 0, blur: 0 } } })).toEqual([]);
+  });
+
+  it("reads each scheme's Dim and Blur on its own, an unset scheme at the defaults", () => {
+    const result = parseSettings(JSON.stringify({ web: { background: { dark: { dim: 40 } } } }), PROVIDERS);
+
+    expect('settings' in result ? result.settings.web.background : result).toEqual({ light: { dim: 60, blur: 24 }, dark: { dim: 40, blur: 24 } });
   });
 
   it('refuses a remote host with a port, a scheme, an IP address or one label, a login with spaces, and a tailscale that is not true or false', () => {

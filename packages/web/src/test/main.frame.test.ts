@@ -233,4 +233,53 @@ describe('the page in use', () => {
     expect(last()).toMatchObject({ holes: [{ left: 1420, top: 120, width: 480, height: 400 }] });
     page.close();
   });
+  it("shows the background image of the colour scheme the page shows, none and no translucent panes in a scheme without one, and follows a change of scheme at once", async () => {
+    const changes = new Set<() => void>();
+    // As a browser's, a listener goes when its signal aborts.
+    const scheme = {
+      matches: false,
+      addEventListener: (_type: string, run: () => void, options?: { signal?: AbortSignal }) => {
+        changes.add(run);
+        options?.signal?.addEventListener('abort', () => changes.delete(run));
+      },
+    };
+
+    vi.stubGlobal('matchMedia', (query: string) => (query === '(prefers-color-scheme: light)' ? scheme : { matches: false, addEventListener: () => {} }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const html = document.documentElement;
+    const layer = () => root.querySelector<HTMLElement>('#page-background')!;
+    const shown = () => [html.classList.contains('page-background'), layer().hidden, layer().querySelector('img')?.getAttribute('src') ?? null, layer().style.getPropertyValue('--vc-page-background-dim')];
+    const switchTo = async (light: boolean) => {
+      scheme.matches = light;
+      changes.forEach((run) => run());
+      await rendered();
+    };
+    const { page, source } = start();
+
+    // Only dark has an image.
+    await hello(source, { settings: { background: { light: { dim: 60, blur: 24, image: null }, dark: { dim: 40, blur: 12, image: 'd1' } } } });
+    expect(shown()).toEqual([true, false, '/v1/conversation/background?scheme=dark&v=d1', '40%']);
+    await switchTo(true);
+    expect(shown()).toEqual([false, true, null, '40%']);
+    await switchTo(false);
+    expect(shown()).toEqual([true, false, '/v1/conversation/background?scheme=dark&v=d1', '40%']);
+
+    // Each scheme its own image, Dim and Blur; a settings event that sets light's shows it while the page shows light.
+    source.emit('settings', { settings: { background: { light: { dim: 70, blur: 30, image: 'l1' }, dark: { dim: 40, blur: 12, image: 'd1' } } } });
+    await rendered();
+    await switchTo(true);
+    expect(shown()).toEqual([true, false, '/v1/conversation/background?scheme=light&v=l1', '70%']);
+
+    // Removing dark's leaves light's.
+    source.emit('settings', { settings: { background: { light: { dim: 70, blur: 30, image: 'l1' }, dark: { dim: 40, blur: 12, image: null } } } });
+    await rendered();
+    expect(shown()).toEqual([true, false, '/v1/conversation/background?scheme=light&v=l1', '70%']);
+    await switchTo(false);
+    expect(shown()[0]).toBe(false);
+    page.close();
+    expect(changes.size).toBe(0);
+  });
 });

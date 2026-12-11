@@ -136,8 +136,8 @@ describe('Settings on the web page', () => {
     expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Embedded browser'], labels: ['Show alerts in', 'Alert sound', 'Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Embedded browser tabs'] });
     expect(host.querySelector('[data-path="alerts.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
-    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Background image'], labels: ['Dim', 'Blur'] });
-    expect(host.querySelector('.settings-lede')?.textContent).toBe('The background image behind the pages, on every device.');
+    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Dim', 'Blur', 'Dim', 'Blur'] });
+    expect(host.querySelector('.settings-lede')?.textContent).toBe('The background image behind the pages for each colour scheme, on every device.');
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
     expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Experiments', 'Programs', 'Settings file'], labels: ['Code Mode', 'Claude Code path', 'Codex path', 'Node.js path', 'Install hooks'] });
@@ -935,78 +935,93 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
     remote.end();
   });
-  it("shows the background image with Choose image… and Remove, which act at once, and Dim and Blur, which Save writes, warning below their defaults", async () => {
-    let image: string | null = null;
-    const set = vi.fn(async (file: File) => (file.name === 'big.png' ? 'big.png is larger than 10 MB.' : ((image = 'v7'), null)));
-    const remove = vi.fn(async () => ((image = null), null));
+  it("shows a block for each colour scheme, whose Choose image… and Remove act at once on its own image, and whose Dim and Blur Save writes under its scheme, each warning below the defaults", async () => {
+    const images: Record<string, string | null> = { light: null, dark: null };
+    const set = vi.fn(async (scheme: 'light' | 'dark', file: File) => (file.name === 'big.png' ? 'big.png is larger than 10 MB.' : ((images[scheme] = `${scheme}-v7`), null)));
+    const remove = vi.fn(async (scheme: 'light' | 'dark') => ((images[scheme] = null), null));
     const ended = new AbortController();
 
     onTestFinished(() => ended.abort());
 
-    const pane = settings(host, { signal: ended.signal, post: async (name: string, body: Record<string, unknown>) => (posts.push({ name, body }), (answers[name] as Answer) ?? { status: 404, body: { error: 'not found' } }), closed: () => {}, local: () => true, background: { image: () => image, set, remove } });
+    const pane = settings(host, { signal: ended.signal, post: async (name: string, body: Record<string, unknown>) => (posts.push({ name, body }), (answers[name] as Answer) ?? { status: 404, body: { error: 'not found' } }), closed: () => {}, local: () => true, background: { image: (scheme) => images[scheme]!, set, remove } });
 
     pane.open();
     await settle();
     await go('appearance');
 
-    const block = host.querySelector('[data-key="settings-background"]')!;
-    const choose = (name: string) => {
-      const input = block.querySelector<HTMLInputElement>('input[type=file]')!;
+    const light = '[data-key="settings-background-light"]';
+    const dark = '[data-key="settings-background-dark"]';
+    const choose = (block: string, name: string) => {
+      const input = host.querySelector<HTMLInputElement>(`${block} input[type=file]`)!;
 
       Object.defineProperty(input, 'files', { configurable: true, value: [new File(['png'], name, { type: 'image/png' })] });
       input.dispatchEvent(new Event('change', { bubbles: true }));
     };
     const slider = (path: string) => field<HTMLInputElement>(path);
 
-    expect(block.querySelector('.background-thumb')?.textContent).toBe('No image');
-    expect(buttonIn('[data-key="settings-background"]', 'Remove').disabled).toBe(true);
-    expect(block.querySelector<HTMLInputElement>('input[type=file]')!.accept).toBe('image/png,image/jpeg,image/webp');
-    expect([slider('web.background.dim').value, slider('web.background.dim').min, slider('web.background.dim').max]).toEqual(['60', '0', '90']);
-    expect([slider('web.background.blur').value, slider('web.background.blur').min, slider('web.background.blur').max]).toEqual(['24', '0', '48']);
-    expect(texts('[data-key="settings-background"] .settings-range-value')).toEqual(['60%', '24 px']);
-    expect(block.querySelector('.background-low')).toBeNull();
+    for (const block of [light, dark]) {
+      expect(host.querySelector(`${block} .background-thumb`)?.textContent).toBe('No image');
+      expect(buttonIn(block, 'Remove').disabled).toBe(true);
+      expect(host.querySelector<HTMLInputElement>(`${block} input[type=file]`)!.accept).toBe('image/png,image/jpeg,image/webp');
+      expect(texts(`${block} .settings-range-value`)).toEqual(['60%', '24 px']);
+      expect(host.querySelector(`${block} .background-low`)).toBeNull();
+    }
 
-    // A refused file says why and keeps no image; a taken one shows at its version's address.
-    choose('big.png');
+    expect([slider('web.background.light.dim').value, slider('web.background.light.dim').min, slider('web.background.light.dim').max]).toEqual(['60', '0', '90']);
+    expect([slider('web.background.dark.blur').value, slider('web.background.dark.blur').min, slider('web.background.dark.blur').max]).toEqual(['24', '0', '48']);
+
+    // A refused file says why under its own block and keeps no image; a taken one shows at its scheme's and version's address, in its block only.
+    choose(dark, 'big.png');
     await settle();
-    expect(texts('[data-key="settings-background"] .settings-field-error')).toEqual(['big.png is larger than 10 MB.']);
-    choose('dusk.png');
+    expect([texts(`${dark} .settings-field-error`), texts(`${light} .settings-field-error`)]).toEqual([['big.png is larger than 10 MB.'], []]);
+    choose(dark, 'dusk.png');
     await settle();
-    expect(set.mock.calls.map(([file]) => file.name)).toEqual(['big.png', 'dusk.png']);
-    expect(host.querySelector<HTMLImageElement>('[data-key="settings-background"] img.background-thumb')?.getAttribute('src')).toBe('/v1/conversation/background?v=v7');
-    expect(host.querySelector('[data-key="settings-background"] .settings-field-error')).toBeNull();
-    buttonIn('[data-key="settings-background"]', 'Remove').click();
+    choose(light, 'dawn.png');
     await settle();
-    expect(remove).toHaveBeenCalledOnce();
-    expect(host.querySelector('[data-key="settings-background"] .background-thumb')?.textContent).toBe('No image');
+    expect(set.mock.calls.map(([scheme, file]) => `${scheme} ${file.name}`)).toEqual(['dark big.png', 'dark dusk.png', 'light dawn.png']);
+    expect(host.querySelector(`${dark} .background-thumb img`)?.getAttribute('src')).toBe('/v1/conversation/background?scheme=dark&v=dark-v7');
+    expect(host.querySelector(`${light} .background-thumb img`)?.getAttribute('src')).toBe('/v1/conversation/background?scheme=light&v=light-v7');
+    expect(host.querySelector(`${dark} .settings-field-error`)).toBeNull();
+    buttonIn(light, 'Remove').click();
+    await settle();
+    expect(remove.mock.calls).toEqual([['light']]);
+    expect(host.querySelector(`${light} .background-thumb`)?.textContent).toBe('No image');
+    expect(host.querySelector(`${dark} .background-thumb img`)).not.toBeNull();
     // Neither touches settings.json, so the bar stays away.
     expect(host.querySelector('.settings-bar')).toBeNull();
 
-    slider('web.background.dim').value = '30';
-    slider('web.background.dim').dispatchEvent(new Event('input', { bubbles: true }));
+    // The dark thumbnail previews the draft's Dim and Blur; light's sliders leave it.
+    const preview = () => (host.querySelector<HTMLElement>(`${dark} .background-thumb`)!.style.getPropertyValue('--vc-thumb-dim'));
+
+    expect(preview()).toBe('60%');
+    slider('web.background.dark.dim').value = '30';
+    slider('web.background.dark.dim').dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
-    expect(texts('[data-key="settings-background"] .settings-range-value')).toEqual(['30%', '24 px']);
-    expect(host.querySelector('.background-low')?.textContent).toBe('Below the defaults (60% and 24 px), text can be hard to read over a bright image.');
+    slider('web.background.light.blur').value = '40';
+    slider('web.background.light.blur').dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect([texts(`${light} .settings-range-value`), texts(`${dark} .settings-range-value`), preview()]).toEqual([['60%', '40 px'], ['30%', '24 px'], '30%']);
+    expect([host.querySelector(`${light} .background-low`), host.querySelector(`${dark} .background-low`)?.textContent]).toEqual([null, 'Below the defaults (60% and 24 px), text can be hard to read over a bright image.']);
     answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
     button('Save').click();
     await settle();
-    expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { installHooks: false }, web: { background: { dim: 30 } } }]);
+    expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { installHooks: false }, web: { background: { dark: { dim: 30 }, light: { blur: 40 } } } }]);
   });
 
-  it('marks Appearance unsaved while Dim or Blur changes, and shows their errors under their sliders, marking Appearance', async () => {
-    answers['page-settings-check'] = { status: 200, body: { issues: [issue('web.background.blur', 'web.background.blur must be a whole number from 0 to 48.')] } };
+  it('marks Appearance unsaved while either scheme\'s Dim or Blur changes, and shows their errors under their sliders, marking Appearance', async () => {
+    answers['page-settings-check'] = { status: 200, body: { issues: [issue('web.background.dark.blur', 'web.background.dark.blur must be a whole number from 0 to 48.')] } };
     await opened();
 
     expect(texts('.settings-nav-entry:has(.settings-errors) .settings-nav-label')).toEqual(['Appearance']);
     await go('appearance');
-    expect(texts('[data-path="web.background.blur"] .settings-field-error')).toEqual(['web.background.blur must be a whole number from 0 to 48.']);
-    expect(host.querySelector('[data-path="web.background.dim"] .settings-field-error')).toBeNull();
-    // The block draws Dim and Blur as sliders only, not also as number fields.
-    expect(host.querySelectorAll('[data-path="web.background.dim"]')).toHaveLength(1);
+    expect(texts('[data-path="web.background.dark.blur"] .settings-field-error')).toEqual(['web.background.dark.blur must be a whole number from 0 to 48.']);
+    expect(host.querySelector('[data-path="web.background.light.blur"] .settings-field-error')).toBeNull();
+    // Each block draws its Dim and Blur as sliders only, not also as number fields.
+    expect(host.querySelectorAll('[data-path="web.background.light.dim"]')).toHaveLength(1);
     expect(host.querySelector('.settings-nav-entry.current .settings-dirty')).toBeNull();
 
-    field<HTMLInputElement>('web.background.dim').value = '40';
-    field<HTMLInputElement>('web.background.dim').dispatchEvent(new Event('input', { bubbles: true }));
+    field<HTMLInputElement>('web.background.light.dim').value = '40';
+    field<HTMLInputElement>('web.background.light.dim').dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
     expect(texts('.settings-nav-entry:has(.settings-dirty) .settings-nav-label')).toEqual(['Appearance']);
   });

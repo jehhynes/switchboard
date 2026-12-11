@@ -18,6 +18,7 @@ import type { Result } from '@volant/shared/routes/schema';
 import { noKind, parseOptions, pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 import { hasCheckout } from '../sessions/sessionStarts.js';
+import { moveBackgroundLook } from './moveBackgroundLook.js';
 import { moveRepoRoots, withoutRepoRoots } from './moveRepoRoots.js';
 
 export interface Config {
@@ -364,7 +365,10 @@ export function filePluginPaths(read: SettingsText, providers: ProviderDeclarati
   }
 
   try {
-    return pluginPaths(withoutRepoRoots(JSON.parse(read.text)), providers);
+    // As the file loads once its old keys move, so a file that still holds them names its plugins.
+    const file: unknown = JSON.parse(read.text);
+
+    return pluginPaths(withoutRepoRoots(moveBackgroundLook(file)?.value ?? file), providers);
   } catch {
     return null;
   }
@@ -490,8 +494,10 @@ function fileIdentities(file: unknown, plugins: PluginSet): Record<string, strin
 }
 
 /**
- * settings.json's text with its repo roots moved into `repos` ({@link moveRepoRoots}), formatted as a save writes it, with a line for each moved
- * key; or why it is not moved, which a result that would not load is too; null when the text holds no old key.
+ * settings.json's text with the one background's Dim and Blur moved to the dark scheme's ({@link moveBackgroundLook}) and its repo roots moved
+ * into `repos` ({@link moveRepoRoots}), formatted as a save writes it, with a line for each moved key and whether repo roots moved; or why the
+ * repo roots are not moved, which a result that would not load is too; null when the text holds no old key, or only the background's in a file
+ * that would not load, whose parse then says why.
  */
 export function movedSettings(
   read: SettingsText,
@@ -500,7 +506,7 @@ export function movedSettings(
   plugins: PluginSet,
   stored: Readonly<Record<string, readonly string[]>>,
   home: string,
-): { text: string; lines: string[] } | { refused: string } | null {
+): { text: string; lines: string[]; repos: boolean } | { refused: string } | null {
   if ('error' in read || read.text === null) {
     return null;
   }
@@ -513,14 +519,23 @@ export function movedSettings(
     return null;
   }
 
-  const moved = moveRepoRoots(file, fileIdentities(file, plugins), stored, home);
+  const look = moveBackgroundLook(file);
+  const moved = moveRepoRoots(look?.value ?? file, fileIdentities(file, plugins), stored, home);
 
-  if (moved === null || 'refused' in moved) {
-    return moved === null ? null : { refused: `Repo roots were not moved to Settings › Repositories: ${moved.refused}` };
+  if (moved !== null && 'refused' in moved) {
+    return { refused: `Repo roots were not moved to Settings › Repositories: ${moved.refused}` };
   }
 
-  const text = `${JSON.stringify(moved.value, null, 2)}\n`;
+  if (moved === null && look === null) {
+    return null;
+  }
+
+  const text = `${JSON.stringify(moved?.value ?? look!.value, null, 2)}\n`;
   const loaded = configOf({ text }, providers, undefined, recorded, plugins);
 
-  return loaded.settingsError === null ? { text, lines: moved.lines } : { refused: `Repo roots were not moved to Settings › Repositories: ${loaded.settingsError}` };
+  if (loaded.settingsError === null) {
+    return { text, lines: [...(look?.lines ?? []), ...(moved?.lines ?? [])], repos: moved !== null };
+  }
+
+  return moved === null ? null : { refused: `Repo roots were not moved to Settings › Repositories: ${loaded.settingsError}` };
 }

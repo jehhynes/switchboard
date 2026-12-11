@@ -191,11 +191,11 @@ describe('the Settings model (settingsModel.ts)', () => {
     ]);
   });
 
-  it("places an error on the background image's Dim or Blur on Appearance", () => {
+  it("places an error on either scheme's background Dim or Blur on Appearance", () => {
     const state = new EditorState(parseConfig(config({})));
 
-    state.issues = ['web.background.dim', 'web.background.blur'].map((path) => issue(path, `${path} is out of range.`));
-    expect([...errorPages(state).values()]).toEqual(['appearance', 'appearance']);
+    state.issues = ['web.background.light.dim', 'web.background.light.blur', 'web.background.dark.dim', 'web.background.dark.blur'].map((path) => issue(path, `${path} is out of range.`));
+    expect([...errorPages(state).values()]).toEqual(['appearance', 'appearance', 'appearance', 'appearance']);
   });
 
   it('keeps a draft over a read unless it holds no edit, and marks a draft whose file changed on disk', () => {

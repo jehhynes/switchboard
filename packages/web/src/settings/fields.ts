@@ -1,3 +1,4 @@
+import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { clone, type Field as Declared, type Json, type JsonObject } from '@volant/shared/routes/settingsRoutes';
 import type { EditorState } from './settingsModel.js';
 
@@ -32,13 +33,15 @@ export interface Field {
 
 /**
  * A page section; an `advanced` one starts collapsed, showing its fields' labels beside its heading. A `block` section
- * holds what Settings draws besides fields: the paired devices, or where settings.json and the config folder are.
+ * holds what Settings draws besides fields: the paired devices, or where settings.json and the config folder are; a `background` block draws
+ * the background image of its `scheme`.
  */
 export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
   block?: 'devices' | 'file' | 'browser' | 'repos' | 'background';
+  scheme?: BackgroundScheme;
 }
 
 export const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -175,6 +178,7 @@ export interface SectionView {
   heading: string;
   advanced: boolean;
   block?: Section['block'];
+  scheme?: BackgroundScheme;
   /** What a collapsed Advanced section holds, beside its heading. */
   summary: string;
   fields: FieldView[];

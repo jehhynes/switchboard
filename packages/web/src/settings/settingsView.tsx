@@ -1,4 +1,5 @@
 import type { VNode } from 'preact';
+import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { FieldRow, NameFields } from './fieldRows.js';
@@ -36,7 +37,7 @@ export interface View {
   ask: Ask | null;
   /** Devices' paired devices and Pair a device. */
   remote: RemoteView;
-  /** Appearance's background image. */
+  /** Appearance's background image for each colour scheme. */
   background: BackgroundView;
 }
 
@@ -62,9 +63,9 @@ export interface Handlers {
   signOut(id: string): void;
   /** Copies the pairing address. */
   copyAddress(): void;
-  /** Makes a file the background image, or removes it. */
-  setBackground(file: File): void;
-  removeBackground(): void;
+  /** Makes a file a colour scheme's background image, or removes it. */
+  setBackground(scheme: BackgroundScheme, file: File): void;
+  removeBackground(scheme: BackgroundScheme): void;
 }
 
 const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, providers: [], providerLabels: {}, providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
@@ -412,7 +413,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}
-          {section.block === 'background' ? <BackgroundBlock state={state} background={view.background} fields={section.fields} on={on} /> : null}
+          {section.block === 'background' && section.scheme !== undefined ? <BackgroundBlock state={state} scheme={section.scheme} background={view.background[section.scheme]} fields={section.fields} on={on} /> : null}
         </div>
       </section>
     );

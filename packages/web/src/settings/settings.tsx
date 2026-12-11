@@ -1,3 +1,5 @@
+import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
+import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
 import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
@@ -38,11 +40,11 @@ export interface SettingsDeps {
   root?: HTMLElement;
   /** Whether the page is this computer's (shows Devices and Advanced when true); defaults to true. */
   local?(): boolean;
-  /** The background image: its version, null with none, and its upload and removal, each giving why it failed, or null. */
+  /** Each colour scheme's background image: its version, null with none, and its upload and removal, each giving why it failed, or null. */
   background?: {
-    image(): string | null;
-    set(file: File): Promise<string | null>;
-    remove(): Promise<string | null>;
+    image(scheme: BackgroundScheme): string | null;
+    set(scheme: BackgroundScheme, file: File): Promise<string | null>;
+    remove(scheme: BackgroundScheme): Promise<string | null>;
   };
   /** Ends the window listeners with the page. */
   signal: AbortSignal;
@@ -167,9 +169,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
-  /** Sets or removes the background image, then shows the outcome. */
-  const changeBackground = async (change: () => Promise<string | null>): Promise<void> => {
-    const shown = view.background;
+  /** Sets or removes a scheme's background image, then shows the outcome. */
+  const changeBackground = async (scheme: BackgroundScheme, change: () => Promise<string | null>): Promise<void> => {
+    const shown = view.background[scheme];
 
     if (shown.busy) {
       return;
@@ -183,8 +185,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
+  /** Each scheme's image as the page's settings name it. */
+  const readImages = (): void => {
+    for (const scheme of BACKGROUND_SCHEMES) {
+      view.background[scheme].image = deps.background?.image(scheme) ?? null;
+    }
+  };
+
   const draw = (): void => {
-    view.background.image = deps.background?.image() ?? null;
+    readImages();
 
     if (!view.open) {
       mount(host, null);
@@ -788,8 +797,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     discard: closeNow,
     editCell,
     editRepo,
-    setBackground: (file) => void changeBackground(() => deps.background?.set(file) ?? Promise.resolve(null)),
-    removeBackground: () => void changeBackground(() => deps.background?.remove() ?? Promise.resolve(null)),
+    setBackground: (scheme, file) => void changeBackground(scheme, () => deps.background?.set(scheme, file) ?? Promise.resolve(null)),
+    removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
     pair: () => void devices({ pair: true }),
     signOut: (id) => void devices({ revoke: id }),
     copyAddress: () => {
@@ -935,7 +944,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     MainHead: () => renderSettingsMainHead(state, view, handlers),
     MainBody: () => {
       // The image changes with the page's settings, which redraw the panes without Settings' own draw.
-      view.background.image = deps.background?.image() ?? null;
+      readImages();
       return renderSettingsMainBody(state, view, handlers, !isPhone() || view.drill === 'page');
     },
   };

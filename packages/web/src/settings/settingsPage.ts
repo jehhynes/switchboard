@@ -314,6 +314,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     advanced: section.advanced === true,
     summary: section.fields.map((field) => field.label).join(', '),
     ...(section.block === undefined ? {} : { block: section.block }),
+    ...(section.scheme === undefined ? {} : { scheme: section.scheme }),
     fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((issue) => errorField(issue, paths) === field.path).map((issue) => issue.message))),
   }));
 

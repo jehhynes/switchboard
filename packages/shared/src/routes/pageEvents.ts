@@ -10,6 +10,7 @@ import { itemSchema, messageSchema, replySchema, stateSchema } from './conversat
 import type { ItemView, MessageView, ReplyView, StateView } from './conversationRoutes.js';
 import { artifactSchema } from './fileRoutes.js';
 import type { ArtifactView } from './fileRoutes.js';
+import type { BackgroundScheme } from '../settings/backgroundScheme.js';
 import { pageGroupSchema, pageHeaderSchema } from './listHeaderRoutes.js';
 import type { InfoNotice, PageGroup, PageHeader } from './listHeaderRoutes.js';
 import { questionsSchema } from './questionRoutes.js';
@@ -22,8 +23,8 @@ import { pageTabsSchema } from './tabRoutes.js';
 import type { PageTabs } from './tabRoutes.js';
 
 /**
- * The background image behind the page: Dim as a percentage and Blur in pixels (`web.background`), and the image's version, which its address
- * carries (backgroundRoutes.ts), or null with no image.
+ * One colour scheme's background image behind the page: Dim as a percentage and Blur in pixels (`web.background.<scheme>`), and the image's
+ * version, which its address carries (backgroundRoutes.ts), or null with no image.
  */
 export interface PageBackground {
   dim: number;
@@ -31,13 +32,18 @@ export interface PageBackground {
   image: string | null;
 }
 
+/** Each colour scheme's background image, which the page shows while it shows that scheme. */
+export type PageBackgrounds = Record<BackgroundScheme, PageBackground>;
+
+const pageBackground = objectOf<PageBackground>({ dim: numberSchema, blur: numberSchema, image: nullOr(stringSchema) });
+
 /** The settings the page reads from its stream. */
 export interface PageSettings {
   foldReplyDetails?: boolean;
   messageTimes?: boolean;
   iframeBrowser?: boolean;
   holdToTalk?: boolean;
-  background?: PageBackground;
+  background?: PageBackgrounds;
 }
 
 const settings = objectOf<PageSettings>({
@@ -45,7 +51,7 @@ const settings = objectOf<PageSettings>({
   messageTimes: absentOr(booleanSchema),
   iframeBrowser: absentOr(booleanSchema),
   holdToTalk: absentOr(booleanSchema),
-  background: absentOr(objectOf<PageBackground>({ dim: numberSchema, blur: numberSchema, image: nullOr(stringSchema) })),
+  background: absentOr(objectOf<PageBackgrounds>({ light: pageBackground, dark: pageBackground })),
 });
 
 /** The server's whole state for the stream's window: on each new stream, and again when its scope changes. */

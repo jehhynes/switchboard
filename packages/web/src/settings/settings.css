@@ -243,11 +243,18 @@ textarea.settings-text { resize: vertical;
 @media (hover: none), (pointer: coarse) {
   :where(html:not(.phone)) .settings-nav-entry { min-height: var(--vc-target-small); margin-bottom: var(--vc-space); }
 }
-/* Appearance's background image (pages/background.tsx): a thumbnail over Choose image… and Remove, then the Dim and Blur sliders, each with its
-   value, and the note shown below their defaults. The file input lies over Choose image…, clear, so the button opens the file picker. */
+/* Appearance's background image for each colour scheme (pages/background.tsx): a thumbnail over Choose image… and Remove, then the Dim and Blur
+   sliders, each with its value, and the note shown below their defaults. The thumbnail takes its block's scheme, so it previews the image blurred
+   and faded towards that scheme's colour as the page shows it (shell.css), whichever scheme the device shows. The file input lies over Choose
+   image…, clear, so the button opens the file picker. */
 .settings-background {
   & > * + * { border-top: 1px solid var(--vc-border); }
-  & .background-thumb { box-sizing: border-box; display: grid; place-items: center; width: 192px; height: 120px; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-control); object-fit: cover; background: var(--vc-content); color: var(--vc-muted); font-size: var(--vc-text-secondary); }
+  &[data-scheme="light"] .background-thumb { color-scheme: light; }
+  &[data-scheme="dark"] .background-thumb { color-scheme: dark; }
+  & .background-thumb { position: relative; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; width: 192px; height: 120px; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-control); background: var(--vc-page-background-overlay); color: var(--vc-muted); font-size: var(--vc-text-secondary);
+    & > img { position: absolute; inset: calc(var(--vc-thumb-blur) * -2); width: calc(100% + var(--vc-thumb-blur) * 4); height: calc(100% + var(--vc-thumb-blur) * 4); object-fit: cover; filter: blur(var(--vc-thumb-blur)); }
+    &:not(.empty)::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--vc-page-background-overlay) var(--vc-thumb-dim), transparent); }
+  }
   & .background-choose { position: relative; display: inline-flex; align-items: center; overflow: hidden;
     & > input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
     &.disabled { opacity: 0.5; }

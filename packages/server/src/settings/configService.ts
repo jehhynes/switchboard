@@ -42,7 +42,7 @@ export class ConfigService {
   /** Set once this server wrote settings.json with its repo roots moved, so the bell keeps saying so after the reload the write causes. */
   private moved = false;
 
-  /** Reads settings.json, moving its repo roots into `repos` once, and puts the plugins it names in force. */
+  /** Reads settings.json, moving its old keys once (its repo roots into `repos`, the background's Dim and Blur to the dark scheme's), and puts the plugins it names in force. */
   static async open(deps: ConfigServiceDeps & { plugins: PluginRegistry }): Promise<ConfigService> {
     let read = readSettingsText(deps.configDir);
 
@@ -163,8 +163,8 @@ function loadMoving(deps: ConfigServiceDeps, read: SettingsText, previous: Confi
 }
 
 /**
- * The settings of `read`, after moving its repo roots into `repos` and writing the moved text, all in one synchronous step, and whether it wrote:
- * a refused move keeps `previous` with why; a failed write loads the moved text from memory and says why it was not written.
+ * The settings of `read`, after moving its old keys ({@link movedSettings}) and writing the moved text, all in one synchronous step, and whether it
+ * wrote moved repo roots: a refused move keeps `previous` with why; a failed write loads the moved text from memory and says why it was not written.
  */
 function loadMoved(deps: ConfigServiceDeps, read: SettingsText, previous: Config | undefined, plugins: PluginSet): { config: Config; wrote: boolean } {
   const { providers } = deps;
@@ -191,5 +191,6 @@ function loadMoved(deps: ConfigServiceDeps, read: SettingsText, previous: Config
     deps.log(`settings: settings.json: ${line}`, 'warn');
   }
 
-  return { config: { ...config, repoMove: { written: true } }, wrote: true };
+  // Only moved repo roots are told on the bell; the background's moved Dim and Blur only log.
+  return moved.repos ? { config: { ...config, repoMove: { written: true } }, wrote: true } : { config, wrote: false };
 }
