@@ -85,6 +85,13 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 :root { --vc-end: env(safe-area-inset-bottom); }
 .main:has(#composer:not([hidden])) { --vc-end: 0px; }
 .codicon { font: normal normal normal var(--vc-icon)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
+/* Every box stuck to the top of a scroller (the list's group heads, History's toolbar, Task Manager's table head; the diffs' file headers in
+   viewer.ts) paints its fill one hairline above itself. At a fractional scale, such as 125% or 150%, Chrome snaps the scrolled content and the
+   stuck box to device pixels apart, which left a device pixel of the content showing between the box and the bar above the scroller while it
+   scrolled; the scroller clips the extra hairline wherever no gap opens. */
+:is(.group-head, .hist-toolbar, .tm-table thead th)::before { content: ''; position: absolute; inset: auto 0 100% 0; height: var(--vc-hairline); background: inherit; pointer-events: none; }
+/* A box stuck to a scroller's bottom (Settings' Save bar) paints it a hairline below itself, for the same reason. */
+:is(.settings-page-inner > .settings-bar)::after { content: ''; position: absolute; inset: 100% 0 auto 0; height: var(--vc-hairline); background: inherit; pointer-events: none; }
 /* A spinner (a codicon-modifier-spin codicon or the mic's starting ring): its box stands still and clips its paint, and only its::before turns,
    smoothly, on its own compositor layer. Chrome takes a turning layer to overlap everything painted after it up to its nearest clip, and moves
    that content onto layers of its own, where text loses its subpixel antialiasing and may shift as the layers change;

@@ -25,7 +25,10 @@ const BACKGROUND_CSS =
   // colour into the line's background, 12 to 20 percent of it, so each scheme takes its solid colour at its own share.
   ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer]):is([data-line-type="change-addition"], [data-line-type="change-deletion"]) { --mix-light: 80%; --mix-dark: 85%; }' +
   ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer])[data-line-type="change-addition"] { --diffs-diff-line-mix-target: light-dark(#9bb955, #347d39); }' +
-  ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer])[data-line-type="change-deletion"] { --diffs-diff-line-mix-target: light-dark(#ff0000, #c93c37); }';
+  ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer])[data-line-type="change-deletion"] { --diffs-diff-line-mix-target: light-dark(#ff0000, #c93c37); }' +
+  // A stuck file header paints its fill a hairline above itself, as every box stuck to a scroller's top does (shell.css): at 125% Chrome
+  // snapped it a device pixel below the scroller's top, and the diff showed through under the Changes bar.
+  ' [data-diffs-header][data-sticky]::before { content: ""; position: absolute; inset: auto 0 100% 0; height: 1px; background: inherit; pointer-events: none; }';
 /** Files longer than this many lines show uncoloured (`tokenizeMaxLength` counts lines), so a lock file never ties up the workers. */
 export const TOKENIZE_MAX_LINES = 10_000;
 
