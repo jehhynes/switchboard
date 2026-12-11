@@ -992,4 +992,22 @@ describe('Settings on the web page', () => {
     await settle();
     expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { installHooks: false }, web: { background: { dim: 30 } } }]);
   });
+
+  it('marks Appearance unsaved while Dim or Blur changes, and shows their errors under their sliders, marking Appearance', async () => {
+    answers['page-settings-check'] = { status: 200, body: { issues: [issue('web.background.blur', 'web.background.blur must be a whole number from 0 to 48.')] } };
+    await opened();
+
+    expect(texts('.settings-nav-entry:has(.settings-errors) .settings-nav-label')).toEqual(['Appearance']);
+    await go('appearance');
+    expect(texts('[data-path="web.background.blur"] .settings-field-error')).toEqual(['web.background.blur must be a whole number from 0 to 48.']);
+    expect(host.querySelector('[data-path="web.background.dim"] .settings-field-error')).toBeNull();
+    // The block draws Dim and Blur as sliders only, not also as number fields.
+    expect(host.querySelectorAll('[data-path="web.background.dim"]')).toHaveLength(1);
+    expect(host.querySelector('.settings-nav-entry.current .settings-dirty')).toBeNull();
+
+    field<HTMLInputElement>('web.background.dim').value = '40';
+    field<HTMLInputElement>('web.background.dim').dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(texts('.settings-nav-entry:has(.settings-dirty) .settings-nav-label')).toEqual(['Appearance']);
+  });
 });

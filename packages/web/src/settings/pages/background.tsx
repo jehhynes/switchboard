@@ -1,6 +1,7 @@
 import { BACKGROUND_FIELDS } from '@volant/domain/settings/sections';
 import { BACKGROUND_IMAGE, MAX_BACKGROUND_BYTES } from '@volant/shared/routes/backgroundRoutes';
-import { declaredAt, getAt, type Field } from '../fields.js';
+import { declaredAt, getAt, type Field, type FieldView } from '../fields.js';
+import { Errors } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
 import type { Handlers } from '../settingsView.js';
 
@@ -19,8 +20,8 @@ export const backgroundAddress = (version: string): string => `${BACKGROUND_IMAG
 /** The file types Choose image… offers, which the server checks by their first bytes. */
 const ACCEPT = 'image/png,image/jpeg,image/webp';
 
-const DIM = declaredAt(BACKGROUND_FIELDS, 'web.background', 'dim');
-const BLUR = declaredAt(BACKGROUND_FIELDS, 'web.background', 'blur');
+export const DIM = declaredAt(BACKGROUND_FIELDS, 'web.background', 'dim');
+export const BLUR = declaredAt(BACKGROUND_FIELDS, 'web.background', 'blur');
 
 /** A declared integer's default, which the page uses while the key is unset. */
 const defaultOf = (key: string): number => BACKGROUND_FIELDS.find((field) => field.key === key)!.default as number;
@@ -36,8 +37,8 @@ export function backgroundValues(value: unknown): { dim: number; blur: number } 
   return { dim: read(DIM.path, 'dim'), blur: read(BLUR.path, 'blur') };
 }
 
-/** One slider: its label and help, the range, and its value with its unit. */
-function Slider({ field, value, min, max, unit, on }: { field: Field; value: number; min: number; max: number; unit: string; on: Handlers }) {
+/** One slider: its label and help, the range, its value with its unit, and the errors that name it. */
+function Slider({ field, value, min, max, unit, errors, on }: { field: Field; value: number; min: number; max: number; unit: string; errors: readonly string[]; on: Handlers }) {
   const id = `settings-field-${field.path.replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
   return (
@@ -55,16 +56,23 @@ function Slider({ field, value, min, max, unit, on }: { field: Field; value: num
           {unit === '%' ? '%' : ` ${unit}`}
         </output>
       </div>
+      {errors.length === 0 ? null : (
+        <div class="settings-row-errors">
+          <Errors errors={errors} />
+        </div>
+      )}
     </div>
   );
 }
 
 /**
  * Appearance's background image: its thumbnail, Choose image… and Remove, which take effect at once on every device, then Dim and Blur, which
- * Save writes with the other settings. Below either default it says that text may be hard to read.
+ * Save writes with the other settings. Below either default it says that text may be hard to read. `fields` are its section's Dim and Blur,
+ * whose errors show under their sliders.
  */
-export function BackgroundBlock({ state, background, on }: { state: EditorState; background: BackgroundView; on: Handlers }) {
+export function BackgroundBlock({ state, background, fields, on }: { state: EditorState; background: BackgroundView; fields: readonly FieldView[]; on: Handlers }) {
   const { dim, blur } = backgroundValues(state.value);
+  const errors = (path: string): readonly string[] => fields.find((shown) => shown.field.path === path)?.errors ?? [];
   const declared = (key: string) => BACKGROUND_FIELDS.find((field) => field.key === key)!;
   const low = dim < defaultOf('dim') || blur < defaultOf('blur');
 
@@ -111,8 +119,8 @@ export function BackgroundBlock({ state, background, on }: { state: EditorState;
           </div>
         )}
       </div>
-      <Slider field={DIM} value={dim} min={declared('dim').min!} max={declared('dim').max!} unit="%" on={on} />
-      <Slider field={BLUR} value={blur} min={declared('blur').min!} max={declared('blur').max!} unit="px" on={on} />
+      <Slider field={DIM} value={dim} min={declared('dim').min!} max={declared('dim').max!} unit="%" errors={errors(DIM.path)} on={on} />
+      <Slider field={BLUR} value={blur} min={declared('blur').min!} max={declared('blur').max!} unit="px" errors={errors(BLUR.path)} on={on} />
       {low ? (
         <p class="settings-warning background-low" role="status">
           Below the defaults ({defaultOf('dim')}% and {defaultOf('blur')} px), text can be hard to read over a bright image.

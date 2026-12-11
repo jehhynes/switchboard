@@ -399,7 +399,8 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
 }
 
 function SectionBlock({ state, section, view, on }: { state: EditorState; section: SectionView; view: View; on: Handlers }) {
-  const rows = section.fields.map((field) => <FieldRow field={field} view={view} on={on} />);
+  // The background block draws its own fields, as sliders.
+  const rows = section.block === 'background' ? [] : section.fields.map((field) => <FieldRow field={field} view={view} on={on} />);
 
   if (!section.advanced) {
     return (
@@ -411,7 +412,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}
-          {section.block === 'background' ? <BackgroundBlock state={state} background={view.background} on={on} /> : null}
+          {section.block === 'background' ? <BackgroundBlock state={state} background={view.background} fields={section.fields} on={on} /> : null}
         </div>
       </section>
     );
