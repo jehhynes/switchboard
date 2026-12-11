@@ -1,0 +1,52 @@
+/* A reply's pictures over the whole page (lightbox.tsx), on a dark backdrop in either theme: the count, Open in tab and Close in the top bar,
+   the picture scaled to fit but never past its own size, the arrows beside it, and its alt text under it. */
+.lightbox { --vc-lightbox-dim: 0.9; position: fixed; inset: 0; z-index: var(--vc-z-dialog); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; color-scheme: dark; color: var(--vc-lightbox-foreground); background: color-mix(in srgb, var(--vc-lightbox-backdrop) calc((var(--vc-lightbox-dim) - var(--vc-lightbox-pull, 0) * 0.47) * 100%), transparent); font-family: var(--vc-font); font-size: var(--vc-text-body); user-select: none; outline: none;
+  padding: var(--vc-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.lightbox-bar { display: flex; align-items: center; gap: var(--vc-space); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); }
+.lightbox-count { flex: 1; font-variant-numeric: tabular-nums; color: var(--vc-lightbox-muted); }
+.lightbox-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--vc-gap-icon); box-sizing: border-box; min-width: 36px; height: 36px; padding: 0 calc(var(--vc-space) * 2.5); border: none; border-radius: calc(var(--vc-space) * 11); background: var(--vc-lightbox-control); color: var(--vc-lightbox-foreground); font: inherit; cursor: pointer;
+  &.square { width: 36px; padding: 0; }
+  & .codicon { font-size: var(--vc-icon-large); }
+  &:hover { background: var(--vc-lightbox-control-hover); }
+  &:focus-visible { outline: 2px solid var(--vc-accent-bright-dark); outline-offset: 2px; }
+}
+.lightbox-stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+/* Every picture in a row, the one shown in view; on a phone a swipe drags the row and the next picture slides in. */
+.lightbox-track { position: absolute; inset: 0; display: flex; }
+.lightbox-slide { flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 0 calc(var(--vc-space) * 19);
+  & > img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--vc-radius-control); box-shadow: var(--vc-lightbox-shadow); cursor: default; -webkit-user-drag: none; }
+}
+.lightbox-nav { position: absolute; top: 50%; translate: 0 -50%; width: 48px; height: 48px; padding: 0;
+  & .codicon { font-size: calc(var(--vc-font-size) * 22 / 13); }
+  &.prev { left: 16px; }
+  &.next { right: 16px; }
+  &:disabled { opacity: 0.3; cursor: default; }
+}
+.lightbox-caption { min-height: 1.5em; max-width: 72ch; margin: 0 auto; padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 4) calc(var(--vc-space) * 5); text-align: center; color: var(--vc-lightbox-caption); overflow-wrap: anywhere; }
+.lightbox-dots { display: none; justify-content: center; gap: calc(var(--vc-space) * 1.5); padding-bottom: calc(var(--vc-space) * 4);
+  & > i { width: 6px; height: 6px; border-radius: 50%; background: var(--vc-lightbox-dot); }
+  & > i.on { background: var(--vc-lightbox-dot-on); }
+}
+/* One picture: no count, arrows or dots. */
+.lightbox.single :is(.lightbox-count, .lightbox-nav, .lightbox-dots) { visibility: hidden; }
+/* On a phone: a nearly opaque backdrop, as a phone's photo viewer has; no arrows, since a swipe steps; the picture edge to edge; icon buttons
+   with 44 px targets; dots under the caption. A pull down moves the picture with the finger and fades the bars and the backdrop. */
+:where(html.phone) .lightbox { --vc-lightbox-dim: 0.97;
+  & .lightbox-bar { padding: var(--vc-space) calc(var(--vc-space) * 2); }
+  & .lightbox-button { min-width: 44px; height: 44px; }
+  & .lightbox-button.square, & .lightbox-button.open { width: 44px; padding: 0; }
+  & .lightbox-button .label { display: none; }
+  & .lightbox-nav { display: none; }
+  & .lightbox-slide { padding: 0;
+    & > img { border-radius: 0; box-shadow: none; }
+  }
+  & .lightbox-caption { padding-bottom: calc(var(--vc-space) * 2); }
+  & .lightbox-dots { display: flex; }
+  & :is(.lightbox-bar, .lightbox-caption, .lightbox-dots) { opacity: calc(1 - var(--vc-lightbox-pull, 0) * 2); }
+  &:not(.dragging) { transition: background-color 0.2s;
+    & .lightbox-track, & .lightbox-slide > img { transition: transform 0.2s ease-out; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(html.phone) .lightbox:not(.dragging) :is(.lightbox-track, .lightbox-slide > img) { transition: none; }
+}

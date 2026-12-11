@@ -279,6 +279,53 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("opens a reply's thumbnails in the lightbox over the page, by a press or a key, and its Open in tab reads the picture as the reply's link does", async () => {
+    const { page, source } = start();
+    const opening = 'Before and after:\n\n![Before](./.wip/shots/before.png)\n\n![After](./.wip/shots/after.png)';
+
+    answers['/local-file?'] = { status: 200, body: { path: 'D:/w/.wip/shots/after.png', name: 'after.png', kind: 'image', contents: null, tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
+    await hello(source, { items: [reply('r1', 1, { opening }), reply('r2', 2, { opening: 'Also ![Other](./other.png).' })] });
+
+    const thumbnails = [...root.querySelectorAll<HTMLImageElement>('li.reply img[data-action="picture"]')];
+    const lightbox = () => root.querySelector<HTMLElement>('#lightbox > .lightbox');
+
+    // Both pictures in one row of thumbnails.
+    expect([...root.querySelectorAll('li.reply p.pictures')].map((row) => row.querySelectorAll('img').length)).toEqual([2]);
+    await click('li.reply img[alt="After"]');
+    expect(lightbox()!.querySelector('.lightbox-count')!.textContent).toBe('2 of 2');
+    expect(lightbox()!.querySelector('.lightbox-caption')!.textContent).toBe('After');
+    // The page under it takes no focus or press; the toast stays live.
+    expect(root.querySelector('main.main')!.closest('[inert]')).not.toBeNull();
+    expect(root.querySelector('#toast')!.hasAttribute('inert')).toBe(false);
+    act(() => void lightbox()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    await rendered();
+    expect(lightbox()).toBeNull();
+    expect(root.querySelector('main.main')!.closest('[inert]')).toBeNull();
+
+    // Enter and Space on a focused thumbnail open it, and closing gives it the focus back.
+    for (const name of ['Enter', ' ']) {
+      thumbnails[2]!.focus();
+      act(() => void thumbnails[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
+      await rendered();
+      expect(lightbox()!.classList.contains('single'), name).toBe(true);
+      await click('#lightbox .lightbox-button.close');
+      expect(lightbox()).toBeNull();
+      expect(document.activeElement).toBe(thumbnails[2]);
+    }
+
+    // Open in tab reads the picture's file as a press on the reply's link to it would, in a file tab.
+    await click('li.reply img[alt="After"]');
+    await click('#lightbox .lightbox-button.open');
+    await flush();
+    expect(lightbox()).toBeNull();
+    const read = posts.find((post) => post.url.startsWith('/v1/conversation/local-file?'))!;
+
+    expect(new URL(read.url, 'http://page').searchParams.get('path')).toBe('./.wip/shots/after.png');
+    expect(new URL(read.url, 'http://page').searchParams.get('path')).toBe(new URL(thumbnails[1]!.getAttribute('src')!, 'http://page').searchParams.get('path'));
+    expect(root.querySelector('[data-action="local-tab"]')?.textContent).toContain('after.png');
+    page.close();
+  });
+
   it("runs Open in VS Code through the server and opens Open report's draft in a file tab from the menu's opens group, and shows a refusal", async () => {
     const { page, source } = start();
     const opens = [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/1/reply.md' }];

@@ -17,6 +17,8 @@ export interface MarkdownLinks {
   openArtifact(path: string): void;
   /** A web link; true when the page opened it itself, false to leave it to the browser. */
   openWebLink(url: string, name: string): boolean;
+  /** A reply's thumbnail (`picture`): the reply's pictures over the page, from this one. */
+  openPicture(thumbnail: HTMLImageElement): void;
 }
 
 /** The links of the page that draws Markdown output. */
@@ -134,6 +136,12 @@ export function markdownClick(
     case 'local-file':
       links.openFile(control.dataset['target'] ?? '');
       return true;
+    case 'picture':
+      if (control instanceof HTMLImageElement) {
+        links.openPicture(control);
+      }
+
+      return true;
     case 'changes-file': {
       const line = Number(control.dataset['line']);
 
@@ -160,12 +168,19 @@ export function markdownClick(
   return false;
 }
 
-/** Enter on a focused link to a place in the same Markdown or to a path follows it, as a click does, and goes no further, as to a question card's Enter. */
+/**
+ * Enter on a focused link to a place in the same Markdown or to a path follows it, as a click does, and Enter or Space on a reply's thumbnail
+ * opens it, each going no further, as to a question card's Enter.
+ */
 export function markdownKey(event: KeyboardEvent): void {
-  if (event.key === 'Enter' && event.target instanceof HTMLElement && event.target.matches('a.anchor-link[data-action="anchor"], a.path-link[data-action="local-file"]')) {
+  const target = event.target instanceof HTMLElement ? event.target : null;
+  const link = event.key === 'Enter' && target?.matches('a.anchor-link[data-action="anchor"], a.path-link[data-action="local-file"]') === true;
+  const thumbnail = (event.key === 'Enter' || event.key === ' ') && !event.ctrlKey && !event.metaKey && !event.altKey && target?.matches('img[data-action="picture"]') === true;
+
+  if (link || thumbnail) {
     event.preventDefault();
     event.stopPropagation();
-    event.target.click();
+    target!.click();
   }
 }
 

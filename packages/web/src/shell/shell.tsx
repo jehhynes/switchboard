@@ -44,6 +44,8 @@ export interface Frame {
   readonly listDialog: HTMLElement;
   readonly dialog: HTMLElement;
   readonly statesDialog: HTMLElement;
+  /** A reply's pictures over the page (lightbox.tsx). */
+  readonly lightbox: HTMLElement;
   readonly connection: HTMLElement;
   readonly toast: HTMLElement;
   readonly settings: HTMLElement;
@@ -56,7 +58,7 @@ export interface Frame {
 /**
  * The frame: the background image's layer; the left icon strip; the list's column with its header, banner, list, the install invitation and the drawer's sash; the list's sash and the open
  * drawer's backdrop; the conversation's header, banner, pane, note and composer; the conversation's sash; the History and Artifacts column; the phone's bottom
- * bar; the hold-to-talk button; the list header's dialog, the page's dialog, History's States dialog, the connection screen, the live region, the toast and Settings.
+ * bar; the hold-to-talk button; the list header's dialog, the page's dialog, History's States dialog, the lightbox, the connection screen, the live region, the toast and Settings.
  */
 export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
   return (
@@ -91,6 +93,7 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
       <div id="list-dialog"></div>
       <div id="dialog"></div>
       <div id="states-dialog"></div>
+      <div id="lightbox"></div>
       <div id="connection"></div>
       <div class="live" aria-live="polite"></div>
       {/* The toast over the page (toast.tsx): every refusal and failure, a copy that worked and the needs-you message. */}
@@ -134,6 +137,7 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     listDialog: host('#list-dialog'),
     dialog: host('#dialog'),
     statesDialog: host('#states-dialog'),
+    lightbox: host('#lightbox'),
     connection: host('#connection'),
     toast: host('#toast'),
     settings: host('#settings'),

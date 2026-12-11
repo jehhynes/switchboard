@@ -6,7 +6,7 @@ import { Markup } from './markdown.js';
 
 /** Attributes whose presence alone sets them, given to Preact as true so it sets the property. */
 const BOOLEANS = new Set(['disabled', 'checked', 'selected', 'open', 'hidden', 'multiple', 'required', 'autofocus', 'reversed']);
-/** The controls a skipped body keeps out of the Tab order. */
+/** The controls a skipped body keeps out of the Tab order, with anything else that has a tab stop, as a reply's thumbnail. */
 const CONTROLS = new Set(['a', 'button', 'summary', 'input', 'select', 'textarea']);
 /** Parsed HTML by its text, so a redraw does not parse it again (`textCache`); HTML longer than `KEPT_LONGEST`, such as an artifact's document, is parsed each time. */
 const parsed = textCache<DocumentFragment>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
@@ -30,7 +30,7 @@ function node(from: Node, skipped: boolean): ComponentChild {
     }
   }
 
-  if (skipped && CONTROLS.has(element.localName)) {
+  if (skipped && (CONTROLS.has(element.localName) || element.hasAttribute('tabindex'))) {
     props['tabindex'] = '-1';
   }
 

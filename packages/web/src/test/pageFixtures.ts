@@ -130,7 +130,7 @@ export const timelineOf = (state: Shown, ui: TimelineUi, now = Date.now()) =>
 /** Timeline handlers that do nothing. */
 export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), earlier: vi.fn(), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), openArtifact: vi.fn() });
 /** Markdown link handlers that open nothing, leaving web links to the browser. */
-export const markdownHandlers = (): MarkdownLinks => ({ openFile: vi.fn(), openWorktreeFile: vi.fn(), openArtifact: vi.fn(), openWebLink: vi.fn(() => false) });
+export const markdownHandlers = (): MarkdownLinks => ({ openFile: vi.fn(), openWorktreeFile: vi.fn(), openArtifact: vi.fn(), openWebLink: vi.fn(() => false), openPicture: vi.fn() });
 /** Question card handlers that do nothing. */
 export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });

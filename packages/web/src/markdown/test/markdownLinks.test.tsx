@@ -11,7 +11,7 @@ import { trusted } from '../trusted.js';
 /** Markdown output in a `MarkdownBody` on the document, with links that record what they open; `opens` says whether the page opens web links. */
 function draw(children: ComponentChildren, { opens = true, webLinks = true, onClick }: { opens?: boolean; webLinks?: boolean; onClick?: (event: MouseEvent) => void } = {}) {
   const host = document.createElement('div');
-  const links: MarkdownLinks = { openFile: vi.fn(), openWorktreeFile: vi.fn(), openArtifact: vi.fn(), openWebLink: vi.fn(() => opens) };
+  const links: MarkdownLinks = { openFile: vi.fn(), openWorktreeFile: vi.fn(), openArtifact: vi.fn(), openWebLink: vi.fn(() => opens), openPicture: vi.fn() };
 
   const render = (next: ComponentChildren): void =>
     mount(

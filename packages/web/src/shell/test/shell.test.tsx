@@ -24,6 +24,7 @@ describe('the shell', () => {
       'div#list-dialog',
       'div#dialog',
       'div#states-dialog',
+      'div#lightbox',
       'div#connection',
       'div.live',
       'div#toast',
@@ -42,7 +43,7 @@ describe('the shell', () => {
     expect(frame.detailBody.className).toBe('detail-body scroll');
     expect(frame.banners).toEqual([frame.side.children[1], frame.main.children[1]]);
     // The hold-to-talk button's host is the page's own, outside every column, so it keeps to the screen's corner in every layout.
-    expect([frame.iconStrip, frame.backdrop, frame.head, frame.panel, frame.note, frame.phoneBar, frame.holdTalk, frame.listDialog, frame.dialog, frame.statesDialog, frame.connection, frame.toast, frame.settings, frame.pageBackground]).toEqual([
+    expect([frame.iconStrip, frame.backdrop, frame.head, frame.panel, frame.note, frame.phoneBar, frame.holdTalk, frame.listDialog, frame.dialog, frame.statesDialog, frame.lightbox, frame.connection, frame.toast, frame.settings, frame.pageBackground]).toEqual([
       root.children[1],
       root.children[4],
       frame.main.children[0],
@@ -54,8 +55,9 @@ describe('the shell', () => {
       root.children[11],
       root.children[12],
       root.children[13],
-      root.children[15],
+      root.children[14],
       root.children[16],
+      root.children[17],
       root.children[0],
     ]);
   });

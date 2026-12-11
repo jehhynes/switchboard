@@ -193,6 +193,12 @@
 /* Markdown's alerts: GitHub's colours. */
 :root { --vc-alert-note: light-dark(#0969da, #4493f8); --vc-alert-tip: light-dark(#1a7f37, #3fb950); --vc-alert-important: light-dark(#8250df, #ab7df8); --vc-alert-warning: light-dark(#9a6700, #d29922); --vc-alert-caution: light-dark(#d1242f, #f85149); }
 
+/*
+ * A reply's lightbox (conversation/lightbox.css), the same in both schemes: light text and controls on a black backdrop, as a photo viewer has.
+ * A thumbnail's zoom mark is white on a dark chip, so it reads on any picture.
+ */
+:root { --vc-lightbox-backdrop: #000; --vc-lightbox-foreground: #F2F2F2; --vc-lightbox-muted: rgb(255 255 255 / 0.8); --vc-lightbox-caption: rgb(255 255 255 / 0.85); --vc-lightbox-control: rgb(255 255 255 / 0.1); --vc-lightbox-control-hover: rgb(255 255 255 / 0.2); --vc-lightbox-dot: rgb(255 255 255 / 0.35); --vc-lightbox-dot-on: #fff; --vc-lightbox-shadow: 0 10px 40px rgb(0 0 0 / 0.5); --vc-picture-mark: rgb(0 0 0 / 0.55); --vc-picture-mark-foreground: #fff; }
+
 /* The line between two tabs is the panel border in dark; in light, where 2026 Light's panel border (#F0F1F2) is 1.01:1 on the tab strip, it
    is #CBCCD1, 1.42:1 on the conversation's strip, more than dark's 1.31:1. */
 :root { --vc-tab-divider: light-dark(#CBCCD1, var(--vc-border)); }

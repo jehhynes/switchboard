@@ -71,6 +71,31 @@
 .picture-missing { display: none; }
 .picture.broken > img { display: none; }
 .picture.broken > .picture-missing { display: inline-block; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2); border: 1px dashed var(--vc-border); border-radius: var(--vc-radius-control); color: var(--vc-muted); font-size: var(--vc-text-body); }
+/* A reply's pictures (`replyPictures` in markdown.ts): a paragraph of pictures alone lays its thumbnails side by side, wrapping; a picture
+   inside a sentence stays in the text's flow as the same thumbnail. */
+.reply .body p.pictures { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2); margin: calc(var(--vc-space) * 1.5) 0; }
+/* A thumbnail: 160 px tall, 104 px in a conversation under 600 px wide, in the picture's own shape up to 2:1; a wider picture fits inside a
+   320 x 160 tile on the code block's fill, never cropped. */
+.reply .body .picture:not(.broken) { --thumb-h: 160px; position: relative; display: inline-flex; flex: none; box-sizing: border-box; height: var(--thumb-h); max-width: calc(var(--thumb-h) * 2); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); overflow: hidden; background: var(--vc-code-block);
+  & > img { display: block; height: 100%; width: auto; max-width: calc(var(--thumb-h) * 2 - 2px); object-fit: contain; }
+  @container conversation (max-width: 600px) { --thumb-h: 104px; }
+}
+/* A thumbnail outside a link is the button that opens the reply's pictures (lightbox.tsx): a zoom mark at its top right on hover and focus,
+   over a dark chip so it reads on any picture. */
+.reply .body .picture.thumb:not(.broken) { cursor: zoom-in; transition: border-color 0.12s, box-shadow 0.12s;
+  & > img { outline: none; transition: filter 0.12s; }
+  &::after { content: "\eb81"; /* codicon zoom-in */ position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--vc-radius-control); background: var(--vc-picture-mark); color: var(--vc-picture-mark-foreground); font: var(--vc-icon)/1 codicon; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+  &:hover { border-color: var(--vc-muted); box-shadow: var(--vc-shadow-popover);
+    & > img { filter: brightness(1.04); }
+    &::after { opacity: 1; }
+  }
+  &:has(> img:focus-visible) { outline: 2px solid var(--vc-focus); outline-offset: 2px;
+    &::after { opacity: 1; }
+  }
+  &:active { transform: scale(0.985); }
+}
+/* A picture the page cannot show keeps its note, centred in a row of thumbnails. */
+.reply .body p.pictures > .picture.broken { align-self: center; }
 .code-block { position: relative;
   & > .copy { position: absolute; top: 4px; right: 4px; background: var(--vc-content); min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
     @media (hover: none), (pointer: coarse) { position: static; flex: none; order: 1; margin-top: calc(var(--vc-space) * 2); background: transparent; }

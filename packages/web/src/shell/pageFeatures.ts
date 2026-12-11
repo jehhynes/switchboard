@@ -31,6 +31,7 @@ import { documents as documentsFeature } from '../documents/documents.js';
 import { pageFileIcons } from '../files/fileIcons.js';
 import { registerWorkIconLoader } from '../list/workIcon.js';
 import { watchPictures } from '../files/localLinks.js';
+import { lightbox } from '../conversation/lightbox.js';
 import { repositoryFeature } from '../files/repositoryFeature.js';
 import { historyFeature } from '../history/historyFeature.js';
 import { askForNotifications } from '../list/alerts.js';
@@ -132,7 +133,7 @@ export interface FeatureBase {
 }
 
 /** The frame's hosts the features draw into and listen on: all but the list header's, the icon strip's, the note's and the connection's, which the page's tree and the connection's draw fill. */
-export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'toast' | 'settings' | 'pageBackground'>;
+export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'lightbox' | 'toast' | 'settings' | 'pageBackground'>;
 
 /** Builds the page's features into `shell`'s hosts. */
 export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageDeps, { store, focus, signal }: FeatureBase, hooks: FeatureHooks) {
@@ -162,6 +163,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     openWorktreeFile: (path, line) => repository.openDiskFile(path, line),
     openArtifact: (path) => documents.openArtifact(path),
     openWebLink: (url, name) => links.openTextLink(url, name),
+    openPicture: (thumbnail) => pictures.open(thumbnail),
   };
   // The page's moments (moments.ts), which the features subscribe to.
   const moments = pageMoments();
@@ -272,6 +274,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
   const layers = pageLayers({ root, toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog, side: shell.side }, { parts: () => ({ list: listView }) });
+  // A reply's pictures over the page (lightbox.tsx), whose Open in tab opens a picture's file as the reply's link to it does.
+  const pictures = lightbox({ host: shell.lightbox, layers, openFile: (target) => documents.openFileLink(target), phone: () => isPhone(), signal });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
   const historyTab = historyFeature(
     { store, post, signal, now: () => deps.now(), statesHost },

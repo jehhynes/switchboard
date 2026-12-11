@@ -4,7 +4,7 @@ import MarkdownIt from 'markdown-it';
 import { PAGE_ASSETS } from '@volant/web';
 import { describe, expect, it, vi } from 'vitest';
 import { KEPT_LONGEST } from '../lru.js';
-import { Markup, renderCardText as cardMarkup, renderInline as inlineMarkup, renderMarkdown as markdownMarkup, renderMarkdownIn, slug } from '../markdown.js';
+import { Markup, renderCardText as cardMarkup, renderInline as inlineMarkup, renderMarkdown as markdownMarkup, renderReply, slug } from '../markdown.js';
 import { stylesheet } from '../../test/css.js';
 
 /** The renderers' HTML, to compare as text. */
@@ -436,18 +436,28 @@ describe('renderMarkdown kept', () => {
   });
 });
 
-describe('renderMarkdownIn', () => {
+describe('renderReply', () => {
   const sources = (markup: Markup): Array<string | null> => {
     const host = document.createElement('div');
 
     host.innerHTML = Markup.html(markup);
     return [...host.querySelectorAll('img')].map((img) => img.getAttribute('src'));
   };
+  /** A reply as the page would hold it, its pictures resolved under `/raw` but `denied.png`. */
+  const reply = (text: string): HTMLElement => {
+    const host = document.createElement('div');
+
+    host.innerHTML = Markup.html(renderReply(text, 'here', (src) => (src === 'denied.png' ? null : `/raw?path=${src}`)));
+    return host;
+  };
+  /** Each paragraph's class, or '', with the alt texts of its thumbnails and the names of its notes. */
+  const paragraphs = (host: HTMLElement): Array<[string, string[]]> =>
+    [...host.querySelectorAll('p')].map((p) => [p.className, [...p.querySelectorAll('.picture')].map((one) => one.querySelector('img')?.alt ?? one.textContent!)]);
 
   it('resolves a picture not on the web in its place, keeping the HTML by place and text', () => {
     const base = vi.fn((src: string) => (src === 'denied.png' ? null : `/raw?path=${src}`));
     const text = 'See ![a](shots/a.png) ![w](https://example.com/w.png) ![d](denied.png)';
-    const here = renderMarkdownIn(text, 'here', base);
+    const here = renderReply(text, 'here', base);
 
     expect(sources(here)).toEqual(['/raw?path=shots/a.png', 'https://example.com/w.png']);
     // A picture the resolver refuses shows its note at once.
@@ -455,23 +465,69 @@ describe('renderMarkdownIn', () => {
 
     host.innerHTML = Markup.html(here);
     expect(host.querySelector('.picture.broken .picture-missing')!.textContent).toBe('Picture not shown: d');
-    expect(renderMarkdownIn(text, 'here', base)).toBe(here);
+    expect(renderReply(text, 'here', base)).toBe(here);
     expect(base).toHaveBeenCalledTimes(2);
-    expect(renderMarkdownIn(text, 'there', (src) => `/there?path=${src}`)).not.toBe(here);
-    expect(sources(renderMarkdownIn(text, 'there', (src) => `/there?path=${src}`))[0]).toBe('/there?path=shots/a.png');
+    expect(renderReply(text, 'there', (src) => `/there?path=${src}`)).not.toBe(here);
+    expect(sources(renderReply(text, 'there', (src) => `/there?path=${src}`))[0]).toBe('/there?path=shots/a.png');
   });
 
-  it('gives a text with no picture to resolve the HTML renderMarkdown keeps, asking the resolver nothing', () => {
+  it('gives a text with no picture to resolve the HTML it keeps by text alone, asking the resolver nothing', () => {
     const base = vi.fn(() => 'x');
 
     for (const text of ['No pictures, a [link](a.md) and `![code](a.png)`.', 'Only ![web](https://example.com/w.png).']) {
-      expect(renderMarkdownIn(text, 'here', base)).toBe(markdownMarkup(text));
+      expect(renderReply(text, 'here', base)).toBe(renderReply(text));
     }
 
     expect(base).not.toHaveBeenCalled();
+    // With no place, a picture not on the web shows its note.
+    expect(Markup.html(renderReply('![a](a.png)'))).toContain('<span class="picture broken">');
   });
 
   it('draws a picture lazily, so a long conversation reads only the pictures in view', () => {
-    expect(Markup.html(renderMarkdownIn('![a](a.png)', 'here', () => '/a'))).toContain('loading="lazy"');
+    expect(Markup.html(renderReply('![a](a.png)', 'here', () => '/a'))).toContain('loading="lazy"');
+  });
+
+  it('makes a paragraph of pictures alone a row of thumbnails, one row for consecutive ones, and leaves a picture in a sentence in its text', () => {
+    const host = reply(['Before and after:', '![Before](b.png) ![After](a.png)', '![Third](c.png)\n![Fourth](d.png)', 'And ![inline](i.png) in a sentence.', '<p align="center"><img src="e.png" alt="Tag"></p>', '![Last](l.png)'].join('\n\n'));
+
+    expect(paragraphs(host)).toEqual([
+      ['', []],
+      ['pictures', ['Before', 'After', 'Third', 'Fourth']],
+      ['', ['inline']],
+      ['pictures', ['Tag', 'Last']],
+    ]);
+    // A picture the page cannot read is in the row too, as its note.
+    expect(paragraphs(reply('![a](a.png) ![b](denied.png)'))).toEqual([['pictures', ['a', 'Picture not shown: b']]]);
+  });
+
+  it('keeps rows apart across other blocks, and leaves pictures in a tight list item, in a link or beside text as they are', () => {
+    expect(paragraphs(reply('![a](a.png)\n\n---\n\n![b](b.png)'))).toEqual([['pictures', ['a']], ['pictures', ['b']]]);
+    expect(reply('- ![a](a.png)\n- ![b](b.png)').querySelectorAll('p')).toHaveLength(0);
+    expect(paragraphs(reply('[![linked](a.png)](https://example.com) ![b](b.png)'))).toEqual([['', ['linked', 'b']]]);
+    expect(paragraphs(reply('![a](a.png) text'))).toEqual([['', ['a']]]);
+  });
+
+  it('draws a thumbnail as a button named by its alt text or file name, which opens its file as a link to it does', () => {
+    const host = reply('![The list](shots/a%20b.png) ![](shots/c.png) ![t](d.png "A title") [![linked](e.png)](https://example.com)');
+    const [named, unnamed, titled, linked] = [...host.querySelectorAll('img')];
+
+    expect(named!.parentElement!.className).toBe('picture thumb');
+    expect([named!.getAttribute('role'), named!.getAttribute('tabindex'), named!.dataset['action'], named!.dataset['target'], named!.title]).toEqual(['button', '0', 'picture', 'shots/a%20b.png', 'The list']);
+    expect(unnamed!.title).toBe('c.png');
+    expect(titled!.title).toBe('A title');
+    // A picture in a link is the link's: no button of its own.
+    expect(linked!.parentElement!.className).toBe('picture');
+    expect(linked!.getAttributeNames().sort()).toEqual(['alt', 'data-picture', 'loading', 'src']);
+    // No marker is left in the HTML, and Markdown's own text cannot make one.
+    expect(host.innerHTML).not.toContain('data-thumb');
+    expect(reply('![a](a.png "x data-thumb=&quot;&quot;")').querySelector('img')!.title).toBe('x data-thumb=""');
+  });
+
+  it("draws no thumbnails in Markdown that is not a reply's, as an artifact's", () => {
+    const html = renderMarkdown('![a](a.png) ![b](b.png)', (src) => `/raw?path=${src}`);
+
+    expect(html).not.toContain('pictures');
+    expect(html).not.toContain('role="button"');
+    expect(html).not.toContain('data-thumb');
   });
 });

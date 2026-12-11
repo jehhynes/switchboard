@@ -115,7 +115,10 @@ function inlineTag(state: StateInline, silent: boolean): boolean {
 
   if (picture !== null) {
     if (!silent) {
-      state.push('html_inline', '', 0).content = picture.html;
+      const token = state.push('html_inline', '', 0);
+
+      token.content = picture.html;
+      token.meta = { picture: true };
     }
 
     state.pos += picture.length;
@@ -542,6 +545,60 @@ function pairTags(children: Token[]): void {
 // Last, so a heading's anchor sees its emoji drawn, as GitHub's leaves them out.
 markdown.core.ruler.push('gfm_finish', finish);
 
+/** What marks a picture a reply's thumbnail until `linkify` draws it: the last attribute of its `<img>`. */
+const THUMB = ' data-thumb=""';
+
+const isPicture = (token: Token): boolean => token.type === 'image' || (token.type === 'html_inline' && (token.meta as { picture?: boolean } | null)?.picture === true);
+/** Space between pictures: a line break or blank text. */
+const isGap = (token: Token): boolean => token.type === 'softbreak' || token.type === 'hardbreak' || (token.type === 'text' && token.content.trim() === '') || (token.type === 'html_inline' && (token.meta as { gfmTag?: string } | null)?.gfmTag === 'br');
+const onlyPictures = (inline: Token | undefined): boolean => inline?.type === 'inline' && inline.children !== null && inline.children.some(isPicture) && inline.children.every((child) => isPicture(child) || isGap(child));
+
+/**
+ * In a reply (`env.reply`): each picture outside a link is a thumbnail that opens the reply's pictures (`THUMB`), and a paragraph of
+ * pictures alone is a row of them (`p.pictures`), one row for consecutive ones. A picture inside a link stays the link's.
+ */
+function replyPictures(state: StateCore): void {
+  if ((state.env as { reply?: boolean } | null)?.reply !== true) {
+    return;
+  }
+
+  const tokens = state.tokens;
+
+  for (const token of tokens) {
+    let links = 0;
+
+    for (const child of token.type === 'inline' ? (token.children ?? []) : []) {
+      links += child.type === 'link_open' ? 1 : child.type === 'link_close' ? -1 : 0;
+
+      if (links === 0 && child.type === 'image') {
+        child.attrSet('data-thumb', '');
+      } else if (links === 0 && isPicture(child)) {
+        child.content = `${child.content.slice(0, -1)}${THUMB}>`;
+      }
+    }
+  }
+
+  for (let index = 0; index < tokens.length; index++) {
+    const open = tokens[index]!;
+
+    if (open.type !== 'paragraph_open' || open.hidden || !onlyPictures(tokens[index + 1])) {
+      continue;
+    }
+
+    open.attrJoin('class', 'pictures');
+
+    const children = tokens[index + 1]!.children!;
+
+    // The next paragraph of pictures alone joins this one: its close, the next open and its inline go.
+    while (tokens[index + 3]?.type === 'paragraph_open' && !tokens[index + 3]!.hidden && tokens[index + 3]!.level === open.level && onlyPictures(tokens[index + 4])) {
+      children.push(new state.Token('softbreak', 'br', 0), ...tokens[index + 4]!.children!);
+      tokens.splice(index + 2, 3);
+    }
+  }
+}
+
+markdown.core.ruler.push('reply_pictures', replyPictures);
+
 const defaultFence = markdown.renderer.rules.fence!;
 
 /** A code block's copy button, in its corner, shown on hover or focus. */
@@ -578,7 +635,9 @@ markdown.renderer.rules.code_block = (...args) => `<div class="code-block">${COP
  * conversation fits and a long document is rendered each time rather than kept.
  */
 const rendered = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
-/** `renderMarkdownIn`'s HTML by its place and text, apart from `rendered`, whose keys are any text. */
+/** `renderReply`'s HTML by its text, with no place, apart from `rendered`, whose HTML draws no thumbnails. */
+const replies = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
+/** `renderReply`'s HTML by its place and text. */
 const placed = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
 
 /**
@@ -616,15 +675,21 @@ export function renderMarkdown(text: string, base?: (path: string) => string | n
 }
 
 /**
- * Markdown as `renderMarkdown` draws it without a resolver, its pictures' sources that are not on the web resolved by `base`, which resolves
- * them in `place`. Only a text with such a picture is rendered again, and kept by `place` and its text, so a conversation's replies cost what
- * they did and a reply's HTML changes with the folder its pictures are read in.
+ * A conversation reply's Markdown: as `renderMarkdown` draws it, with its pictures as thumbnails (`replyPictures`). With a `place`, its
+ * pictures' sources that are not on the web are resolved by `base`, which resolves them there; only a text with such a picture is rendered
+ * again, and kept by `place` and its text, so a conversation's replies cost what they did and a reply's HTML changes with the folder its
+ * pictures are read in. With none, every picture not on the web is drawn as its note alone.
  */
-export function renderMarkdownIn(text: string, place: string, base: (path: string) => string | null): Markup {
-  const plain = renderMarkdown(text);
+export function renderReply(text: string, place: string | null = null, base: (path: string) => string | null = () => null): Markup {
+  let plain = replies.get(text);
+
+  if (plain === undefined) {
+    plain = made(linkify(markdown.render(text, { reply: true })));
+    replies.set(text, plain);
+  }
 
   // Without a resolver every picture not on the web is drawn as its note alone; Markdown's text can never draw this markup itself.
-  if (!Markup.html(plain).includes('<span class="picture broken">')) {
+  if (place === null || !Markup.html(plain).includes('<span class="picture broken">')) {
     return plain;
   }
 
@@ -632,7 +697,7 @@ export function renderMarkdownIn(text: string, place: string, base: (path: strin
   let html = placed.get(key);
 
   if (html === undefined) {
-    html = made(linkify(markdown.render(text), base));
+    html = made(linkify(markdown.render(text, { reply: true }), base));
     placed.set(key, html);
   }
 
@@ -705,8 +770,9 @@ function linkify(html: string, base?: (path: string) => string | null, link?: (h
 /**
  * A picture in its frame (`.picture`), with a note in its place, shown by the page when it cannot show the picture (`watchPictures`): when the
  * source names no file the page may read (`to` null), the server refuses or lacks it, or it is on the web, which the page's CSP blocks. The
- * note names the picture by its alt text or file name, gives its source as a tooltip, and opens a web picture in a browser tab. `src`,
- * `alt` and `rest` are markdown-it's escaped attributes; `to` is escaped.
+ * note names the picture by its alt text or file name, gives its source as a tooltip, and opens a web picture in a browser tab. A reply's
+ * picture marked a thumbnail (`THUMB`) is a button named as the note names it. `src`, `alt` and `rest` are markdown-it's escaped attributes;
+ * `to` is escaped.
  */
 function picture(to: string | null, src: string, alt: string, rest: string): string {
   // Without alt text, the file name, decoded as written (`anchorTarget` undoes markdown-it's escaping and encoding).
@@ -714,7 +780,18 @@ function picture(to: string | null, src: string, alt: string, rest: string): str
   const open = webLink(src) ? ` <a href="${src}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
   const note = `<span class="picture-missing" title="${src}">Picture not shown: ${named}${open}</span>`;
 
-  return to === null ? `<span class="picture broken">${note}</span>` : `<span class="picture"><img src="${to}" alt="${alt}"${rest} loading="lazy" data-picture="">${note}</span>`;
+  const thumb = rest.endsWith(THUMB);
+  const own = thumb ? rest.slice(0, -THUMB.length) : rest;
+
+  if (to === null) {
+    return `<span class="picture broken">${note}</span>`;
+  }
+
+  // A reply's thumbnail is a button that opens the reply's pictures over the page, its file the target a link to it opens; a web picture,
+  // which the page's CSP blocks, is not one.
+  const button = thumb && !webLink(src) ? ` role="button" tabindex="0" data-action="picture" data-target="${src}"${/ title="/.test(own) ? '' : ` title="${named}"`}` : '';
+
+  return `<span class="picture${button === '' ? '' : ' thumb'}"><img src="${to}" alt="${alt}"${own} loading="lazy" data-picture=""${button}>${note}</span>`;
 }
 
 /** Front matter dropped from a Markdown file before it is drawn, as the VS Code preview does not show it either. */

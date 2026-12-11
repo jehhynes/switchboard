@@ -20,7 +20,7 @@ import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, shownSpans, timeline } from './timelineModel.js';
-import { renderMarkdown, renderMarkdownIn } from '../markdown/markdown.js';
+import { renderReply } from '../markdown/markdown.js';
 import { placeName, replyPicture } from '../files/localLinks.js';
 import type { ReplyPlace } from '../files/localLinks.js';
 import { pageQuestions } from './pageQuestions.js';
@@ -103,9 +103,12 @@ interface ReplyCard {
  */
 type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean; place: ReplyPlace | null };
 
-/** A reply's Markdown, its pictures read as its links open files (`replyPicture`); with no place, before the page has a key, none shows. */
+/**
+ * A reply's Markdown, its pictures thumbnails read as its links open files (`replyPicture`); with no place, before the page has a key, none
+ * shows.
+ */
 function replyMarkdown(text: string, place: ReplyPlace | null) {
-  return place === null ? renderMarkdown(text) : renderMarkdownIn(text, `${place.key}\n${placeName(place)}`, (src) => replyPicture(place, src));
+  return place === null ? renderReply(text) : renderReply(text, `${place.key}\n${placeName(place)}`, (src) => replyPicture(place, src));
 }
 
 function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, place, ...asked }: ReplyProps) {
