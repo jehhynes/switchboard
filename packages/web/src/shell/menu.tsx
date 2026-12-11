@@ -156,6 +156,7 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
       class={classes}
       {...attrs}
       data-menu=""
+      data-open={open ? '' : undefined}
       ref={anchor as never}
       onKeyDown={keyDown}
       onFocusOut={(event) => {

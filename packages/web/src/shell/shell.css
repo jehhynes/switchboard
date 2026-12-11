@@ -131,6 +131,9 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outl
   &:hover, &.dragging, &:focus-visible { background: var(--vc-active); outline: none; }
   &.dragging { transition: none; }
 }
+/* While a popup menu (menu.tsx's data-open) or a dialog is open, the sashes take no pointer, so a press beside the popup closes it instead of
+   starting a resize, and no sash lights up or shows its tooltip under it. */
+body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none; }
 #root.resizing { cursor: col-resize; user-select: none;
   & iframe { pointer-events: none; }
 }
