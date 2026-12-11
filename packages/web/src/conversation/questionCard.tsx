@@ -220,7 +220,10 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
   const actions = CardActionsContext.use();
   const box = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
-  const shows = mic !== null && !locked;
+  // A field taking dictation keeps its mic while the card is locked only by the connection dropping, since the words go into the field;
+  // dictation stops by itself when the question or the session no longer takes them (cardDictation.ts).
+  const dictating = mic !== null && mic.card === card && mic.slug === slug && (mic.mic !== 'off' || mic.live !== '');
+  const shows = mic !== null && (!locked || dictating);
   const mine = shows && mic.card === card && mic.slug === slug ? mic : null;
   const live = mine?.live ?? '';
 
@@ -237,7 +240,7 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
         rows={2}
         max={() => composerMax(window)}
         placeholder="Add to your choice, or answer in your own words"
-        disabled={locked}
+        disabled={locked && !dictating}
         value={value}
         onInput={(event) => actions.comment(card, slug, event.currentTarget.value, event.currentTarget)}
         onScroll={(event) => {

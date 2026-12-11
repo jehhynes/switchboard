@@ -58,6 +58,7 @@ import type { ServerApp } from './lifecycle/serve.js';
 import { closeWhenQuiet } from './lifecycle/shutdown.js';
 import { recoverOnStartup } from './lifecycle/startup.js';
 import { listHeaderRoutes } from './list-header/listHeaderRoutes.js';
+import { dictationLogRoute } from './log/dictationLogRoute.js';
 import { labelSessions, workItemOfSession } from './log/logLabels.js';
 import { readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
@@ -608,6 +609,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...changeRoutes(pageChanges, pageStack, pageTree),
     ...localFileRoutes(pageLocalFiles({ store, settings, model: () => views().model, providerRoots: (session) => providerRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
     serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),
+    dictationLogRoute((line) => log(line), now),
     ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, providers: registered }),
   ];
 

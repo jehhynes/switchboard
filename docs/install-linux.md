@@ -59,6 +59,8 @@ Load `extensions/chrome/dist` unpacked in Chrome, or `extensions/firefox/dist/ma
 
 Dictation uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web UI in Google Chrome or Edge, whose recognition may send the audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button. An earlier build's voice models, voiceprints and logs under `~/.volant/voice/` are no longer used and can be deleted.
 
+The page says why whenever dictation stops without its Stop, and the server log (Task Manager, Server log tab) gets one `Dictation ended:` line for each end, with its cause, length and browser but not its words.
+
 ## Verification and troubleshooting
 
 - `npm run verify` checks builds, types and isolated tests.

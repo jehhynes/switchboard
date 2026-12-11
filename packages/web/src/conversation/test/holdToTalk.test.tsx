@@ -10,7 +10,7 @@ import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
 import { speechRecognition, STOP_WAIT_MS } from '../dictation.js';
-import { HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
+import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_LOST, HOLD_NAME, HOLD_WHY, holdLost, holdToTalk } from '../holdToTalk.js';
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) {
@@ -358,21 +358,30 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('sends nothing for a hold that heard nothing, or one the browser took for a gesture', async () => {
-    const { pointer, sends, close } = start();
+  it('sends nothing for a hold that heard nothing, or one the browser took for a gesture, whose words go below the draft with why', async () => {
+    const { pointer, sends, box, error, close } = start();
 
     pointer('pointerdown');
     FakeRecognition.last!.listen();
     pointer('pointerup');
     FakeRecognition.last!.end();
     await flush();
+    expect(error()).toBeNull();
 
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['scroll down', true]);
+    FakeRecognition.last!.hear(['scroll', true], ['down', false]);
     pointer('pointercancel');
     FakeRecognition.last!.end();
     await flush();
     expect(sends).toEqual([]);
+    expect(box.value).toBe('scroll down');
+    expect(error()).toBe(holdLost(HOLD_LOST.touch, true));
+
+    // With no words, it says only why.
+    pointer('pointerdown');
+    pointer('pointercancel');
+    await flush();
+    expect(error()).toBe('Dictation stopped: the browser took the touch.');
     close();
   });
 
@@ -390,16 +399,50 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('drops the words of a recognition that failed and says why', async () => {
-    const { pointer, sends, error, close } = start();
+  it('puts the words of a recognition that failed below the draft, those still changing too, and says why', async () => {
+    const { pointer, sends, box, error, close } = start();
 
+    // Failed while held.
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['fix it', true]);
+    FakeRecognition.last!.hear(['fix it', true], ['now', false]);
+    FakeRecognition.last!.fail('network');
+    await flush();
+    pointer('pointerup');
+    await flush();
+    expect(sends).toEqual([]);
+    expect(box.value).toBe('fix it now');
+    expect(error()).toBe(`Dictation stopped: the browser could not reach its speech service. ${HOLD_BELOW}`);
+
+    // Failed after the release, while its last words were awaited.
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['and this', true]);
     pointer('pointerup');
     FakeRecognition.last!.fail('network');
     await flush();
     expect(sends).toEqual([]);
-    expect(error()).toBe('Dictation stopped: the browser could not reach its speech service.');
+    expect(box.value).toBe('fix it now\n\nand this');
+
+    // Failed with no words: only why.
+    pointer('pointerdown');
+    FakeRecognition.last!.fail('no-speech');
+    await flush();
+    pointer('pointerup');
+    await flush();
+    expect(error()).toBe('Dictation stopped: the browser heard no speech.');
+    close();
+  });
+
+  it('says why the browser stopped listening while held, and still sends the words on release', async () => {
+    const { pointer, sends, error, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['open the', true]);
+    FakeRecognition.last!.end();
+    await flush();
+    expect(error()).toMatch(/^Dictation stopped: the browser (stopped listening after a pause|ended dictation after \d+ seconds?)\.$/);
+    pointer('pointerup');
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['open the']);
     close();
   });
 
@@ -433,8 +476,8 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('drops a hold whose button lost the pointer before its release', async () => {
-    const { pointer, sends, button, close } = start();
+  it('ends a hold whose button lost the pointer before its release, its words below the draft', async () => {
+    const { pointer, sends, button, box, close } = start();
 
     pointer('pointerdown');
     FakeRecognition.last!.hear(['lost', true]);
@@ -446,6 +489,7 @@ describe('the hold-to-talk button', () => {
     FakeRecognition.last!.end();
     await flush();
     expect(sends).toEqual([]);
+    expect(box.value).toBe('lost');
     close();
   });
 
@@ -491,7 +535,7 @@ describe('the hold-to-talk button', () => {
       expect(button()!.className, why).toBe('hold-talk idle off');
       // The words heard so far, those still changing too, go below the hold's own work item's draft, as dictated, with why.
       expect(box.value, why).toBe('draft\n\nsend this now');
-      expect(error(), why).toBe(HOLD_KEPT);
+      expect(error(), why).toBe(why === 'offline' ? holdLost(HOLD_LOST.offline, true) : HOLD_KEPT);
       type('draft');
     }
 
@@ -544,8 +588,8 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('drops the words of a hold when the page is hidden', async () => {
-    const { pointer, sends, box, close } = start();
+  it('ends a hold when the page is hidden, its words below the draft, with why', async () => {
+    const { pointer, sends, box, error, close } = start();
 
     pointer('pointerdown');
     FakeRecognition.last!.hear(['send this', true]);
@@ -558,11 +602,12 @@ describe('the hold-to-talk button', () => {
     FakeRecognition.last!.end();
     await flush();
     expect(sends).toEqual([]);
-    expect(box.value).toBe('');
+    expect(box.value).toBe('send this');
+    expect(error()).toBe(holdLost(HOLD_LOST.hidden, true));
     close();
   });
 
-  it("is dimmed while the composer's mic is on, and a hold ends with nothing kept when the composer's mic starts", async () => {
+  it("is dimmed while the composer's mic is on, and a hold ends when the composer's mic starts, its words below the draft", async () => {
     const { pointer, button, mic, sends, box, close } = start();
 
     mic().click();
@@ -585,7 +630,7 @@ describe('the hold-to-talk button', () => {
     held.end();
     await flush();
     expect(sends).toEqual([]);
-    expect(box.value).toBe('');
+    expect(box.value).toBe('from the button');
 
     // Released and finishing, the mic starting drops it at once, before the page draws again.
     mic().click();
@@ -600,6 +645,31 @@ describe('the hold-to-talk button', () => {
     finishing.end();
     await flush();
     expect(sends).toEqual([]);
+    expect(box.value).toBe('from the button\n\ntoo late');
+    close();
+  });
+
+  it("listens alone: a hold finishes the page's other mics, and another mic starting ends the hold, its words below the draft", async () => {
+    const { pointer, composer, sends, box, error, close } = start();
+    const card = vi.fn();
+    const finishCard = (): void => card();
+
+    composer.voice.mics.join(finishCard);
+    pointer('pointerdown');
+    expect(card).toHaveBeenCalledTimes(1);
+
+    const held = FakeRecognition.last!;
+
+    held.hear(['for the card', false]);
+    // The card's mic starts.
+    composer.voice.mics.claim(finishCard);
+    await flush();
+    expect(held.aborted).toBe(true);
+    pointer('pointerup');
+    await flush();
+    expect(sends).toEqual([]);
+    expect(box.value).toBe('for the card');
+    expect(error()).toBe(holdLost(HOLD_LOST.otherMic, true));
     close();
   });
 

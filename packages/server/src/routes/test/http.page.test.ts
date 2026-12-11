@@ -22,6 +22,7 @@ import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/rou
 import { Store } from '../../db/store.js';
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
 import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
+import { dictationLogRoute } from '../../log/dictationLogRoute.js';
 import { serverLogRoute } from '../../log/serverLogRoute.js';
 import type { LogName, LogTail } from '@volant/shared/routes/logRoutes';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
@@ -293,6 +294,7 @@ describe('the web page routes', () => {
         handleRoute(HELD_LIST, async (input, context) => { posted.push(input); contexts.push(callerOf(context)); return { status: 200, body: { held: [] } }; }),
         handleRoute(HELD_STOP, async (input, context) => { posted.push(input); contexts.push(callerOf(context)); return { status: 200, body: { stopped: input.id } }; }),
         handleRoute(HOLDER_RESTART, async (input, context) => { posted.push(input); contexts.push(callerOf(context)); return { status: 200, body: { started: true } }; }),
+        dictationLogRoute(() => {}, () => 0),
       ],
     });
 
@@ -828,7 +830,7 @@ describe('the web page routes', () => {
     const handled = posted.length;
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
 
-    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'page-holder-restart']) {
+    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'page-holder-restart', 'page-dictation-end']) {
       // From another origin, naming the phone's page, a page key no page holds or none.
       expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: 'http://localhost:1' }, local)).body)).toEqual({ error: 'The page posts only from its own origin.', code: 'wrong-origin' });
       expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, pageKey: 'page-2' })).body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' });

@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { act } from 'preact/test-utils';
 import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
 import { startPage } from '../main.js';
+import { LOST_WORDS } from '../conversation/cardDictation.js';
+import { GRACE_MS } from '../connection/connection.js';
+import { HIDDEN_STOP, SESSION_STOP } from '../conversation/dictation.js';
 import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';
 import { CARD_MIC_TIPS } from '../conversation/voiceControls.js';
 import { FakeRecognition } from './fakeRecognition.js';
@@ -212,6 +215,8 @@ describe("the question card's mic", () => {
     expect(skipped.aborted).toBe(true);
     expect(step()).toBe('keep-route');
     expect(cardMic()!.getAttribute('aria-pressed')).toBe('false');
+    // The words it was still hearing have no comment to go to, so the page shows them.
+    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(`${LOST_WORDS} “either”`);
 
     await click('.question-card button.mic');
 
@@ -257,6 +262,74 @@ describe("the question card's mic", () => {
     expect(root.classList.contains('listing')).toBe(true);
     expect(listening.aborted).toBe(true);
     expect(keptComments()).toEqual({ 'port-choice': 'port two' });
+  });
+
+  it('stops with why when the page is hidden, keeping the words still being heard, and logs each end on the server without its words', async () => {
+    speech();
+
+    const { source } = start();
+
+    await hello(source);
+    await click('.question-card button.mic');
+    await heard((recognition) => recognition.listen());
+    await heard((recognition) => recognition.hear(['port', true], ['two', false]));
+
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await rendered();
+    hidden.mockRestore();
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(field().value).toBe('port two');
+    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(HIDDEN_STOP);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const logged = posts.filter((post) => post.url.endsWith('/page-dictation-end')).map((post) => post.body);
+
+    expect(logged).toEqual([
+      expect.objectContaining({ pageKey: 'pk', mic: 'card', cause: 'hidden', ms: expect.any(Number), sinceResultMs: expect.any(Number), results: 1, browser: navigator.userAgent, online: true, visible: false, focused: true, installed: false, connection: 'live', lateMs: 0 }),
+    ]);
+    expect(JSON.stringify(logged)).not.toMatch(/port|two/);
+  });
+
+  it('goes on while the connection drops, the words still joining the field', async () => {
+    speech();
+
+    const { source } = start();
+
+    await hello(source);
+    await click('.question-card button.mic');
+
+    const recognition = FakeRecognition.last!;
+
+    await heard((one) => one.listen());
+    await heard((one) => one.hear(['port', false]));
+    source.emit('error', {});
+    await vi.advanceTimersByTimeAsync(GRACE_MS + 1);
+    await rendered();
+    expect(root.querySelector('#composer textarea')!.getAttribute('placeholder')).toBe('Messages cannot be sent while offline.');
+    expect([recognition.stopped, recognition.aborted, cardMic()!.getAttribute('aria-pressed')]).toEqual([false, false, 'true']);
+    await heard((one) => one.hear(['port two', true]));
+    expect(field().value).toBe('port two');
+  });
+
+  it('stops with why once the session no longer takes messages, keeping the words still being heard', async () => {
+    speech();
+
+    const { source } = start();
+
+    await hello(source);
+    await click('.question-card button.mic');
+
+    const recognition = FakeRecognition.last!;
+
+    await heard((one) => one.listen());
+    await heard((one) => one.hear(['port two', false]));
+    source.emit('session', { session: session({ conversation: 'read-only', reason: 'Ended.' }) });
+    await rendered();
+    expect(recognition.aborted).toBe(true);
+    expect(keptComments()).toEqual({ 'port-choice': 'port two' });
+    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(SESSION_STOP);
   });
 
   it('says why dictation stopped, as the composer does', async () => {

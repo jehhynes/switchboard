@@ -1,7 +1,8 @@
-// The server log's page route: a fixed log's tail, read by the page's sign-in alone, with no page key.
-import { READ_MS } from './route.js';
+// The server log's page routes: a fixed log's tail, read by the page's sign-in alone, with no page key, and the page's line for each dictation
+// end, which the server writes to its log.
+import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
-import { booleanSchema, isObject, numberSchema, objectOf, stringSchema } from './schema.js';
+import { booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, textUpTo } from './schema.js';
 import type { Schema } from './schema.js';
 
 export const SERVER_LOG_LINES = 500;
@@ -50,4 +51,62 @@ export const SERVER_LOG: Route<{ lines: number; name: LogName }, LogTail> = {
   }),
   access: { localOnly: false, scope: 'none' },
   timeoutMs: READ_MS,
+};
+
+/** The page's mics: the composer's, a question card's and the hold-to-talk button. */
+export const DICTATION_MICS = ['composer', 'card', 'hold'] as const;
+
+/** The longest browser name and version the log takes. */
+export const DICTATION_BROWSER_CHARS = 120;
+
+/** How a dictation ended on the page, without its words, for the server log. */
+export type DictationEndLine = {
+  mic: (typeof DICTATION_MICS)[number];
+  /** `error:<the browser's code>`, `browser-end` for an end the browser chose, or the page's action, such as `stop` or `hidden`. */
+  cause: string;
+  /** How long it ran, and how long since its last result, null with none, in milliseconds; and how many results it gave. */
+  ms: number;
+  sinceResultMs: number | null;
+  results: number;
+  /** The browser's brand and version, as `Chrome 131`, or its user agent. */
+  browser: string;
+  /** At the end: `navigator.onLine`, whether the page was visible and focused, whether it ran as the installed app, and the connection's state. */
+  online: boolean;
+  visible: boolean;
+  focused: boolean;
+  installed: boolean;
+  connection: string;
+  /** How long after the end the page sent the line, as when it waited for the connection. */
+  lateMs: number;
+};
+
+/** A whole number of milliseconds, from 0 to a day. */
+const msSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 86_400_000 ? { value: value as number } : { error: 'Expected milliseconds.' }) };
+/** A short word or code, as a cause or a connection state. */
+const codeSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[A-Za-z][A-Za-z0-9:-]{0,39}$/.test(value) ? { value } : { error: 'Expected a short code.' }) };
+
+/** Writes one line to the server log for a dictation that ended on the page; `logged` false when the page sent too many lately. */
+export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-dictation-end`,
+  input: expecting(
+    'Expected {pageKey, mic, cause, ms, sinceResultMs, results, browser, online, visible, focused, installed, connection, lateMs}.',
+    objectOf<DictationEndLine>({
+      mic: oneOf(...DICTATION_MICS),
+      cause: codeSchema,
+      ms: msSchema,
+      sinceResultMs: nullOr(msSchema),
+      results: { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 100_000 ? { value: value as number } : { error: 'Expected a count.' }) },
+      browser: textUpTo(DICTATION_BROWSER_CHARS),
+      online: booleanSchema,
+      visible: booleanSchema,
+      focused: booleanSchema,
+      installed: booleanSchema,
+      connection: codeSchema,
+      lateMs: msSchema,
+    }),
+  ),
+  response: objectOf<{ logged: boolean }>({ logged: booleanSchema }),
+  access: { localOnly: false, scope: 'page' },
+  timeoutMs: COMMAND_MS,
 };

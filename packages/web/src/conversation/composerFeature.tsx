@@ -26,13 +26,15 @@ import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
-import { Dictation, speechRecognition } from './dictation.js';
+import { Dictation, HIDDEN_STOP, SESSION_STOP, speechRecognition } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
 import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import { newSessionDraft } from './newSessionDraft.js';
+import { quietVoice } from './pageVoice.js';
+import type { PageVoice } from './pageVoice.js';
 import type { SessionSlice } from './sessionSlice.js';
-import { appendWords } from './voiceControls.js';
+import { appendWords, joinWords } from './voiceControls.js';
 import type { MicState } from './voiceControls.js';
 
 /** How long the composer says a message sent from the History or Artifacts tab went. */
@@ -73,6 +75,8 @@ export interface ComposerPorts {
   readonly server: ComposerServer;
   /** Ends its listeners, dictation and its timer with the page. */
   readonly signal: AbortSignal;
+  /** The page's mics, one listening at a time, and the log of their ends; a group of its own with no log where left out. */
+  readonly voice?: PageVoice;
 }
 
 /**
@@ -93,7 +97,7 @@ export interface ComposerOwners {
 
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
-  { store, host, server, signal }: ComposerPorts,
+  { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
   { session, connection, selection, layout, tabs, cards, parts }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, sent: false, dictation: 'off', errors: new Map(), held: [] });
@@ -136,8 +140,10 @@ export function composerFeature(
     editing.reset();
     showError(null);
   };
-  /** Whether the session shown takes a message from the box; New session in this work item…'s draft has no session yet. */
-  const talks = (): boolean => connection.connected() && session.session()?.conversation === 'full' && !newSession.shown();
+  /** Whether the session shown takes messages, whether or not the page is connected now; New session in this work item…'s draft has no session yet. */
+  const takesWords = (): boolean => session.session()?.conversation === 'full' && !newSession.shown();
+  /** Whether the session shown takes a message from the box now. */
+  const talks = (): boolean => connection.connected() && takesWords();
   const list = composerList(store, server, session, connection, selection, editing);
   const meter = contextMenu(store, server, session, connection, meterHost, signal);
   /** The `@` picker and the `/` list follow the text before the caret. */
@@ -150,26 +156,29 @@ export function composerFeature(
       const element = box.current;
       const workItemId = shown();
 
-      if (workItemId === null || element === null) {
+      if (workItemId === null) {
         return;
       }
 
-      // Heard words join the end of the box, and the caret and selection stay where they were.
-      appendWords(element, words);
+      // Heard words join the end of the box, and the caret and selection stay where they were; with no box drawn, the end of its text.
+      const typed = element === null ? joinWords(text(), words) : appendWords(element, words);
+
       keepDictated(workItemId, true);
       // The box's text first, so drawing it keeps the words and the selection; an open list was for the text before the words.
-      set({ text: element.value });
-      editing.changed(element.value);
+      set({ text: typed });
+      editing.changed(typed);
       list.close();
       keep();
     },
     state: () => slice.get().dictation,
     set: (mic) => mic !== slice.get().dictation && set({ dictation: mic }),
     failed: (error) => showError(error),
+    ended: (end) => voice.report('composer', end),
   });
+  /** Ends dictation at once, its words still being heard added to the box, as when another of the page's mics starts. */
+  const finishMine = (): void => dictation.finish('other-mic');
 
-  /** The stops of the page's other mics (`shareMic`). */
-  const otherMics = new Set<() => void>();
+  signal.addEventListener('abort', voice.mics.join(finishMine));
 
   /** Keeps the box's text as the shown work item's draft, or New session in this work item…'s, which waits apart for its session. */
   const keep = (): void => {
@@ -209,7 +218,9 @@ export function composerFeature(
   const draw = (): void => {
     const { workItemId, text: typed, live, sending, sent } = slice.get();
     // The draft's composer types the new conversation's first message; the mic stays with the sessions.
-    const full = talks() || (connection.connected() && newSession.shown());
+    // Dictation on goes on while the page is offline, since its words go into the box; Send waits for the connection.
+    const dictating = slice.get().dictation !== 'off' || live !== '';
+    const full = talks() || (connection.connected() && newSession.shown()) || (dictating && takesWords());
 
     host.hidden = session.scope() === null;
     host.classList.toggle('sending', sending || newSession.sending());
@@ -231,7 +242,7 @@ export function composerFeature(
           send: canSend(),
           waiting: live !== '',
           meter: meter.meter(talks(), (error) => refuse(workItemId, error)),
-          mic: talks() && dictation.supported ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop() } : null,
+          mic: (talks() || (dictating && takesWords())) && dictation.supported ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop() } : null,
           box,
           meterHost,
         }}
@@ -355,7 +366,7 @@ export function composerFeature(
     const from = shown();
 
     // Words heard after Send are not part of the message.
-    dictation.abort();
+    dictation.abort('send');
     // A list open or asked for belongs to the text being sent.
     list.close();
     // The conversation follows the composer's sends to its end.
@@ -421,7 +432,7 @@ export function composerFeature(
     showError(null);
 
     // One recognition at a time: the page's other mics stop first, their words kept.
-    for (const stop of otherMics) stop();
+    voice.mics.claim(finishMine);
 
     dictation.start();
   };
@@ -521,11 +532,12 @@ export function composerFeature(
     const id = session.scope()?.workItemId ?? null;
 
     if (id !== shown()) {
+      // Dictation belongs to the work item it was started in, whose draft takes its words still being heard.
+      dictation.finish('work-item');
       if (id !== null) files.load(id);
-      // Set first: stopping dictation and following New session in this work item…'s draft come back here.
+      // Set first: following New session in this work item…'s draft comes back here, and New session in this work item…'s draft belongs to the
+      // work item it was chosen in.
       set({ workItemId: id });
-      // Dictation belongs to the work item it was started in; New session in this work item…'s draft to the work item it was chosen in.
-      dictation.abort();
 
       const restored = newSession.follow(id, text);
       const error = id === null ? null : (slice.get().errors.get(id) ?? null);
@@ -537,9 +549,9 @@ export function composerFeature(
       meter.reset();
     }
 
-    // Dictation stops when the session can no longer take a message.
-    if (!talks()) {
-      dictation.abort();
+    // Dictation stops, with why, when the session can no longer take a message; not while the page is offline, since its words go into the box.
+    if (!takesWords()) {
+      dictation.finish('no-messages', SESSION_STOP);
     }
 
     meter.follow(talks());
@@ -553,14 +565,14 @@ export function composerFeature(
   for (const one of [connection, newSession]) one.subscribe(() => followShown());
   // The draft's model decides whether Send can go.
   for (const one of [slice, list, meter, files, cards, newSession]) one.subscribe(() => draw());
-  // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, unless
-  // its Stop already turned the mic off and the last words are still to come.
+  // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, its words
+  // kept, unless its Stop already turned the mic off and the last words are still to come.
   let listing = layout.listing();
   const followListing = (): void => {
     const was = listing;
 
     listing = layout.listing();
-    if (listing && !was && slice.get().dictation !== 'off') dictation.abort();
+    if (listing && !was && slice.get().dictation !== 'off') dictation.finish('list');
   };
 
   for (const one of [layout, selection]) one.subscribe(followListing);
@@ -595,8 +607,8 @@ export function composerFeature(
   );
   // The keyboard opening or the phone turning changes the box's tallest.
   (typeof visualViewport === 'object' && visualViewport !== null ? visualViewport : window).addEventListener('resize', () => draw(), { signal });
-  // Dictation stops when the page is hidden, as when you switch apps.
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.abort(), { signal });
+  // Dictation stops, with why, when the page is hidden, as when you switch apps.
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish('hidden', HIDDEN_STOP), { signal });
   // A press in a website's frame, an artifact's frame or another window sends the page no pointerdown, only its window's blur, so the list and the
   // meter's menu close then; a list still on its way is dropped.
   window.addEventListener(
@@ -609,7 +621,7 @@ export function composerFeature(
   );
   signal.addEventListener('abort', () => {
     clearTimeout(sentTimer);
-    dictation.abort();
+    dictation.abort('closed');
   });
   followShown();
 
@@ -622,16 +634,8 @@ export function composerFeature(
     newDraft: { subscribe: newSession.subscribe, drafting: newSession.drafting },
     /** Whether dictation is on, which shows the composer on every tab. */
     dictating: (): boolean => slice.get().dictation !== 'off',
-    /**
-     * Registers another mic's stop, which the composer's mic runs before it starts, so one recognition listens at a time; gives its removal.
-     * The other mic finishes the composer's dictation (`finishDictation`) before it starts.
-     */
-    shareMic(stop: () => void): () => void {
-      otherMics.add(stop);
-      return () => void otherMics.delete(stop);
-    },
-    /** Stops the composer's dictation at once, its words still being heard added to the box. */
-    finishDictation: (): void => dictation.finish(),
+    /** The page's mics, one listening at a time, and the log of their ends, which the other mics share. */
+    voice,
     /** Whether the session shown takes a message: Send's condition, which the hold-to-talk button shares. */
     talks,
     hidden,
@@ -712,6 +716,8 @@ export function composerFeature(
         return;
       }
 
+      // The words still being heard go to the work item's own draft.
+      dictation.finish('new-session');
       keep();
       set({ text: '' });
       newSession.start(workItemId, text);

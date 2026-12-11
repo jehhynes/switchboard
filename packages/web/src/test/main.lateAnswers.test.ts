@@ -258,7 +258,7 @@ describe('the page against late answers', () => {
     recognition.hear(['now', true]);
     expect(input.value).toBe('Please fix the login page now');
 
-    // A microphone the browser refuses says why; silence ends dictation without a word.
+    // A microphone the browser refuses says why, and so does silence.
     mic().click();
     await rendered();
     FakeRecognition.last!.fail('not-allowed');
@@ -268,7 +268,7 @@ describe('the page against late answers', () => {
     await rendered();
     expect(root.querySelector('.toast.warning')).toBeNull();
     FakeRecognition.last!.fail('no-speech');
-    expect(root.querySelector('.toast.warning')).toBeNull();
+    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Dictation stopped: the browser heard no speech.');
     expect(mic().getAttribute('aria-pressed')).toBe('false');
     page.close();
   });

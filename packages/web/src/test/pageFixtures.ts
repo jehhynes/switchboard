@@ -130,8 +130,8 @@ const EMPTY_TICKET_SECTION = { key: 'ticket', workItemId: null, title: 'Ticket',
 /** GitHub's and Zoho's settings as the server sends them from their plugins' declarations. */
 const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../settings/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown[]>;
 /**
- * An answer the server gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus` and `page-tabs`
- * answer as their declarations say (selectionRoutes.ts, tabRoutes.ts), with nothing else kept, and so do the shown session's routes
+ * An answer the server gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus`, `page-tabs`
+ * and `page-dictation-end` answer as their declarations say (selectionRoutes.ts, tabRoutes.ts, logRoutes.ts), with nothing else kept, and so do the shown session's routes
  * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (historyRoutes.ts), an empty
  * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no held sessions, which stop
@@ -152,6 +152,8 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { unread: 0 };
     case 'page-focus':
       return { focused: sent['focused'] };
+    case 'page-dictation-end':
+      return { logged: true };
     case 'page-tabs':
       return { tabs: { tab: typeof sent['tab'] === 'string' ? sent['tab'] : null, closed: sent['close'] === undefined ? [] : [sent['close']] } };
     case 'send':

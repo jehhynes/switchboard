@@ -1,13 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Dictation, dictationError, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import { browserEnd, Dictation, dictationError, MicGroup, PAUSE_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import type { DictationEnd } from '../dictation.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import type { MicState } from '../voiceControls.js';
 
-/** Dictation's deps, holding the mic's state as the composer's slice does. */
+/** Dictation's deps, holding the mic's state as the composer's slice does, on a clock the test moves. */
 const deps = () => {
   let mic: MicState = 'off';
+  const clock = { at: 1_000_000 };
 
-  return { lang: () => 'en-GB', interim: vi.fn<(text: string) => void>(), final: vi.fn<(text: string) => void>(), state: () => mic, set: (next: MicState) => void (mic = next), failed: vi.fn<(error: string) => void>() };
+  return {
+    lang: () => 'en-GB',
+    interim: vi.fn<(text: string) => void>(),
+    final: vi.fn<(text: string) => void>(),
+    state: () => mic,
+    set: (next: MicState) => void (mic = next),
+    failed: vi.fn<(error: string) => void>(),
+    ended: vi.fn<(end: DictationEnd) => void>(),
+    now: () => clock.at,
+    clock,
+  };
 };
 
 describe('dictation with the browser speech recognition', () => {
@@ -22,14 +34,89 @@ describe('dictation with the browser speech recognition', () => {
     expect(new Dictation(null, deps()).supported).toBe(false);
   });
 
-  it('says why dictation stopped in plain words, and nothing for silence or a stop the page asked for', () => {
+  it('says why dictation stopped in plain words, for each error and for an end the browser chose after a pause or mid-speech', () => {
     expect(dictationError('not-allowed')).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
     expect(dictationError('service-not-allowed')).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
     expect(dictationError('audio-capture')).toBe('Dictation stopped: no microphone was found.');
     expect(dictationError('network')).toBe('Dictation stopped: the browser could not reach its speech service.');
     expect(dictationError('language-not-supported')).toBe('Dictation stopped: language-not-supported.');
-    expect(dictationError('no-speech')).toBeNull();
-    expect(dictationError('aborted')).toBeNull();
+    expect(dictationError('no-speech')).toBe('Dictation stopped: the browser heard no speech.');
+    expect(dictationError('aborted')).toBe('Dictation stopped: the browser cancelled it.');
+    expect(browserEnd(20_000, PAUSE_MS)).toBe('Dictation stopped: the browser stopped listening after a pause.');
+    expect(browserEnd(1_000, 900)).toBe('Dictation stopped: the browser ended dictation after 1 second.');
+    expect(browserEnd(42_400, 300)).toBe('Dictation stopped: the browser ended dictation after 42 seconds.');
+    expect(browserEnd(60_000, 300)).toBe('Dictation stopped: the browser ended dictation after 1 minute.');
+    expect(browserEnd(5 * 60_000 + 10_000, 300)).toBe('Dictation stopped: the browser ended dictation after 5 minutes.');
+  });
+
+  it('says why each end the operator did not ask for, and gives each end its cause, length, time since the last result and result count', () => {
+    const one = deps();
+    const dictation = new Dictation(FakeRecognition, one);
+    const run = (ms: number, ...heard: number[]): void => {
+      dictation.start();
+      for (const at of heard) {
+        one.clock.at += at;
+        FakeRecognition.last!.hear(['words', false]);
+      }
+      one.clock.at += ms;
+    };
+
+    // The browser ends it a while after the last words: after a pause.
+    run(PAUSE_MS, 1_000, 2_000);
+    FakeRecognition.last!.end();
+    expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the browser stopped listening after a pause.');
+    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'browser-end', ms: 3_000 + PAUSE_MS, sinceResultMs: PAUSE_MS, results: 2 });
+
+    // Mid-speech, as at a session cap.
+    run(500, 59_000, 60_000);
+    FakeRecognition.last!.end();
+    expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the browser ended dictation after 2 minutes.');
+    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'browser-end', ms: 119_500, sinceResultMs: 500, results: 2 });
+
+    // Silence from the start, which some browsers end with no-speech; the end that follows the error changes nothing.
+    run(8_000);
+    FakeRecognition.last!.fail('no-speech');
+    expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the browser heard no speech.');
+    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'error:no-speech', ms: 8_000, sinceResultMs: null, results: 0 });
+    expect(one.ended).toHaveBeenCalledTimes(3);
+
+    // The mic button's stop says nothing, nor do the errors that only say it ended.
+    one.failed.mockClear();
+    run(1_000, 100);
+    dictation.stop();
+    FakeRecognition.last!.fail('aborted');
+    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', results: 1 }));
+    run(1_000);
+    dictation.stop();
+    FakeRecognition.last!.end();
+    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop' }));
+    expect(one.failed).not.toHaveBeenCalled();
+
+    // The page's own end: its cause, and what it says, if anything.
+    run(1_000, 100);
+    dictation.finish('hidden', 'Dictation stopped: the page went into the background.');
+    expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the page went into the background.');
+    expect(one.final).toHaveBeenLastCalledWith('words');
+    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'hidden' }));
+    run(1_000);
+    dictation.finish('list');
+    expect(one.failed).toHaveBeenCalledTimes(1);
+    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'list' }));
+  });
+
+  it('lets one mic of the group listen at a time: a mic that claims it finishes the others', () => {
+    const group = new MicGroup();
+    const ends: string[] = [];
+    const first = (): void => void ends.push('first');
+    const second = (): void => void ends.push('second');
+    const leave = group.join(first);
+
+    group.join(second);
+    group.claim(first);
+    expect(ends).toEqual(['second']);
+    leave();
+    group.claim(second);
+    expect(ends).toEqual(['second']);
   });
 
   it('ignores the events of a recognition it already ended, and a start while one finishes after a stop ends that one', () => {
@@ -119,7 +206,7 @@ describe('dictation with the browser speech recognition', () => {
     one.final.mockClear();
     dictation.start();
     FakeRecognition.last!.hear(['scratch', false]);
-    dictation.abort();
+    dictation.abort('send');
     expect(one.final).not.toHaveBeenCalled();
     expect(one.interim).toHaveBeenLastCalledWith('');
 
@@ -182,7 +269,7 @@ describe('dictation with the browser speech recognition', () => {
         seen.push(`${next} ${FakeRecognition.last!.started}`);
         one.set(next);
         // As the page does when the session can no longer take a message.
-        if (next === 'starting') dictation.abort();
+        if (next === 'starting') dictation.abort('send');
       },
     });
     dictation.start();

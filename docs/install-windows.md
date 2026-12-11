@@ -53,6 +53,8 @@ Load `extensions/chrome/dist` unpacked in Chrome or Edge (`chrome://extensions` 
 
 Dictation uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web UI in Google Chrome or Microsoft Edge, whose recognition may send audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button.
 
+The page says why whenever dictation stops without its Stop, and the server log (Task Manager, Server log tab) gets one `Dictation ended:` line for each end, with its cause, length and browser but not its words.
+
 ## Verification and troubleshooting
 
 - `npm run verify` checks builds, types, and isolated unit tests.
