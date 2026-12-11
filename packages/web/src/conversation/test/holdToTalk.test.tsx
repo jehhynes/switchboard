@@ -63,6 +63,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   let ops = 0;
   let ends = 0;
   let covered: string | null = null;
+  let away = false;
   const route = (declared: { path: string }, body: Record<string, unknown>) => {
     const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
 
@@ -114,7 +115,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       touch: { get matches() { return media.matches; }, addEventListener: ((_type: string, listener: () => void) => media.changed.push(listener)) as never },
       signal: closing.signal,
     },
-    { settings: { holdToTalk: () => setting.get().on }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ }, tabs: { homeChosen: () => chat } },
+    { settings: { holdToTalk: () => setting.get().on }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ }, tabs: { homeChosen: () => chat }, away: () => away },
   );
   const draw = (): void => mount(holdHost, h(hold.Button, { covered }));
 
@@ -167,11 +168,23 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       onPhone = value;
       draw();
     },
-    /** A view over the work item, with why, or none. */
+    /** Another work item opening over the one shown, with why, or none. */
     cover: (value: string | null): void => {
       covered = value;
       draw();
     },
+    /** Settings, Task Manager or a pool ticket takes the work item's place, or leaves it. */
+    away: (value: boolean): void => {
+      away = value;
+      draw();
+    },
+    /** The phone's list is chosen over the work item, as by Back, or the work item again. */
+    list: (value: boolean): void => {
+      layout.chooseList(value);
+      draw();
+    },
+    /** Whether the page leaves room for the button. */
+    present: (): boolean => hold.present(),
     type: (text: string): void => {
       box.value = text;
       box.dispatchEvent(new Event('input'));
@@ -229,14 +242,10 @@ describe('the hold-to-talk button', () => {
   it('stays in its corner, dimmed, with why, while it cannot take a hold, and a press says why instead of listening', async () => {
     const { button, pointer, show, cover, mic, error, sends, close } = start();
     const cases: Array<[string, () => void, () => void]> = [
-      [HOLD_WHY.noWorkItem, () => show({ scope: null }), () => show({ scope })],
       [HOLD_WHY.offline, () => show({ connected: false }), () => show({ connected: true })],
       [HOLD_WHY.noSession, () => show({ session: null }), () => show({ session: session() })],
       [HOLD_WHY.noMessage, () => show({ session: session({ state: 'ended', conversation: 'none' }) }), () => show({ session: session() })],
       [HOLD_WHY.noMessage, () => show({ session: session({ conversation: 'read-only' }) }), () => show({ session: session() })],
-      [HOLD_WHY.settings, () => cover(HOLD_WHY.settings), () => cover(null)],
-      [HOLD_WHY.taskManager, () => cover(HOLD_WHY.taskManager), () => cover(null)],
-      [HOLD_WHY.pool, () => cover(HOLD_WHY.pool), () => cover(null)],
       [HOLD_WHY.opening, () => cover(HOLD_WHY.opening), () => cover(null)],
       [
         HOLD_WHY.composerMic,
@@ -279,6 +288,33 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(button()!.className).toBe('hold-talk idle off');
     expect(sends).toEqual([]);
+    close();
+  });
+
+  it('shows only while a work item is in view: not on the phone\'s list, with no work item shown, or under Settings, Task Manager or a pool ticket, at every layout', async () => {
+    const { button, present, show, away, list, phoneLayout, close } = start();
+    const views: Array<[string, () => void, () => void]> = [
+      ["the phone's list", () => list(true), () => list(false)],
+      ['no work item', () => show({ scope: null }), () => show({ scope })],
+      ['Settings, Task Manager or a pool ticket', () => away(true), () => away(false)],
+    ];
+
+    for (const phone of [true, false]) {
+      phoneLayout(phone);
+
+      for (const [view, leave, back] of views) {
+        // The phone's list is chosen only on a phone.
+        if (!phone && view === "the phone's list") continue;
+
+        leave();
+        await flush();
+        expect([button(), present()], `${view}, phone ${phone}`).toEqual([null, false]);
+        back();
+        await flush();
+        expect([button()?.className, present()], `${view}, phone ${phone}`).toEqual(['hold-talk idle off', true]);
+      }
+    }
+
     close();
   });
 
@@ -531,14 +567,16 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('ends a hold when the work item or its session changes, the session stops taking messages or a view covers it, and puts its words below that work item\'s draft', async () => {
-    const { pointer, show, cover, sends, button, box, type, error, close } = start();
+  it('ends a hold when the work item or its session changes, the session stops taking messages or the work item leaves the view, and puts its words below that work item\'s draft', async () => {
+    const { pointer, show, cover, away, list, sends, button, box, type, error, close } = start();
     const changes: Array<[string, () => void, () => void]> = [
       ['another work item', () => show({ scope: { ...scope, workItemId: 2 } }), () => show({ scope })],
       ['another session', () => show({ session: session({ id: 's2' }) }), () => show({ session: session() })],
       ['no message taken', () => show({ session: session({ conversation: 'none' }) }), () => show({ session: session() })],
       ['offline', () => show({ connected: false }), () => show({ connected: true })],
-      ['Settings over it', () => cover(HOLD_WHY.settings), () => cover(null)],
+      ['another work item opening', () => cover(HOLD_WHY.opening), () => cover(null)],
+      ['Settings, Task Manager or a pool ticket', () => away(true), () => away(false)],
+      ["the phone's list", () => list(true), () => list(false)],
     ];
 
     type('draft');

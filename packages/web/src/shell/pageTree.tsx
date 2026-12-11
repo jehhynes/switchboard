@@ -336,12 +336,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     }, classes.flat());
     return null;
   };
-  /** Why the hold-to-talk button is dimmed while Settings, Task Manager, a pool ticket or another work item opening covers the work item shown; null with none. */
-  const holdCovered = (): string | null => {
-    const { settingsOpen, taskManager, pool: poolRow, pending } = shownNow();
-
-    return settingsOpen ? HOLD_WHY.settings : taskManager ? HOLD_WHY.taskManager : poolRow !== null ? HOLD_WHY.pool : pending !== null ? HOLD_WHY.opening : null;
-  };
+  /** Why the hold-to-talk button is dimmed while another work item opening covers the work item shown; null with none. */
+  const holdCovered = (): string | null => (owners.opening() !== null ? HOLD_WHY.opening : null);
   /** The mobile sticky bottom navigation bar, drawn into its host by the page's tree. */
   const PhoneBar = (): ComponentChild => {
     const settingsOpen = header.settings.isOpen();

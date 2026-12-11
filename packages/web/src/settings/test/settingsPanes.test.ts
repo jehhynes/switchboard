@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { answers, click, flush, hello, listGroup, listRow, posts, root, start } from '../../list/test/listHeaderFixtures.js';
 import { conversationEntry, LIST_HASH, settingsEntry } from '../../shell/route.js';
-import { scope } from '../../test/pageFixtures.js';
+import { scope, session } from '../../test/pageFixtures.js';
 import { rendered } from '../../test/rendered.js';
 import { config } from './settingsConfig.js';
+import { HOLD_LOST, holdLost, TOUCH_QUERY } from '../../conversation/holdToTalk.js';
+import { FakeRecognition } from '../../test/fakeRecognition.js';
 
 describe('Settings in app panes', () => {
   const withSettings = () => {
@@ -283,6 +285,62 @@ describe('Settings in app panes', () => {
       page.close();
     } finally {
       window.innerWidth = originalWidth;
+    }
+  });
+
+  it('shows hold-to-talk, and leaves the composer room for it, only while a work item is in view, and ends a hold when Settings or Task Manager takes its place', async () => {
+    window.innerWidth = 1600;
+    withSettings();
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+
+    // A touch screen.
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === TOUCH_QUERY, addEventListener: () => {}, removeEventListener: () => {} }));
+
+    try {
+      const { page, source } = start(true);
+      const shown = (): [boolean, boolean] => [root.querySelector('#hold-talk button.hold-talk') !== null, root.classList.contains('hold-talk-on')];
+      const pointer = (type: string): void => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
+
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        act(() => void root.querySelector('#hold-talk button.hold-talk')!.dispatchEvent(event));
+      };
+
+      await hello(source, { groups: [listGroup('progress', [listRow(1)])], settings: { holdToTalk: true } });
+      // No work item shown.
+      expect(shown()).toEqual([false, false]);
+      await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], settings: { holdToTalk: true } });
+      expect(shown()).toEqual([true, true]);
+
+      for (const [view, open] of [
+        ['Settings', '[data-action="icon-strip-settings"]'],
+        ['Task Manager', '[data-action="icon-strip-task-manager"]'],
+      ] as const) {
+        // A hold on its way when the view changes ends as when the conversation changes: nothing sent, its words left in the box with why.
+        pointer('pointerdown');
+        act(() => FakeRecognition.last!.hear(['check the logs', false]));
+        await click(open);
+        await flush();
+        expect(shown(), view).toEqual([false, false]);
+        expect(FakeRecognition.last!.aborted, view).toBe(true);
+        expect(root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value, view).toBe('check the logs');
+        expect(root.querySelector('#toast')!.textContent, view).toContain(holdLost(HOLD_LOST.moved, false));
+        expect(posts.filter((one) => one.url.endsWith('/send')), view).toEqual([]);
+        await click(open);
+        await flush();
+        expect(shown(), view).toEqual([true, true]);
+        act(() => {
+          const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+
+          box.value = '';
+          box.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await rendered();
+      }
+
+      page.close();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

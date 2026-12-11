@@ -197,8 +197,8 @@
   .question-waiting { border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-body); }
   .attachments { gap: calc(var(--vc-space) * 3) calc(var(--vc-space) * 2); }
 }
-/* The hold-to-talk button (holdToTalk.tsx), an experiment on a touch screen: a round mic always in the screen's bottom right corner, where a
-   right thumb rests on a tablet held in both hands, in every layout and view, clear of the safe areas; on a phone it floats just above the
+/* The hold-to-talk button (holdToTalk.tsx), an experiment on a touch screen: a round mic in the screen's bottom right corner, where a
+   right thumb rests on a tablet held in both hands, while a work item is in view, clear of the safe areas; on a phone it floats just above the
    bottom navigation bar, whose height pageTree.tsx measures (--vc-phone-bar-height), so it never covers the bar's buttons. In every layout,
    while the console shows its keys bar, it floats just above that bar, over the terminal (console.ts sets --vc-console-keys-top). It does not show over the phone's
    Chat tab, whose composer has its own mic (holdToTalk.tsx). Its host is the
