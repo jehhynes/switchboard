@@ -23,8 +23,17 @@ export type WorkItemCommandEvent =
    * New session in this work item… on the web page: a new session of the work item, in its folder, with `prompt`, the
    * operator's first message, as its prompt; in `provider`, else its latest session's; with `model`, a model of `provider`'s, else the model it
    * would start with otherwise. `afterStop`: sent again once the sessions in a turn it stopped ended, so a session in a turn again refuses it.
+   * `carried`: Continue on another provider…, which also stops the work item's own sessions that have not ended, in any state, and records what
+   * it carried to `label`, the provider's label.
    */
-  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string; afterStop?: true };
+  | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider; model?: string; afterStop?: true; carried?: Carried };
+
+/** What Continue on another provider… carried: the target provider's label, and how many messages of about how many tokens. */
+export interface Carried {
+  label: string;
+  messages: number;
+  tokens: number;
+}
 
 /** The operator's text, such as Start's guidance or a comment, trimmed, or null when blank. */
 export function textOf(text: string | null | undefined): string | null {
@@ -233,7 +242,7 @@ export interface ItemSessionChanges {
 }
 
 /** The statuses in which a new session would cut across work the server runs or a decision the operator owes: triage, the queue, setup and an approval. */
-const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup', 'awaiting-approval']);
+export const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup', 'awaiting-approval']);
 
 export const ITEM_SESSION_STATUS = 'A new session cannot start while the work item is triaging, queued, setting up a worktree or awaiting approval.';
 
@@ -241,11 +250,14 @@ export const HOLDS_APPROVAL = 'The session in a turn holds the approval the work
 
 export const IN_TURN_AGAIN = 'A session of this ticket is in a turn again since it was stopped, so no new session started.';
 
+export const RUNS_AGAIN = 'A session of this work item runs again since it was stopped, so no new session started.';
+
 /**
  * New session in this work item…: another session of the work item, started at once with the operator's first message as its prompt, in the
  * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, read-only on the page. A session of the ticket in a
  * turn is stopped first, as Stop does, so none is left running where the page cannot answer it; the new session starts once it ended. A work item not started starts with it, as Start would, but at once and without its playbook's prompt; a done one returns to In
  * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another session claims the ticket's assignment.
+ * Continue on another provider… (`carried`) is the same, but also stops the work item's own sessions that have not ended.
  */
 export function itemSession({ item, ticketItems, ticket, approval, provider, ticketSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
   if (item === null || ticket === null) {
@@ -272,10 +284,12 @@ export function itemSession({ item, ticketItems, ticket, approval, provider, tic
     return { refused: "Another session claims the ticket's assignment." };
   }
 
-  const stop = ticketSessions.filter((one) => TURN_IN_PROGRESS.includes(one.state)).map(({ id, workItemId }) => ({ id, workItemId }));
+  // Continue on another provider… ends the work item's own session in any state, since its CLI may continue by itself, as after a usage limit.
+  const own = (one: Pick<Session, 'workItemId' | 'state'>): boolean => event.carried !== undefined && one.workItemId === item.id && one.state !== 'ended';
+  const stop = ticketSessions.filter((one) => TURN_IN_PROGRESS.includes(one.state) || own(one)).map(({ id, workItemId }) => ({ id, workItemId }));
 
   if (stop.length > 0 && event.afterStop === true) {
-    return { refused: IN_TURN_AGAIN };
+    return { refused: ticketSessions.some((one) => TURN_IN_PROGRESS.includes(one.state)) ? IN_TURN_AGAIN : RUNS_AGAIN };
   }
 
   // Stop returns a run that holds the approval to it, which refuses the new session, so the run is not stopped for nothing.

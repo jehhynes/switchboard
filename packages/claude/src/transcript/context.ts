@@ -38,6 +38,11 @@ const CLAUDE_MODELS: Record<string, ClaudeModel> = {
   'claude-mythos-5-2': { window: M1, long: M1 },
 };
 
+/** The model IDs the table knows, oldest first within each family. */
+export function claudeModelIds(): string[] {
+  return Object.keys(CLAUDE_MODELS);
+}
+
 /**
  * A Claude model's entry: its ID without a provider prefix (`anthropic.`, `us.anthropic.`), a date suffix or a `[1m]` suffix; with the suffix,
  * its long window. Null for a model Volant Code does not know.

@@ -181,4 +181,26 @@ describe('pageActions', () => {
     expect(ids(item(1, { status: 'failed', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry-in');
     expect(ids(item(1, { status: 'blocked', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry');
   });
+  it('offers Continue on another provider… once a session of the work item has started, with the dialog that sizes it, and runs it only from that dialog', () => {
+    const started = (patch: Parameters<typeof session>[0] = {}) => session({ id: 's1', workItemId: 1, kind: 'task', state: 'idle', nativeSessionId: 'n1', ...patch });
+    const ids = (one: ReturnType<typeof item>) => rowOf(one).actions.map((action) => action.id);
+    const finished = item(1, { status: 'finished', sessions: [started()] });
+    const offer = rowOf(finished).actions.find((one) => one.id === 'continue');
+
+    expect(offer).toMatchObject({ label: 'Continue on another provider…', icon: 'arrow-swap', group: 'work' });
+    expect(offer!.form).toMatchObject({ question: 'Continue on another provider', action: 'Continue', danger: false, fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note for the new session (optional)' }] });
+    expect(sendsOn(finished, 'continue', { until: null })).toEqual({ refused: 'Continue on another provider… runs from its dialog.' });
+
+    for (const status of ['running', 'blocked', 'failed', 'done'] as const) {
+      expect(ids(item(1, { status, sessions: [started()] }))).toContain('continue');
+    }
+
+    // Not before a session started, or while the server runs the work item's setup or triage.
+    expect(ids(item(1, { status: 'finished', sessions: [started({ nativeSessionId: null })] }))).not.toContain('continue');
+    expect(ids(item(1, { status: 'unstarted' }))).not.toContain('continue');
+
+    for (const status of ['triaging', 'queued', 'setup', 'awaiting-approval'] as const) {
+      expect(ids(item(1, { status, sessions: [started()] }))).not.toContain('continue');
+    }
+  });
 });

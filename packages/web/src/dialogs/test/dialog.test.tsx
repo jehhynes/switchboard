@@ -4,7 +4,7 @@ import { act } from 'preact/test-utils';
 import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
 import { grow } from '../grow.js';
 import { renderDialog } from '../dialog.js';
-import { formDialog } from '../dialogModel.js';
+import { formDialog, withHandoff } from '../dialogModel.js';
 import { mainText, pageForm, renameForm, snoozeForm } from '../../test/pageFixtures.js';
 import { ModalFrame } from '../modalFrame.js';
 import { HeaderDialogs } from '../../list/headerDialogs.js';
@@ -95,6 +95,34 @@ describe('the dialogs over the page', () => {
       expect([host.querySelector('.dialog-title')?.textContent, texts('.dialog-detail'), texts('[data-action="dialog-go"]'), host.querySelector('[data-action="dialog-go"]')?.classList.contains('danger')]).toEqual(['Purge Fix it?', ['It goes for good.'], ['Purge'], danger]);
       expect(host.querySelector('.dialog-body textarea, .dialog-body input, .dialog-body select, .dialog-close')).toBeNull();
     }
+  });
+
+  it("Continue on another provider… lists each model under its provider and the chosen one's size, and continues only when it fits", () => {
+    const form = pageForm('Continue on another provider', 'Continue', { fields: [{ kind: 'handoff', key: 'choice', label: 'Continue on' }, { kind: 'text', key: 'text', text: null, label: 'Note (optional)' }] });
+    const asked = formDialog('item:1', { id: 'continue', label: 'Continue on another provider…', icon: 'arrow-swap', group: 'work', form }, form, 0);
+    const target = (model: string, fits: boolean) => ({ id: `beta ${model}`, provider: 'beta', providerLabel: 'Beta', model, modelLabel: `Beta ${model}`, fits, text: `${model} ${fits ? 'fits' : 'does not fit'}` });
+    const drawn = (dialog: typeof asked) => {
+      draw(renderDialog(dialog, false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
+      return { size: host.querySelector('.handoff-size')!, go: host.querySelector<HTMLButtonElement>('[data-action="dialog-go"]')!, select: host.querySelector<HTMLSelectElement>('select.dialog-select')! };
+    };
+
+    let shown = drawn(asked);
+
+    expect([shown.size.textContent, shown.size.classList.contains('fails'), shown.go.disabled, shown.select.disabled]).toEqual(['Reading the conversation…', false, true, true]);
+    expect(host.querySelector('textarea.dialog-input')?.getAttribute('aria-label')).toBe('Note (optional)');
+    expect(texts('.dialog-label')).toEqual(['Continue on', 'Note (optional)']);
+
+    const fits = withHandoff(asked, { messages: 2, tokens: 50, targets: [target('one', true), target('two', false)], chosen: 'beta one' });
+
+    shown = drawn(fits);
+    expect([...host.querySelectorAll('optgroup')].map((group) => [group.label, [...group.querySelectorAll('option')].map((one) => one.textContent)])).toEqual([['Beta', ['Beta one', 'Beta two']]]);
+    expect([shown.select.value, shown.size.textContent, shown.size.classList.contains('fails'), shown.go.disabled]).toEqual(['beta one', 'one fits', false, false]);
+
+    shown = drawn({ ...fits, values: ['beta two', ''] });
+    expect([shown.size.textContent, shown.size.classList.contains('fails'), shown.go.disabled]).toEqual(['two does not fit', true, true]);
+
+    shown = drawn(withHandoff(asked, { error: 'The work item has no session to continue from.' }));
+    expect([shown.size.textContent, shown.size.classList.contains('fails'), shown.go.disabled]).toEqual(['The work item has no session to continue from.', true, true]);
   });
 
   it("gives the comment form a three-row text box named by its question, its Ctrl+Enter note and no X", () => {

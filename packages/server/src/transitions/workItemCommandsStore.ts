@@ -194,7 +194,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
       const why = context.stop({ type: 'stop', workItemId: session.workItemId, sessionId: session.id });
 
       if (why !== null) {
-        return { refused: `The session in a turn cannot be stopped, so no new session started: ${why}` };
+        return { refused: `${event.carried === undefined ? 'The session in a turn' : 'The session'} cannot be stopped, so no new session started: ${why}` };
       }
     }
 
@@ -211,5 +211,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Pr
     }
   }
 
-  return { made: sessionId === null ? null : { workItemId: event.workItemId, sessionId }, fact: null };
+  const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', provider: event.carried.label, model: model ?? '', messages: event.carried.messages, tokens: event.carried.tokens } as const);
+
+  return { made: sessionId === null ? null : { workItemId: event.workItemId, sessionId }, fact: carried };
 }

@@ -79,6 +79,8 @@ function acmeRuntime(ports: ProviderPorts<HolderLookup>, script: AcmeScript): Pr
     followsTurns: () => true,
     instructions: { questionReport: false, ask: 'Ask the operator in your reply.', rules: { view: '', ask: '' } },
     restore: () => null,
+    exportConversation: async () => [],
+    contextWindow: async () => null,
     titles: { title: () => null },
     conversation: (conversation) => {
       script.conversation = conversation;

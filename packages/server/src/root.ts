@@ -62,7 +62,9 @@ import { dictationLogRoute } from './log/dictationLogRoute.js';
 import { labelSessions, workItemOfSession } from './log/logLabels.js';
 import { readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
-import { providerListRoute } from './new-session/providerList.js';
+import { installedProviders, providerListRoute } from './new-session/providerList.js';
+import { Handoffs } from './handoff/handoff.js';
+import { handoffRoutes } from './handoff/handoffRoutes.js';
 import { folderRootsOf, sameSessionFolder } from './new-session/folders.js';
 import { flowWork, newSessionRoutes } from './new-session/newSession.js';
 import { DoneSearch } from './read-model/doneSearch.js';
@@ -558,6 +560,20 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   linkStates.start();
   conversation.start();
 
+  // How a command that starts a session shows it on the page that sent it.
+  const pageShows = {
+    show: (key: string, workItemId: number): void => {
+      scopes.select(key, workItemId);
+      conversation.scopesChanged([key]);
+    },
+    shown: (key: string): string | null => {
+      const scope = scopes.scope(key);
+
+      return scope === null ? null : `${scope.workItemId ?? ''} ${scope.earlier === true ? (scope.sessionId ?? '') : ''}`;
+    },
+    workItemChanged: (): void => conversation.workItemChanged(),
+  };
+
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
   const routes: RouteHandler[] = [
     ...settingsRoutes({ configDir, providers, plugins, config: () => config.current(), enabled: () => sources.enabled(), recorded, snapshot: () => services.snapshot() }),
@@ -572,16 +588,20 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       now,
       ...flowWork(flow),
       schedules: () => views().model.schedules.map((one) => one.name),
-      show: (key, workItemId) => {
-        scopes.select(key, workItemId);
-        conversation.scopesChanged([key]);
-      },
-      shown: (key) => {
-        const scope = scopes.scope(key);
-
-        return scope === null ? null : `${scope.workItemId ?? ''} ${scope.earlier === true ? (scope.sessionId ?? '') : ''}`;
-      },
-      workItemChanged: () => conversation.workItemChanged(),
+      ...pageShows,
+    }),
+    ...handoffRoutes({
+      handoffs: new Handoffs({
+        sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId),
+        providers: registered,
+        installed: () => installedProviders(registered, () => config.current()),
+        start: (workItemId, prompt, provider, model, made, carried) => flow.startItemSession(workItemId, prompt, provider, model, made, carried),
+        now,
+      }),
+      operations: store.operations,
+      actor: (key) => scopes.signInOf(key),
+      now,
+      ...pageShows,
     }),
     ...conversationRoutes(conversation),
     ...questionRoutes(questions),

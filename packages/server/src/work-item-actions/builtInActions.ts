@@ -2,6 +2,7 @@
 import { activeSession, groupOf, ownPrompt, retries, retryOffered } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
 import { MAX_NAME_CHARS } from '@volant/domain/transitions/operatorActions';
+import { NO_ITEM_SESSION } from '@volant/domain/transitions/workItemCommands';
 import type { WorkItemView } from '../read-model/snapshot.js';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
@@ -138,6 +139,26 @@ function retryInForm(item: WorkItemView): ActionForm | null {
   });
 }
 
+/**
+ * Whether the work item offers Continue on another provider…: a session of it started, another provider is registered, and a new session may
+ * start, as New session in this work item… allows: not while it is triaging, queued, setting up or awaiting approval, and a done one only when it
+ * can be reopened.
+ */
+function continues(item: WorkItemView): boolean {
+  return item.sessions.some((one) => one.nativeSessionId !== null) && Object.keys(item.providerLabels).length > 1 && !NO_ITEM_SESSION.has(item.status) && (item.status !== 'done' || item.reopenable);
+}
+
+/** Continue on another provider…'s form: the provider and model, which the page fills from `handoff-preview`, and a note for the new session. */
+const CONTINUE_FORM: ActionForm = form({
+  question: 'Continue on another provider',
+  detail: "Volant Code writes the work item's user and assistant messages to a file in its artifact folder, stops its session as Stop does, and starts a session on the provider you choose that reads the file first. Tool calls, tool results and attached files are left out.",
+  action: 'Continue',
+  fields: [
+    { kind: 'handoff', key: 'choice', sets: 'target', label: 'Continue on' },
+    { kind: 'text', key: 'text', sets: 'note', text: null, label: 'Note for the new session (optional)' },
+  ],
+});
+
 /** Snooze…'s form over the ticket's title: the wake time, which the snoozed row shows. */
 const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Snooze until' }] });
 
@@ -233,6 +254,17 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
 
       return ports.send({ type: 'retry', workItemId: item.id, ...(provider === undefined ? {} : { provider }) });
     },
+  }),
+  // Continues the work item's conversation in another provider, as when its own is at a usage limit: the page's dialog sizes the conversation
+  // against each provider and model (`handoff-preview`) and sends the form to `handoff`, which stops the session and starts the new one.
+  workAction<null>('continue', {
+    offer: (row) => {
+      const item = itemOf(row);
+
+      return item === null || !continues(item) ? null : { label: 'Continue on another provider…', icon: 'arrow-swap', group: 'work', main: false, form: CONTINUE_FORM };
+    },
+    input: () => ({ value: null }),
+    run: () => 'Continue on another provider… runs from its dialog.',
   }),
   // A pool ticket's triage again, after a failed triage.
   flowAction('triage-again', (row) => (mainOf(row) === 'triage-again' ? { label: 'Triage again', icon: 'search', group: 'work' } : null), (row) => ({ type: 'retriage-pool', ticketId: ticketOf(row).id })),

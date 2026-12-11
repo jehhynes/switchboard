@@ -1,4 +1,5 @@
 import type { HistoryLine } from './historyLine.js';
+import { aboutTokens } from '../conversation/handoff.js';
 
 // The facts the operator's commands that the flow still handles record, and their History entries, kept apart from the flow so History's
 // formatters import no settings or flow code.
@@ -17,7 +18,9 @@ export type CommandFact =
   /** A refused New session in this work item…; an accepted one is worded by the session it started. */
   | { type: 'item-session-asked' }
   /** New session in this work item… that stops the ticket's sessions in a turn first; the new session is worded by its start. */
-  | { type: 'item-session-stopping' };
+  | { type: 'item-session-stopping' }
+  /** Continue on another provider…: the session it started, in `provider` (its label) with `model`, carrying `messages` of about `tokens`. */
+  | { type: 'continued'; provider: string; model: string; messages: number; tokens: number };
 
 /** A command fact's History entry. */
 export function commandLine(fact: CommandFact): HistoryLine {
@@ -51,5 +54,7 @@ export function commandLine(fact: CommandFact): HistoryLine {
       return { ...you, icon: 'add', text: 'You asked for a new session in this work item' };
     case 'item-session-stopping':
       return { ...you, icon: 'debug-stop', text: 'You asked for a new session in this work item, stopping the sessions in a turn first' };
+    case 'continued':
+      return { ...you, icon: 'arrow-swap', text: `You continued it on ${fact.provider} (${fact.model}), carrying ${fact.messages} ${fact.messages === 1 ? 'message' : 'messages'} (about ${aboutTokens(fact.tokens)} tokens)` };
   }
 }

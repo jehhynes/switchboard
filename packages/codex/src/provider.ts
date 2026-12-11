@@ -25,6 +25,7 @@ import { CodexTitles } from './conversation/titles.js';
 import { CodexConversationAdapter } from './conversation/adapter.js';
 import type { CodexConversationDeps } from './conversation/adapter.js';
 import { threadRecord } from './sessions/record.js';
+import { codexWindow, exportCodex } from './conversation/export.js';
 
 /** How long the New session form waits for Codex's model list before it offers the configured model alone. */
 export const CODEX_MODELS_MS = 5_000;
@@ -192,6 +193,8 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     installHooks: () => installCodexHooks({ codexPath, nodePath, volantFolder, codexHome: deps.codexHome, env: deps.env, ...(trust === undefined ? {} : { trust }) }),
     instructions: CODEX_INSTRUCTIONS,
     restore: (session) => codexRestore(session, deps.instructions),
+    exportConversation: (session) => exportCodex(deps.codexHome, session),
+    contextWindow: (model) => codexWindow(deps.codexHome, model),
   };
 }
 

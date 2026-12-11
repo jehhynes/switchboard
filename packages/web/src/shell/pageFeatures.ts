@@ -394,6 +394,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       listDialog,
       signal,
       callRoute,
+      callRetrying,
       newOp,
       now: () => deps.now(),
       standalone: () => standalone(),

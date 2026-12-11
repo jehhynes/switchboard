@@ -36,6 +36,9 @@ export function claudeSettings(values: ProviderValues): ClaudeSettings {
   return values as unknown as ClaudeSettings;
 }
 
+/** Claude Code's stable model aliases, which follow each new model version. */
+export const CLAUDE_ALIASES = ['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]'];
+
 /** Whether a model name is Claude's: a full Claude model name or one of Claude Code's aliases. */
 export function claudeOwnsModel(model: string): boolean {
   return /^(claude(?:-|$)|sonnet(?:\[|$)|opus(?:\[|$)|haiku(?:\[|$))/.test(model.toLowerCase());

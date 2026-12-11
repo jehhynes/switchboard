@@ -8,6 +8,7 @@ import type { ReportTool } from '@volant/domain/reports/reports';
 import type { SessionState } from '@volant/domain/model';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { StopSession } from '@volant/domain/transitions/sessionStop';
+import type { Carried } from '@volant/domain/transitions/workItemCommands';
 import type { Registry } from '@volant/shared/registry';
 import { handle } from './flow.js';
 import { recordRefusal } from './eventLog.js';
@@ -121,10 +122,11 @@ export class FlowRunner {
   /**
    * Starts a new session of the work item with the operator's first message, as New session in this work item… does, with `model` when not
    * null: the session, or why not. `made` runs with the session in the event's transaction. A session of the ticket in a turn is stopped first,
-   * as Stop does; the new session starts once each stopped one ended, and a stop that fails refuses it with the stop's cause.
+   * as Stop does; the new session starts once each stopped one ended, and a stop that fails refuses it with the stop's cause. With `carried`,
+   * Continue on another provider…'s, the work item's own sessions that have not ended are stopped too.
    */
-  async startItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void): Promise<{ sessionId: string } | { refused: string }> {
-    const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }), ...(model === null ? {} : { model }) };
+  async startItemSession(workItemId: number, prompt: string, provider: string | undefined, model: string | null, made: (sessionId: string) => void, carried?: Carried): Promise<{ sessionId: string } | { refused: string }> {
+    const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }), ...(model === null ? {} : { model }), ...(carried === undefined ? {} : { carried }) };
     let stops: Promise<string | null>[] = [];
     const first = this.itemSession(event, made, (stopping) => {
       // Before the stops run, so no result is missed.
@@ -142,7 +144,7 @@ export class FlowRunner {
     }
 
     if (failed != null) {
-      return { refused: `The session in a turn did not stop, so no new session started: ${failed}` };
+      return { refused: `${carried === undefined ? 'The session in a turn' : 'The session'} did not stop, so no new session started: ${failed}` };
     }
 
     return this.itemSession({ ...event, afterStop: true }, made, () => {}) ?? { refused: 'The session was not started.' };

@@ -123,16 +123,18 @@ export interface PageAction {
 }
 
 /**
- * A field of an action's form, sent as `key` with the action: the form's main text box, which its question names and Ctrl+Enter sends; a
- * one-line main text box of at most `max` characters, which Enter sends; a choice; or a wake time, a day from now, a picked date or none. Each
- * kind but the two text boxes has its own key, which `row-action` takes (`RowControl`), so a form holds at most one text box and one of each
- * other kind.
+ * A field of an action's form, sent as `key` with the action: the form's main text box, which its question names, or `label` when given, and
+ * Ctrl+Enter sends; a one-line main text box of at most `max` characters, which Enter sends; a choice; a wake time, a day from now, a picked date
+ * or none; or Continue on another provider…'s provider and model, whose choices and sizes the page asks `handoff-preview` for and which it sends
+ * with `handoff` instead of `row-action`. Each kind but the two text boxes, and the two choices, has its own key, which `row-action` takes
+ * (`RowControl`), so a form holds at most one text box, one choice and one wake time.
  */
 export type FormField =
-  | { readonly kind: 'text'; readonly key: 'text'; readonly text: string | null }
+  | { readonly kind: 'text'; readonly key: 'text'; readonly text: string | null; readonly label?: string }
   | { readonly kind: 'line'; readonly key: 'text'; readonly text: string; readonly max: number }
   | { readonly kind: 'choice'; readonly key: 'choice'; readonly label: string; readonly value: string; readonly values: readonly string[] }
-  | { readonly kind: 'wake'; readonly key: 'until'; readonly label: string };
+  | { readonly kind: 'wake'; readonly key: 'until'; readonly label: string }
+  | { readonly kind: 'handoff'; readonly key: 'choice'; readonly label: string };
 
 /** An action's form: its question over a subtitle or a detail, its fields, and the button that goes ahead; without fields, a confirmation. */
 export interface PageForm {

@@ -13,7 +13,7 @@ import { MarkerWatch } from './hooks/markerWatch.js';
 import type { MarkerWatchPorts } from './hooks/markerWatch.js';
 import { classify } from './triage/classifier.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
-import { CLAUDE_SETTINGS, claudeOwnsModel, claudeSettings } from './settings.js';
+import { CLAUDE_ALIASES, CLAUDE_SETTINGS, claudeOwnsModel, claudeSettings } from './settings.js';
 import { scratchpadRoots } from './sessions/scratchpad.js';
 import { ClaudeReports, SESSION_VARIABLE } from './sessions/reports.js';
 import type { ClaudeReportPorts } from './sessions/reports.js';
@@ -29,10 +29,8 @@ import { ClaudeTranscripts } from './transcript/file.js';
 import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
 import { claudeUsageOnce, readUsage } from './usage/usage.js';
+import { claudeWindow, exportClaude } from './transcript/export.js';
 import { heldRecord, isHeld } from './sessions/record.js';
-
-/** Claude Code's stable model aliases, which follow each new model version. */
-export const CLAUDE_ALIASES = ['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]'];
 
 /** The path of resources/claude-logo.svg in the Claude Code VS Code extension (anthropic.claude-code 2.1.329). */
 const ICON =
@@ -192,6 +190,8 @@ export function claudeProvider(deps: {
     followsTurns: () => holder.hooks(),
     instructions: CLAUDE_INSTRUCTIONS,
     restore: (session, source) => reports.restore(session, source),
+    exportConversation: (session) => exportClaude(deps.conversation.projectsDir, session),
+    contextWindow: async (model) => claudeWindow(model),
   };
 }
 

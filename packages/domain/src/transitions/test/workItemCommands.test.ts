@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../../settings/playbook.js';
-import { editedPrompt, HOLDS_APPROVAL, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, reopen, retry, SETUP_ONLY, start } from '../workItemCommands.js';
+import { editedPrompt, HOLDS_APPROVAL, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, reopen, retry, RUNS_AGAIN, SETUP_ONLY, start } from '../workItemCommands.js';
 import type { ReopenRecords } from '../workItemCommands.js';
 
 // The transitions run on records built here: no store, no providers, no harness.
@@ -160,6 +160,21 @@ describe('New session in this work item…', () => {
     // A run that holds the approval would return to it when stopped, which refuses the new session, so it is not stopped.
     expect(itemSession(records({ ticketSessions, item: { id: 4, status: 'running' }, approval: { state: 'pending' } }), ASK)).toEqual({ refused: HOLDS_APPROVAL });
     expect(itemSession(records({ item: { id: 4, status: 'running' }, approval: { state: 'pending' } }), ASK)).toMatchObject({ changes: { stop: [] } });
+  });
+
+  it("Continue on another provider… also stops the work item's own sessions that have not ended, in any state, and refuses when one runs again", () => {
+    const carried = { ...ASK, carried: { label: 'Codex', messages: 4, tokens: 900 } };
+    const ticketSessions = [
+      { id: 'other', workItemId: 2, state: 'idle' as const },
+      { id: 'idle', workItemId: 4, state: 'idle' as const },
+      { id: 'failed', workItemId: 4, state: 'failed' as const },
+      { id: 'gone', workItemId: 4, state: 'ended' as const },
+    ];
+
+    expect(itemSession(records({ ticketSessions }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }, { id: 'failed', workItemId: 4 }] } });
+    expect(itemSession(records({ ticketSessions }), { ...carried, afterStop: true })).toEqual({ refused: RUNS_AGAIN });
+    expect(itemSession(records({ ticketSessions: [{ id: 'old', workItemId: 2, state: 'running' }] }), { ...carried, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
+    expect(itemSession(records({ ticketSessions: [ticketSessions[3]!] }), { ...carried, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
   it('returns a done work item to In progress, clearing what Reopen clears, and holds an approval it kept during the run', () => {

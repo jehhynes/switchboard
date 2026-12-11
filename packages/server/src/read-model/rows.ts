@@ -37,6 +37,7 @@ export function age(since: number, now: number): string {
 export const CONTROL_GLYPHS = {
   'arrow-circle-up': '\u{ebff}',
   'arrow-down': '\u{ea9a}',
+  'arrow-swap': '\u{ebcb}',
   'arrow-up': '\u{eaa1}',
   check: '\u{eab2}',
   clockface: '\u{ec75}',

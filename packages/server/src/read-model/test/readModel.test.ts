@@ -330,7 +330,7 @@ describe('readModel', () => {
         form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] },
       },
     ]);
-    expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
+    expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Continue on another provider…', 'Mark done', 'Snooze…', 'Rename…', 'Add comment…', 'Delete']);
   });
 
   it("shows a snoozed row's wake time on line 3, and nothing for an indefinite snooze", () => {
