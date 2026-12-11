@@ -174,6 +174,48 @@ describe('the list header', () => {
     page.close();
   });
 
+  it('shows the auto-start switch after the source icons and before the separator, sets it for every device with a click, and shows a refusal in the toast', async () => {
+    const { page, source } = start();
+    const toggle = () => root.querySelector<HTMLButtonElement>('.list-header > button.auto-start')!;
+
+    await hello(source);
+    expect([...root.querySelectorAll('.list-header > *')].map((one) => one.className).slice(1, 4)).toEqual(['header-sources', 'icon auto-start', 'header-separator']);
+    expect(toggle().getAttribute('role')).toBe('switch');
+    expect(toggle().getAttribute('aria-label')).toBe('Auto-start');
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(toggle().title).toBe('Auto-start is on: new work starts by itself');
+    expect(toggle().querySelector('.auto-start-knob')?.classList.contains('codicon-run-all')).toBe(true);
+
+    await click('.list-header > button.auto-start');
+    await flush();
+    expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-auto-start', body: { pageKey: 'pk', enabled: false } });
+    // The switch slides at once, before the server's next list header confirms it.
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+
+    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ autoStart: false }) });
+    await rendered();
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(toggle().title).toBe('Auto-start is off: new work waits in Not started');
+    expect(toggle().querySelector('.auto-start-knob')?.classList.contains('codicon-debug-pause')).toBe(true);
+
+    answers['/page-auto-start'] = { status: 409, body: { error: 'sessions.concurrency must be a whole number from 1 to 10.' } };
+    await click('.list-header > button.auto-start');
+    await flush();
+    await flush();
+    expect(posts.at(-1)?.body).toMatchObject({ enabled: true });
+    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('sessions.concurrency must be a whole number from 1 to 10.');
+    // A refusal slides it back to the server's value.
+    await rendered();
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+
+    // Without sources it still shows, before the bell.
+    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [] }) });
+    await rendered();
+    expect(root.querySelector('.header-separator')).toBeNull();
+    expect(toggle().previousElementSibling?.className).toBe('list-title');
+    page.close();
+  });
+
   it("turns a kind's one source on or off with a click, opens a check menu for several that stays open, and shows a refusal in the toast", async () => {
     const { page, source } = start();
 

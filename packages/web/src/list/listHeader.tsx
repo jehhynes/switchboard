@@ -1,10 +1,10 @@
-// The list's header: its title row of source icons, the bell, Search, New session, More actions and the
+// The list's header: its title row of source icons, the auto-start switch, the bell, Search, New session, More actions and the
 // pin, and the search row under it, with their menus (menu.tsx), each holding whether it is open; the search, the dialogs and the sources are
 // the server's and the slices'.
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { SourceIcon, ThemeColor, NoticeAction, PageHeader, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
-import { NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
+import { AUTO_START_SET, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import type { HeldSessions } from '../console/heldSessions.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
@@ -113,6 +113,58 @@ function SourceButton({ group, turn }: { group: SourceGroup; turn(name: string):
   );
 }
 
+/** How long the switch shows a press the server has taken before its list header, which carries the change, arrives. */
+const AUTO_START_PENDING_MS = 5_000;
+
+/**
+ * The auto-start switch (`sessions.autoStart`): on, work from triage or a schedule starts by itself; off, it waits in Not started. A slide
+ * toggle with no label, whose knob carries run-all while on and debug-pause while off; the tooltip names it and its state. A press slides it
+ * at once, before the server's next header confirms it; a refusal, or no header within {@link AUTO_START_PENDING_MS}, slides it back to the
+ * server's value.
+ */
+function AutoStartSwitch({ on, set }: { on: boolean; set(on: boolean): Promise<boolean> }) {
+  const [pending, setPending] = useState<boolean | null>(null);
+  const shown = pending ?? on;
+
+  useEffect(() => {
+    if (pending === null) return undefined;
+    if (pending === on) {
+      setPending(null);
+      return undefined;
+    }
+
+    const timer = setTimeout(() => setPending(null), AUTO_START_PENDING_MS);
+
+    return () => clearTimeout(timer);
+  }, [pending, on]);
+
+  const press = (): void => {
+    const next = !shown;
+
+    setPending(next);
+    void set(next).then((taken) => {
+      if (!taken) setPending((current) => (current === next ? null : current));
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      class="icon auto-start"
+      role="switch"
+      aria-checked={shown}
+      aria-label="Auto-start"
+      data-action="list-auto-start"
+      title={shown ? 'Auto-start is on: new work starts by itself' : 'Auto-start is off: new work waits in Not started'}
+      onClick={press}
+    >
+      <span class="auto-start-track" aria-hidden="true">
+        <span class={`auto-start-knob codicon codicon-${shown ? 'run-all' : 'debug-pause'}`}></span>
+      </span>
+    </button>
+  );
+}
+
 /** A More Actions row: its codicon in the gutter, then its label. */
 function MoreRow({ action, icon, label, run }: { action: string; icon: string; label: string; run(): void }) {
   return (
@@ -194,8 +246,8 @@ export interface ListHeaderProps {
 }
 
 /**
- * The header: one title row, the title taking what is left and ending in an ellipsis, then the source icons, the bell, Search, New session, More
- * actions and the pin; and the box and the searched range under it while the search is open. Each menu is a `Menu`, which holds whether it is
+ * The header: one title row, the title taking what is left and ending in an ellipsis, then the source icons and the auto-start switch at the
+ * left, and the bell, Search, New session, More actions and the pin at the right; and the box and the searched range under it while the search is open. Each menu is a `Menu`, which holds whether it is
  * open and takes its keys.
  */
 export function ListHeader({ list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
@@ -210,14 +262,17 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
   const sources = header?.sources ?? [];
   const searched = search.get();
   /** Runs a server command; its refusal shows in the toast. */
-  const command = async (run: () => Promise<{ failed: { body: Record<string, unknown> } } | { value: unknown }>, failed: string): Promise<void> => {
+  const command = async (run: () => Promise<{ failed: { body: Record<string, unknown> } } | { value: unknown }>, failed: string): Promise<boolean> => {
     refused(null);
 
     const answer = await run();
 
     if ('failed' in answer) {
       refused(String(answer.failed.body['error'] ?? failed));
+      return false;
     }
+
+    return true;
   };
   /** Turns one source to the other of what the list holds for it now; the server's next list shows the change. */
   const turn = (name: string): void => {
@@ -225,6 +280,8 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
 
     if (held !== undefined) void command(() => call(post, SOURCE_SET, { name, enabled: !held.enabled }), 'The source was not changed.');
   };
+  /** Sets auto-start for every device; the server's next list header shows the change. Whether the server took it. */
+  const setAutoStart = (enabled: boolean): Promise<boolean> => command(() => call(post, AUTO_START_SET, { enabled }), 'Auto-start was not changed.');
   const poll = (): void => void command(() => call(post, SOURCES_POLL, {}), 'The sources were not checked.');
   /** The bell's × or Dismiss all: the server keeps it for every device and its next list leaves the notice out. */
   const dismiss = (id: string | null): void => void command(() => call(post, NOTICE_DISMISS, id === null ? { all: true } : { id }), 'The notice was not dismissed.');
@@ -266,15 +323,15 @@ export function ListHeader({ list, connection, now, pinned, togglePin, showItemN
             <ConnectionDot dot={connection.dot()} />
           </span>
           {sources.length === 0 ? null : (
-            <>
-              <div class="header-sources">
-                {sources.map((group) => (
-                  <SourceButton key={group.kind} group={group} turn={turn} />
-                ))}
-              </div>
-              <span class="header-separator" aria-hidden="true"></span>
-            </>
+            <div class="header-sources">
+              {sources.map((group) => (
+                <SourceButton key={group.kind} group={group} turn={turn} />
+              ))}
+            </div>
           )}
+          {/* Ends the header's left part: what follows keeps to the right (list.css). */}
+          {header === null ? null : <AutoStartSwitch on={header.autoStart} set={setAutoStart} />}
+          {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
           <NoticeBell header={header} local={local} now={now} act={act} dismiss={dismiss} />
           <button ref={toggleButton} type="button" class="icon search-toggle" data-action="list-search" aria-pressed={searched.open} title="Search" aria-label="Search" onClick={() => setSearch(!search.get().open)}>
             <span class="codicon codicon-search" aria-hidden="true"></span>

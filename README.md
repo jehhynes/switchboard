@@ -157,7 +157,7 @@ node ~/.volant/server.js start
 node ~/.volant/server.js web              # prints a sign-in link to the web UI
 ```
 
-To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. `node ~/.volant/server.js autostart on` starts the server at login and restarts it after a crash.
+To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. The switch after the source icons turns automatic starts off for every device (`sessions.autoStart`): while it is off, triaged and scheduled work waits in Not started. `node ~/.volant/server.js autostart on` starts the server at login and restarts it after a crash.
 
 To install the browser extension on another computer, see [docs/install-browser-extension.md](docs/install-browser-extension.md).
 

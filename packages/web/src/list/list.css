@@ -3,7 +3,7 @@
 .row:focus-visible, .row-source:focus-visible, .row-link:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
 .row { box-sizing: border-box; }
 .side { flex: none; width: 100%; display: flex; flex-direction: column; background: var(--vc-content); border-right: 1px solid var(--vc-border); }
-/* The list's header, one title row: the icons keep their width at the right. */
+/* The list's header, one title row: the source icons and the auto-start switch at the left, the other icons at the right, each keeping its width. */
 .side-head { flex: none; }
 .list-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vc-gap-tight); min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 5); background: var(--vc-bar-background);
   & > .menu-anchor { flex: none; }
@@ -28,6 +28,20 @@ svg.source-logo.source-color { color: var(--source-color); }
 svg.source-logo.wide { width: var(--source-icon-width); }
 .source-logo.off, svg.source-logo.off { color: var(--vc-source-off); }
 .header-separator { flex: none; width: 1px; height: 16px; margin: 0 var(--vc-space); background: var(--vc-border); }
+/* The auto-start switch (listHeader.tsx, AutoStartSwitch) ends the header's left part, after the source icons, so the separator, bell and the
+   rest keep to the right; on a phone the title takes the free width instead, so the switch sits before the bell. On: an accent track with the
+   white knob at the right carrying run-all. Off: an amber outlined, faintly tinted track with the amber knob at the left carrying debug-pause. */
+.list-header > button.auto-start { margin-right: auto; }
+.auto-start-track { position: relative; display: block; box-sizing: border-box; width: 34px; height: 18px; border-radius: var(--vc-radius-capsule); background: var(--vc-selected); }
+.auto-start-knob.codicon { position: absolute; top: 2px; left: 18px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--vc-on-accent); color: var(--vc-button); font-size: var(--vc-text-badge); line-height: 1; }
+/* The knob slides and the track's colour fades as it turns; at once where motion is reduced. */
+.auto-start-track { transition: background-color 0.15s ease-out, box-shadow 0.15s ease-out; }
+.auto-start-knob.codicon { transition: left 0.15s ease-out, background-color 0.15s ease-out, color 0.15s ease-out; }
+@media (prefers-reduced-motion: reduce) { .auto-start-track, .auto-start-knob.codicon { transition: none; } }
+.auto-start[aria-checked="false"] {
+  & .auto-start-track { background: color-mix(in srgb, var(--vc-status-warning) 16%, transparent); box-shadow: inset 0 0 0 1px var(--vc-status-warning); }
+  & .auto-start-knob.codicon { left: 2px; background: var(--vc-status-warning); color: var(--vc-content); }
+}
 /* The search box and its range under the title row while the search is open. */
 .search-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); }
 .search-field { display: flex; align-items: center; box-sizing: border-box; width: 100%; border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input);
