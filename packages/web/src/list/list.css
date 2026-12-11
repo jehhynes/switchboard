@@ -189,13 +189,13 @@ svg.source-logo.wide { width: var(--source-icon-width); }
      shorter name keeps its own width; a browser without calc-size() lets it go to the icon), with its whole name in the tooltip. Flex shrinks
      items together in proportion to shrink factor times width, so its factor, a million times the playbook's, leaves the playbook whole (to
      well under a pixel) until the repository is at its least. */
-  & .row-repo { flex: 0 1000000 auto; display: inline-flex; align-items: center; gap: var(--vc-space); min-width: 0; min-width: calc-size(max-content, min(size, var(--vc-font-size) * 14 / 13 + var(--vc-space) + 3.2em)); height: 18px; overflow: hidden; white-space: nowrap; font-size: var(--vc-text-secondary); color: var(--vc-row-muted);
+  & .row-repo { flex: 0 1000000 auto; display: inline-flex; align-items: center; gap: var(--vc-space); min-width: 0; min-width: calc-size(max-content, min(size, var(--vc-font-size) * 14 / 13 + var(--vc-space) + 3.2em)); height: 18px; overflow: hidden; white-space: nowrap; font-size: var(--vc-text-secondary); line-height: calc(var(--vc-font-size) * 18 / 13); color: var(--vc-row-muted);
     & > .codicon { flex: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
     & > .row-repo-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   }
   /* The playbook shows without its namespace prefix, muted so line 1 stays the visual anchor; its tooltip names it whole. It gives way after the
-     repository, keeping a few letters. */
-  & .playbook { flex: 0 1 auto; min-width: 0; min-width: calc-size(max-content, min(size, 2.6em)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--vc-row-muted); }
+     repository, keeping a few letters. It has the repository's and the links' size and line height, so the line's words share one baseline. */
+  & .playbook { flex: 0 1 auto; min-width: 0; min-width: calc-size(max-content, min(size, 2.6em)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--vc-text-secondary); line-height: calc(var(--vc-font-size) * 18 / 13); color: var(--vc-row-muted); }
   /* The ticket's reference (.ref, never cut) and secondary links: borderless inline links, 18 px tall with a 14 px icon and 12 px muted text in tabular
      figures. A link's state colours its icon alone, so numbers stay quiet beside the playbook. */
   & .row-link { flex: none; display: inline-flex; position: relative; align-items: center; gap: calc(var(--vc-space) * 0.5); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: none; border-radius: var(--vc-radius-mark); padding: 0 calc(var(--vc-space) * 0.5); font-size: var(--vc-text-secondary); font-variant-numeric: tabular-nums; line-height: calc(var(--vc-font-size) * 18 / 13); background: transparent; color: var(--vc-row-muted);
