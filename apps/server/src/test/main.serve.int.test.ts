@@ -3,7 +3,7 @@ import { request } from 'node:http';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { volantFolderOf } from '@volant/core/folders/paths';
-import { holdServerLock, releaseServerLock } from '@volant/server';
+import { FIRST_VERSION, holdServerLock, releaseServerLock, SCHEMA_VERSION } from '@volant/server';
 import { describe, expect, it } from 'vitest';
 import { home, useTestHome, start, record, recorded, status, until, stopAndWait } from './serverProcess.js';
 
@@ -96,8 +96,9 @@ describe('server entry point', () => {
   }, 60_000);
 
   it.each([
-    [111, 'Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [113, 'A newer build wrote it: install that build or a newer one.'],
+    // Older than the first migration this build carries, and newer than the build.
+    [FIRST_VERSION - 1, `Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version ${FIRST_VERSION}, then install this build.`],
+    [SCHEMA_VERSION + 1, 'A newer build wrote it: install that build or a newer one.'],
   ])('does not start on a database at schema version %i, saying how to reach this build\'s version, without a stack', async (version, how) => {
     mkdirSync(volantFolderOf(home), { recursive: true });
 
@@ -109,7 +110,7 @@ describe('server entry point', () => {
     const refused = await start('--idle-ms=60000').exited;
 
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toMatch(stamped('error', `server: did not start: The database is schema version ${version}, and this build needs version 112. ${how} Keep volant.db: it holds every work item.`));
+    expect(refused.stderr).toMatch(stamped('error', `server: did not start: The database is schema version ${version}, and this build needs version ${SCHEMA_VERSION}. ${how} Keep volant.db: it holds every work item.`));
     expect(record()).toBeNull();
   }, 60_000);
 
