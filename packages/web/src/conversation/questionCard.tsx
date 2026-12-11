@@ -205,6 +205,13 @@ export function stepAnnouncement(card: LedgerCard, draft: CardDraft | undefined)
   return current === null ? '' : `Question ${steps.indexOf(current) + 1} of ${steps.length}: ${withoutMultiAsk(current.question).replace(/[*_`]/g, '')}${current.question.multi ? ` ${MULTI_HINT}.` : ''}`;
 }
 
+/** The width of a box's scrollbar gutter, which its stylesheet keeps while it does not scroll; 0 where scrollbars overlay the text. */
+export function gutterOf(box: HTMLElement): number {
+  const style = getComputedStyle(box);
+
+  return Math.max(0, box.offsetWidth - box.clientWidth - (parseFloat(style.borderLeftWidth) || 0) - (parseFloat(style.borderRightWidth) || 0));
+}
+
 /** Sizes a Comment field to its text, up to the composer's tallest. */
 function sizeComment(box: HTMLTextAreaElement): void {
   box.style.maxHeight = `${composerMax(window)}px`;
@@ -220,6 +227,7 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
   const actions = CardActionsContext.use();
   const box = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLDivElement>(null);
   // A field taking dictation keeps its mic while the card is locked only by the connection dropping, since the words go into the field;
   // dictation stops by itself when the question or the session no longer takes them (cardDictation.ts).
   const dictating = mic !== null && mic.card === card && mic.slug === slug && (mic.mic !== 'off' || mic.live !== '');
@@ -228,10 +236,14 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
   const live = mine?.live ?? '';
 
   useLiveWords(box, mirror, live, sizeComment);
+  // The mic keeps left of the field's scrollbar.
+  useLayoutEffect(() => {
+    if (box.current !== null && field.current !== null) field.current.style.setProperty('--qc-gutter', `${gutterOf(box.current)}px`);
+  });
   useLayoutEffect(() => (shows ? () => actions.stopDictation(card, slug) : undefined), [shows, card, slug]);
 
   return (
-    <div class={`qc-comment-field${shows ? ' qc-with-mic' : ''}${live === '' ? '' : ' live-showing'}`}>
+    <div class={`qc-comment-field${shows ? ' qc-with-mic' : ''}${live === '' ? '' : ' live-showing'}`} ref={field}>
       <GrowingText
         boxRef={box}
         id={commentFieldId(card, slug)}

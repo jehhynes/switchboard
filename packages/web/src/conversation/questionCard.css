@@ -77,10 +77,11 @@
   &::placeholder { color: var(--vc-placeholder); }
 }
 /* The Comment field's mic (CommentField), at its bottom right as the composer's sits in its box, a compact button that grows to the touch
-   target on a touch screen; the field keeps clear of it on the right and is tall enough to hold it. Its live words lie over the field, laid out
-   as its text is, with the same scrollbar gutter. */
+   target on a touch screen, left of the field's scrollbar gutter (`--qc-gutter`, which CommentField measures), so its ring never covers the
+   scrollbar; the field keeps clear of it on the right and is tall enough to hold it. Its live words lie over the field, laid out as its text
+   is, with the same gutter. */
 .qc-comment-field { --qc-mic: max(var(--vc-control-height-compact), var(--vc-target, 0px)); position: relative;
-  & .mic { position: absolute; right: var(--vc-space); bottom: var(--vc-space); width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); }
+  & .mic { position: absolute; right: calc(var(--vc-space) + var(--qc-gutter, 0px)); bottom: var(--vc-space); width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); }
   & .live-mirror { padding: var(--vc-field-padding-y) calc(var(--qc-mic) + var(--vc-space) * 2) var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid transparent; scrollbar-gutter: stable; }
   &.live-showing .qc-comment::placeholder { color: transparent; }
 }
