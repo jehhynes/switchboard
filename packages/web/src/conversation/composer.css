@@ -65,7 +65,10 @@
 .session-note { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); }
 .session-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* New session in this work item's draft note wraps its controls when the row is too narrow; its Model list and Other's box size to their text. */
-.draft-note { flex-wrap: wrap; row-gap: var(--vc-space); }
+.draft-note { flex-wrap: wrap; row-gap: var(--vc-space);
+  /* newSession.css tops the switch for the New session form's column; in this row it centres like the Model list and Cancel. */
+  & .provider-switch { align-self: center; }
+}
 .draft-model { display: flex; flex: 0 1 auto; gap: var(--vc-gap-inline); min-width: 0;
   & .dialog-select { width: auto; min-width: 0; max-width: 16em; min-height: var(--vc-target, var(--vc-control-height)); }
 }
