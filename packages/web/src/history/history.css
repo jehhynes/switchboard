@@ -79,8 +79,11 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
   & > :last-child::before { bottom: 0; height: auto; }
 }
 .hist-day { padding: calc(var(--vc-space) * 3) 0 calc(var(--vc-space) * 0.5) calc(var(--hist-rail) + var(--vc-space) * 4); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); text-transform: uppercase; letter-spacing: 0.06em; color: var(--vc-muted); }
-.hist-entry { display: grid; grid-template-columns: var(--hist-time) 24px minmax(0, 1fr); column-gap: var(--hist-gap); padding: var(--vc-space) 0;
-  & time { padding-top: var(--vc-space); text-align: right; white-space: nowrap; font-size: var(--vc-text-secondary); color: var(--vc-muted); font-variant-numeric: tabular-nums; }
+/* An entry's time, dot and text start at its top, each centred on the text's first line (--hist-line, 2 px down): the time as a line as tall,
+   the dot by its margin. */
+.hist-entry { --hist-line: calc(var(--vc-font-size) * 20 / 13); display: grid; grid-template-columns: var(--hist-time) 24px minmax(0, 1fr); column-gap: var(--hist-gap); padding: var(--vc-space) 0;
+  & > .hist-dot { margin-top: calc(var(--vc-space) * 0.5 + (var(--hist-line) - var(--hist-dot)) / 2); }
+  & time { padding-top: calc(var(--vc-space) * 0.5); line-height: var(--hist-line); text-align: right; white-space: nowrap; font-size: var(--vc-text-secondary); color: var(--vc-muted); font-variant-numeric: tabular-nums; }
   &.cat-you .hist-text, &.cat-state .hist-text, &.tone-warning .hist-text, &.tone-accent .hist-text { color: var(--vc-foreground); }
   &.cat-state .hist-words { font-weight: var(--vc-weight-strong); }
   &.pinned-stage .hist-words { font-weight: 400; color: var(--vc-muted); }
@@ -96,9 +99,9 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
   &.tone-accent .hist-dot { box-shadow: 0 0 0 2px var(--vc-highlight); }
   &.tone-error .hist-text, &.refused .hist-text { color: var(--vc-error); }
 }
-.hist-dot { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--vc-icon-inline); background: var(--hist-bg); box-shadow: 0 0 0 2px color-mix(in srgb, var(--vc-foreground) 22%, transparent); color: var(--vc-muted); }
+.hist-dot { --hist-dot: 22px; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: var(--hist-dot); height: var(--hist-dot); border-radius: 50%; font-size: var(--vc-icon-inline); background: var(--hist-bg); box-shadow: 0 0 0 2px color-mix(in srgb, var(--vc-foreground) 22%, transparent); color: var(--vc-muted); }
 .hist-entry-body { min-width: 0; padding-top: calc(var(--vc-space) * 0.5); }
-.hist-text { line-height: calc(var(--vc-font-size) * 20 / 13); overflow-wrap: anywhere; color: var(--vc-muted); }
+.hist-text { line-height: var(--hist-line, calc(var(--vc-font-size) * 20 / 13)); overflow-wrap: anywhere; color: var(--vc-muted); }
 .hist-tag { margin-left: calc(var(--vc-space) * 1.5); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 .hist-sid { margin-left: calc(var(--vc-space) * 2); padding: 0 calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-pill); font-family: var(--vc-code-font); font-size: var(--vc-text-caption); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); color: var(--vc-muted); }
 .hist-mark { margin-left: calc(var(--vc-space) * 2); font-size: var(--vc-text-caption); font-style: italic; color: var(--vc-muted);
@@ -124,7 +127,7 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
 /* The pinned state: a box across the timeline, its time and dot on the rail and its text from the box's edge; the rail leaves its bottom. */
 .hist-now { position: relative; padding: var(--vc-space) 0 calc(var(--vc-space) * 2.5);
   &:not(:last-child)::after { content: ''; position: absolute; left: var(--hist-rail); bottom: 0; height: 10px; border-left: 2px solid color-mix(in srgb, var(--vc-foreground) 12%, transparent); }
-  & .hist-dot { width: 24px; height: 24px; background: var(--vc-highlight); color: var(--vc-dot-foreground); box-shadow: 0 0 0 4px color-mix(in srgb, var(--vc-highlight) 30%, transparent); }
+  & .hist-dot { --hist-dot: 24px; background: var(--vc-highlight); color: var(--vc-dot-foreground); box-shadow: 0 0 0 4px color-mix(in srgb, var(--vc-highlight) 30%, transparent); }
   &.empty .hist-now-card { padding-bottom: calc(var(--vc-space) * 2.5); }
 }
 .hist-now-card { position: relative; z-index: 1; padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 4) calc(var(--vc-space) * 3.5) 0; border: 1px solid color-mix(in srgb, var(--vc-highlight) 55%, var(--vc-raised-border, transparent)); border-radius: var(--vc-radius-card); background: color-mix(in srgb, var(--vc-highlight) calc(var(--vc-tint) * 7 / 14), var(--vc-raised)); }

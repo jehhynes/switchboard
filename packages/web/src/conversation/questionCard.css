@@ -53,7 +53,7 @@
   &:disabled { cursor: default; opacity: 0.75; }
 }
 /* An option's mark in place of a letter: a circle for one choice, a square for several, filled with the accent once picked. */
-.qc-mark { position: relative; flex: none; box-sizing: border-box; width: var(--vc-icon-large); height: var(--vc-icon-large); margin-top: calc(var(--vc-space) * 0.5); border: 1.5px solid color-mix(in srgb, var(--vc-foreground) 45%, transparent); background: transparent; }
+.qc-mark { position: relative; flex: none; box-sizing: border-box; width: var(--vc-icon-large); height: var(--vc-icon-large); margin-top: calc((1lh - var(--vc-icon-large)) / 2); border: 1.5px solid color-mix(in srgb, var(--vc-foreground) 45%, transparent); background: transparent; }
 .qc-mark-radio { border-radius: 50%; }
 .qc-mark-checkbox { border-radius: var(--vc-radius-mark); }
 .qc-selected .qc-mark { border-color: var(--qc-accent); }

@@ -44,14 +44,6 @@ function draw(tree: ComponentChild, press?: string): HTMLElement {
   return host;
 }
 
-/** The selector of page.css's rule that trims a text beside an icon to its cap height (text-box). */
-function labelSelector(): string {
-  const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, , body]) => body!.includes('text-box: trim-both cap alphabetic;'));
-
-  expect(rule).toBeDefined();
-  return rule![1]!.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^.*@supports[^{]*\{/s, '').trim();
-}
-
 describe('the tab strips', () => {
   const strips = [
     draw(drawTabs('conversation', state, true, { openArtifactPath: null, now: 0, changes, history: true }, true)),
@@ -119,7 +111,6 @@ describe('the tab strips', () => {
         ['codicon codicon-globe', null, null, null, 'Docs'],
       ]);
       expect(tabs.map((tab) => tab.title)).toEqual(['gh 21602', 'PR #22234', 'zoho 4521', 'plug 9', 'Docs'].map((name, index) => `${name} · ${links[index]!.url}`));
-      expect(tabs[0]!.querySelector('.tab-label')!.matches(labelSelector())).toBe(true);
     }
     // In the colours of the list's links, which the links' views give both.
     expect(css).toContain('.link-icon[data-glyph]::before { content: attr(data-glyph); }');
@@ -206,32 +197,6 @@ describe('the tab strips', () => {
     const strip = draw(drawTabs('browser', state, true, { openArtifactPath: null, now: 0, links: [frameLink(LINK_KINDS, 'https://github.com/o/r/issues/1', 'Ticket'), frameLink(LINK_KINDS, 'https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
 
     expect([...strip.querySelectorAll(':scope .tabs > .link-tab')].map((tab) => tab.textContent)).toEqual(['#1', '#2']);
-  });
-});
-
-describe('the label beside an icon', () => {
-  it('trims every text beside an icon to its cap height', () => {
-    const selector = labelSelector();
-    const hosts = [
-      draw(drawTabs('conversation', state, true, { openArtifactPath: null, fit: room(3), now: 0, changes }, true), '.tab-more-button'),
-      draw(renderHeader({ scope, session }), 'button.picker'),
-      draw(renderHeader({ scope, session }), 'button.actions'),
-    ];
-    const rows = hosts.flatMap((host) => [...host.querySelectorAll<HTMLElement>('.menu-row, .tab, .tab-open, button.picker')].filter((row) => row.querySelector(':scope > .codicon, :scope > .file-icon, :scope > .menu-gutter')));
-    // The picker's title and session name stand in one column beside its icons, each a text of its own.
-    const texts = rows.flatMap((row) => [...row.children].flatMap((child) => (child.matches('.picker-text') ? [...child.children] : [child])).filter((child) => !child.matches('.codicon, .file-icon, .menu-gutter, .unread-dot, .count, .tab-open, .tab-close, .provider, svg') && (child.textContent ?? '').trim() !== ''));
-
-    expect(rows.length).toBeGreaterThan(10);
-    expect(texts.length).toBeGreaterThan(10);
-    expect(texts.filter((text) => !text.matches(selector)).map((text) => text.outerHTML)).toEqual([]);
-    // An icon is never trimmed.
-    expect(hosts[0]!.querySelector('.tab .codicon')!.matches(selector)).toBe(false);
-  });
-
-  it('pads labels equally so they stay centred and unclipped', () => {
-    expect(css).toMatch(/@supports \(text-box: trim-both cap alphabetic\) \{ [^{}]+\{ text-box: trim-both cap alphabetic; padding-block: calc\(\(1lh - 1cap\) \/ 2\); \} \}/);
-    // No rule zeroes a menu title's padding, which would clip its descenders.
-    expect(css).not.toMatch(/\.menu-row \.title \{[^}]*padding: 0;/);
   });
 });
 

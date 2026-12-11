@@ -13,8 +13,30 @@
  *   (32 px), set only on a touch screen (operator decisions 2026-11-26 and 2026-11-27). Fixed: a denser theme never shrinks a touch target.
  *   With a mouse each control keeps its own size, the fallback where it uses them: var(--vc-target, var(--vc-control-height)).
  */
+/*
+ * Icons beside text: every line box centres on its text's capitals, so an icon centred on the same row or line (align-items: center, or an
+ * icon box as tall as the line) centres on the text with no offset of its own. A line box centres the font's ascent and descent; Segoe UI's
+ * (1.079 and 0.251 em) sit 0.065 em, about 1 px, above its capitals' centre (cap height 0.7 em), so every icon rode high beside it. "Volant
+ * UI" is Segoe UI with an ascent and descent whose difference is its cap height within 0.005 em (1.02 - 0.325 = 0.695), so text keeps its size and width.
+ * Chromium rounds the ascent and descent to whole pixels apart, and these values keep their rounded sum, an inline box's height and the normal
+ * line height, Segoe UI's at the page's sizes from 11 to 24 px (1 px less at 10 px). Each weight and style has the face Windows draws for
+ * plain Segoe UI (500 in Semibold, 800 and 900 in Black), so none is synthesized. Where Segoe UI is missing, as on Apple's systems, whose
+ * system font's line box already centres on its capitals, the stack goes on as before.
+ */
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Light"); font-weight: 100 300; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Light Italic"); font-weight: 100 300; font-style: italic; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Semilight"); font-weight: 301 399; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Semilight Italic"); font-weight: 301 399; font-style: italic; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI"); font-weight: 400 499; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Italic"); font-weight: 400 499; font-style: italic; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Semibold"); font-weight: 500 699; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Semibold Italic"); font-weight: 500 699; font-style: italic; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Bold"); font-weight: 700 799; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Bold Italic"); font-weight: 700 799; font-style: italic; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Black"); font-weight: 800 900; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
+@font-face { font-family: "Volant UI"; src: local("Segoe UI Black Italic"); font-weight: 800 900; font-style: italic; ascent-override: 102%; descent-override: 32.5%; line-gap-override: 0%; }
 :root {
-  --vc-font: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif;
+  --vc-font: -apple-system, BlinkMacSystemFont, "Volant UI", "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif;
   --vc-code-font: Consolas, "Courier New", monospace;
   --vc-font-size: 13px;
   --vc-space: 4px;

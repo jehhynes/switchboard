@@ -95,7 +95,8 @@
   & :is(.changes-bar button, .tree-link, .tree-options-button, .tree-menu button):focus-visible:not([aria-pressed="true"], .active) { background: var(--vc-toolbar-hover); }
 }
 .file-overlay { position: absolute; inset: 0; z-index: var(--vc-z-changes-file); display: flex; flex-direction: column; background: var(--vc-content); }
-.diff-slot { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); font-family: var(--vc-font); }
+/* Top-aligned, so the header slot is as tall as the controls whatever baseline the page font's line box puts them on. */
+.diff-slot { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); vertical-align: top; font-family: var(--vc-font); }
 .diff-from { color: var(--vc-muted); }
 .diff-at { font-family: var(--diffs-font-family); }
 .diff-back { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); margin-right: calc(var(--vc-space) * 0.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; vertical-align: middle;

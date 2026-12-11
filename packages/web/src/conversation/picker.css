@@ -6,7 +6,7 @@
   --vc-picker-hover: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 11 / 14), transparent);
   --vc-picker-selected: color-mix(in srgb, var(--vc-selected) calc(var(--vc-tint) * 32 / 14), transparent);
 }
-/* A whole number of pixels tall, which its label's text-box alone does not make it, so the dropdown under it and each of its rows start on a whole
+/* A whole number of pixels tall, which its two lines of text alone do not make it, so the dropdown under it and each of its rows start on a whole
    pixel and Chrome does not snap their icons half a pixel off their centre. */
 button.picker { flex: 1 1 auto; min-width: 0; min-height: var(--vc-target, var(--vc-choice-height)); box-sizing: border-box; overflow: hidden; display: flex; align-items: center; gap: var(--vc-gap-inline); border: none; color: inherit; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); cursor: pointer; text-align: left; font-weight: var(--vc-weight-medium);
   & .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -31,7 +31,7 @@ button.picker { background: var(--vc-picker-background); border-radius: var(--vc
 :is(.conversation-row, button.picker) > .provider { order: 1; }
 button.picker > .codicon-chevron-down { order: 2; }
 /* The session dropdown's icons, on its button and rows (the state codicon, the provider's mark, the chevron, New session in this work item's +): each in a box 16 px
-   tall that centres its glyph, centred on its row by the row's align-items: center as the label's text-box is, so icon and label share one centre
+   tall that centres its glyph, centred on its row by the row's align-items: center as the label's line box is (tokens.css), so icon and label share one centre
    with no baseline alignment or offsets. The codicons are drawn at 16 px, their own grid, as the provider's marks are; the gutter's + stays at a
    gutter's 14 px, at which its glyph, drawn half a unit above its own centre, is nearer the label's. */
 :is(.conversation-menu .menu-row, button.picker) > :is(.codicon, .provider), .conversation-menu .menu-gutter > .codicon { display: flex; flex: none; align-items: center; justify-content: center; height: var(--vc-icon-large); line-height: 1; }

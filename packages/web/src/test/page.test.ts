@@ -919,8 +919,6 @@ describe("the list's CSS", () => {
     expect(one('.row-line .row-links-full')).toContain('position: relative');
     expect(one('.row-line .row-links-compact')).toContain('position: absolute');
     expect(one('.row-line .row-links-compact')).toContain('top: -18px');
-    // 12 px numbers move down 1 px onto the 13 px playbook's baseline.
-    expect(one('.row-line .row-link-text')).toContain('top: 1px');
     expect(css).not.toContain('@container line2');
     // Marks in the foreground at 14 px, Failed in the error colour; the muted texts in the theme's description colour, in both schemes.
     expect(one('.row-details .mark')).toContain('font-size: 14px');
