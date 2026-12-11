@@ -73,7 +73,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * Returned right-aligned at the end; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
  * provider's mark right-aligned (`providers`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
  * A work item's icon tile sits before its title, and a pinned one's pin mark before the time; in the phone's Pinned group, its `badge` (null
- * for none) and its unread dot take the pin mark's place.
+ * for none) takes the pin mark's place.
  */
 function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, providers, badge }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; providers: readonly ProviderDescriptor[]; badge?: { count: number; tone: StripBadgeTone } | null | undefined }) {
   const actions = ListActionsContext.use();
@@ -277,7 +277,6 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                   {badge.count}
                 </span>
               )}
-              {badge !== undefined && row.unread === true ? <span class="row-unread" role="img" title="Unread" aria-label="Unread"></span> : null}
               {row.time === null ? null : <span class="row-time" title={row.time.title}>{row.time.text}</span>}
             </span>
             {!hasLine2 ? null : (

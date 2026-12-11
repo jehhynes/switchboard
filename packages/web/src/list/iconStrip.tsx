@@ -45,11 +45,24 @@ export function pinnedEntries(groups: readonly PageGroup[]): PinnedEntry[] {
 }
 
 /**
- * A pinned work item's badge, as its group's icon draws one: in Blocked on you or Ready for review, its waiting questions' count, else 1, in
- * the group's tone; null in any other group.
+ * A pinned work item's badge. While it needs the operator, in Blocked on you or with a question waiting in any group: its waiting questions'
+ * count, at least 1, in Blocked on you's tone (error for a failed one). Else in Ready for review, 1 in the review tone; else null.
  */
 export function pinnedBadge({ row, group }: PinnedEntry): { count: number; tone: StripBadgeTone } | null {
-  return group.key === 'blocked' || group.key === 'review' ? { count: Math.max(row.questions ?? 0, 1), tone: stripBadgeTone(group.key, { ...group, rows: [row] }) } : null;
+  const waiting = row.questions ?? 0;
+
+  if (group.key === 'blocked' || waiting > 0) {
+    return { count: Math.max(waiting, 1), tone: stripBadgeTone('blocked', { ...group, rows: [row] }) };
+  }
+
+  return group.key === 'review' ? { count: 1, tone: 'review' } : null;
+}
+
+/** A pinned work item's tooltip: its title, its group and how many questions wait on the operator, when any. */
+export function pinnedLabel({ row, group }: PinnedEntry): string {
+  const waiting = row.questions ?? 0;
+
+  return `${row.title} · ${group.title}${waiting === 0 ? '' : ` · ${waiting} question${waiting === 1 ? '' : 's'} waiting`}`;
 }
 
 /** A badge's classes (list.css). */
@@ -59,14 +72,14 @@ export const badgeClass = (tone: StripBadgeTone): string => `icon-strip-badge${t
 const HOLD_MS = 500;
 
 /**
- * A pinned work item's button: its tile, its source's logo on the tile while it has no icon, its badge and its unread dot; a press opens it, a
+ * A pinned work item's button: its tile, its source's logo on the tile while it has no icon, and its badge; a press opens it, a
  * right click or a held touch opens Customize. `active` while it is open.
  */
 function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: PinnedEntry; active: boolean; icons: Readonly<Record<string, SourceIcon>>; onOpen(workItemId: number): void; onCustomize(workItemId: number): void }): VNode {
   const { row, group } = entry;
   const id = row.workItemId!;
   const badge = pinnedBadge(entry);
-  const label = `${row.title} · ${group.title}${row.unread === true ? ' · unread' : ''}`;
+  const label = pinnedLabel(entry);
   const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; held: boolean }>({ timer: null, held: false });
   const release = (): void => {
     if (hold.current.timer !== null) clearTimeout(hold.current.timer);
@@ -115,7 +128,6 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
           {badge.count}
         </span>
       )}
-      {row.unread === true ? <span class="icon-strip-dot" aria-hidden="true"></span> : null}
     </button>
   );
 }

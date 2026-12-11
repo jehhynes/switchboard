@@ -179,21 +179,4 @@ describe('Customize', () => {
       ['You customized it', 'Name: Release · Icon: rocket · Colour: green', []],
     ]);
   });
-
-  it("marks a pinned work item unread while its latest session has a reply not seen, and leaves an unpinned one's row without it", () => {
-    const h = new Harness();
-    const [triage] = h.poll(issue('1'));
-    h.triaged(triage, 'dev:question');
-    const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
-
-    h.store.conversations.addReply({ id: 'r1', sessionId: session, workItemId: 1, at: h.now, kind: 'reply', answers: null, opening: 'Done.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: null, primaryResponse: null });
-
-    expect('unread' in rowOf(h, 1)).toBe(false);
-
-    h.act({ type: 'customize', workItemId: 1, pinned: true });
-    expect(rowOf(h, 1).unread).toBe(true);
-
-    h.store.conversations.markSeen(session, ['r1'], h.now);
-    expect('unread' in rowOf(h, 1)).toBe(false);
-  });
 });

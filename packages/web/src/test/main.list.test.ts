@@ -199,7 +199,8 @@ describe('the page in use', () => {
     const pin = { id: 'pin', label: 'Pin', icon: 'pin', group: 'notes' as const, form: null };
     const groups = [
       listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 20, questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] })], { title: 'Blocked on you' }),
-      listGroup('progress', [listRow(1, { title: 'Fix it', pinnedAt: 10, unread: true, tile: { icon: ROCKET, color: 'teal' } })], { title: 'In progress' }),
+      listGroup('review', [listRow(4, { title: 'Pick', pinnedAt: 40, questions: 1 })], { title: 'Ready for review' }),
+      listGroup('progress', [listRow(1, { title: 'Fix it', pinnedAt: 10, tile: { icon: ROCKET, color: 'teal' } })], { title: 'In progress' }),
       listGroup('done', [listRow(9, { title: 'Shipped', pinnedAt: 30, band: 'Today' })], { title: 'Done' }),
     ];
 
@@ -207,17 +208,23 @@ describe('the page in use', () => {
     const sections = [...root.querySelectorAll<HTMLElement>('#list .group')];
 
     expect(sections.map((one) => [one.dataset['group'], one.querySelector('.group-title')?.textContent, [...one.querySelectorAll('.row-title')].map((title) => title.textContent)])).toEqual([
-      ['pinned', 'Pinned', ['Fix it', 'Ask', 'Shipped']],
+      ['pinned', 'Pinned', ['Fix it', 'Ask', 'Shipped', 'Pick']],
       ['blocked', 'Blocked on you', ['Ask', 'Side']],
+      ['review', 'Ready for review', ['Pick']],
       ['progress', 'In progress', ['Fix it']],
       ['done', 'Done', []],
     ]);
     // Done is folded; a done row's band stays in Done.
     expect(root.querySelector('#list .group[data-group="pinned"] .band')).toBeNull();
-    // In the Pinned group, the badge and unread dot its strip icon would have; elsewhere, the pin mark.
-    const [pinned, blocked, progress] = sections;
+    // In the Pinned group, the badge its strip icon would have, there while it needs the operator; elsewhere, the pin mark.
+    const [pinned, blocked, , progress] = sections;
 
-    expect([...pinned!.querySelectorAll('.row')].map((row) => [row.querySelector('.row-badge')?.textContent ?? null, row.querySelector('.row-unread') !== null, row.querySelector('.row-pin') !== null])).toEqual([[null, true, false], ['2', false, false], [null, false, false]]);
+    expect([...pinned!.querySelectorAll('.row')].map((row) => [row.querySelector('.row-badge')?.className ?? null, row.querySelector('.row-badge')?.textContent ?? null, row.querySelector('.row-pin') !== null])).toEqual([
+      [null, null, false],
+      ['icon-strip-badge attention row-badge', '2', false],
+      [null, null, false],
+      ['icon-strip-badge attention row-badge', '1', false],
+    ]);
     expect([...blocked!.querySelectorAll('.row')].map((row) => row.querySelector('.row-pin') !== null)).toEqual([true, false]);
     // The tile takes the source logo's place in the row, and sits before the title in the header.
     expect(progress!.querySelector('.row-source > .work-tile')?.className).toBe('work-tile tile-teal row-tile');

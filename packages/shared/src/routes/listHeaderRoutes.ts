@@ -29,8 +29,6 @@ export interface PageRow {
   tile?: { icon: IconShapes | null; color: TileColor };
   /** When the work item was pinned to the side bar, which orders the pinned ones; left out while not pinned. */
   pinnedAt?: number;
-  /** Whether a pinned work item's current session has a reply or state the operator has not seen; left out otherwise. */
-  unread?: true;
   /** Line 1: the priority dot's tooltip, or null, and the time at its end. */
   priority: string | null;
   time: { text: string; title: string } | null;

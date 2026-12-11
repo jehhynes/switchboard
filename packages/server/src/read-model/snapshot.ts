@@ -64,8 +64,6 @@ export interface WorkItemView extends WorkItem {
   ticket: Ticket;
   /** The approval its session reported, or null. */
   approval: Approval | null;
-  /** Whether a pinned work item's latest session has a reply or state the operator has not seen; left out otherwise. */
-  unread?: true;
   /** The work item's newest state, which line 3 of its row shows; null with none. */
   state: ConversationState | null;
   /** The latest triage, which may still be running. */
@@ -241,7 +239,6 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
       returned: returned(siblings.filter((other) => other.id < item.id), item.playbook, ticket),
       moved: ticket.adhocKey !== null && siblings[0]?.id === item.id,
       approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
-      ...(item.pinnedAt != null && stored.length > 0 && store.conversations.unreadCount(stored.at(-1)!.id) > 0 ? { unread: true as const } : {}),
       waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, provider: itemProvider(settings, playbooks, item) }, inputs.now) : [],
       reopenable: reopenRefusal(item, siblings, ticket) === null,
       playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],

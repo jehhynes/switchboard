@@ -287,7 +287,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side > .drawer-sash, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side > .drawer-sash { display: block; }
 :where(html:not(.phone)) #root > .icon-strip { display: flex; }
-/* A pinned work item on the strip (iconStrip.tsx): its tile, its group's badge and its unread dot; the open one is marked at the strip's left
+/* A pinned work item on the strip (iconStrip.tsx): its tile and its badge; the open one is marked at the strip's left
    edge, and a short rule ends the pinned icons. */
 .icon-strip-pinned {
   &.active { background: transparent;
@@ -299,7 +299,6 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   }
 }
 .icon-strip-rule { flex: none; width: 24px; height: 1px; margin: calc(var(--vc-space) * 0.5) 0; background: color-mix(in srgb, var(--vc-muted) 35%, transparent); }
-.icon-strip-dot { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--vc-attention-badge); box-shadow: 0 0 0 2px var(--vc-bar-background); pointer-events: none; }
 /* The sticky bottom navigation bar on a phone (iconStrip.tsx): Work items, Task Manager, and (locally) Settings. */
 .bottom-bar { display: none; }
 /* Inside a work item (#root.work-item-open, pageTree.tsx) it hides, and the work item takes its room down to the screen's bottom. */
@@ -366,7 +365,6 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-tile { width: 18px; height: 18px; border-radius: var(--vc-radius-mark);
   & > .work-icon-svg { width: 12px; height: 12px; }
 }
-/* A pinned row's mark, and in a phone's Pinned group its badge and unread dot, at the end of line 1. */
+/* A pinned row's mark, and in a phone's Pinned group its badge, at the end of line 1. */
 .row-pin { flex: none; font-size: var(--vc-text-secondary); color: var(--vc-row-muted); }
 .icon-strip-badge.row-badge { position: static; flex: none; }
-.row-unread { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--vc-attention-badge); }

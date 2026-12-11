@@ -108,7 +108,6 @@ import { PageSettings } from './settings/pageSettings.js';
 import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
 import { ticketHistoryRoute } from './read-model/ticketHistory.js';
-import { pinnedUnread } from './read-model/pinnedUnread.js';
 
 /** How long a session the server keeps stays idle before it is released, unless `--idle-release-ms` sets another limit. */
 const IDLE_MS = 60 * 60_000;
@@ -541,7 +540,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     providerView: (session) => sessionViewOf(registered.all(), session),
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
-    unreadChanged: pinnedUnread((workItemId) => store.work.workItem(workItemId)?.pinnedAt != null, () => builder.schedule()),
     messageAdded: titles.messageAdded,
     log,
   });
