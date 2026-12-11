@@ -302,7 +302,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .icon-strip-dot { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--vc-attention-badge); box-shadow: 0 0 0 2px var(--vc-bar-background); pointer-events: none; }
 /* The sticky bottom navigation bar on a phone (iconStrip.tsx): Work items, Task Manager, and (locally) Settings. */
 .bottom-bar { display: none; }
-:where(html.phone) #root > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space); position: relative; z-index: var(--vc-z-bar); padding: var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
+/* Inside a work item (#root.work-item-open, pageTree.tsx) it hides, and the work item takes its room down to the screen's bottom. */
+:where(html.phone) #root:not(.work-item-open) > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space); position: relative; z-index: var(--vc-z-bar); padding: var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) + env(safe-area-inset-bottom)); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
 .bottom-bar-button { position: relative; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--vc-space) * 0.5); min-width: var(--vc-target, 44px); min-height: var(--vc-target, 44px); padding: var(--vc-space) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
   & > .codicon { font-size: calc(var(--vc-font-size) * 20 / 13); line-height: 1; }
   &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }

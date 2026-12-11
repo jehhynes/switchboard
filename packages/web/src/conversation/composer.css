@@ -198,8 +198,8 @@
   .attachments { gap: calc(var(--vc-space) * 3) calc(var(--vc-space) * 2); }
 }
 /* The hold-to-talk button (holdToTalk.tsx), an experiment on a touch screen: a round mic in the screen's bottom right corner, where a
-   right thumb rests on a tablet held in both hands, while a work item is in view, clear of the safe areas; on a phone it floats just above the
-   bottom navigation bar, whose height pageTree.tsx measures (--vc-phone-bar-height), so it never covers the bar's buttons. In every layout,
+   right thumb rests on a tablet held in both hands, while a work item is in view, clear of the safe areas; on a phone the bottom navigation
+   bar hides then (list.css), so it never covers the bar's buttons. In every layout,
    while the console shows its keys bar, it floats just above that bar, over the terminal (console.ts sets --vc-console-keys-top). It does not show over the phone's
    Chat tab, whose composer has its own mic (holdToTalk.tsx). Its host is the
    page's own, fixed to the screen and no taller than 0, over the panes, the sashes and the install invitation, under the bars' menus, the
@@ -210,7 +210,6 @@
 :root { --hold-talk-size: calc(var(--vc-space) * 14); --hold-talk-gap: calc(var(--vc-space) * 4); }
 #hold-talk { position: fixed; right: env(safe-area-inset-right); bottom: var(--vc-console-keys-top, env(safe-area-inset-bottom)); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); height: 0; pointer-events: none; }
 :where(html:not(.phone)) #hold-talk { left: calc(48px + env(safe-area-inset-left)); }
-:where(html.phone) #hold-talk { bottom: var(--vc-console-keys-top, var(--vc-phone-bar-height, env(safe-area-inset-bottom))); }
 /* Maximized, the History and Artifacts column covers the page beside the icon strip, so the button lies over it. */
 :where(html:not(.phone)) #root.wide.maximized > #hold-talk { z-index: var(--vc-z-hold-talk-maximized); }
 /* While a menu is open, the button drops under every layer, so no menu that reaches the corner loses a press to it: the Changes tab's menus

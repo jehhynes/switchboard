@@ -344,6 +344,39 @@ describe('Settings in app panes', () => {
     }
   });
 
+  it("hides the phone's bottom bar while a work item is open, and shows it on the list, Task Manager and Settings", async () => {
+    const originalWidth = window.innerWidth;
+
+    window.innerWidth = 390;
+    history.replaceState(null, '', LIST_HASH);
+    withSettings();
+
+    try {
+      const { page, source } = start(true);
+      const inWorkItem = (): boolean => root.classList.contains('work-item-open');
+
+      await hello(source, { groups: [listGroup('progress', [listRow(1)])] });
+      expect([root.classList.contains('listing'), inWorkItem()]).toEqual([true, false]);
+      await click('.side [data-work-item="1"]');
+      await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope });
+      expect([root.classList.contains('listing'), inWorkItem()]).toEqual([false, true]);
+      await click('[data-action="bottom-bar-settings"]');
+      await flush();
+      expect([root.classList.contains('settings-open'), inWorkItem()]).toEqual([true, false]);
+      await click('.settings-side-head .settings-close');
+      await vi.waitFor(() => expect(inWorkItem()).toBe(true));
+      await click('[data-action="bottom-bar-task-manager"]');
+      await flush();
+      expect([root.querySelector('.task-manager') !== null, inWorkItem()]).toEqual([true, false]);
+      await click('[data-action="bottom-bar-work"]');
+      await flush();
+      expect([root.classList.contains('listing'), inWorkItem()]).toEqual([true, false]);
+      page.close();
+    } finally {
+      window.innerWidth = originalWidth;
+    }
+  });
+
   it('reconciles phone history on direct and deferred Settings close so one history.back() leaves the conversation', async () => {
     const originalWidth = window.innerWidth;
 

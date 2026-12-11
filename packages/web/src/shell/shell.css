@@ -174,11 +174,13 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 }
 /* Where the composer hides off the Chat tab (below), the other tabs' scrollers keep the home indicator's inset. */
 #root.off-conversation > .main { --vc-end: env(safe-area-inset-bottom); }
-/* On a phone the sticky bottom navigation bar (.bottom-bar) sits below .side and .main and holds the home indicator's inset. */
+/* On a phone the sticky bottom navigation bar (.bottom-bar) sits below .side and .main and holds the home indicator's inset. Inside a work
+   item the bar hides (list.css), so the composer holds the inset on the Chat tab, and the other tabs' scrollers keep it, as the console's keys. */
 :where(html.phone) #root { flex-direction: column; --vc-end: 0px;
   & > :is(.side, .main) { flex: 1; min-height: 0;
     & > * { --vc-end: 0px; }
   }
+  &.work-item-open.off-conversation > .main > * { --vc-end: env(safe-area-inset-bottom); }
 }
 /* Where the conversation and the column both fit (#root.wide, set by fitLayout in layout.ts), History and Artifacts leave the tabs for a column
    beside the conversation, with its own History and Artifacts switch; narrower screens keep the tabs. The composer stays with the conversation.
