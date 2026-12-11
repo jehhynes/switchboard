@@ -27,3 +27,19 @@ describe('a box stuck to a scroller\'s edge', () => {
     expect(stuck('bottom').filter((selector) => !covered('after', 'top').includes(selector))).toEqual([]);
   });
 });
+
+describe('the icon strip', () => {
+  it('centres its 44 px buttons on whole pixels', () => {
+    const strip = rules.find(({ selector, body }) => selector === '.icon-strip' && body.includes('width:'))!.body;
+    const button = rules.find(({ selector, body }) => selector === '.icon-strip-button' && body.includes('width:'))!.body;
+    const px = (body: string, property: string) => Number(new RegExp(`(?:^|[ ;])${property}: (\\d+)px`).exec(body)?.[1] ?? 0);
+    // The padding's values, split at the spaces outside parentheses.
+    const padding = /(?:^|[ ;])padding: ([^;]+);/.exec(strip)![1]!.match(/(?:[^\s(]|\((?:[^()]|\([^()]*\))*\))+/g)!;
+    const left = padding[padding.length === 4 ? 3 : padding.length > 1 ? 1 : 0]!;
+    // The strip's width less its right border and its left padding leaves room whose difference from the button's width splits evenly.
+    const room = px(strip, 'width') - px(strip, 'border-right') - (parseFloat(left) || 0);
+
+    expect(strip).toContain('box-sizing: border-box');
+    expect((room - px(button, 'width')) % 2).toBe(0);
+  });
+});

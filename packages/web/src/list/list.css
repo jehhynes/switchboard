@@ -237,7 +237,9 @@ svg.source-logo.wide { width: var(--source-icon-width); }
  * when opened (#root.drawer-open), with a backdrop dimming the conversation area, or the maximized column, to the right of the strip.
  */
 .icon-strip { display: none; }
-.icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space); box-sizing: border-box; width: 48px; padding: calc(var(--vc-space) * 1.5) 0 calc(calc(var(--vc-space) * 1.5) + var(--vc-end)); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+/* A hairline of padding at its left matches the border at its right, so its 46 px inside centres a 44 px button, a 32 px icon and a 24 px glyph on
+   whole pixels; the 47 px left by the border alone put them on half pixels, blurred at 100% and 150%. */
+.icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space); box-sizing: border-box; width: 48px; padding: calc(var(--vc-space) * 1.5) 0 calc(calc(var(--vc-space) * 1.5) + var(--vc-end)) var(--vc-hairline); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
 /* The app's mark at the strip's top: its icon and name, then a short rule and extra space before the first button, so it reads as a title, not a
    button. */
 .icon-strip-brand { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); margin-bottom: calc(var(--vc-space) * 1.5); padding-top: calc(var(--vc-space) * 0.5); cursor: default; user-select: none;
