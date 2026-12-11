@@ -144,9 +144,9 @@ describe('the conversation status row and question card', () => {
   it('centres the questions chip 8 px over the composer in the glass', () => {
     const chip = rule(css, '.question-waiting');
 
-    expect(chip).toMatch(/position: absolute; z-index: 2; bottom: 100%; margin-bottom: 8px; left: 50%; transform: translateX\(-50%\)/);
+    expect(chip).toMatch(/position: absolute; z-index: var\(--vc-z-popover\); bottom: 100%; margin-bottom: 8px; left: 50%; transform: translateX\(-50%\)/);
     expect(rule(css, '#composer')).toMatch(/position: relative/);
-    expect(rule(css, '.glass, .question-waiting')).toMatch(/backdrop-filter: blur\(8px\)/);
+    expect(rule(css, '.glass, .question-waiting, .qc-menu, .folder-menu')).toMatch(/backdrop-filter: blur\(8px\)/);
   });
 
   it('draws a question card\'s topic without a link and removes disabled buttons\' accent border', () => {

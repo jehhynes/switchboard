@@ -941,7 +941,7 @@ describe("the list's CSS", () => {
 
   it('stacks the page\'s layers by one scale: the install invitation over the top bars and under the sashes, the sashes over the top bars, the hold-to-talk button over the sashes and under a bar\'s open menu, that menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, and Update ready and the toast over every sheet and dialog', () => {
     const order = ['bar', 'invite', 'sash', 'hold-talk', 'bar-menu', 'maximized', 'hold-talk-maximized', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
-    const parts = ['menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
+    const parts = ['popover', 'menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
     const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));
 

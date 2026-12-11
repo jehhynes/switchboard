@@ -52,7 +52,7 @@
 /* While the card that can be answered is out of view: how many of its questions wait, 8 px over the composer and any line above it, in the
    shared glass, taking no room; a click goes to the card. */
 #composer { position: relative; }
-.question-waiting { position: absolute; z-index: 2; bottom: 100%; margin-bottom: calc(var(--vc-space) * 2); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--vc-gap-inline); white-space: nowrap; font: inherit; font-size: var(--vc-text-secondary); cursor: pointer; border-radius: var(--vc-radius-pill); padding: var(--vc-space) calc(var(--vc-space) * 3); min-height: var(--vc-target, auto);
+.question-waiting { position: absolute; z-index: var(--vc-z-popover); bottom: 100%; margin-bottom: calc(var(--vc-space) * 2); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--vc-gap-inline); white-space: nowrap; font: inherit; font-size: var(--vc-text-secondary); cursor: pointer; border-radius: var(--vc-radius-pill); padding: var(--vc-space) calc(var(--vc-space) * 3); min-height: var(--vc-target, auto);
   & .codicon { font-size: var(--vc-icon); color: var(--vc-warning); }
   &[hidden] { display: none; }
 }

@@ -88,7 +88,7 @@
   --vc-selection-foreground: light-dark(#202020, #EDEDED); /* list.activeSelectionForeground, list.inactiveSelectionForeground */
   --vc-toolbar-hover: light-dark(#0000001F, rgba(90, 93, 94, 0.31)); /* toolbar.hoverBackground */
   --vc-disabled: light-dark(#BBBBBB, #555555); /* disabledForeground */
-  --vc-shadow: light-dark(#00000000, rgba(0, 0, 0, 0.36)); /* widget.shadow */
+  --vc-shadow: light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.36)); /* widget.shadow: VS Code's default, since 2026 Light's is transparent */
   --vc-success: light-dark(#007100, #73C991); /* testing.iconPassed */
   --vc-failed: light-dark(#B01011, #F88070); /* testing.iconFailed */
   --vc-selection-inactive: light-dark(#DADADA99, #2C2D2E); /* list.inactiveSelectionBackground */
@@ -136,8 +136,9 @@
 /*
  * The page's own colours, which VS Code's themes have none for.
  * - shade: black, what a tab strip is darkened towards and the shade under a page swiped back.
- * - backdrop, drawer-backdrop: the dimmed page under a dialog or Settings, and under the drawer opened by its button.
- * - composer-shadow, flyout-shadow, swipe-shadow: the composer's shadow, Changes' tree flyout's and the swiped page's.
+ * - backdrop, drawer-backdrop: the dimmed page under a dialog or Settings, and under the list's drawer, darker in dark, where the page is
+ *   nearly black already.
+ * - composer-shadow: the composer's resting shadow.
  * - artifact-background: an artifact's frame while it loads, white as a browser's page.
  * - dot-foreground: the glyph on History's dots in the focus colour.
  * - message-blue: our messages' bubble tint, the icon's cobalt, #3B6CF6, in dark and its gradient's deep end, #2F5EEA, in light.
@@ -146,11 +147,9 @@
  */
 :root {
   --vc-shade: #000;
-  --vc-backdrop: rgba(0, 0, 0, 0.45);
-  --vc-drawer-backdrop: rgba(0, 0, 0, 0.25);
+  --vc-backdrop: light-dark(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.6));
+  --vc-drawer-backdrop: light-dark(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.65));
   --vc-composer-shadow: rgba(0, 0, 0, 0.1);
-  --vc-flyout-shadow: rgb(0 0 0 / 35%);
-  --vc-swipe-shadow: rgba(0, 0, 0, 0.35);
   --vc-artifact-background: #fff;
   --vc-dot-foreground: #fff;
   --vc-message-blue: light-dark(var(--vc-accent), var(--vc-accent-message-dark));
@@ -165,18 +164,19 @@
 :root { --vc-tile-blue: #2F5EEA; --vc-tile-green: #1F8A4C; --vc-tile-amber: #B26B00; --vc-tile-red: #C93A3A; --vc-tile-purple: #7C4DEB; --vc-tile-teal: #0E7C8A; --vc-tile-pink: #C23C86; --vc-tile-grey: #6B7280; --vc-tile-foreground: #fff; }
 
 /*
- * Shadows, whole box-shadow values in the widget shadow's colour: a popover's (menus, the @ and / lists), a dropdown's (the folder list), a
- * notice's (a toast, Update ready, the ended console's card), a dialog's and Settings', the drawer's, Changes' tree flyout's and the page
- * swiped back's.
+ * Shadows, lowest first: whole box-shadow values in the widget shadow's colour. A higher one stacks more layers, so it is wider and darker at its
+ * edge, which a shadow cast on a backdrop needs.
+ * - popover: menus, the @ and / lists, the folder list, the context and notice panels, the Answer pill, hold-to-talk and its line.
+ * - notice: a toast, Update ready, the install invitation, the ended console's card.
+ * - flyout: a full-height panel over the page: the list's drawer, Changes' tree flyout and the page swiped back; centred, so it falls on
+ *   whichever edge is open.
+ * - dialog: a dialog and Settings.
  */
 :root {
   --vc-shadow-popover: 0 2px 8px var(--vc-shadow);
-  --vc-shadow-dropdown: 0 4px 12px var(--vc-shadow);
-  --vc-shadow-notice: 0 6px 20px var(--vc-shadow);
-  --vc-shadow-dialog: 0 8px 32px var(--vc-shadow);
-  --vc-shadow-drawer: 0 0 8px var(--vc-shadow);
-  --vc-shadow-flyout: 0 4px 16px var(--vc-flyout-shadow);
-  --vc-shadow-swipe: 0 0 12px var(--vc-swipe-shadow);
+  --vc-shadow-notice: 0 1px 3px var(--vc-shadow), 0 6px 20px var(--vc-shadow);
+  --vc-shadow-flyout: 0 0 3px var(--vc-shadow), 0 0 16px var(--vc-shadow), 0 0 48px var(--vc-shadow), 0 0 96px var(--vc-shadow);
+  --vc-shadow-dialog: 0 2px 4px var(--vc-shadow), 0 8px 16px var(--vc-shadow), 0 16px 48px var(--vc-shadow);
 }
 
 /* Changes' status letters and counts: 2026 Dark's and 2026 Light's git decoration colours; renamed, which they leave unset, takes untracked's. A

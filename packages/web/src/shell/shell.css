@@ -53,11 +53,13 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  */
 :root { --vc-z-bar: 10; --vc-z-invite: 12; --vc-z-sash: 15; --vc-z-hold-talk: 17; --vc-z-bar-menu: 20; --vc-z-maximized: 30; --vc-z-hold-talk-maximized: 32; --vc-z-drawer-backdrop: 35; --vc-z-drawer: 40; --vc-z-icon-strip: 42; --vc-z-dialog: 50; --vc-z-settings: 60; --vc-z-settings-dialog: 70; --vc-z-update: 72; --vc-z-toast: 75; --vc-z-top-line: 1000; --vc-z-top-band: 1001; }
 /* Layers inside a part's own stacking context, over the part's other boxes, which take 1 to 3:
+ * - popover: a part's own menu or pill over its other boxes: a row's menu in the list, a question card's menu, the Answer pill over the
+ *   composer, the folder list in New session.
  * - menu: a menu over the rest of its bar or the composer.
  * - changes-file, changes-tree, changes-menu: in Changes, a file shown over the diffs, the tree's flyout over both, and Changes' menus over all of them.
  * - terminal-ring, terminal-card: in the console, its focus border over xterm.js's positioned layers, and the Ended card over that.
  */
-:root { --vc-z-menu: 20; --vc-z-changes-file: 4; --vc-z-changes-tree: 6; --vc-z-changes-menu: 30; --vc-z-terminal-ring: 50; --vc-z-terminal-card: 60; }
+:root { --vc-z-popover: 4; --vc-z-menu: 20; --vc-z-changes-file: 4; --vc-z-changes-tree: 6; --vc-z-changes-menu: 30; --vc-z-terminal-ring: 50; --vc-z-terminal-card: 60; }
 /* Sizes: the bases and roles in tokens.css, which the build puts before this file. */
 :is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--vc-z-bar-menu); }
 /* Safe areas (viewport-fit=cover): on a phone the page keeps out of the notch, the rounded corners and the home indicator. The bars' colour
@@ -122,7 +124,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outl
   /* Swipe right to go back (swipeBack.ts): while the conversation is dragged right, the list shows under it across the screen, shaded and moved
      left until the conversation leaves, as iOS's navigation shows the view below. swipeBack.ts sets the transforms and the shade's opacity. */
   &:not(.listing) > .side { box-sizing: border-box; display: flex; position: fixed; inset: 0; z-index: 1; padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); will-change: transform; }
-  & > .main { position: relative; z-index: 3; will-change: transform; box-shadow: var(--vc-shadow-swipe); }
+  & > .main { position: relative; z-index: 3; will-change: transform; box-shadow: var(--vc-shadow-flyout); }
 }
 .swipe-shade { position: fixed; inset: 0; z-index: 2; background: var(--vc-shade); opacity: 0; pointer-events: none; }
 /* A sash resizes the pane before it (resizer in sashes.ts, which keeps the width in --side-width or --chat-width), drawn as VS Code's:
@@ -149,11 +151,12 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
    skip an on toggle. */
 :is(:is(.server-log-chip, .provider-option, .console-key, .file-toggle button, .tree-pin, .diff-wrap, .changes-bar button.icon, .file-tools button.icon, button.search-toggle)[aria-pressed="true"], .tree-options-button.active) { color: var(--vc-foreground); background: var(--vc-selected-background); box-shadow: var(--toggle-ring, inset 0 0 0 1px var(--vc-selected)); }
 :is(:is(.server-log-chip, .console-key)[aria-pressed="true"], .tree-options-button.active) { --toggle-ring: none; border-color: var(--vc-selected); }
-/* Floating layers that overlap content (menus, the @ and / lists, the New messages pill) share one glass, as VS Code's own context menu: the
+/* Floating layers that overlap content (menus, the @ and / lists, the folder list, the New messages pill) share one glass, as VS Code's own context menu: the
    menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
-/* The questions-waiting chip shares the glass without its class, since an open .glass layer hides embedded website frames. */
-.glass, .question-waiting { --glass-fill: var(--vc-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--vc-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--vc-menu-border); box-shadow: var(--vc-shadow-popover); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting { background: var(--glass-fill); } }
+/* The questions-waiting chip, a question card's menu and the folder list share the glass without its class, since an open .glass layer hides
+   embedded website frames. */
+.glass, .question-waiting, .qc-menu, .folder-menu { --glass-fill: var(--vc-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--vc-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--vc-menu-border); box-shadow: var(--vc-shadow-popover); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting, .qc-menu, .folder-menu { background: var(--glass-fill); } }
 /* --vc-update-space: room for the Update ready card (connectionDraw.ts), so it covers nothing at a pane's end. */
 /* --vc-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */
 .scroll { --vc-scroll-pad: var(--vc-pane-padding); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-pane-padding) var(--vc-scroll-pad) calc(var(--vc-space) * 4 + var(--vc-end) + var(--vc-update-space, 0px)); touch-action: pan-y pinch-zoom;
