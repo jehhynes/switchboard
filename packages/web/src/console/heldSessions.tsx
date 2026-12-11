@@ -339,7 +339,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem }: { held: H
       ) : (
         <div id="tm-panel-sessions" class="task-manager-panel" role="tabpanel" aria-labelledby="tm-tab-sessions">
           <div class="task-manager-toolbar">
-            <p class="task-manager-subtitle">Sessions Volant Code keeps running in the background, with or without a work item. Stop ends a session's process.</p>
+            <p class="task-manager-subtitle">Sessions Volant Code keeps running in the background. Stop ends a session's process.</p>
             <button ref={refresh} type="button" class="dialog-button secondary task-manager-refresh" data-action="list-held-refresh" disabled={state.busy} onClick={() => held.refresh()}>
               Refresh
             </button>
