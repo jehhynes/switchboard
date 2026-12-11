@@ -242,6 +242,13 @@ svg.source-logo.wide { width: var(--source-icon-width); }
  */
 .icon-strip { display: none; }
 .icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space); box-sizing: border-box; width: 48px; padding: calc(var(--vc-space) * 1.5) 0 calc(calc(var(--vc-space) * 1.5) + var(--vc-end)); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+/* The app's mark at the strip's top: its icon and name, then a short rule and extra space before the first button, so it reads as a title, not a
+   button. */
+.icon-strip-brand { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); margin-bottom: calc(var(--vc-space) * 1.5); padding-top: calc(var(--vc-space) * 0.5); cursor: default; user-select: none;
+  & > img { display: block; width: 32px; height: 32px; }
+  &::after { content: ""; display: block; width: 24px; height: 1px; margin-top: calc(var(--vc-space) * 1.5); background: color-mix(in srgb, var(--vc-muted) 35%, transparent); }
+}
+.icon-strip-brand-name { font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: 1.15; text-align: center; color: var(--vc-muted); }
 .icon-strip-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); width: 100%; }
 .icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
   & > .codicon { font-size: calc(var(--vc-font-size) * 24 / 13); line-height: 1; }

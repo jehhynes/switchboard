@@ -82,6 +82,15 @@ export function StatusIconStrip({ groups, pinned = false, onOpen, onWorkItems, t
 
   return (
     <>
+      {/* The app's mark and name, not a control: no hover, no press, a rule below it. */}
+      <div class="icon-strip-brand">
+        <img src="icons/icon-32.png" srcset="icons/icon-48.png 1.5x, icons/icon-72.png 2.25x, icons/icon-96.png 3x" alt="" width="32" height="32" draggable={false} />
+        <span class="icon-strip-brand-name">
+          Volant
+          <br />
+          Code
+        </span>
+      </div>
       {pinned ? (
         <button
           type="button"
