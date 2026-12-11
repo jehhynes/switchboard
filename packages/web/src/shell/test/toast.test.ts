@@ -82,6 +82,14 @@ describe("the page's toast (toast.tsx)", () => {
     expect(text()).toBe('Third.');
     vi.advanceTimersByTime(1);
     expect(host.querySelector('.toast')).toBeNull();
+
+    // A touch does not hold it, since a finger may never send the leave.
+    box.show('Touched.');
+    const touch = new Event('pointerover', { bubbles: true });
+    Object.defineProperty(touch, 'pointerType', { value: 'touch' });
+    host.querySelector('.toast-text')!.dispatchEvent(touch);
+    vi.advanceTimersByTime(TOAST_SHOWN_MS);
+    expect(host.querySelector('.toast')).toBeNull();
     box.close();
   });
 

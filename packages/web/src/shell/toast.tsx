@@ -113,7 +113,8 @@ export function toast(host: HTMLElement): Toast {
     stop();
     timer = setInterval(tick, TOAST_TICK_MS);
   };
-  const over = (): void => void (hovered = true);
+  // A finger's touch counts as over the toast until the browser sends a leave, which it may never send, so only a mouse or pen holds it.
+  const over = (event: PointerEvent): void => void (hovered = event.pointerType !== 'touch');
   // The 1-second count could miss a short hover, so leaving the toast starts its time again.
   const leave = (): void => {
     hovered = false;
