@@ -263,8 +263,9 @@ describe('the page in use', () => {
 
     page.close();
   });
-  it("shows the pinned work items wider than a phone on the strip and in the Pinned group atop the list, opens one from its icon and Customize from its menu", async () => {
+  it("shows the pinned work items wider than a phone on the unpinned list's strip and in the Pinned group atop the list, opens one from its icon and Customize from its menu", async () => {
     window.innerWidth = 1920;
+    localStorage.setItem('volant.listUnpinned', '1');
     const { page, source } = start();
     const customize = customizeAction(customizeForm('Side', { pinned: true }));
 
@@ -318,6 +319,28 @@ describe('the page in use', () => {
     await rendered();
     expect(root.querySelector('.dialog-title')?.textContent).toBe('Customize work item');
     expect(root.querySelector<HTMLInputElement>('.dialog .dialog-check input')?.checked).toBe(true);
+    page.close();
+    resizeTo(700);
+  });
+  it('draws the pinned icons on the strip only while the list is unpinned, as its pin switches', async () => {
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+    const { page, source } = start();
+
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', pinnedAt: 5 })], { title: 'In progress' })] });
+    const shown = () => [
+      root.querySelector('.side-head .list-pin')?.getAttribute('aria-label'),
+      [...root.querySelectorAll<HTMLElement>('#list .group')].map((one) => one.dataset['group']),
+      [...root.querySelectorAll<HTMLElement>('.icon-strip-pinned')].map((one) => one.dataset['pinned']),
+      root.querySelectorAll('.icon-strip-rule').length,
+    ];
+
+    // Pinned, the list's Pinned group shows the pinned work item, so the strip draws no pinned icon and no rule.
+    expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], [], 0]);
+    await click('.side-head .list-pin');
+    expect(shown()).toEqual(['Pin list', ['pinned', 'progress'], ['2'], 1]);
+    await click('.side-head .list-pin');
+    expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], [], 0]);
     page.close();
     resizeTo(700);
   });

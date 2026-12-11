@@ -326,6 +326,21 @@ describe('the status icon strip', () => {
     }
   });
 
+  it('draws the pinned icons and their rule only while the list is unpinned, and switches with it', () => {
+    const groups = [listGroup('progress', [listRow(3, { pinnedAt: 1 }), listRow(4)])];
+    const host = document.createElement('div');
+    const drawStrip = (pinned: boolean): void => mount(host, <StatusIconStrip groups={groups} pinned={pinned} onOpenPinned={vi.fn()} onOpen={vi.fn()} onWorkItems={vi.fn()} />);
+    const shown = () => [[...host.querySelectorAll<HTMLElement>('.icon-strip-pinned')].map((one) => one.dataset['pinned']), host.querySelectorAll('.icon-strip-rule').length, host.querySelector('.icon-strip-work') !== null];
+
+    hosts.push(host);
+    drawStrip(true);
+    expect(shown()).toEqual([[], 0, true]);
+    drawStrip(false);
+    expect(shown()).toEqual([['3'], 1, false]);
+    drawStrip(true);
+    expect(shown()).toEqual([[], 0, true]);
+  });
+
   it('draws no pinned icons and no rule while nothing is pinned', () => {
     const { host } = draw([listGroup('progress', [listRow(1)])]);
 

@@ -1,5 +1,5 @@
-// The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons, then a single Work items button when
-// the sidebar is pinned, or one button per non-Done status group in sidebar order with count bubbles when unpinned,
+// The left vertical icon strip (always visible outside the phone's layout): a single Work items button when the sidebar is pinned, or, when
+// unpinned, the pinned work items' icons, then one button per non-Done status group in sidebar order with count bubbles,
 // and Task Manager / Settings pinned to the bottom.
 import type { PageGroup, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
@@ -198,7 +198,8 @@ export interface StatusIconStripProps {
 
 export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, pinned = false, onOpen, onWorkItems, taskManagerOpen = false, onToggleTaskManager, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
   const workItemsActive = !taskManagerOpen && !settingsOpen;
-  const pins = onOpenPinned === undefined ? [] : pinnedEntries(groups);
+  // The pinned list's Pinned group shows the pinned work items, so the strip draws their icons only while the list is unpinned.
+  const pins = onOpenPinned === undefined || pinned ? [] : pinnedEntries(groups);
 
   return (
     <>
