@@ -11,7 +11,7 @@ import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { message, PROVIDERS, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
-import { HIDDEN_STOP, SESSION_STOP } from '../dictation.js';
+import { HIDDEN_STOP, NO_RESULT, NO_RESULT_MS, SESSION_STOP } from '../dictation.js';
 import { keepNewDraft } from '../drafts.js';
 import { MIC_LISTENING_TIP, MIC_OFF_TIP, MIC_STARTING_TIP } from '../voiceControls.js';
 
@@ -418,6 +418,21 @@ describe("how the composer's dictation ends", () => {
     expect(error()).toBe('Dictation stopped: the browser ended dictation after 0 seconds.');
     expect(mic()!.getAttribute('aria-pressed')).toBe('false');
     close();
+  });
+
+  it('says when the mic listens but hears no words, and keeps listening', () => {
+    vi.useFakeTimers();
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    const { mic, error, close } = start();
+
+    mic()!.click();
+    FakeRecognition.last!.listen();
+    vi.advanceTimersByTime(NO_RESULT_MS);
+    expect(error()).toBe(NO_RESULT);
+    expect(mic()!.getAttribute('aria-pressed')).toBe('true');
+    expect(FakeRecognition.last!.stopped || FakeRecognition.last!.aborted).toBe(false);
+    close();
+    vi.useRealTimers();
   });
 });
 

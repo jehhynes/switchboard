@@ -10,6 +10,8 @@ export const DICTATION_LINES = 30;
 export const DICTATION_WINDOW_MS = 60_000;
 
 const seconds = (ms: number): string => `${(ms / 1_000).toFixed(1)}s`;
+/** A time in milliseconds, since a start event's 40 ms and 2 s tell a mic that hears nothing from one that works; none in the line where a page from before it was logged left it out, and `none` for null. */
+const optional = (name: string, ms: number | null | undefined): string[] => (ms === undefined ? [] : [`${name}=${ms === null ? 'none' : `${ms}ms`}`]);
 
 /** The log line for a dictation end, with the browser's name quoted as given. */
 export function dictationLine(line: DictationEndLine): string {
@@ -19,6 +21,10 @@ export function dictationLine(line: DictationEndLine): string {
     `ran=${seconds(line.ms)}`,
     `sinceResult=${line.sinceResultMs === null ? 'none' : seconds(line.sinceResultMs)}`,
     `results=${line.results}`,
+    ...optional('startEvent', line.startEventMs),
+    ...optional('audioStart', line.audioStartMs),
+    ...optional('soundStart', line.soundStartMs),
+    ...optional('noResultAfter', line.noResultMs),
     `browser=${JSON.stringify(line.browser)}`,
     `online=${line.online}`,
     `visible=${line.visible}`,

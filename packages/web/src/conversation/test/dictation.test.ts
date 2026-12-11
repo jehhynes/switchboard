@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { browserEnd, Dictation, dictationError, MicGroup, PAUSE_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import { browserEnd, Dictation, dictationError, MicGroup, NO_RESULT, NO_RESULT_MS, PAUSE_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import type { MicState } from '../voiceControls.js';
@@ -16,11 +16,15 @@ const deps = () => {
     state: () => mic,
     set: (next: MicState) => void (mic = next),
     failed: vi.fn<(error: string) => void>(),
+    unheard: vi.fn<(message: string) => void>(),
     ended: vi.fn<(end: DictationEnd) => void>(),
     now: () => clock.at,
     clock,
   };
 };
+
+/** An end whose browser gave none of its start events and that never said it heard nothing. */
+const NO_EVENTS = { startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null };
 
 describe('dictation with the browser speech recognition', () => {
   it("finds the standard or the webkit-prefixed recognition, and none in a browser without it, as Firefox", () => {
@@ -65,19 +69,19 @@ describe('dictation with the browser speech recognition', () => {
     run(PAUSE_MS, 1_000, 2_000);
     FakeRecognition.last!.end();
     expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the browser stopped listening after a pause.');
-    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'browser-end', ms: 3_000 + PAUSE_MS, sinceResultMs: PAUSE_MS, results: 2 });
+    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'browser-end', ms: 3_000 + PAUSE_MS, sinceResultMs: PAUSE_MS, results: 2, ...NO_EVENTS });
 
     // Mid-speech, as at a session cap.
     run(500, 59_000, 60_000);
     FakeRecognition.last!.end();
     expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the browser ended dictation after 2 minutes.');
-    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'browser-end', ms: 119_500, sinceResultMs: 500, results: 2 });
+    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'browser-end', ms: 119_500, sinceResultMs: 500, results: 2, ...NO_EVENTS });
 
     // Silence from the start, which some browsers end with no-speech; the end that follows the error changes nothing.
     run(8_000);
     FakeRecognition.last!.fail('no-speech');
     expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the browser heard no speech.');
-    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'error:no-speech', ms: 8_000, sinceResultMs: null, results: 0 });
+    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'error:no-speech', ms: 8_000, sinceResultMs: null, results: 0, ...NO_EVENTS });
     expect(one.ended).toHaveBeenCalledTimes(3);
 
     // The mic button's stop says nothing, nor do the errors that only say it ended.
@@ -102,6 +106,47 @@ describe('dictation with the browser speech recognition', () => {
     dictation.finish('list');
     expect(one.failed).toHaveBeenCalledTimes(1);
     expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'list' }));
+  });
+
+  it('says when the browser started, opened the mic and heard sound, and says a recognition heard no words yet without stopping it', () => {
+    vi.useFakeTimers();
+
+    const one = deps();
+    const dictation = new Dictation(FakeRecognition, one);
+
+    // Listening and the mic open, but no word comes, as Safari on iOS after an earlier dictation was stopped.
+    dictation.start();
+    one.clock.at += 37;
+    FakeRecognition.last!.listen();
+    one.clock.at += 10;
+    FakeRecognition.last!.openMic();
+    one.clock.at += NO_RESULT_MS - 47;
+    vi.advanceTimersByTime(NO_RESULT_MS - 1);
+    expect(one.unheard).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(one.unheard).toHaveBeenCalledWith(NO_RESULT);
+    expect(one.state()).toBe('listening');
+    expect(FakeRecognition.last!.stopped || FakeRecognition.last!.aborted).toBe(false);
+    one.clock.at += 2_000;
+    dictation.stop();
+    FakeRecognition.last!.end();
+    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'stop', ms: NO_RESULT_MS + 2_000, sinceResultMs: null, results: 0, startEventMs: 37, audioStartMs: 47, soundStartMs: null, noResultMs: NO_RESULT_MS });
+    expect(one.failed).not.toHaveBeenCalled();
+
+    // Words before the wait, or a stop, say nothing more.
+    one.unheard.mockClear();
+    dictation.start();
+    FakeRecognition.last!.sound();
+    FakeRecognition.last!.hear(['hello', false]);
+    vi.advanceTimersByTime(NO_RESULT_MS);
+    dictation.stop();
+    vi.advanceTimersByTime(STOP_WAIT_MS);
+    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop-wait', results: 1, soundStartMs: 0, noResultMs: null }));
+    dictation.start();
+    dictation.stop();
+    vi.advanceTimersByTime(NO_RESULT_MS);
+    expect(one.unheard).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('lets one mic of the group listen at a time: a mic that claims it finishes the others', () => {

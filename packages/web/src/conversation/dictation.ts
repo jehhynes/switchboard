@@ -9,6 +9,9 @@ export interface Recognition {
   interimResults: boolean;
   lang: string;
   onstart: (() => void) | null;
+  /** The browser opened the microphone, and heard sound; where it gives them. */
+  onaudiostart?: (() => void) | null;
+  onsoundstart?: (() => void) | null;
   onresult: ((event: RecognitionResults) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -73,16 +76,30 @@ export const SESSION_STOP = 'Dictation stopped: the session no longer takes mess
 /** Said when the page is hidden during dictation, as when you switch apps. */
 export const HIDDEN_STOP = 'Dictation stopped: the page went into the background.';
 
+/** How long after its start a recognition that gave no result yet says so, without stopping. */
+export const NO_RESULT_MS = 8_000;
+
+/**
+ * Said when a recognition gave no result {@link NO_RESULT_MS} after it started. Safari on iOS 27 can open the mic and hear nothing after an
+ * earlier dictation was stopped, until it rests for about a minute (WebKit bug 321436).
+ */
+export const NO_RESULT = "No words heard yet. If you are speaking, the browser is not taking dictation: stop, then try again in a minute, or use the keyboard's mic key.";
+
 /**
  * How a recognition ended, for the server log: `cause` is `error:<the browser's code>`, `browser-end` for an end the browser chose, or the
  * page's action, such as `stop` for the mic button or `hidden`; then how long it ran, how long since its last result (null with none) and how
- * many results it gave.
+ * many results it gave; how long after its start the browser said it started, opened the mic and heard sound, and the page said it heard no
+ * words yet, each null where it did not.
  */
 export interface DictationEnd {
   readonly cause: string;
   readonly ms: number;
   readonly sinceResultMs: number | null;
   readonly results: number;
+  readonly startEventMs: number | null;
+  readonly audioStartMs: number | null;
+  readonly soundStartMs: number | null;
+  readonly noResultMs: number | null;
 }
 
 /**
@@ -119,6 +136,8 @@ export interface DictationDeps {
   set(state: MicState): void;
   /** Dictation stopped for this reason, which the operator did not ask for. */
   failed(error: string): void;
+  /** Dictation goes on but heard nothing yet, which this says ({@link NO_RESULT}). */
+  unheard?(message: string): void;
   /** The recognition ended and every word it heard was given, after `failed` for one that said why. */
   ended?(end: DictationEnd): void;
   /** The clock, in epoch milliseconds. */
@@ -136,6 +155,9 @@ export class Dictation {
   #startedAt = 0;
   #lastResultAt: number | null = null;
   #results = 0;
+  /** When the browser said it started, opened the mic and heard sound, and the page said no words came yet; null until then. */
+  #events: { start: number | null; audio: number | null; sound: number | null; noResult: number | null } = { start: null, audio: null, sound: null, noResult: null };
+  #noResultTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly Class: RecognitionClass | null,
@@ -171,14 +193,18 @@ export class Dictation {
     this.#startedAt = this.#now();
     this.#lastResultAt = null;
     this.#results = 0;
+    this.#events = { start: null, audio: null, sound: null, noResult: null };
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = this.deps.lang();
     recognition.onstart = () => {
       if (current()) {
+        this.#events.start ??= this.#now() - this.#startedAt;
         listening();
       }
     };
+    recognition.onaudiostart = () => void (current() && (this.#events.audio ??= this.#now() - this.#startedAt));
+    recognition.onsoundstart = () => void (current() && (this.#events.sound ??= this.#now() - this.#startedAt));
     recognition.onresult = (event) => {
       if (!current()) {
         return;
@@ -187,6 +213,7 @@ export class Dictation {
       let interim = '';
 
       this.#results++;
+      clearTimeout(this.#noResultTimer);
       this.#lastResultAt = this.#now();
 
       // Only the results from `resultIndex` on are new or changed, so only they can be newly final; the words that may still change are those
@@ -242,6 +269,15 @@ export class Dictation {
       shown = true;
       this.deps.set('starting');
     }
+
+    // A recognition can listen and hear nothing, giving no error, so a silent one says so while it goes on.
+    clearTimeout(this.#noResultTimer);
+    this.#noResultTimer = setTimeout(() => {
+      if (current() && !this.#stopped && this.#results === 0) {
+        this.#events.noResult = this.#now() - this.#startedAt;
+        this.deps.unheard?.(NO_RESULT);
+      }
+    }, NO_RESULT_MS);
   }
 
   /**
@@ -293,9 +329,19 @@ export class Dictation {
   #end(keep: boolean, cause: string, error: string | null = null): void {
     const words = this.#live;
     const now = this.#now();
-    const end: DictationEnd = { cause, ms: now - this.#startedAt, sinceResultMs: this.#lastResultAt === null ? null : now - this.#lastResultAt, results: this.#results };
+    const end: DictationEnd = {
+      cause,
+      ms: now - this.#startedAt,
+      sinceResultMs: this.#lastResultAt === null ? null : now - this.#lastResultAt,
+      results: this.#results,
+      startEventMs: this.#events.start,
+      audioStartMs: this.#events.audio,
+      soundStartMs: this.#events.sound,
+      noResultMs: this.#events.noResult,
+    };
 
     clearTimeout(this.#stopping);
+    clearTimeout(this.#noResultTimer);
     this.#recognition = null;
     this.#live = '';
     this.#stopped = false;

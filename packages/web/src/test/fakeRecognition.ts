@@ -11,6 +11,8 @@ export class FakeRecognition implements Recognition {
   interimResults = false;
   lang = '';
   onstart: (() => void) | null = null;
+  onaudiostart: (() => void) | null = null;
+  onsoundstart: (() => void) | null = null;
   onresult: ((event: RecognitionResults) => void) | null = null;
   onerror: ((event: { error: string }) => void) | null = null;
   onend: (() => void) | null = null;
@@ -37,6 +39,15 @@ export class FakeRecognition implements Recognition {
   /** The browser says it listens. */
   listen(): void {
     this.onstart?.();
+  }
+
+  /** The browser opened the mic, then heard sound. */
+  openMic(): void {
+    this.onaudiostart?.();
+  }
+
+  sound(): void {
+    this.onsoundstart?.();
   }
 
   /** The results from the first changed one on, each its words and whether they are final. */

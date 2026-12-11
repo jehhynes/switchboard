@@ -40,6 +40,16 @@ describe('the page-dictation-end route', () => {
     ]);
   });
 
+  it('says when the browser started, opened the mic and heard sound, and when the page said no words came, where the page sent them', async () => {
+    const { logged, post } = start();
+
+    expect(await post({ ...line, cause: 'stop', results: 0, sinceResultMs: null, startEventMs: 37, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000 })).toEqual({ status: 200, body: { logged: true } });
+    expect(logged).toEqual([
+      'Dictation ended: mic=composer cause=stop ran=61.3s sinceResult=none results=0 startEvent=37ms audioStart=40ms soundStart=none noResultAfter=8000ms browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
+    ]);
+    expect(await post({ ...line, audioStartMs: -1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+  });
+
   it('refuses a line it does not read, an oversize browser name, a long or odd cause, or a negative or huge time', async () => {
     const { logged, post } = start();
 

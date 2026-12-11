@@ -48,14 +48,16 @@ function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: 
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** An end whose browser gave none of its start events and that never said it heard nothing. */
+const NO_EVENTS = { startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null };
 
 describe("the page's dictation log", () => {
   it('sends one line for each end, with the page and browser around it and no words', () => {
     const { voice, sent } = start();
 
-    voice.report('hold', { cause: 'error:network', ms: 61_234.4, sinceResultMs: 800, results: 12 });
+    voice.report('hold', { cause: 'error:network', ms: 61_234.4, sinceResultMs: 800, results: 0, startEventMs: 36.6, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000 });
     expect(sent.map((one) => one.line)).toEqual([
-      { mic: 'hold', cause: 'error:network', ms: 61_234, sinceResultMs: 800, results: 12, browser: 'Mozilla/5.0 Test', online: true, visible: true, focused: false, installed: true, connection: 'live', lateMs: 0 },
+      { mic: 'hold', cause: 'error:network', ms: 61_234, sinceResultMs: 800, results: 0, startEventMs: 37, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, browser: 'Mozilla/5.0 Test', online: true, visible: true, focused: false, installed: true, connection: 'live', lateMs: 0 },
     ]);
   });
 
@@ -63,7 +65,7 @@ describe("the page's dictation log", () => {
     const { voice, sent, clock, connect } = start();
 
     connect(false);
-    for (let i = 0; i < DICTATION_LOG_WAITING + 2; i++) voice.report('composer', { cause: `cause-${i}`, ms: 1_000, sinceResultMs: null, results: 0 });
+    for (let i = 0; i < DICTATION_LOG_WAITING + 2; i++) voice.report('composer', { cause: `cause-${i}`, ms: 1_000, sinceResultMs: null, results: 0, ...NO_EVENTS });
     expect(sent).toEqual([]);
     clock.at += 7_000;
     connect(true);
@@ -87,7 +89,7 @@ describe("the page's dictation log", () => {
     const { voice, sent, connect, close } = start();
 
     connect(false);
-    voice.report('card', { cause: 'stop', ms: 1, sinceResultMs: null, results: 0 });
+    voice.report('card', { cause: 'stop', ms: 1, sinceResultMs: null, results: 0, ...NO_EVENTS });
     close();
     connect(true);
     expect(sent).toEqual([]);
@@ -103,8 +105,8 @@ describe("the page's dictation log", () => {
 
     const { voice, sent } = start();
 
-    voice.report('composer', { cause: 'error:some odd/code', ms: 1, sinceResultMs: null, results: 0 });
-    voice.report('composer', { cause: '9-lives', ms: 1, sinceResultMs: null, results: 0 });
+    voice.report('composer', { cause: 'error:some odd/code', ms: 1, sinceResultMs: null, results: 0, ...NO_EVENTS });
+    voice.report('composer', { cause: '9-lives', ms: 1, sinceResultMs: null, results: 0, ...NO_EVENTS });
     expect(sent[0]!.line.cause).toBe('error:some-odd-code');
     sent[0]!.answer({ value: { logged: true } });
     await flush();

@@ -173,6 +173,7 @@ export function composerFeature(
     state: () => slice.get().dictation,
     set: (mic) => mic !== slice.get().dictation && set({ dictation: mic }),
     failed: (error) => showError(error),
+    unheard: (message) => showError(message),
     ended: (end) => {
       const hold = holding;
 

@@ -2,7 +2,7 @@
 // end, which the server writes to its log.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
-import { booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, textUpTo } from './schema.js';
+import { absentOr, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, textUpTo } from './schema.js';
 import type { Schema } from './schema.js';
 
 export const SERVER_LOG_LINES = 500;
@@ -68,6 +68,14 @@ export type DictationEndLine = {
   ms: number;
   sinceResultMs: number | null;
   results: number;
+  /**
+   * How long after its start the browser said it started, opened the mic (`audiostart`) and heard sound (`soundstart`), and the page said it
+   * heard no words yet, each null where it did not; left out by a page from before they were logged.
+   */
+  startEventMs?: number | null;
+  audioStartMs?: number | null;
+  soundStartMs?: number | null;
+  noResultMs?: number | null;
   /** The browser's brand and version, as `Chrome 131`, or its user agent. */
   browser: string;
   /** At the end: `navigator.onLine`, whether the page was visible and focused, whether it ran as the installed app, and the connection's state. */
@@ -97,6 +105,10 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
       ms: msSchema,
       sinceResultMs: nullOr(msSchema),
       results: { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 100_000 ? { value: value as number } : { error: 'Expected a count.' }) },
+      startEventMs: absentOr(nullOr(msSchema)),
+      audioStartMs: absentOr(nullOr(msSchema)),
+      soundStartMs: absentOr(nullOr(msSchema)),
+      noResultMs: absentOr(nullOr(msSchema)),
       browser: textUpTo(DICTATION_BROWSER_CHARS),
       online: booleanSchema,
       visible: booleanSchema,

@@ -215,6 +215,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     failed: (error) => {
       said = error;
     },
+    unheard: (message) => showToast(message),
     // A recognition that failed sends nothing and puts its words below the draft, with why; one the browser ended while held keeps them for the
     // release, and says why it stopped listening.
     ended: (end) => {

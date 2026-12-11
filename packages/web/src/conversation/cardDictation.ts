@@ -83,6 +83,7 @@ export function cardDictation({ store, Recognition, signal }: CardDictationPorts
     state: () => slice.get().mic,
     set: (mic) => mic !== slice.get().mic && set({ mic }),
     failed: (error) => showToast(error),
+    unheard: (message) => showToast(message),
     ended: (end) => {
       target = null;
       set(CARD_MIC_OFF);
