@@ -19,6 +19,7 @@ describe('the shell', () => {
       'div.sash.chat-sash',
       'aside#detail.detail',
       'nav.bottom-bar',
+      'div#hold-talk',
       'div#list-dialog',
       'div#dialog',
       'div#states-dialog',
@@ -28,7 +29,7 @@ describe('the shell', () => {
       'div#settings',
     ]);
     expect([...frame.side.children].map((one) => one.id || one.className)).toEqual(['side-head', 'conn-banner-host', 'list', 'install-invite', 'sash drawer-sash']);
-    expect([...frame.main.children].map((one) => one.id || one.className)).toEqual(['head', 'conn-banner-host', 'panel', 'hold-talk', 'note', 'composer']);
+    expect([...frame.main.children].map((one) => one.id || one.className)).toEqual(['head', 'conn-banner-host', 'panel', 'note', 'composer']);
     expect(frame.sideHead.parentElement).toBe(frame.side);
     expect(frame.list.id).toBe('list');
     expect(frame.drawerSash.getAttribute('aria-valuemin')).toBe('200');
@@ -39,20 +40,21 @@ describe('the shell', () => {
     expect(frame.detailHead.parentElement?.id).toBe('detail');
     expect(frame.detailBody.className).toBe('detail-body scroll');
     expect(frame.banners).toEqual([frame.side.children[1], frame.main.children[1]]);
-    expect([frame.iconStrip, frame.backdrop, frame.head, frame.panel, frame.holdTalk, frame.note, frame.phoneBar, frame.listDialog, frame.dialog, frame.statesDialog, frame.connection, frame.toast, frame.settings]).toEqual([
+    // The hold-to-talk button's host is the page's own, outside every column, so it keeps to the screen's corner in every layout.
+    expect([frame.iconStrip, frame.backdrop, frame.head, frame.panel, frame.note, frame.phoneBar, frame.holdTalk, frame.listDialog, frame.dialog, frame.statesDialog, frame.connection, frame.toast, frame.settings]).toEqual([
       root.children[0],
       root.children[3],
       frame.main.children[0],
       frame.main.children[2],
       frame.main.children[3],
-      frame.main.children[4],
       root.children[7],
       root.children[8],
       root.children[9],
       root.children[10],
       root.children[11],
-      root.children[13],
+      root.children[12],
       root.children[14],
+      root.children[15],
     ]);
   });
 

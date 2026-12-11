@@ -94,7 +94,7 @@ export const WEB_FIELDS: readonly Field[] = [
     key: 'holdToTalk',
     label: 'Hold to talk (experimental)',
     type: 'boolean',
-    help: "On a touch screen, a round mic button at the bottom right of an open work item, on every tab. Hold it and speak, release to send what you said to the work item's session; slide off it to cancel. Your draft stays as it is.",
+    help: "On a touch screen, a round mic button always in the bottom right corner of the screen. Hold it and speak, release to send what you said to the open work item's session; slide off it to cancel. Your draft stays as it is.",
     default: false,
   },
 ];

@@ -1,7 +1,9 @@
-// The experimental hold-to-talk button (`web.holdToTalk`): on a touch screen, a round mic at the bottom right of an open work item, on every
-// tab. Held, it takes dictation with the browser's speech recognition (dictation.ts) and shows the words on a line beside it; released, it
-// sends them alone through the composer's Send path once every word is final; slid off, it drops them. Only this module writes the
-// `holdToTalk` slice. One dictation at a time: the button hides while the composer's mic is on, and a hold ends when the mic starts.
+// The experimental hold-to-talk button (`web.holdToTalk`): on a touch screen with speech recognition, a round mic always in the screen's bottom
+// right corner, where a right thumb rests on a tablet held in both hands, in every layout and view. Held, it takes dictation with the browser's
+// speech recognition (dictation.ts) and shows the words on a line beside it; released, it sends them alone through the composer's Send path to
+// the work item shown once every word is final; slid off, it drops them. While nothing can take the words (no work item shown, a session that
+// takes no message, a view over the work item, the composer's own dictation) it stays in its corner, dimmed, and a press says why instead of
+// listening. Only this module writes the `holdToTalk` slice. One dictation at a time: a hold ends when the composer's mic starts.
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
@@ -21,6 +23,23 @@ export const HOLD_NAME = 'Hold to talk. Release to send what you said; slide off
 export const HOLD_CANCEL = 'Release to cancel';
 /** The line while held before any word is heard. */
 export const HOLD_LISTENING = 'Listening…';
+/** Above the draft a hold's words go to when its work item or session changed, or stopped taking a message, before they were sent. */
+export const HOLD_KEPT = 'Hold to talk sent nothing: the conversation changed during the hold. What you said is below the draft.';
+/** Why the button cannot take a hold now, which its tooltip and a press's toast say. */
+export const HOLD_WHY = {
+  noWorkItem: 'Open a work item to talk to its session.',
+  settings: 'Close Settings to talk to the work item.',
+  taskManager: 'Close Task Manager to talk to a work item.',
+  pool: 'A pool ticket has no session to talk to.',
+  opening: 'Wait for the work item to open.',
+  offline: 'The page is offline. Hold to talk works again once it reconnects.',
+  noSession: 'This work item has no session to talk to yet.',
+  noMessage: 'This session does not take messages.',
+  newSession: "Send the new session's first message from the box.",
+  composerMic: "Stop the composer's mic to hold to talk.",
+  composerWords: "Wait for the composer's dictation to finish.",
+  moved: 'The work item or session changed.',
+} as const;
 /** How far past the button's edge a finger still holds it, so a finger that rolls a little does not cancel. */
 export const HOLD_SLACK_PX = 12;
 /** A touch screen, as tokens.css sets its touch targets for. */
@@ -55,16 +74,17 @@ export interface HoldPorts {
 export interface HoldOwners {
   readonly settings: Pick<WebSettingsSlice, 'holdToTalk'>;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'get' | 'subscribe' | 'sendWords'>;
+  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'get' | 'subscribe' | 'sendWords' | 'giveBack'>;
   readonly layout: Pick<PageLayoutSlice, 'listing'>;
+  readonly connection: { connected(): boolean };
   /** Brings the conversation to its end for a send, as the composer's Send does. */
   readonly conversation: { toEnd(): void };
 }
 
 const IDLE = { phase: 'idle', words: '', live: '', outside: false } as const;
 
-/** Adds the `holdToTalk` slice and gives the button the page's tree draws, with whether a layer covers the work item. */
-export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { settings, session, composer, layout, conversation }: HoldOwners) {
+/** Adds the `holdToTalk` slice and gives the button the page's tree draws, with why a view covers the work item, if one does. */
+export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { settings, session, composer, layout, connection, conversation }: HoldOwners) {
   const slice = store.own<'holdToTalk', HoldState>('holdToTalk', { touch: touch?.matches === true, mic: 'off', ...IDLE });
   const set = (change: Partial<HoldState>): void => slice.set({ ...slice.get(), ...change });
   /** The work item and session a hold started in, which its words go to; null while idle. */
@@ -72,6 +92,8 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   /** Whether the recognition has not ended yet, and whether it failed. */
   let running = false;
   let failed = false;
+  /** Why a view over the work item keeps the button from a hold, as the page's tree last drew it; null with none. */
+  let cover: string | null = null;
 
   const reset = (): void => {
     target = null;
@@ -89,15 +111,42 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     dictation.abort();
   };
   /**
+   * Ends a hold whose work item or session is no longer shown, or no longer takes a message, at once: nothing is sent, and the words heard so
+   * far, those that might still change too, go below the draft of the work item the hold started in.
+   */
+  const lose = (): void => {
+    const { phase, words, live } = slice.get();
+    const to = target;
+
+    if (phase === 'idle' || phase === 'sending') {
+      return;
+    }
+
+    const heard = [words, live].filter((one) => one !== '').join(' ');
+
+    discard();
+
+    if (to !== null && heard !== '') {
+      composer.giveBack(to.workItemId, heard, HOLD_KEPT, true);
+    }
+  };
+  /**
    * Sends the words heard, once the recognition has ended, to the work item and session the hold started in, while the button is still
-   * available there. The next hold waits for its answer, so two holds with the same words are two messages, not one send tried again.
+   * available there; otherwise they go below that work item's draft. The next hold waits for the send's answer, so two holds with the same
+   * words are two messages, not one send tried again.
    */
   const finish = (): void => {
     const words = slice.get().words;
     const to = target;
 
-    if (to === null || words === '' || !available()) {
+    if (to === null || words === '') {
       reset();
+      return;
+    }
+
+    if (!available()) {
+      reset();
+      composer.giveBack(to.workItemId, words, HOLD_KEPT, true);
       return;
     }
 
@@ -133,20 +182,37 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   });
   /** Whether the work item or session shown is no longer the one a hold started in. */
   const moved = (to: { workItemId: number; sessionId: string }): boolean => session.scope()?.workItemId !== to.workItemId || session.session()?.id !== to.sessionId;
+  /** Whether the button shows: the setting on, a touch screen and speech recognition. */
+  const present = (): boolean => settings.holdToTalk() && slice.get().touch && dictation.supported;
   /**
-   * Whether the button shows: the setting on, a touch screen, speech recognition, and a work item shown whose current session takes a message,
-   * while the composer's mic is off and its last words are in; a hold also needs its own work item and session still shown.
+   * Why the button cannot take a hold now, or null when it can: it needs a work item shown with no view over it, whose current session takes
+   * a message, while the composer's mic is off and its last words are in; a hold also needs its own work item and session still shown.
    */
-  const available = (): boolean =>
-    settings.holdToTalk() &&
-    slice.get().touch &&
-    dictation.supported &&
-    !layout.listing() &&
-    session.scope()?.workItemId != null &&
-    composer.talks() &&
-    !composer.dictating() &&
-    composer.get().live === '' &&
-    (target === null || !moved(target));
+  const reason = (): string | null => {
+    const shown = session.session();
+
+    return cover !== null
+      ? cover
+      : layout.listing() || session.scope()?.workItemId == null
+        ? HOLD_WHY.noWorkItem
+        : !connection.connected()
+          ? HOLD_WHY.offline
+          : shown === null
+            ? HOLD_WHY.noSession
+            : shown.conversation !== 'full'
+              ? HOLD_WHY.noMessage
+              : !composer.talks()
+                ? HOLD_WHY.newSession
+                : composer.dictating()
+                  ? HOLD_WHY.composerMic
+                  : composer.get().live !== ''
+                    ? HOLD_WHY.composerWords
+                    : target !== null && moved(target)
+                      ? HOLD_WHY.moved
+                      : null;
+  };
+  /** Whether the button shows and can take a hold. */
+  const available = (): boolean => present() && reason() === null;
 
   const begin = (): void => {
     const scope = session.scope();
@@ -193,7 +259,16 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   };
   const handlers = {
     onPointerDown: (event: PointerEvent): void => {
-      if (event.button !== 0 || slice.get().phase !== 'idle' || !available()) {
+      if (event.button !== 0 || slice.get().phase !== 'idle') {
+        return;
+      }
+
+      const why = reason();
+
+      // Dimmed, a press says why rather than listening.
+      if (why !== null) {
+        event.preventDefault();
+        showToast(why);
         return;
       }
 
@@ -250,16 +325,24 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     onContextMenu: (event: Event): void => event.preventDefault(),
   };
 
-  /** The button and its line; nothing while it is not available or a layer covers the work item (`covered`). */
-  const Button = ({ covered }: { covered: boolean }): VNode | null => {
+  /**
+   * The button and its line, while it is present: dimmed, with why, while it cannot take a hold, as while a view covers the work item
+   * (`covered`, why it does, or null).
+   */
+  const Button = ({ covered }: { covered: string | null }): VNode | null => {
     const state = useSlice(slice);
-    const shown = !covered && available();
+
+    cover = covered;
+    const shown = present();
+    const why = shown ? reason() : null;
     const line = useRef<HTMLDivElement>(null);
 
-    // The work item, its session or its state changed under a hold, or the composer's mic started: nothing is sent.
+    // The work item, its session or its state changed under a hold, or a view now covers it: nothing is sent, and the words go to its draft.
     useLayoutEffect(() => {
       if (!shown) {
         discard();
+      } else if (why !== null) {
+        lose();
       }
     });
     // The newest words stay in view at the line's right end.
@@ -274,7 +357,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     }
 
     const heard = state.words !== '' || state.live !== '';
-    const look = state.outside ? 'cancel' : state.phase === 'idle' ? 'idle' : 'held';
+    const look = state.outside ? 'cancel' : state.phase === 'idle' ? (why === null ? 'idle' : 'unavailable') : 'held';
 
     return (
       <>
@@ -298,8 +381,10 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
         <button
           type="button"
           class={`hold-talk ${look} ${state.mic}`}
-          title={HOLD_NAME}
+          title={why ?? HOLD_NAME}
           aria-label={HOLD_NAME}
+          aria-disabled={why === null ? undefined : 'true'}
+          aria-description={why ?? undefined}
           aria-pressed={state.phase === 'holding' ? 'true' : 'false'}
           aria-busy={state.phase === 'finishing' || state.phase === 'sending' ? 'true' : undefined}
           tabIndex={-1}
@@ -318,8 +403,8 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     // ---- Selectors ----
     get: slice.get,
     subscribe: slice.subscribe,
-    /** Whether the button shows when no layer covers the work item. */
-    available,
+    /** Whether the button shows, dimmed or not: the page leaves room for it in the corner. */
+    present,
     Button,
   };
 }

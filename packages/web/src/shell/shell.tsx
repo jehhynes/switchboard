@@ -35,8 +35,6 @@ export interface Frame {
   readonly panel: HTMLElement;
   readonly note: HTMLElement;
   readonly composer: HTMLElement;
-  /** The hold-to-talk button's place, at the bottom right of the conversation's pane, above the note and the composer. */
-  readonly holdTalk: HTMLElement;
   readonly chatSash: HTMLElement;
   /** The History and Artifacts column's strip and pane. */
   readonly detailHead: HTMLElement;
@@ -49,12 +47,14 @@ export interface Frame {
   readonly connection: HTMLElement;
   readonly toast: HTMLElement;
   readonly settings: HTMLElement;
+  /** The hold-to-talk button's place, the screen's bottom right corner in every layout; on a phone just above the bottom navigation bar. */
+  readonly holdTalk: HTMLElement;
 }
 
 /**
  * The frame: the left icon strip; the list's column with its header, banner, list, the install invitation and the drawer's sash; the list's sash and the open
- * drawer's backdrop; the conversation's header, banner, pane, hold-to-talk button, note and composer; the conversation's sash; the History and Artifacts column;
- * the list header's dialog, the page's dialog, History's States dialog, the connection screen, the live region, the toast and Settings.
+ * drawer's backdrop; the conversation's header, banner, pane, note and composer; the conversation's sash; the History and Artifacts column; the phone's bottom
+ * bar; the hold-to-talk button; the list header's dialog, the page's dialog, History's States dialog, the connection screen, the live region, the toast and Settings.
  */
 export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
   return (
@@ -74,7 +74,6 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div id="head"></div>
         <div class="conn-banner-host"></div>
         <div id="panel" class="scroll"></div>
-        <div id="hold-talk"></div>
         <div id="note"></div>
         <div id="composer" hidden></div>
       </main>
@@ -84,6 +83,8 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div class="detail-body scroll"></div>
       </aside>
       <nav class="bottom-bar" aria-label="Navigation"></nav>
+      {/* The hold-to-talk button in the screen's bottom right corner (holdToTalk.tsx), over the panes, under menus, the drawer and dialogs. */}
+      <div id="hold-talk"></div>
       <div id="list-dialog"></div>
       <div id="dialog"></div>
       <div id="states-dialog"></div>
@@ -123,7 +124,6 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     panel: main.querySelector<HTMLElement>('#panel')!,
     note: main.querySelector<HTMLElement>('#note')!,
     composer: main.querySelector<HTMLElement>('#composer')!,
-    holdTalk: main.querySelector<HTMLElement>('#hold-talk')!,
     chatSash: host('.chat-sash'),
     detailHead: detail.querySelector<HTMLElement>('.detail-head')!,
     detailBody: detail.querySelector<HTMLElement>('.detail-body')!,
@@ -134,5 +134,6 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     connection: host('#connection'),
     toast: host('#toast'),
     settings: host('#settings'),
+    holdTalk: host('#hold-talk'),
   };
 }

@@ -938,8 +938,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.header > .back-toggle' || selector === '.side-sash')).toEqual([]);
   });
 
-  it('stacks the page\'s layers by one scale: the install invitation over the top bars and under the sashes, the sashes over the top bars, a bar\'s open menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, and Update ready and the toast over every sheet and dialog', () => {
-    const order = ['bar', 'invite', 'sash', 'bar-menu', 'maximized', 'hold-talk', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
+  it('stacks the page\'s layers by one scale: the install invitation over the top bars and under the sashes, the sashes over the top bars, the hold-to-talk button over the sashes and under a bar\'s open menu, that menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, and Update ready and the toast over every sheet and dialog', () => {
+    const order = ['bar', 'invite', 'sash', 'hold-talk', 'bar-menu', 'maximized', 'hold-talk-maximized', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
     const parts = ['menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
     const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));
@@ -962,6 +962,27 @@ describe("the list's CSS", () => {
     // A part's layers above its own 1 to 3 are named too.
     expect(css.match(/z-index: \d+/g)!.filter((value) => !/^z-index: [1-3]$/.test(value))).toEqual([]);
     expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-menu)'));
+  });
+
+  it("keeps the hold-to-talk button in the screen's bottom right corner in every layout, on a phone just above the bottom bar, with the composer clear of it", () => {
+    // The host is fixed to the screen, clear of the safe areas, and starts right of the icon strip outside the phone's layout.
+    expect(declarationsOf((selector) => selector === '#hold-talk')).toEqual([
+      'position: fixed; right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); height: 0; pointer-events: none;',
+    ]);
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #hold-talk')).toEqual(['left: calc(48px + env(safe-area-inset-left));']);
+    expect(declarationsOf((selector) => selector === ':where(html.phone) #hold-talk')).toEqual(['bottom: var(--vc-phone-bar-height, env(safe-area-inset-bottom));']);
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > #hold-talk')).toEqual(['z-index: var(--vc-z-hold-talk-maximized);']);
+    // An open menu, the Changes tab's too, lies over it wherever it reaches.
+    expect(css).toContain('body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk { z-index: auto; }');
+    // No rule places the host by the conversation's column any more.
+    expect(declarationsOf((selector) => /#hold-talk/.test(selector) && /\.main|#panel|#composer/.test(selector))).toEqual([]);
+    // The button sits in the host's corner and takes the press; its line grows left from beside it and stays inside the host's width.
+    expect(declarationsOf((selector) => selector === '.hold-talk')).toContainEqual(expect.stringMatching(/^position: absolute; right: var\(--hold-talk-gap\); bottom: var\(--hold-talk-gap\);.*opacity: 0\.5;.*pointer-events: auto;/));
+    expect(declarationsOf((selector) => selector === '.hold-talk-line')).toContainEqual(expect.stringContaining('max-width: calc(100% - var(--hold-talk-gap) * 2.5 - var(--hold-talk-size));'));
+    // The composer leaves the corner free wherever the conversation reaches the screen's right edge.
+    expect(declarationsOf((selector) => selector === ':where(#root.hold-talk-on:not(.wide)) #composer')).toEqual([
+      '--hold-talk-room: max(0px, (100% - var(--chat-width, 940px)) / 2); padding-right: max(var(--vc-composer-pad), calc(var(--hold-talk-size) + var(--hold-talk-gap) * 1.5 - var(--hold-talk-room)));',
+    ]);
   });
 
   it('makes every box in a scrolling pane a touch target, so a drag starting just under a tab strip scrolls the pane, not the strip', () => {

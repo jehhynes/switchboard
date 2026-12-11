@@ -277,17 +277,23 @@ export function composerFeature(
       sentTimer = setTimeout(() => set({ sent: false }), SENT_NOTE_MS);
     }
   };
-  /** Puts a message's text that was not sent back in its own work item's draft, below what is there, with why; dictated text keeps the draft dictated. */
+  /** The work item of the message on its way from the box, null with none. */
+  let sendingFrom: number | null = null;
+  /**
+   * Puts a message's text that was not sent back in its own work item's draft, below what is there, with why; dictated text keeps the draft
+   * dictated. While a message of the work item is on its way, the text waits for its answer, which empties the draft once taken; New session in
+   * this work item…'s draft keeps its own text, so the work item's own draft takes it.
+   */
   const giveBack = (workItemId: number | null, message: string, error: string, dictated = false): void => {
     const below = (draft: string): string => (message === '' ? draft : draft.trim() === '' ? message : `${draft.replace(/\n+$/, '')}\n\n${message}`);
     const { workItemId: current, sending } = slice.get();
 
-    if (workItemId === null || workItemId === current) {
-      if (sending) {
-        set({ held: [...slice.get().held, { text: message, error, workItemId, dictated }] });
-        return;
-      }
+    if (sending && (workItemId === null || workItemId === current || workItemId === sendingFrom)) {
+      set({ held: [...slice.get().held, { text: message, error, workItemId, dictated }] });
+      return;
+    }
 
+    if (workItemId === null || (workItemId === current && !newSession.shown())) {
       if (dictated && message !== '' && current !== null) {
         keepDictated(current, true);
       }
@@ -312,7 +318,11 @@ export function composerFeature(
       keepDictated(workItemId, true);
     }
 
-    set({ errors: withError(workItemId, error) });
+    if (workItemId === current) {
+      showError(error);
+    } else {
+      set({ errors: withError(workItemId, error) });
+    }
   };
   const submit = async (): Promise<void> => {
     if (slice.get().live !== '') {
@@ -349,12 +359,14 @@ export function composerFeature(
     // A list open or asked for belongs to the text being sent.
     list.close();
     // The conversation follows the composer's sends to its end.
+    sendingFrom = from;
     set({ sending: true });
 
     // A draft with dictated words goes as dictated.
     const dictated = from !== null && isDictated(from);
     const answer = await sends.send(from, () => session.scope()?.scopeGen ?? -1, { sessionId: current.id, launch: current.launch }, message, command, dictated);
 
+    sendingFrom = null;
     set({ sending: false });
 
     if ('taken' in answer) {

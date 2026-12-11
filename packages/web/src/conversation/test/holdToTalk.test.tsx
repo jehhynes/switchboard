@@ -10,7 +10,7 @@ import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
 import { speechRecognition, STOP_WAIT_MS } from '../dictation.js';
-import { HOLD_CANCEL, HOLD_LISTENING, HOLD_NAME, holdToTalk } from '../holdToTalk.js';
+import { HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) {
@@ -58,7 +58,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   const held: Array<() => void> = [];
   let ops = 0;
   let ends = 0;
-  let covered = false;
+  let covered: string | null = null;
   const route = (declared: { path: string }, body: Record<string, unknown>) => {
     const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
 
@@ -106,11 +106,11 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       touch: { get matches() { return media.matches; }, addEventListener: ((_type: string, listener: () => void) => media.changed.push(listener)) as never },
       signal: closing.signal,
     },
-    { settings: { holdToTalk: () => setting.get().on }, session: session_, composer, layout, conversation: { toEnd: () => void ends++ } },
+    { settings: { holdToTalk: () => setting.get().on }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ } },
   );
   const draw = (): void => mount(holdHost, h(hold.Button, { covered }));
 
-  for (const one of [shown, setting, composer]) one.subscribe(draw);
+  for (const one of [shown, setting, composer, composer.newDraft]) one.subscribe(draw);
   document.body.append(composerHost, holdHost);
   draw();
 
@@ -145,7 +145,8 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       media.matches = value;
       for (const one of media.changed) one();
     },
-    cover: (value: boolean): void => {
+    /** A view over the work item, with why, or none. */
+    cover: (value: string | null): void => {
       covered = value;
       draw();
     },
@@ -174,27 +175,23 @@ afterEach(() => {
 });
 
 describe('the hold-to-talk button', () => {
-  it('shows with the setting on, on a touch screen with speech recognition, while the work item shown has a session that takes a message', async () => {
-    const { button, show, turn, touch, cover, close } = start();
+  it('shows with the setting on, on a touch screen with speech recognition, and takes a hold while the work item shown has a session that takes a message', async () => {
+    const { button, show, turn, touch, close } = start();
 
     expect(button()!.getAttribute('aria-label')).toBe(HOLD_NAME);
+    expect(button()!.getAttribute('title')).toBe(HOLD_NAME);
+    expect(button()!.getAttribute('aria-disabled')).toBeNull();
+    expect(button()!.getAttribute('aria-description')).toBeNull();
     expect(button()!.className).toBe('hold-talk idle off');
 
     // A Claude session that stopped takes a message, which resumes it.
     show({ session: session({ state: 'ended', conversation: 'full' }) });
-    expect(button()).not.toBeNull();
+    expect(button()!.className).toBe('hold-talk idle off');
 
-    const hidden: Array<[string, () => void, () => void]> = [
+    for (const [why, hide, back] of [
       ['the setting off', () => turn(false), () => turn(true)],
       ['no touch screen', () => touch(false), () => touch(true)],
-      ['no work item', () => show({ scope: null }), () => show({ scope })],
-      ['a session that takes no message', () => show({ session: session({ state: 'ended', conversation: 'none' }) }), () => show({ session: session() })],
-      ['no session yet', () => show({ session: null }), () => show({ session: session() })],
-      ['offline', () => show({ connected: false }), () => show({ connected: true })],
-      ['a layer over the work item', () => cover(true), () => cover(false)],
-    ];
-
-    for (const [why, hide, back] of hidden) {
+    ] as Array<[string, () => void, () => void]>) {
       hide();
       await flush();
       expect(button(), why).toBeNull();
@@ -203,6 +200,62 @@ describe('the hold-to-talk button', () => {
       expect(button(), why).not.toBeNull();
     }
 
+    close();
+  });
+
+  it('stays in its corner, dimmed, with why, while it cannot take a hold, and a press says why instead of listening', async () => {
+    const { button, pointer, show, cover, mic, error, sends, close } = start();
+    const cases: Array<[string, () => void, () => void]> = [
+      [HOLD_WHY.noWorkItem, () => show({ scope: null }), () => show({ scope })],
+      [HOLD_WHY.offline, () => show({ connected: false }), () => show({ connected: true })],
+      [HOLD_WHY.noSession, () => show({ session: null }), () => show({ session: session() })],
+      [HOLD_WHY.noMessage, () => show({ session: session({ state: 'ended', conversation: 'none' }) }), () => show({ session: session() })],
+      [HOLD_WHY.noMessage, () => show({ session: session({ conversation: 'read-only' }) }), () => show({ session: session() })],
+      [HOLD_WHY.settings, () => cover(HOLD_WHY.settings), () => cover(null)],
+      [HOLD_WHY.taskManager, () => cover(HOLD_WHY.taskManager), () => cover(null)],
+      [HOLD_WHY.pool, () => cover(HOLD_WHY.pool), () => cover(null)],
+      [HOLD_WHY.opening, () => cover(HOLD_WHY.opening), () => cover(null)],
+      [
+        HOLD_WHY.composerMic,
+        () => mic().click(),
+        () => {
+          mic().click();
+          FakeRecognition.last!.end();
+        },
+      ],
+    ];
+
+    for (const [why, block, back] of cases) {
+      block();
+      await flush();
+      expect(button()!.className, why).toBe('hold-talk unavailable off');
+      expect(button()!.getAttribute('aria-disabled'), why).toBe('true');
+      expect(button()!.getAttribute('title'), why).toBe(why);
+      expect(button()!.getAttribute('aria-description'), why).toBe(why);
+      expect(button()!.getAttribute('aria-label'), why).toBe(HOLD_NAME);
+
+      const made = FakeRecognition.made.length;
+
+      expect(pointer('pointerdown'), why).toBe(false);
+      pointer('pointerup');
+      await flush();
+      expect(FakeRecognition.made, why).toHaveLength(made);
+      expect(error(), why).toBe(why);
+      back();
+      await flush();
+      expect(button()!.className, why).toBe('hold-talk idle off');
+    }
+
+    // The composer's dictation, its last words not yet in.
+    mic().click();
+    FakeRecognition.last!.hear(['still', false]);
+    mic().click();
+    await flush();
+    expect(button()!.getAttribute('title')).toBe(HOLD_WHY.composerWords);
+    FakeRecognition.last!.end();
+    await flush();
+    expect(button()!.className).toBe('hold-talk idle off');
+    expect(sends).toEqual([]);
     close();
   });
 
@@ -411,25 +464,21 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('drops a hold when the work item or its session changes, the session stops taking messages or the page is hidden', async () => {
-    const { pointer, show, sends, button, close } = start();
+  it('ends a hold when the work item or its session changes, the session stops taking messages or a view covers it, and puts its words below that work item\'s draft', async () => {
+    const { pointer, show, cover, sends, button, box, type, error, close } = start();
     const changes: Array<[string, () => void, () => void]> = [
       ['another work item', () => show({ scope: { ...scope, workItemId: 2 } }), () => show({ scope })],
       ['another session', () => show({ session: session({ id: 's2' }) }), () => show({ session: session() })],
       ['no message taken', () => show({ session: session({ conversation: 'none' }) }), () => show({ session: session() })],
-      [
-        'the page hidden',
-        () => {
-          Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-          document.dispatchEvent(new Event('visibilitychange'));
-        },
-        () => delete (document as { visibilityState?: unknown }).visibilityState,
-      ],
+      ['offline', () => show({ connected: false }), () => show({ connected: true })],
+      ['Settings over it', () => cover(HOLD_WHY.settings), () => cover(null)],
     ];
+
+    type('draft');
 
     for (const [why, change, back] of changes) {
       pointer('pointerdown');
-      FakeRecognition.last!.hear(['send this', true]);
+      FakeRecognition.last!.hear(['send this', true], ['now', false]);
       change();
       await flush();
       expect(FakeRecognition.last!.aborted, why).toBe(true);
@@ -440,9 +489,13 @@ describe('the hold-to-talk button', () => {
       await flush();
       expect(sends, why).toEqual([]);
       expect(button()!.className, why).toBe('hold-talk idle off');
+      // The words heard so far, those still changing too, go below the hold's own work item's draft, as dictated, with why.
+      expect(box.value, why).toBe('draft\n\nsend this now');
+      expect(error(), why).toBe(HOLD_KEPT);
+      type('draft');
     }
 
-    // Released, it waits for the last words; a change meanwhile sends nothing either.
+    // Released, it waits for the last words; the work item changing meanwhile sends nothing, and they go below its draft too.
     pointer('pointerdown');
     FakeRecognition.last!.hear(['send this', true]);
     pointer('pointerup');
@@ -450,20 +503,75 @@ describe('the hold-to-talk button', () => {
     await flush();
     FakeRecognition.last!.end();
     await flush();
+    show({ scope });
+    await flush();
     expect(sends).toEqual([]);
+    expect(box.value).toBe('draft\n\nsend this');
     close();
   });
 
-  it("hides while the composer's mic is on, and a hold ends when the composer's mic starts", async () => {
+  it("keeps a lost hold's words in its work item's draft when that work item's typed message is still on its way", async () => {
+    const { pointer, show, type, composer, sends, answer, close } = start({}, { send: 'held' });
+
+    type('typed message');
+    document.querySelector<HTMLButtonElement>('button.send')!.click();
+    await flush();
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['spoken', true]);
+    show({ scope: { ...scope, workItemId: 2 } });
+    await flush();
+    answer();
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['typed message']);
+    // The typed message, taken, empties the draft; the hold's words then go into it.
+    expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('spoken');
+    expect(composer.get().workItemId).toBe(2);
+    close();
+  });
+
+  it("keeps a lost hold's words in its work item's own draft, not in New session in this work item…'s", async () => {
+    const { pointer, type, box, composer, sends, close } = start();
+
+    type('draft');
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['spoken', true]);
+    composer.newSession();
+    await flush();
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(sends).toEqual([]);
+    expect(box.value).toBe('');
+    expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft\n\nspoken');
+    close();
+  });
+
+  it('drops the words of a hold when the page is hidden', async () => {
+    const { pointer, sends, box, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['send this', true]);
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flush();
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    delete (document as { visibilityState?: unknown }).visibilityState;
+    pointer('pointerup');
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends).toEqual([]);
+    expect(box.value).toBe('');
+    close();
+  });
+
+  it("is dimmed while the composer's mic is on, and a hold ends with nothing kept when the composer's mic starts", async () => {
     const { pointer, button, mic, sends, box, close } = start();
 
     mic().click();
     await flush();
-    expect(button()).toBeNull();
+    expect(button()!.className).toBe('hold-talk unavailable off');
     mic().click();
     FakeRecognition.last!.end();
     await flush();
-    expect(button()).not.toBeNull();
+    expect(button()!.className).toBe('hold-talk idle off');
 
     pointer('pointerdown');
     const held = FakeRecognition.last!;
@@ -473,7 +581,7 @@ describe('the hold-to-talk button', () => {
     mic().click();
     await flush();
     expect(held.aborted).toBe(true);
-    expect(button()).toBeNull();
+    expect(button()!.className).toBe('hold-talk unavailable off');
     held.end();
     await flush();
     expect(sends).toEqual([]);

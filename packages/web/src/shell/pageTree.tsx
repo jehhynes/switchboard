@@ -11,9 +11,10 @@ import type { CardLinks } from '../conversation/cardLinks.js';
 import { renderEndedNote } from '../conversation/composer.js';
 import type { EndedNoteActions } from '../conversation/composer.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
-import type { HoldToTalk } from '../conversation/holdToTalk.js';
 import { HeaderActionsContext, renderHeader, renderPoolHead } from '../conversation/header.js';
 import type { HeaderActions } from '../conversation/header.js';
+import { HOLD_WHY } from '../conversation/holdToTalk.js';
+import type { HoldToTalk } from '../conversation/holdToTalk.js';
 import type { Resume } from '../conversation/resume.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
@@ -83,7 +84,7 @@ export interface PageTreeOwners {
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
   readonly composer: Pick<ComposerFeature, 'Shows' | 'newSession' | 'draftNote' | 'newDraft' | 'dictating' | 'hidden' | 'subscribe'>;
-  readonly holdTalk: Pick<HoldToTalk, 'Button'>;
+  readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'subscribe'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming'>;
   readonly history: Pick<HistoryFeature, 'open'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
@@ -303,6 +304,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const pageDraws = perFrame(
     [
       store.changes(['composer', 'composerList', 'contextMenu', 'attachments', 'holdToTalk']).subscribe,
+      // The root's class for the hold-to-talk button follows a touch screen coming or going.
+      (run) => owners.holdTalk.subscribe((next, before) => next.touch !== before.touch && run()),
       // The hold-to-talk button shows again once the last words of the composer's stopped dictation are in.
       (run) => composer.subscribe((next, before) => (next.dictation !== before.dictation || (next.dictation === 'off' && next.live === '' && before.live !== '')) && run()),
     ],
@@ -313,7 +316,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * in that layout: on a narrow screen the list and the conversation are each a full-width view (shell.css), the list showing until a work item
    * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while dictation is off, and
    * while it is on the composer shows under every tab and the maximized column ends above it; a pool ticket has no conversation, so no composer
-   * either (`hidden`).
+   * either (`hidden`). While the hold-to-talk button shows in the screen's corner, the composer keeps clear of it (`hold-talk-on`).
    */
   const RootClasses = (): null => {
     const { settingsOpen, taskManager, pending, side } = shownNow();
@@ -325,6 +328,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['item-opening', pending !== null],
       ['dictating', composer.dictating()],
       ['off-conversation', settingsOpen || taskManager || composer.hidden()],
+      ['hold-talk-on', owners.holdTalk.present()],
     ];
 
     useLayoutEffect(() => {
@@ -332,11 +336,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     }, classes.flat());
     return null;
   };
-  /** Whether Settings, Task Manager, a pool ticket or another work item opening covers the work item shown, so the hold-to-talk button hides. */
-  const holdCovered = (): boolean => {
+  /** Why the hold-to-talk button is dimmed while Settings, Task Manager, a pool ticket or another work item opening covers the work item shown; null with none. */
+  const holdCovered = (): string | null => {
     const { settingsOpen, taskManager, pool: poolRow, pending } = shownNow();
 
-    return settingsOpen || taskManager || poolRow !== null || pending !== null;
+    return settingsOpen ? HOLD_WHY.settings : taskManager ? HOLD_WHY.taskManager : poolRow !== null ? HOLD_WHY.pool : pending !== null ? HOLD_WHY.opening : null;
   };
   /** The mobile sticky bottom navigation bar, drawn into its host by the page's tree. */
   const PhoneBar = (): ComponentChild => {
@@ -435,6 +439,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
   composerSized?.observe(hosts.composer);
   signal.addEventListener('abort', () => composerSized?.disconnect());
+  // On a phone the hold-to-talk button floats just above the bottom navigation bar, whatever its height (composer.css).
+  const phoneBarSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => root.style.setProperty('--vc-phone-bar-height', `${hosts.phoneBar.offsetHeight}px`)) : null;
+
+  phoneBarSized?.observe(hosts.phoneBar);
+  signal.addEventListener('abort', () => phoneBarSized?.disconnect());
   // Escape restores the maximized column, after the parts under the page's root, the drawer last (drawer.ts), have had it; a console typing into
   // its session stops its keys first (console.ts), so its Escape stays the session's.
   window.addEventListener('keydown', (event) => {

@@ -40,9 +40,10 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  * - bar: the top bars, the tab strips' menus and the composer's menu, over the conversation, the list and the tabs (3).
  * - invite: the invitation to add Volant Code to the home screen, over the list's bottom.
  * - sash: every sash, the whole height of the page, over the bars, so a drag can start beside a bar too.
+ * - hold-talk: the hold-to-talk button in the screen's bottom right corner, over the panes, the sashes and the install invitation.
  * - bar-menu: a bar or tab strip while one of its menus is open, so the menu lies over the sashes.
  * - maximized: the History and Artifacts column maximized over the page beside the icon strip, its menus inside it.
- * - hold-talk: the hold-to-talk button while the column is maximized, over it; under the open drawer's backdrop, as it is unmaximized.
+ * - hold-talk-maximized: the hold-to-talk button while the column is maximized, over it; under the open drawer's backdrop, as it is unmaximized.
  * - drawer-backdrop, drawer: the backdrop under the open drawer, and the drawer, over every
  *   bar, sash and menu of the page and the maximized column; its own sash and menus stack inside it.
  * - icon-strip: the left icon strip, over the drawer so the drawer slides out from under it.
@@ -50,7 +51,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  * - update, toast: Update ready and the toast, over every dialog, so their buttons still take a press while one is open.
  * - top-line, top-band: the installed app's title bar line and the status bar's band, over everything.
  */
-:root { --vc-z-bar: 10; --vc-z-invite: 12; --vc-z-sash: 15; --vc-z-bar-menu: 20; --vc-z-maximized: 30; --vc-z-hold-talk: 32; --vc-z-drawer-backdrop: 35; --vc-z-drawer: 40; --vc-z-icon-strip: 42; --vc-z-dialog: 50; --vc-z-settings: 60; --vc-z-settings-dialog: 70; --vc-z-update: 72; --vc-z-toast: 75; --vc-z-top-line: 1000; --vc-z-top-band: 1001; }
+:root { --vc-z-bar: 10; --vc-z-invite: 12; --vc-z-sash: 15; --vc-z-hold-talk: 17; --vc-z-bar-menu: 20; --vc-z-maximized: 30; --vc-z-hold-talk-maximized: 32; --vc-z-drawer-backdrop: 35; --vc-z-drawer: 40; --vc-z-icon-strip: 42; --vc-z-dialog: 50; --vc-z-settings: 60; --vc-z-settings-dialog: 70; --vc-z-update: 72; --vc-z-toast: 75; --vc-z-top-line: 1000; --vc-z-top-band: 1001; }
 /* Layers inside a part's own stacking context, over the part's other boxes, which take 1 to 3:
  * - menu: a menu over the rest of its bar or the composer.
  * - changes-file, changes-tree, changes-menu: in Changes, a file shown over the diffs, the tree's flyout over both, and Changes' menus over all of them.
